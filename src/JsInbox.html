@@ -1,0 +1,221 @@
+<script>
+(function () {
+  'use strict';
+
+  var selectedId = '';
+  var listFilter = 'pendientes';
+
+  var ESTADO = {
+    borrador: { label: 'Borrador IA', variant: 'warn', icon: 'auto_awesome' },
+    aprobado: { label: 'En cola', variant: 'secondary', icon: 'schedule_send' },
+    enviado: { label: 'Enviado', variant: 'success', icon: 'mark_email_read' },
+    simulado: { label: 'Simulado', variant: 'neutral', icon: 'science' },
+    error: { label: 'Error', variant: 'danger', icon: 'error' },
+    descartado: { label: 'Descartado', variant: 'neutral', icon: 'block' }
+  };
+
+  function estadoBadge(estado) {
+    var e = ESTADO[estado] || ESTADO.borrador;
+    return App.badge(e.label, e.variant, e.icon);
+  }
+
+  Views.inbox = function (params) {
+    if (params && params.id) selectedId = params.id;
+    return App.api('inboxData').then(function (data) {
+      var emails = data.emails.filter(function (e) {
+        if (listFilter === 'pendientes') return e.estado === 'borrador' || e.estado === 'aprobado' || e.estado === 'error';
+        if (listFilter === 'enviados') return e.estado === 'enviado' || e.estado === 'simulado';
+        return true;
+      });
+      var selected = null;
+      for (var i = 0; i < emails.length; i++) { if (emails[i].id === selectedId) selected = emails[i]; }
+      if (!selected) selected = emails.filter(function (e) { return e.estado === 'borrador'; })[0] || emails[0] || null;
+      if (selected) selectedId = selected.id;
+
+      var q = data.quota;
+
+      var list = emails.map(function (e) {
+        return '<div class="mail-item ' + (selected && e.id === selected.id ? 'active' : '') + '" data-act="mail-select" data-id="' + App.esc(e.id) + '">' +
+          '<div class="who"><span class="name truncate">' + App.esc(e.contacto) + '</span>' +
+            '<span class="xs muted nowrap">' + App.rel(e.creado) + '</span></div>' +
+          '<div class="xs muted truncate">' + App.esc(e.cuenta) + '</div>' +
+          '<div class="preview">' + App.esc(e.asunto) + '</div>' +
+          '<div class="tags">' + estadoBadge(e.estado) +
+            (e.secuencia ? App.badge(e.secuencia + (e.paso ? ' · ' + e.paso : ''), 'neutral', 'bolt') : '') +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      var editor = selected ? renderEditor(selected, data) : '<div class="empty">' + App.icon('inbox') + 'No hay correos en esta bandeja</div>';
+
+      function tab(id, label) {
+        return '<button class="' + (listFilter === id ? 'on' : '') + '" data-act="inbox-filter" data-filter="' + id + '">' + label + '</button>';
+      }
+
+      return '' +
+        '<div class="page-head">' +
+          '<div><h2>Bandeja de seguimiento</h2>' +
+            '<p>' + data.stats.pending + ' borradores IA listos · ' + data.stats.queued + ' en cola · ' + data.stats.sentToday + ' procesados hoy</p></div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<button class="btn btn-ghost" data-act="inbox-refresh">' + App.icon('refresh') + 'Actualizar</button>' +
+            '<button class="btn btn-primary" data-act="approve-batch"' + (data.stats.pending ? '' : ' disabled') + '>' +
+              App.icon('bolt') + 'Aprobar lote IA</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="banner ' + (q.dryRun ? 'warn' : 'info') + '" style="margin-bottom:14px">' +
+          App.icon(q.dryRun ? 'science' : 'outbox') +
+          '<div class="grow"><strong>' + (q.dryRun ? 'Modo simulación activo.' : 'Envío real activo.') + '</strong> ' +
+            (q.dryRun
+              ? 'Los correos aprobados se registran como simulados y no salen de tu cuenta. Desactívalo en Ajustes cuando estés listo.'
+              : 'Se enviarán por Gmail respetando el límite diario.') + '</div>' +
+          '<span class="mono xs nowrap">' + q.used + '/' + q.cap + ' hoy</span>' +
+        '</div>' +
+
+        '<div class="inbox">' +
+          '<div>' +
+            '<div class="flex between" style="margin-bottom:8px">' +
+              '<div class="tabbar" style="margin:0;border:0">' + tab('pendientes', 'Pendientes') + tab('enviados', 'Procesados') + tab('todos', 'Todos') + '</div>' +
+              '<span class="xs muted">' + emails.length + '</span>' +
+            '</div>' +
+            '<div class="mail-list">' + (list || '<div class="empty" style="padding:30px 10px">' + App.icon('done_all') + 'Bandeja vacía</div>') + '</div>' +
+          '</div>' +
+          '<div>' + editor + '</div>' +
+        '</div>';
+    });
+  };
+
+  function renderEditor(e, data) {
+    var editable = e.estado === 'borrador' || e.estado === 'aprobado' || e.estado === 'error';
+    var q = data.quota;
+    var qPct = Math.min(100, Math.round((q.used / (q.cap || 1)) * 100));
+
+    return '<div class="mail-editor">' +
+      '<div class="mail-head">' +
+        '<div class="flex between wrap" style="gap:10px">' +
+          '<div style="min-width:0">' +
+            '<div class="flex" style="gap:8px;margin-bottom:4px">' + estadoBadge(e.estado) +
+              (e.secuencia ? App.badge(e.secuencia + (e.paso ? ' · Paso ' + e.paso : ''), 'neutral', 'bolt') : '') + '</div>' +
+            '<div class="strong">' + App.esc(e.contacto) + '</div>' +
+            '<div class="xs muted">' + App.esc(e.email) + ' · ' + App.esc(e.cuenta) +
+              (e.quoteNumero ? ' · ' + App.esc(e.quoteNumero) : '') + '</div>' +
+          '</div>' +
+          '<div class="stat-mini" style="text-align:right">' +
+            '<span class="k">Cuota diaria</span>' +
+            '<span class="v">' + q.used + ' / ' + q.cap + '</span>' +
+            '<div class="progress thin" style="width:110px;margin-top:4px"><span style="width:' + qPct + '%"></span></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="banner info" style="margin-bottom:14px">' + App.icon('psychology') +
+        '<div><div class="xs strong">Contexto detectado por IA</div>' +
+        '<div class="small" style="margin-top:3px">' + App.esc(e.contexto) + '</div></div></div>' +
+
+      '<form id="mail-form" class="flex-col" style="gap:12px">' +
+        '<label class="field"><span>Asunto</span>' +
+          '<input type="text" name="asunto" value="' + App.esc(e.asunto) + '"' + (editable ? '' : ' disabled') + '></label>' +
+        '<label class="field"><span>Tono sugerido</span>' +
+          '<input type="text" name="tono" value="' + App.esc(e.tono || '') + '" disabled></label>' +
+        '<label class="field"><span>Cuerpo</span>' +
+          '<textarea name="cuerpo" rows="12"' + (editable ? '' : ' disabled') + '>' + App.esc(e.cuerpo) + '</textarea></label>' +
+      '</form>' +
+
+      (e.error ? '<div class="banner warn" style="margin-top:12px">' + App.icon('error') + '<span>' + App.esc(e.error) + '</span></div>' : '') +
+
+      '<div class="flex between wrap" style="margin-top:16px;gap:8px">' +
+        '<div class="flex wrap" style="gap:6px">' +
+          '<button class="btn btn-ghost btn-sm" data-act="open-activity" data-id="' + App.esc(e.accountId) + '">' +
+            App.icon('event') + 'Registrar actividad</button>' +
+          (e.estado !== 'borrador' && e.estado !== 'aprobado' && e.estado !== 'error'
+            ? '<span class="xs muted">' + (e.enviado ? 'Procesado ' + App.dateShort(e.enviado) + ' ' + App.timeShort(e.enviado) : '') + '</span>'
+            : '') +
+        '</div>' +
+        '<div class="flex wrap" style="gap:6px">' +
+          (editable
+            ? '<button class="btn btn-ghost btn-sm" data-act="mail-discard" data-id="' + App.esc(e.id) + '">' +
+                App.icon('delete') + 'Descartar</button>' +
+              '<button class="btn btn-ghost btn-sm" data-act="mail-save" data-id="' + App.esc(e.id) + '">' +
+                App.icon('save') + 'Guardar</button>' +
+              '<button class="btn btn-primary btn-sm" data-act="mail-send" data-id="' + App.esc(e.id) + '">' +
+                App.icon('send') + (q.dryRun ? 'Simular envío' : 'Enviar ahora') + '</button>'
+            : '<span class="xs muted">Este correo ya fue procesado.</span>') +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  App.on('inbox-filter', function (el) { listFilter = el.getAttribute('data-filter'); App.render(); });
+  App.on('inbox-refresh', function () { App.render(); App.refresh(); });
+  App.on('mail-select', function (el) {
+    selectedId = el.getAttribute('data-id');
+    App.go('inbox', selectedId);
+  });
+
+  App.on('mail-save', function (el) {
+    var values = App.formValues(document.getElementById('mail-form'));
+    values.id = el.getAttribute('data-id');
+    el.disabled = true;
+    return App.api('saveDraft', values).then(function () {
+      App.toast('Borrador guardado', 'ok');
+      el.disabled = false;
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+
+  App.on('mail-send', function (el) {
+    var values = App.formValues(document.getElementById('mail-form'));
+    var id = el.getAttribute('data-id');
+    values.id = id;
+    var dry = App.state.boot.settings.dry_run;
+    App.confirm(
+      dry ? 'Simular envío' : 'Enviar correo',
+      dry ? 'El correo se marcará como simulado. No saldrá de tu cuenta.'
+        : 'Se enviará ahora a ' + values.asunto + '. Consume 1 destinatario de la cuota diaria.',
+      dry ? 'Simular' : 'Enviar',
+      function () {
+        return App.api('sendDraft', values).then(function (res) {
+          App.toast(res.simulated ? 'Envío simulado registrado' : 'Correo enviado', 'ok');
+          App.render();
+          App.refresh();
+        });
+      }
+    );
+  });
+
+  App.on('mail-discard', function (el) {
+    var id = el.getAttribute('data-id');
+    App.confirm('Descartar borrador', 'El correo no se enviará y quedará fuera de la bandeja.', 'Descartar', function () {
+      return App.api('discardDraft', id).then(function () {
+        App.toast('Borrador descartado', 'ok');
+        App.render();
+        App.refresh();
+      });
+    }, true);
+  });
+
+  App.on('approve-batch', function (el) {
+    var pending = App.state.boot.counts.drafts;
+    var dry = App.state.boot.settings.dry_run;
+    App.confirm(
+      'Aprobar lote IA',
+      (dry ? 'Se aprobarán y simularán hasta 20 borradores. No se enviará nada real.'
+           : 'Se enviarán hasta 20 correos reales, respetando el límite de ' + App.state.boot.quota.cap + ' diarios.') +
+      ' Pendientes actuales: ' + pending + '.',
+      'Aprobar',
+      function () {
+        el.disabled = true;
+        return App.api('approveAllDrafts')
+          .then(function (res) { return App.api('processEmailQueue').then(function (summary) { return { res: res, summary: summary }; }); })
+          .then(function (out) {
+            var s = out.summary;
+            App.toast('Lote procesado: ' + (s.sent + s.simulated) + ' correos (' + s.errors + ' errores)', s.errors ? 'warn' : 'ok');
+            App.render();
+            App.refresh();
+          })
+          .catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+      }
+    );
+  });
+})();
+</script>

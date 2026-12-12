@@ -1,0 +1,212 @@
+<script>
+(function () {
+  'use strict';
+
+  var TIPO_ICON = {
+    reunion: 'videocam', email: 'mail', hito: 'check_circle',
+    llamada: 'call', nota: 'sticky_note_2', pedido: 'inventory_2'
+  };
+
+  Views.account = function (params) {
+    return Promise.all([App.api('accountsList'), resolveAccount(params)]).then(function (res) {
+      var accounts = res[0];
+      var data = res[1];
+      if (!data) {
+        return '<div class="empty">' + App.icon('domain') +
+          '<div>No hay cuentas todavía.</div>' +
+          '<button class="btn btn-primary" style="margin-top:14px" data-act="open-new-deal">Crear oportunidad</button></div>';
+      }
+      var a = data.account;
+      var st = data.stats;
+      var riskBadge = a.riesgo === 'alto' ? 'danger' : a.riesgo === 'medio' ? 'warn' : 'success';
+      var healthBadge = a.salud >= 85 ? 'success' : a.salud >= 70 ? 'warn' : 'danger';
+
+      var timeline = data.activities.map(function (act) {
+        var ico = TIPO_ICON[act.tipo] || 'circle';
+        var est = act.estado === 'pendiente' ? 'warn' : act.estado === 'recibido' ? 'secondary' : 'success';
+        return '<div class="tl-item">' +
+          '<span class="tl-icon">' + App.icon(ico) + '</span>' +
+          '<div class="tl-title">' + App.esc(act.titulo) + '<span class="tl-when">' + App.dateShort(act.fecha) + ' · ' + App.timeShort(act.fecha) + '</span></div>' +
+          '<div class="tl-body">' + App.esc(act.detalle) + '</div>' +
+          '<div class="flex" style="gap:6px;margin-top:6px">' + App.badge(act.actor, 'neutral', 'person') +
+            App.badge(act.canal, 'neutral', 'route') + App.badge(act.estado, est) + '</div>' +
+        '</div>';
+      }).join('');
+
+      var contacts = data.contacts.map(function (c) {
+        var postura = c.postura === 'A favor' ? 'success' : c.postura === 'En contra' ? 'danger' : 'warn';
+        return '<div class="list-row">' + App.avatar(c.nombre) +
+          '<div class="grow" style="min-width:0"><div class="small strong truncate">' + App.esc(c.nombre) + '</div>' +
+          '<div class="xs muted truncate">' + App.esc(c.cargo) + ' · ' + App.esc(c.rol_comite) + '</div></div>' +
+          '<div class="xs muted nowrap" style="text-align:right">' + App.esc(c.email) + '</div>' +
+          App.badge(c.postura, postura) + '</div>';
+      }).join('');
+
+      var deals = data.deals.map(function (d) {
+        return '<div class="list-row"><span class="grow small">' + App.esc(d.etapaNombre) + '</span>' +
+          '<span class="mono small">' + App.money(d.valor) + '</span>' +
+          App.badge(d.estado === 'abierto' ? 'Abierta' : d.estado, d.estado === 'ganado' ? 'success' : 'neutral') + '</div>';
+      }).join('');
+
+      var quotes = data.quotes.map(function (q) {
+        return '<div class="list-row"><span class="mono small">' + App.esc(q.numero) + '</span>' +
+          '<span class="grow small muted">' + App.esc(q.estado) + '</span>' +
+          '<span class="mono small">' + App.money(q.total) + '</span>' +
+          '<button class="btn btn-ghost btn-sm" data-act="go-quote" data-id="' + App.esc(q.id) + '">Abrir</button></div>';
+      }).join('');
+
+      return '' +
+        '<div class="page-head">' +
+          '<div>' +
+            '<div class="flex" style="gap:8px;margin-bottom:6px">' +
+              App.badge('Cuenta 360°', 'secondary', 'domain') +
+              App.badge('Riesgo ' + a.riesgo, riskBadge, 'flag') +
+              App.badge('Salud ' + a.salud + '/100', healthBadge, 'monitor_heart') +
+            '</div>' +
+            '<h2>' + App.esc(a.nombre) + '</h2>' +
+            '<p>' + App.esc(a.industria) + ' · ' + App.esc(a.tamano) + ' · ' + App.esc(a.ciudad) + ', ' + App.esc(a.estado) + '</p>' +
+          '</div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<select style="width:auto;min-width:190px" data-act="switch-account">' +
+              accounts.map(function (acc) {
+                return '<option value="' + App.esc(acc.id) + '"' + (acc.id === a.id ? ' selected' : '') + '>' +
+                  App.esc(acc.nombre) + '</option>';
+              }).join('') +
+            '</select>' +
+            '<button class="btn btn-ghost" data-act="open-audience">' + App.icon('groups') + 'Audiencias</button>' +
+            '<button class="btn btn-ghost" data-act="open-activity" data-id="' + App.esc(a.id) + '">' + App.icon('event') + 'Programar llamada</button>' +
+            '<button class="btn btn-primary" data-act="account-proposal" data-id="' + App.esc(a.id) + '">' + App.icon('send') + 'Enviar propuesta</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="grid grid-4" style="margin-bottom:16px">' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('payments') + 'ARR contratado</div>' +
+            '<div class="kpi-value">' + App.money(st.arr) + '</div>' +
+            '<div class="kpi-foot"><span>Responsable: ' + App.esc(a.owner || '—') + '</span></div></div>' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('auto_awesome') + 'Probabilidad de cierre IA</div>' +
+            '<div class="kpi-value">' + st.probability + '%</div>' +
+            '<div class="kpi-foot"><span>Score ' + st.score + '%</span></div></div>' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('sentiment_satisfied') + 'Sentimiento</div>' +
+            '<div class="kpi-value" style="font-size:24px">' + App.esc(st.sentiment) + '</div>' +
+            '<div class="kpi-foot"><span>' + data.contacts.length + ' contactos vinculados</span></div></div>' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('event_available') + 'Firma estimada</div>' +
+            '<div class="kpi-value" style="font-size:24px">' + App.dateShort(st.signatureDate) + '</div>' +
+            '<div class="kpi-foot"><span>' + App.dateLong(st.signatureDate) + '</span></div></div>' +
+        '</div>' +
+
+        '<div class="grid grid-2-1">' +
+          '<div class="card">' +
+            '<div class="tabbar">' +
+              '<button class="on" data-act="account-tab" data-tab="activity">Resumen y actividad</button>' +
+              '<button data-act="account-tab" data-tab="contacts">Contactos (' + data.contacts.length + ')</button>' +
+              '<button data-act="account-tab" data-tab="deals">Oportunidades (' + data.deals.length + ')</button>' +
+            '</div>' +
+            '<div id="tab-activity">' +
+              '<div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">Línea de tiempo omnicanal</h3>' +
+                '<p class="card-sub">' + data.activities.length + ' eventos registrados</p></div>' +
+                App.badge('En vivo', 'success', 'sensors') + '</div>' +
+              (timeline ? '<div class="timeline">' + timeline + '</div>' : '<div class="empty">Sin actividad</div>') +
+            '</div>' +
+            '<div id="tab-contacts" style="display:none">' +
+              '<div class="card-head" style="margin-bottom:6px"><div><h3 class="card-title">Comité de compra</h3>' +
+                '<p class="card-sub">Directorio completo de ' + data.contacts.length + ' contactos</p></div></div>' +
+              (contacts || '<div class="empty">Sin contactos</div>') +
+            '</div>' +
+            '<div id="tab-deals" style="display:none">' +
+              '<div class="card-head" style="margin-bottom:6px"><div><h3 class="card-title">Oportunidades</h3>' +
+                '<p class="card-sub">Historial de la cuenta</p></div></div>' +
+              (deals || '<div class="empty">Sin oportunidades</div>') +
+            '</div>' +
+          '</div>' +
+
+          '<div class="flex-col">' +
+            '<div class="card" style="border-color:rgba(93,230,255,.28)">' +
+              '<div class="card-head" style="margin-bottom:8px">' +
+                '<div><h3 class="card-title">Copiloto estratégico IA</h3><p class="card-sub">Actualizado hace 5 min</p></div>' +
+                App.badge('IA', 'secondary', 'auto_awesome') + '</div>' +
+              '<p class="small" style="line-height:1.6;margin:0 0 10px">' + App.esc(data.copilot) + '</p>' +
+              '<div class="banner info" style="font-size:11.5px">' + App.icon('lightbulb') +
+                '<span>' + App.esc(data.summary) + '</span></div>' +
+            '</div>' +
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:8px"><h3 class="card-title">Cotizaciones</h3>' +
+                (data.quotes.length ? App.badge(data.quotes.length + ' activas', 'neutral') : '') + '</div>' +
+              (quotes || '<div class="empty" style="padding:20px">Sin cotizaciones</div>') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    });
+  };
+
+  function resolveAccount(params) {
+    var id = params && params.id;
+    if (!id) {
+      return App.api('accountsList').then(function (list) {
+        return list.length ? App.api('accountData', list[0].id) : null;
+      });
+    }
+    return App.api('accountData', id).catch(function () {
+      return App.api('accountsList').then(function (list) {
+        return list.length ? App.api('accountData', list[0].id) : null;
+      });
+    });
+  }
+
+  App.on('switch-account', function (el) {
+    App.go('account', el.value);
+  });
+
+  App.on('account-tab', function (el) {
+    var tab = el.getAttribute('data-tab');
+    ['activity', 'contacts', 'deals'].forEach(function (name) {
+      var panel = document.getElementById('tab-' + name);
+      if (panel) panel.style.display = name === tab ? '' : 'none';
+    });
+    el.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); });
+    el.classList.add('on');
+  });
+
+  App.on('go-quote', function (el) { App.go('quotes', el.getAttribute('data-id')); });
+
+  App.on('account-proposal', function (el) {
+    var id = el.getAttribute('data-id');
+    App.api('accountData', id).then(function (data) {
+      if (data.quotes.length) App.go('quotes', data.quotes[0].id);
+      else { App.toast('Esta cuenta aún no tiene cotizaciones. Crea una desde Cotizaciones.', 'warn'); App.go('quotes'); }
+    }).catch(function (err) { App.toast(err.message, 'err'); });
+  });
+
+  App.on('open-activity', function (el) {
+    var accountId = el.getAttribute('data-id');
+    App.modal({
+      title: 'Registrar actividad',
+      size: 'sm',
+      body:
+        '<form id="activity-form" class="flex-col" style="gap:12px">' +
+          '<label class="field"><span>Tipo</span><select name="tipo">' +
+            '<option value="llamada">Llamada</option><option value="reunion">Reunión</option>' +
+            '<option value="nota">Nota</option><option value="email">Correo</option></select></label>' +
+          '<label class="field"><span>Título</span><input type="text" name="titulo" placeholder="Ej. Llamada de seguimiento" required></label>' +
+          '<label class="field"><span>Detalle</span><textarea name="detalle" rows="3" placeholder="¿Qué se acordó?"></textarea></label>' +
+        '</form>',
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="save-activity" data-account="' + App.esc(accountId) + '">Guardar</button>'
+    });
+  });
+
+  App.on('save-activity', function (el) {
+    var values = App.formValues(document.getElementById('activity-form'));
+    values.accountId = el.getAttribute('data-account');
+    el.disabled = true;
+    return App.api('logActivity', values).then(function () {
+      App.closeModal();
+      App.toast('Actividad registrada', 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+})();
+</script>

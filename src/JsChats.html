@@ -1,0 +1,507 @@
+<script>
+(function () {
+  'use strict';
+
+  var CANAL = {
+    messenger: { label: 'Messenger', icon: 'chat', color: '#4C8BF5' },
+    instagram: { label: 'Instagram', icon: 'photo_camera', color: '#E1648C' },
+    whatsapp: { label: 'WhatsApp', icon: 'forum', color: '#3FBF6B' }
+  };
+
+  var view = {
+    estado: 'todos',
+    canal: 'todos',
+    q: '',
+    selected: '',
+    data: null,
+    thread: null,
+    sellers: [],
+    timer: null,
+    lastSignature: ''
+  };
+
+  function canalMeta(key) {
+    return CANAL[key] || { label: key || 'Canal', icon: 'chat', color: '#8A8F9C' };
+  }
+
+  function estadoVariant(estado) {
+    if (estado === 'pendiente') return 'warn';
+    if (estado === 'cerrado') return 'neutral';
+    return 'success';
+  }
+
+  function signature(threads) {
+    return threads.map(function (t) { return t.id + ':' + t.ultima_fecha + ':' + t.no_leidos; }).join('|');
+  }
+
+  function filtered(data) {
+    var q = view.q.trim().toLowerCase();
+    return data.threads.filter(function (t) {
+      if (view.canal !== 'todos' && t.canal !== view.canal) return false;
+      if (view.estado === 'abiertos' && t.estado !== 'abierto') return false;
+      if (view.estado === 'pendientes' && t.estado !== 'pendiente') return false;
+      if (view.estado === 'cerrados' && t.estado !== 'cerrado') return false;
+      if (!q) return true;
+      return (t.participante + ' ' + t.handle + ' ' + t.cuenta + ' ' + t.ultimo).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Lista de conversaciones                                          */
+  /* ---------------------------------------------------------------- */
+
+  function threadItem(t) {
+    var meta = canalMeta(t.canal);
+    var active = t.id === view.selected ? ' active' : '';
+    var unread = t.no_leidos > 0
+      ? '<span class="chat-unread">' + t.no_leidos + '</span>'
+      : '';
+    return '<div class="mail-item' + active + '" data-act="chat-select" data-id="' + App.esc(t.id) + '">' +
+        '<div class="who"><span class="name truncate">' + App.esc(t.participante) + '</span>' +
+          '<span class="xs muted nowrap">' + App.rel(t.ultima_fecha) + '</span></div>' +
+        '<div class="flex" style="gap:5px;align-items:center;margin:2px 0 3px">' +
+          '<span class="chat-canal" style="border-color:' + meta.color + '33;color:' + meta.color + '">' +
+            App.icon(meta.icon) + App.esc(meta.label) + '</span>' +
+          (t.cuenta ? '<span class="xs muted truncate">' + App.esc(t.cuenta) + '</span>' : '') +
+          '<span class="grow"></span>' + unread +
+        '</div>' +
+        '<div class="preview">' + App.esc(t.ultimo || 'Sin mensajes') + '</div>' +
+        '<div class="tags">' + App.badge(t.estado.charAt(0).toUpperCase() + t.estado.slice(1), estadoVariant(t.estado)) +
+          (t.asignado ? App.badge(t.asignado, 'neutral', 'person') : '') + '</div>' +
+      '</div>';
+  }
+
+  function itemsHtml(data) {
+    var list = filtered(data);
+    if (!list.length) {
+      return '<div class="empty" style="padding:30px 10px">' + App.icon('forum') + 'Sin conversaciones con ese filtro</div>';
+    }
+    return list.map(threadItem).join('');
+  }
+
+  function filtersHtml(data) {
+    var canalChips = [['todos', 'Todos']].concat(Object.keys(CANAL).map(function (k) { return [k, CANAL[k].label]; }))
+      .map(function (pair) {
+        var count = pair[0] === 'todos' ? data.threads.length : data.threads.filter(function (t) { return t.canal === pair[0]; }).length;
+        return '<button class="' + (view.canal === pair[0] ? 'on' : '') + '" data-act="chat-canal" data-canal="' + pair[0] + '">' +
+          pair[1] + ' (' + count + ')</button>';
+      }).join('');
+
+    return '<div class="flex between" style="gap:8px;margin-bottom:8px">' +
+        '<div class="tabbar" style="margin:0;border:0">' +
+          '<button class="' + (view.estado === 'abiertos' ? 'on' : '') + '" data-act="chat-filter" data-estado="abiertos">Abiertos</button>' +
+          '<button class="' + (view.estado === 'pendientes' ? 'on' : '') + '" data-act="chat-filter" data-estado="pendientes">Pendientes</button>' +
+          '<button class="' + (view.estado === 'cerrados' ? 'on' : '') + '" data-act="chat-filter" data-estado="cerrados">Cerrados</button>' +
+          '<button class="' + (view.estado === 'todos' ? 'on' : '') + '" data-act="chat-filter" data-estado="todos">Todos</button>' +
+        '</div>' +
+        '<span class="xs muted nowrap" id="chat-count">' + filtered(data).length + '</span>' +
+      '</div>' +
+      '<div class="chip-toggle" style="margin-bottom:10px;flex-wrap:wrap;max-width:100%">' + canalChips + '</div>' +
+      '<input type="text" id="chat-search" placeholder="Buscar por nombre, teléfono, cuenta o texto…" value="' + App.esc(view.q) + '" style="margin-bottom:10px">';
+  }
+
+  function listHtml(data) {
+    return '<div id="chat-filters">' + filtersHtml(data) + '</div>' +
+      '<div class="mail-list" id="chat-list">' + itemsHtml(data) + '</div>';
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Conversación                                                     */
+  /* ---------------------------------------------------------------- */
+
+  function bubble(m) {
+    var out = m.direccion === 'saliente';
+    var estado = '';
+    if (out && m.estado) {
+      var variant = m.estado === 'error' ? 'danger' : m.estado === 'simulado' ? 'warn' : m.estado === 'leido' ? 'success' : 'neutral';
+      estado = App.badge(m.estado, variant);
+    }
+    return '<div class="chat-row ' + (out ? 'out' : 'in') + '">' +
+        '<div class="chat-bubble ' + (out ? 'out' : 'in') + '">' +
+          App.esc(m.texto) +
+          (m.adjunto ? '<div class="chat-adj">' + App.icon('attach_file') +
+            (String(m.adjunto).indexOf('http') === 0
+              ? '<a href="' + App.esc(m.adjunto) + '" target="_blank" rel="noopener">ver adjunto</a>'
+              : App.esc(m.adjunto)) + '</div>' : '') +
+          '<div class="chat-meta">' +
+            '<span>' + App.timeShort(m.fecha) + ' · ' + App.dateShort(m.fecha) + '</span>' +
+            (out ? '' : '<span>·</span><span>' + App.esc(m.autor) + '</span>') +
+            estado +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function panelHtml(thread, messages, extra) {
+    if (!thread) {
+      return '<div class="card chat-panel empty-panel">' + App.icon('forum') +
+        '<div>Elige una conversación de la izquierda</div>' +
+        '<div class="xs muted">Los mensajes de Messenger, Instagram y WhatsApp llegan aquí por el webhook de Meta.</div></div>';
+    }
+    var meta = canalMeta(thread.canal);
+    var canalesOk = extra.canales || [];
+    var actual = canalesOk.filter(function (c) { return c.key === thread.canal; })[0] || { conectado: false };
+
+    var head = '<div class="chat-head">' +
+        '<div class="flex" style="gap:10px;min-width:0">' +
+          '<span class="avatar" style="background:' + meta.color + '22;color:' + meta.color + '">' + App.icon(meta.icon) + '</span>' +
+          '<div style="min-width:0">' +
+            '<div class="small strong truncate">' + App.esc(thread.participante) + '</div>' +
+            '<div class="xs muted truncate">' + App.esc(thread.handle || '') + ' · ' + App.esc(meta.label) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex" style="gap:6px">' +
+          App.badge(thread.estado.charAt(0).toUpperCase() + thread.estado.slice(1), estadoVariant(thread.estado)) +
+          '<button class="btn btn-ghost btn-sm" data-act="chat-order">' + App.icon('inventory_2') + 'Pedido</button>' +
+          '<button class="btn btn-ghost btn-sm" data-act="chat-deal">' + App.icon('add_business') + 'Oportunidad</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="chat-controls">' +
+        '<label class="field"><span>Cuenta</span><select data-act="chat-link">' +
+          '<option value="">Sin vincular</option>' +
+          (extra.cuentas || []).map(function (a) {
+            return '<option value="' + App.esc(a.id) + '"' + (a.id === thread.accountId ? ' selected' : '') + '>' + App.esc(a.nombre) + '</option>';
+          }).join('') +
+        '</select></label>' +
+        '<label class="field"><span>Responsable</span><select data-act="chat-assign">' +
+          '<option value="">Sin asignar</option>' +
+          (extra.sellers || []).map(function (s) {
+            return '<option value="' + App.esc(s) + '"' + (s === thread.asignado ? ' selected' : '') + '>' + App.esc(s) + '</option>';
+          }).join('') +
+        '</select></label>' +
+        '<label class="field"><span>Estado</span><select data-act="chat-estado">' +
+          ['abierto', 'pendiente', 'cerrado'].map(function (e) {
+            return '<option value="' + e + '"' + (e === thread.estado ? ' selected' : '') + '>' + e.charAt(0).toUpperCase() + e.slice(1) + '</option>';
+          }).join('') +
+        '</select></label>' +
+      '</div>';
+
+    var aviso = '';
+    if (extra.horasDesdeEntrante !== null && !extra.ventanaAbierta) {
+      aviso = '<div class="chat-window warn">' + App.icon('schedule') +
+        'El cliente escribió por última vez hace ' + extra.horasDesdeEntrante + ' h. Fuera de la ventana de 24 h, Meta solo deja responder con plantillas aprobadas.</div>';
+    } else if (!actual.conectado) {
+      aviso = '<div class="chat-window info">' + App.icon('info') +
+        'Sin credenciales de ' + meta.label + ': los mensajes se registran en modo simulación. Carga los tokens en Ajustes → Mensajería Meta.</div>';
+    }
+
+    var msgs = messages.length ? messages.map(bubble).join('')
+      : '<div class="xs muted" style="text-align:center;padding:20px">Sin mensajes todavía</div>';
+
+    var compose = '<div class="chat-compose">' +
+        '<textarea id="chat-text" placeholder="Escribe la respuesta… (Enter envía)"></textarea>' +
+        '<button class="btn btn-primary" data-act="chat-send">' + App.icon('send') + 'Enviar</button>' +
+      '</div>';
+
+    return '<div class="chat-panel">' + head + aviso +
+        '<div class="chat-msgs" id="chat-msgs">' + msgs + '</div>' +
+        compose +
+      '</div>';
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Vista                                                            */
+  /* ---------------------------------------------------------------- */
+
+  Views.chats = function (params) {
+    return Promise.all([
+      App.api('chatsData'),
+      App.api('analyticsData').catch(function () { return { sellers: [] }; })
+    ]).then(function (res) {
+      var data = res[0] || { threads: [], counts: {}, canales: [] };
+      view.data = data;
+      view.sellers = (res[1].sellers || []).map(function (s) { return s.nombre; });
+      var wanted = params && params.id ? String(params.id) : view.selected;
+      var exists = data.threads.some(function (t) { return t.id === wanted; });
+      view.selected = exists ? wanted : (data.threads[0] ? data.threads[0].id : '');
+      view.lastSignature = signature(data.threads);
+
+      var picks = view.selected
+        ? App.api('chatThread', { id: view.selected }).catch(function () { return null; })
+        : Promise.resolve(null);
+
+      return picks.then(function (thread) {
+        view.thread = thread;
+        var counts = data.counts || {};
+        return '' +
+          '<div class="page-head">' +
+            '<div><h2>Conversaciones</h2>' +
+              '<p>' + (counts.todos || 0) + ' conversaciones · ' + (counts.noLeidos || 0) + ' mensajes sin leer · ' +
+                'Messenger, Instagram y WhatsApp en un solo lugar</p></div>' +
+            '<div class="spacer"></div>' +
+            '<div class="page-actions">' +
+              App.badge(data.dryRun ? 'Modo simulación' : 'Envío real', data.dryRun ? 'warn' : 'success', data.dryRun ? 'science' : 'bolt') +
+              '<button class="btn btn-ghost" data-act="chat-refresh">' + App.icon('refresh') + 'Actualizar</button>' +
+              '<button class="btn btn-ghost" data-act="chat-webhook">' + App.icon('webhook') + 'Webhook</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="inbox chat-grid">' +
+            '<div>' + listHtml(data) + '</div>' +
+            '<div id="chat-panel">' + panelHtml(thread ? thread.thread : null, thread ? thread.messages : [], {
+              cuentas: thread ? thread.cuentas : [],
+              sellers: view.sellers,
+              horasDesdeEntrante: thread ? thread.horasDesdeEntrante : null,
+              ventanaAbierta: thread ? thread.ventanaAbierta : false,
+              canales: data.canales
+            }) + '</div>' +
+          '</div>';
+      });
+    });
+  };
+
+  function paintPanel() {
+    var box = document.getElementById('chat-panel');
+    if (!box) return;
+    var thread = view.thread;
+    box.innerHTML = panelHtml(thread ? thread.thread : null, thread ? thread.messages : [], {
+      cuentas: thread ? thread.cuentas : [],
+      sellers: view.sellers,
+      horasDesdeEntrante: thread ? thread.horasDesdeEntrante : null,
+      ventanaAbierta: thread ? thread.ventanaAbierta : false,
+      canales: (view.data && view.data.canales) || []
+    });
+    var msgs = document.getElementById('chat-msgs');
+    if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function paintItems() {
+    if (!view.data) return;
+    var list = document.getElementById('chat-list');
+    if (list) list.innerHTML = itemsHtml(view.data);
+    var count = document.getElementById('chat-count');
+    if (count) count.textContent = filtered(view.data).length;
+  }
+
+  function paintFilters() {
+    if (!view.data) return;
+    var host = document.getElementById('chat-filters');
+    if (host) host.innerHTML = filtersHtml(view.data);
+  }
+
+  function paintList() {
+    paintFilters();
+    paintItems();
+  }
+
+  function loadThread(id) {
+    view.selected = id;
+    return App.api('chatThread', { id: id }).then(function (thread) {
+      view.thread = thread;
+      paintList();
+      paintPanel();
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  }
+
+  function refresh(silent) {
+    return App.api('chatsData').then(function (data) {
+      view.data = data;
+      var sig = signature(data.threads);
+      var changed = sig !== view.lastSignature;
+      view.lastSignature = sig;
+      paintList();
+      if (changed && view.selected) {
+        return App.api('chatThread', { id: view.selected }).then(function (thread) {
+          var before = view.thread ? view.thread.messages.length : 0;
+          view.thread = thread;
+          paintPanel();
+          if (thread.messages.length > before && !silent) App.toast('Mensaje nuevo en la conversación', 'info');
+        });
+      }
+    }).catch(function () {});
+  }
+
+  App.after.chats = function () {
+    var msgs = document.getElementById('chat-msgs');
+    if (msgs) msgs.scrollTop = msgs.scrollHeight;
+    if (view.timer) clearInterval(view.timer);
+    view.timer = setInterval(function () {
+      if (App.state.route !== 'chats') { clearInterval(view.timer); view.timer = null; return; }
+      var active = document.activeElement;
+      if (active && (active.id === 'chat-text' || active.id === 'chat-search')) return;
+      refresh(true);
+    }, 20000);
+  };
+
+  App.on('chat-select', function (el) {
+    loadThread(el.getAttribute('data-id'));
+  });
+
+  App.on('chat-filter', function (el) {
+    view.estado = el.getAttribute('data-estado');
+    paintList();
+  });
+
+  App.on('chat-canal', function (el) {
+    view.canal = el.getAttribute('data-canal');
+    paintList();
+  });
+
+  App.on('chat-refresh', function () {
+    refresh(false).then(function () { App.toast('Conversaciones actualizadas', 'ok'); });
+  });
+
+  App.on('chat-send', function (el) {
+    var box = document.getElementById('chat-text');
+    if (!box || !view.selected) return;
+    var texto = box.value.trim();
+    if (!texto) { App.toast('Escribe un mensaje', 'warn'); return; }
+    el.disabled = true;
+    return App.api('sendChatMessage', { conversationId: view.selected, texto: texto }).then(function (res) {
+      box.value = '';
+      var msg = res.message;
+      if (!res.ok) App.toast('No salió: ' + (res.nota || 'revisa las credenciales'), 'err');
+      else if (msg.estado === 'simulado') App.toast('Registrado en modo simulación', 'warn');
+      else App.toast('Mensaje enviado por ' + canalMeta(msg.canal).label, 'ok');
+      return loadThread(view.selected);
+    }).catch(function (err) {
+      App.toast(err.message || err, 'err');
+    }).finally(function () { el.disabled = false; });
+  });
+
+  App.on('chat-estado', function (el) {
+    return App.api('updateChat', { id: view.selected, estado: el.value }).then(function () {
+      App.toast('Conversación marcada como ' + el.value, 'ok');
+      return loadThread(view.selected);
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  });
+
+  App.on('chat-assign', function (el) {
+    return App.api('updateChat', { id: view.selected, asignado: el.value }).then(function () {
+      App.toast(el.value ? 'Asignada a ' + el.value : 'Sin responsable', 'ok');
+      return loadThread(view.selected);
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  });
+
+  App.on('chat-link', function (el) {
+    return App.api('updateChat', { id: view.selected, accountId: el.value }).then(function () {
+      App.toast(el.value ? 'Conversación vinculada a la cuenta' : 'Cuenta desvinculada', 'ok');
+      return loadThread(view.selected);
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  });
+
+  /* Registrar pedido personalizado desde la conversación */
+  App.on('chat-order', function () {
+    var thread = view.thread ? view.thread.thread : null;
+    if (!thread) return;
+    if (typeof App.openCustomOrder !== 'function') {
+      App.toast('El formulario de pedidos no está disponible', 'warn');
+      return;
+    }
+    App.openCustomOrder({
+      accountId: thread.accountId || '',
+      cuenta: thread.cuenta || thread.participante || '',
+      contacto: thread.contacto || thread.participante || '',
+      telefono: thread.telefono || '',
+      origen: canalMeta(thread.canal).label,
+      estado: 'Recibido',
+      prioridad: 'Normal'
+    });
+  });
+
+  /* Crear oportunidad desde la conversación */
+  App.on('chat-deal', function () {
+    var thread = view.thread ? view.thread.thread : null;
+    if (!thread) return;
+    var boot = App.state.boot || {};
+    var flows = (boot.flows || ['B2B Ciclo Largo', 'Alto Volumen']);
+    App.drawer({
+      title: 'Oportunidad desde la conversación',
+      body:
+        '<form id="chat-deal-form" class="flex-col" style="gap:14px">' +
+          '<div class="banner info">' + App.icon('forum') +
+            '<div>Se crea una oportunidad con el nombre de <b>' + App.esc(thread.participante) + '</b> y queda ligada al canal ' +
+            App.esc(canalMeta(thread.canal).label) + '.</div></div>' +
+          '<label class="field"><span>Cuenta corporativa</span>' +
+            '<input type="text" name="cuenta" value="' + App.esc(thread.cuenta || thread.participante) + '" required></label>' +
+          '<label class="field"><span>Valor estimado (USD)</span>' +
+            '<input type="number" name="valor" min="1" step="100" placeholder="1200" required></label>' +
+          '<label class="field"><span>Flujo comercial</span><select name="flujo">' +
+            App.options(flows) + '</select></label>' +
+          '<label class="field"><span>Etapa inicial</span><select name="etapa">' +
+            '<option value="calificacion">Calificación IA</option>' +
+            '<option value="descubrimiento">Descubrimiento</option>' +
+            '<option value="propuesta">Propuesta</option>' +
+          '</select></label>' +
+        '</form>',
+      footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="chat-deal-save">Crear oportunidad</button>'
+    });
+  });
+
+  App.on('chat-deal-save', function (el) {
+    var form = document.getElementById('chat-deal-form');
+    if (!form) return;
+    var values = App.formValues(form);
+    el.disabled = true;
+    return App.api('saveDeal', values).then(function (res) {
+      App.closeDrawer();
+      App.toast('Oportunidad creada: ' + res.deal.cuenta, 'ok');
+      App.refresh();
+      App.go('pipeline');
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+
+  /* Datos del webhook */
+  App.on('chat-webhook', function () {
+    App.api('chatsWebhookInfo').then(function (info) {
+      var canales = (info.canales || []).map(function (c) {
+        return '<div class="list-row"><span class="grow small">' + App.esc(c.label) + '</span>' +
+          (c.token ? App.badge('Token cargado', 'success', 'check_circle') : App.badge('Sin token', 'neutral', 'key_off')) +
+          '</div>';
+      }).join('');
+      App.modal({
+        title: 'Webhook de Meta',
+        size: 'lg',
+        body:
+          '<div class="banner info">' + App.icon('webhook') +
+            '<div>Pega esta URL en Meta for Developers → Webhooks, con la suscripción <b>messages</b> y la verificación <b>messages</b> de cada producto.</div></div>' +
+          '<label class="field"><span>Callback URL</span>' +
+            '<input type="text" readonly value="' + App.esc(info.url || 'Publica el web app primero') + '"></label>' +
+          '<label class="field"><span>Verify token</span>' +
+            '<input type="text" readonly value="' + App.esc(info.verifyToken || 'Configúralo en Ajustes') + '"></label>' +
+          '<div class="list-row"><span class="grow small">Firma HMAC (X-Hub-Signature-256)</span>' +
+            App.badge(info.firmaActiva ? 'Activa' : 'Sin app secret', info.firmaActiva ? 'success' : 'warn') + '</div>' +
+          '<div>' + canales + '</div>',
+        footer: '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+          '<button class="btn btn-primary" data-act="chat-webhook-test">' + App.icon('bolt') + 'Simular mensaje</button>'
+      });
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  });
+
+  App.on('chat-webhook-test', function (el) {
+    var canales = Object.keys(CANAL);
+    var canal = canales[Math.floor(Math.random() * canales.length)];
+    el.disabled = true;
+    return App.api('simulateChatWebhook', { canal: canal }).then(function (res) {
+      App.closeModal();
+      App.toast('Mensaje de prueba de ' + canalMeta(canal).label + ' recibido', 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || err, 'err');
+    });
+  });
+
+  /* Enter envía; el buscador filtra en vivo */
+  document.addEventListener('keydown', function (event) {
+    if (App.state.route !== 'chats') return;
+    if (event.target && event.target.id === 'chat-text' && event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      var btn = document.querySelector('[data-act="chat-send"]');
+      if (btn) btn.click();
+    }
+  });
+
+  document.addEventListener('input', function (event) {
+    if (App.state.route !== 'chats') return;
+    if (event.target && event.target.id === 'chat-search') {
+      view.q = event.target.value;
+      paintItems();
+    }
+  });
+})();
+</script>

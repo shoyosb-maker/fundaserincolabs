@@ -1,0 +1,215 @@
+<script>
+(function () {
+  'use strict';
+
+  Views.settings = function () {
+    return App.api('settingsData').then(function (data) {
+      var s = data.settings;
+      var q = data.quota;
+      var t = data.triggers;
+      var qPct = Math.min(100, Math.round((q.used / (q.cap || 1)) * 100));
+
+      function field(label, name, value, type, extra) {
+        return '<label class="field"><span>' + App.esc(label) + '</span>' +
+          '<input type="' + (type || 'text') + '" name="' + name + '" value="' + App.esc(value === undefined ? '' : value) + '" ' + (extra || '') + '></label>';
+      }
+
+      return '' +
+        '<div class="page-head">' +
+          '<div><h2>Ajustes del CRM</h2>' +
+            '<p>Versión ' + App.esc(data.version) + ' · cuenta ' + App.esc(s.owner_email || 'sin definir') + '</p></div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<button class="btn btn-primary" data-act="save-settings">' + App.icon('save') + 'Guardar cambios</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<form id="settings-form" class="grid grid-2" style="align-items:start">' +
+
+          '<div class="flex-col">' +
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Marca</h3>' +
+                '<p class="card-sub">Aparece en la barra lateral y en los correos</p></div></div>' +
+              '<div class="flex-col" style="gap:12px">' +
+                field('Nombre de la marca', 'brand_name', s.brand_name) +
+                field('Monograma (máx. 3)', 'brand_monogram', s.brand_monogram, 'text', 'maxlength="3"') +
+                field('Etiqueta', 'brand_tagline', s.brand_tagline) +
+                field('Nombre del remitente', 'sender_name', s.sender_name) +
+              '</div>' +
+            '</div>' +
+
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Acceso</h3>' +
+                '<p class="card-sub">Correos con permiso para abrir el CRM</p></div>' +
+                App.badge(s.allowed_emails ? 'Lista activa' : 'Solo propietario', s.allowed_emails ? 'success' : 'warn') + '</div>' +
+              '<label class="field"><span>Correos autorizados (separados por coma)</span>' +
+                '<textarea name="allowed_emails" rows="3" placeholder="persona1@dominio.com, persona2@dominio.com">' + App.esc(s.allowed_emails) + '</textarea></label>' +
+              '<div class="xs muted" style="margin-top:6px">Si lo dejas vacío, solo el propietario del script tendrá acceso.</div>' +
+            '</div>' +
+
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Modo seguro</h3>' +
+                '<p class="card-sub">Controla si los envíos salen de verdad</p></div></div>' +
+              '<label class="flex" style="gap:10px;padding:10px;background:var(--container);border:1px solid var(--outline-variant);border-radius:8px">' +
+                '<input type="checkbox" name="dry_run"' + (s.dry_run ? ' checked' : '') + ' style="width:auto">' +
+                '<span class="grow small">Simular envíos (no sale ningún correo)<br>' +
+                  '<span class="xs muted">Recomendado hasta validar plantillas y destinatarios.</span></span>' +
+              '</label>' +
+              '<div class="banner ' + (s.dry_run ? 'warn' : 'good') + '" style="margin-top:12px">' +
+                App.icon(s.dry_run ? 'science' : 'outbox') +
+                '<span>' + (s.dry_run ? 'Los correos se registran como simulados.' : 'Los envíos reales están habilitados.') + '</span></div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="flex-col">' +
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Envío y cuotas</h3>' +
+                '<p class="card-sub">Límite de Apps Script con cuenta personal: ' + q.limit + '/día</p></div></div>' +
+              '<div class="grid grid-2" style="gap:12px">' +
+                field('Tope diario operativo', 'daily_cap', s.daily_cap, 'number', 'min="1" max="' + q.limit + '"') +
+                field('Lote por ejecución', 'batch_size', s.batch_size, 'number', 'min="1" max="20"') +
+              '</div>' +
+              '<div style="margin-top:12px">' + field('Etiqueta de Gmail para respuestas', 'inbox_label', s.inbox_label) + '</div>' +
+              '<div style="margin-top:12px">' + field('Meta trimestral (USD)', 'meta_q4', s.meta_q4, 'number', 'min="0" step="1000"') + '</div>' +
+              '<div class="flex between" style="margin-top:14px"><span class="xs muted">Consumo de hoy</span>' +
+                '<span class="mono xs">' + q.used + ' / ' + q.cap + '</span></div>' +
+              '<div class="progress" style="margin-top:5px"><span style="width:' + qPct + '%"></span></div>' +
+            '</div>' +
+
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Integraciones</h3>' +
+                '<p class="card-sub">Claves para Meta y USPS</p></div></div>' +
+              '<div class="flex-col" style="gap:12px">' +
+                field('USPS API Key', 'usps_api_key', s.usps_api_key) +
+                field('Meta App ID', 'meta_app_id', s.meta_app_id) +
+                field('Meta Verify Token', 'meta_verify_token', s.meta_verify_token) +
+                field('ZIP por defecto', 'default_zip', s.default_zip, 'text', 'maxlength="5"') +
+              '</div>' +
+            '</div>' +
+
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Mensajería Meta</h3>' +
+                '<p class="card-sub">Tokens para leer y responder Messenger, Instagram y WhatsApp</p></div>' +
+                App.badge((s.meta_page_token && s.wa_token) ? 'Conectado' : 'Sin tokens',
+                  (s.meta_page_token && s.wa_token) ? 'success' : 'neutral', 'forum') + '</div>' +
+              '<div class="flex-col" style="gap:12px">' +
+                field('Meta App Secret (firma del webhook)', 'meta_app_secret', s.meta_app_secret) +
+                field('Facebook Page ID', 'meta_page_id', s.meta_page_id) +
+                field('Page Access Token (Messenger)', 'meta_page_token', s.meta_page_token) +
+                field('Instagram Business Account ID', 'ig_account_id', s.ig_account_id) +
+                field('Instagram Access Token', 'ig_token', s.ig_token) +
+                field('WhatsApp Phone Number ID', 'wa_phone_id', s.wa_phone_id) +
+                field('WhatsApp Access Token', 'wa_token', s.wa_token) +
+              '</div>' +
+              '<div class="banner info" style="margin-top:12px">' + App.icon('info') +
+                '<div>Los mensajes entrantes llegan solos por el webhook. La URL para pegarla en Meta está en Conversaciones → Webhook.</div></div>' +
+            '</div>' +
+
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Remitente de las guías</h3>' +
+                '<p class="card-sub">Datos que se imprimen en la etiqueta 4x6 in</p></div></div>' +
+              '<div class="flex-col" style="gap:12px">' +
+                field('Nombre o razón social', 'ship_from_name', s.ship_from_name) +
+                field('Dirección (calle y número)', 'ship_from_line1', s.ship_from_line1) +
+                field('Ciudad, estado y ZIP', 'ship_from_city', s.ship_from_city) +
+                field('Teléfono', 'ship_from_phone', s.ship_from_phone) +
+                field('Correo de envíos', 'ship_from_email', s.ship_from_email) +
+              '</div>' +
+            '</div>' +
+
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Procesos automáticos</h3>' +
+                '<p class="card-sub">Cola de envío cada 5 min · sincronización cada 15 min</p></div>' +
+                App.badge(t.queue && t.sync ? 'Activos' : 'Inactivos', t.queue && t.sync ? 'success' : 'warn') + '</div>' +
+              '<div class="list-row"><span class="muted small grow">Cola de correos</span>' +
+                '<span class="mono small">' + t.queue + ' trigger(s)</span></div>' +
+              '<div class="list-row"><span class="muted small grow">Sync de respuestas</span>' +
+                '<span class="mono small">' + t.sync + ' trigger(s)</span></div>' +
+              '<div class="flex" style="gap:8px;margin-top:10px">' +
+                '<button class="btn btn-primary btn-sm" data-act="install-triggers">' + App.icon('bolt') + 'Activar</button>' +
+                '<button class="btn btn-ghost btn-sm" data-act="remove-triggers">' + App.icon('stop_circle') + 'Desactivar</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Datos</h3>' +
+                '<p class="card-sub">Hoja de cálculo vinculada</p></div></div>' +
+              '<div class="list-row"><span class="muted small grow">Google Sheets</span>' +
+                '<a class="btn btn-ghost btn-sm" href="' + App.esc(data.spreadsheetUrl) + '" target="_blank" rel="noopener">' +
+                  App.icon('open_in_new') + 'Abrir hoja</a></div>' +
+              '<div class="list-row"><span class="muted small grow">Icono de la app (favicon)<br>' +
+                '<span class="xs">' + (data.faviconUrl ? 'Configurado' : 'Se genera al abrir la app') + '</span></span>' +
+                '<button class="btn btn-ghost btn-sm" data-act="refresh-favicon">' + App.icon('restart_alt') + 'Regenerar</button></div>' +
+              '<div class="list-row"><span class="muted small grow">Datos de prueba</span>' +
+                '<button class="btn btn-ghost btn-sm" data-act="reset-demo">' + App.icon('restart_alt') + 'Recargar demo</button></div>' +
+              '<div class="list-row"><span class="muted small grow">Borrar todo el contenido</span>' +
+                '<button class="btn btn-danger btn-sm" data-act="clear-data">' + App.icon('delete_forever') + 'Vaciar</button></div>' +
+            '</div>' +
+          '</div>' +
+        '</form>';
+    });
+  };
+
+  App.on('save-settings', function (el) {
+    var values = App.formValues(document.getElementById('settings-form'));
+    el.disabled = true;
+    return App.api('saveSettings', values).then(function (res) {
+      App.toast('Ajustes guardados', 'ok');
+      return App.api('bootstrap').then(function (boot) {
+        App.state.boot = boot;
+        App.renderShell();
+        App.render();
+      });
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+
+  App.on('install-triggers', function (el) {
+    el.disabled = true;
+    return App.api('installTriggers').then(function () {
+      App.toast('Procesos automáticos activados', 'ok');
+      App.render();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+
+  App.on('remove-triggers', function (el) {
+    el.disabled = true;
+    return App.api('removeTriggers').then(function () {
+      App.toast('Procesos automáticos desactivados', 'ok');
+      App.render();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+
+  App.on('refresh-favicon', function (el) {
+    el.disabled = true;
+    return App.api('refreshFavicon').then(function (res) {
+      el.disabled = false;
+      App.toast(res.ok ? 'Favicon regenerado. Recarga la página para verlo.' : 'No se pudo generar el favicon.',
+        res.ok ? 'ok' : 'warn');
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+
+  App.on('reset-demo', function () {
+    App.confirm('Recargar datos demo', 'Se reemplazarán las cuentas, oportunidades, correos y envíos por los datos de demostración. El inventario de pedidos quedará vacío. Los ajustes y correos autorizados se conservan.', 'Recargar', function () {
+      return App.api('resetDemo').then(function () {
+        App.toast('Datos demo recargados', 'ok');
+        App.api('bootstrap').then(function (boot) { App.state.boot = boot; App.renderShell(); App.render(); });
+      });
+    });
+  });
+
+  App.on('clear-data', function () {
+    App.confirm('Vaciar el CRM', 'Se borrarán todas las cuentas, oportunidades, correos y envíos. Esta acción no se puede deshacer.', 'Vaciar todo', function () {
+      return App.api('clearData').then(function () {
+        App.toast('Datos eliminados', 'ok');
+        App.api('bootstrap').then(function (boot) { App.state.boot = boot; App.renderShell(); App.render(); });
+      });
+    }, true);
+  });
+})();
+</script>

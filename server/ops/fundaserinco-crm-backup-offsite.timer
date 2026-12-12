@@ -1,0 +1,10 @@
+[Unit]
+Description=Respaldo externo diario del CRM Fundaserinco
+
+[Timer]
+OnCalendar=*-*-* 04:15:00 UTC
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target

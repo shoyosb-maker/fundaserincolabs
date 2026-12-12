@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <title>Luxe Grip CRM</title>
+  <link rel="icon" type="image/png" id="app-icon" href="<?= logoDataUri ?>">
+  <link rel="apple-touch-icon" href="<?= logoDataUri ?>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..24,300..700,0..1,0&display=swap" rel="stylesheet">
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <div id="app">
+    <div class="empty" style="padding-top:120px">
+      <span class="ms">progress_activity</span>
+      <div>Cargando Luxe Grip CRM…</div>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="drawer-root"></div>
+  <div id="toast-root" class="toasts" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      var link = document.getElementById('app-icon');
+      window.APP_LOGO = link ? link.getAttribute('href') : '';
+    })();
+  </script>
+
+  <?!= include('JsCore'); ?>
+  <?!= include('JsGuides'); ?>
+  <?!= include('UsStatesData'); ?>
+  <?!= include('UsCitiesData'); ?>
+  <?!= include('UsCityLimits'); ?>
+  <?!= include('BoardBackdrop'); ?>
+  <?!= include('CityTowersModel'); ?>
+  <?!= include('PuzzleModel'); ?>
+  <?!= include('UsaMap'); ?>
+  <?!= include('QrCode'); ?>
+  <?!= include('Guia'); ?>
+  <?!= include('JsDashboard'); ?>
+  <?!= include('JsPipeline'); ?>
+  <?!= include('JsAccount'); ?>
+  <?!= include('JsInbox'); ?>
+  <?!= include('JsChats'); ?>
+  <?!= include('JsAutomations'); ?>
+  <?!= include('JsAnalytics'); ?>
+  <?!= include('JsQuotes'); ?>
+  <?!= include('JsInventory'); ?>
+  <?!= include('JsIntegrations'); ?>
+  <?!= include('JsAudiences'); ?>
+  <?!= include('JsSettings'); ?>
+
+  <script>App.boot();</script>
+</body>
+</html>

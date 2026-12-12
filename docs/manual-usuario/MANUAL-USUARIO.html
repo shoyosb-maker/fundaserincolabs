@@ -1,0 +1,1509 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de usuario · Luxe Grip CRM</title>
+<style>
+  :root {
+    --paper: #f8f4ec;
+    --paper-2: #fffdf8;
+    --ink: #241f1b;
+    --ink-soft: #5b5148;
+    --muted: #8b7f70;
+    --gold: #a9742a;
+    --gold-soft: #f0e2c8;
+    --line: #e2d7c4;
+    --leather: #2a2320;
+    --ok: #2f6b46;
+    --warn: #96631a;
+    --err: #993226;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(36, 31, 27, .06), 0 12px 30px rgba(36, 31, 27, .06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15.5px;
+    line-height: 1.6;
+  }
+  a { color: var(--gold); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, kbd {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: .86em;
+    background: #efe7d8;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 5px;
+  }
+  kbd { background: #fff; box-shadow: 0 1px 0 var(--line); }
+
+  .layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 0; }
+
+  /* -------- índice lateral -------- */
+  .toc {
+    position: sticky; top: 0; align-self: start;
+    height: 100vh; overflow-y: auto;
+    background: var(--leather);
+    color: #efe6d8;
+    padding: 26px 18px 40px;
+  }
+  .toc-brand { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+  .toc-mark {
+    width: 38px; height: 38px; border-radius: 10px; flex: 0 0 38px;
+    background: linear-gradient(150deg, #e0b872, #a9742a);
+    display: grid; place-items: center; color: #2a2320; font-weight: 800; font-size: 15px;
+  }
+  .toc-brand b { font-size: 15px; letter-spacing: .02em; display: block; }
+  .toc-brand span { font-size: 11px; text-transform: uppercase; letter-spacing: .14em; color: #bda98c; }
+  .toc h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .16em;
+    color: #bda98c; margin: 24px 0 8px; font-weight: 600;
+  }
+  .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: item; }
+  .toc li { margin: 0; }
+  .toc a {
+    display: block; padding: 6px 10px; border-radius: 7px;
+    color: #e8dcc9; font-size: 13.5px; border-left: 2px solid transparent;
+  }
+  .toc a:hover { background: rgba(255, 255, 255, .07); text-decoration: none; color: #fff; }
+  .toc .num { color: #9c8a72; font-variant-numeric: tabular-nums; margin-right: 7px; font-size: 12px; }
+  .toc-foot { margin-top: 26px; font-size: 11px; color: #9c8a72; line-height: 1.5; }
+
+  /* -------- contenido -------- */
+  main { padding: 0 0 80px; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 34px; }
+
+  .cover {
+    background: radial-gradient(1200px 400px at 12% -10%, #3a2f28, #241d1a 60%);
+    color: #f4ecdd; padding: 64px 34px 54px; margin-bottom: 38px;
+    border-bottom: 3px solid var(--gold);
+  }
+  .cover .kicker {
+    font-size: 11.5px; letter-spacing: .22em; text-transform: uppercase; color: #cbab7c; margin-bottom: 14px;
+  }
+  .cover h1 { font-size: 40px; line-height: 1.12; margin: 0 0 14px; letter-spacing: -.01em; }
+  .cover p { margin: 0; max-width: 640px; color: #ded0bb; font-size: 16px; }
+  .cover .meta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .cover .meta span {
+    font-size: 12px; border: 1px solid rgba(203, 171, 124, .4);
+    color: #e2d3bb; padding: 5px 11px; border-radius: 999px;
+  }
+
+  h2.sec {
+    font-size: 27px; margin: 52px 0 6px; line-height: 1.2; letter-spacing: -.01em;
+    scroll-margin-top: 20px;
+  }
+  h2.sec .n {
+    display: inline-block; min-width: 34px; color: var(--gold);
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .lead { color: var(--ink-soft); font-size: 16px; margin: 0 0 20px; }
+  h3 { font-size: 18px; margin: 30px 0 8px; }
+  h4 { font-size: 15px; margin: 22px 0 6px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 14px; padding-left: 22px; }
+  li { margin-bottom: 5px; }
+  hr.sep { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
+
+  figure { margin: 20px 0 26px; }
+  figure img {
+    width: 100%; display: block; border-radius: var(--radius);
+    border: 1px solid #d9cdb8; box-shadow: var(--shadow); background: #1d1917;
+  }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  @media screen { figcaption::after { content: " · clic en la imagen para ampliarla"; opacity: .7; } }
+  figure a { display: block; }
+  figure a:hover img { border-color: var(--gold); }
+
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f1e9da; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #6b5f51; }
+  td code { white-space: nowrap; }
+  tbody tr:nth-child(even) { background: #fdfaf3; }
+
+  .note, .warn, .tip {
+    border-radius: 10px; padding: 13px 16px; margin: 16px 0 20px;
+    border-left: 4px solid var(--gold); background: #fffaf0; font-size: 14.5px;
+  }
+  .note b, .warn b, .tip b { display: block; margin-bottom: 3px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .tip { border-left-color: var(--ok); background: #f2f8f3; }
+  .warn { border-left-color: var(--err); background: #fdf2f0; }
+  .note b { color: var(--gold); } .tip b { color: var(--ok); } .warn b { color: var(--err); }
+
+  .steps { counter-reset: st; list-style: none; padding: 0; margin: 16px 0 22px; }
+  .steps > li {
+    counter-increment: st; position: relative; padding: 0 0 14px 44px; margin: 0;
+  }
+  .steps > li::before {
+    content: counter(st); position: absolute; left: 0; top: 1px;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--gold); color: #fff; font-weight: 700; font-size: 13.5px;
+    display: grid; place-items: center;
+  }
+  .steps > li b { color: var(--ink); }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0 24px; }
+  .mini {
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px;
+  }
+  .mini b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+  .mini span { font-size: 13px; color: var(--ink-soft); }
+
+  .pill {
+    display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px;
+    background: var(--gold-soft); color: #7a5219; border: 1px solid #e3caa0; margin: 0 3px 3px 0;
+  }
+  .pill.ok { background: #e6f2ea; color: var(--ok); border-color: #c6e0ce; }
+  .pill.err { background: #fbe9e6; color: var(--err); border-color: #efc9c2; }
+
+  footer.doc {
+    margin-top: 60px; padding-top: 22px; border-top: 1px solid var(--line);
+    font-size: 12.5px; color: var(--muted);
+  }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { position: static; height: auto; }
+    .wrap { padding: 0 18px; }
+    .cover { padding: 44px 18px; }
+    .cover h1 { font-size: 30px; }
+  }
+  @media print {
+    body { background: #fff; font-size: 11pt; }
+    .toc { display: none; }
+    .layout { display: block; }
+    .wrap { max-width: none; padding: 0; }
+    .cover { background: #fff; color: #000; border-bottom: 2px solid #000; padding: 0 0 12px; }
+    .cover p, .cover .kicker, .cover .meta span { color: #333; }
+    h2.sec { page-break-before: always; page-break-after: avoid; }
+    figure { page-break-inside: avoid; }
+    figure img { box-shadow: none; border: 1px solid #ccc; }
+    a { color: #000; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <nav class="toc">
+    <div class="toc-brand">
+      <div class="toc-mark">LG</div>
+      <div><b>Luxe Grip CRM</b><span>Manual de usuario</span></div>
+    </div>
+    <h2>Empezar</h2>
+    <ol>
+      <li><a href="#intro"><span class="num">1</span>Qué es y cómo se abre</a></li>
+      <li><a href="#interfaz"><span class="num">2</span>La pantalla y sus partes</a></li>
+    </ol>
+    <h2>Las 17 vistas</h2>
+    <ol>
+      <li><a href="#dashboard"><span class="num">3</span>Centro de mando</a></li>
+      <li><a href="#pipeline"><span class="num">4</span>Pipeline</a></li>
+      <li><a href="#cronograma"><span class="num">5</span>Cronograma</a></li>
+      <li><a href="#cuentas"><span class="num">6</span>Cuentas 360°</a></li>
+      <li><a href="#cotizaciones"><span class="num">7</span>Cotizaciones</a></li>
+      <li><a href="#inventario"><span class="num">8</span>Pedidos y envíos</a></li>
+      <li><a href="#bodega"><span class="num">9</span>Bodega</a></li>
+      <li><a href="#informes"><span class="num">10</span>Informes</a></li>
+      <li><a href="#importar"><span class="num">11</span>Importar CSV</a></li>
+      <li><a href="#ia"><span class="num">12</span>Inteligencia artificial</a></li>
+      <li><a href="#bandeja"><span class="num">13</span>Bandeja IA</a></li>
+      <li><a href="#chats"><span class="num">14</span>Conversaciones</a></li>
+      <li><a href="#automatizaciones"><span class="num">15</span>Automatizaciones</a></li>
+      <li><a href="#equipo"><span class="num">16</span>Equipo y metas</a></li>
+      <li><a href="#integraciones"><span class="num">17</span>Integraciones</a></li>
+      <li><a href="#usuarios"><span class="num">18</span>Usuarios</a></li>
+      <li><a href="#ajustes"><span class="num">19</span>Ajustes</a></li>
+    </ol>
+    <h2>Practicar</h2>
+    <ol>
+      <li><a href="#recorridos"><span class="num">20</span>Recorridos paso a paso</a></li>
+      <li><a href="#problemas"><span class="num">21</span>Mensajes y problemas</a></li>
+      <li><a href="#glosario"><span class="num">22</span>Glosario</a></li>
+      <li><a href="#datos"><span class="num">23</span>Dónde se guarda todo</a></li>
+    </ol>
+    <p class="toc-foot">Luxe Grip &amp; Cattle Brand<br>Versión 1.0.0 · Guía interna de operación</p>
+  </nav>
+
+  <main>
+    <header class="cover">
+      <div class="kicker">Luxe Grip &amp; Cattle Brand · CRM</div>
+      <h1>Manual de usuario</h1>
+      <p>Todo lo que hay en pantalla, para qué sirve, qué significa cada dato y en qué orden se hace. Pensado para que una persona nueva pueda operar el CRM sin preguntar.</p>
+      <p style="margin-top:10px">La misma información vive dentro de la aplicación: el botón <b>Guía</b> de cada pantalla la explica en el momento.</p>
+      <div class="meta">
+        <span>17 vistas</span>
+        <span>23 secciones</span>
+        <span>Capturas reales del sistema</span>
+        <span>Sin conocimientos técnicos</span>
+      </div>
+    </header>
+
+    <div class="wrap">
+
+      <h2 class="sec" id="intro"><span class="n">1.</span> Qué es y cómo se abre</h2>
+      <p class="lead">El CRM es una aplicación web donde vive todo el ciclo comercial: los clientes, las oportunidades, las cotizaciones, los pedidos, los envíos con su guía y los correos de seguimiento.</p>
+
+      <h3>Cómo entrar</h3>
+      <ol class="steps">
+        <li><b>Abre la dirección del CRM</b> (el enlace lo entrega el administrador). Funciona en Chrome, Edge o Safari, en computador y en tablet.</li>
+        <li><b>Inicia sesión en el pergamino.</b> Escribe el <b>usuario</b> y la <b>contraseña</b> que te dio el administrador (el botón <b>Ver</b> muestra lo que escribes). La pantalla de acceso es una tarjeta con la escena de la marca (las velas encendidas y el pergamino) colocada al lado derecho, sobre el fondo animado del CRM. Si sale “Usuario o contraseña incorrectos”, pide que revisen tu cuenta en <b>Usuarios</b>.</li>
+        <li><b>Revisa la franja superior.</b> Si dice <span class="pill">Modo simulación</span> los datos son de prueba, pero los correos sí salen de verdad por Gmail: revisa el destinatario antes de enviar. el sistema.</li>
+        <li><b>Mira el contador de cuota</b> a la derecha de la franja: <code>0/80 enviados hoy</code>. Es el tope diario de correos. Google permite 100 por día en cuentas personales; el CRM se limita a 80 por seguridad.</li>
+      </ol>
+
+      <div class="note"><b>Datos de práctica</b> El CRM arranca con datos de demostración (15 cuentas, 9 oportunidades, 3 cotizaciones y 18 envíos). La sección <b>Pedidos arranca vacía</b>: se llena con las peticiones reales. Si tu pantalla está vacía, ve a <b>Ajustes → Datos → Recargar demo</b>.</div>
+      <div class="note"><b>Dos entornos separados</b> El CRM tiene <b>datos reales</b> y <b>datos de simulación</b> que nunca se mezclan: cada entorno muestra y modifica solo lo suyo. En <b>Ajustes → Modo de operación</b> cambias de entorno y en <b>Ajustes → Datos de prueba</b> mueves cuentas (con sus pedidos, envíos y cotizaciones) de un entorno al otro sin borrar nada.</div>
+
+      <h3>Dos ideas que se repiten</h3>
+      <div class="cards">
+        <div class="mini"><b>Todo se guarda solo</b><span>Cada acción (mover una tarjeta, registrar un pedido, crear un envío) se escribe al instante en el servidor del CRM y la ve todo el equipo. No existe el botón “guardar todo”.</span></div>
+        <div class="mini"><b>Todo se confirma con un aviso</b><span>Abajo a la derecha aparece un mensaje corto: verde si salió bien, ámbar si falta algo, rojo si hubo un error con su explicación.</span></div>
+      </div>
+
+      <h2 class="sec" id="interfaz"><span class="n">2.</span> La pantalla y sus partes</h2>
+      <figure>
+        <a href="img/dashboard.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/dashboard.png" alt="Centro de mando del CRM"></a>
+        <figcaption>Vista general: barra lateral de navegación, encabezado con el estado del sistema y el área de trabajo.</figcaption>
+      </figure>
+
+      <h3>Barra lateral (menú)</h3>
+      <p>Es la lista de las vistas del CRM. Abajo del todo está <b>Ajustes</b> y, arriba, el buscador.</p>
+      <p>En computadora la barra queda recogida como un <b>riel de iconos</b> para dejar más espacio al tablero. Pasa el cursor sobre un icono para ver su nombre y pulsa la <b>pestaña con la flecha</b> en el borde derecho del riel para desplegar el menú completo; al entrar a otra sección se vuelve a recoger. En el teléfono el menú queda oculto y se abre con el botón <b>☰</b> de arriba a la izquierda.</p>
+      <table>
+        <thead><tr><th>Menú</th><th>Para qué se usa</th></tr></thead>
+        <tbody>
+          <tr><td>Centro de mando</td><td>Foto del día: ingresos, pipeline, conversión y riesgos.</td></tr>
+          <tr><td>Pipeline</td><td>El tablero de oportunidades por etapa. Aquí se mueve la venta.</td></tr>
+          <tr><td>Cronograma</td><td>Calendario de entregas y pedidos por fecha.</td></tr>
+          <tr><td>Cuentas 360°</td><td>Todo un cliente en una pantalla: historial, contactos, oportunidades, cotizaciones.</td></tr>
+          <tr><td>Cotizaciones</td><td>Propuestas con descuento, envío, margen y envío por correo al cliente.</td></tr>
+          <tr><td>Pedidos</td><td>Pedidos personalizados con boceto y material, galería de bocetos, materiales a preparar, órdenes de envío, guías y etiqueta PDF.</td></tr>
+          <tr><td>Bandeja IA <span class="pill">6</span></td><td>Borradores de correo listos para revisar y enviar. El número son los pendientes.</td></tr>
+          <tr><td>Conversaciones <span class="pill">4</span></td><td>Chats de Messenger, Instagram y WhatsApp con los mensajes sin leer en el contador.</td></tr>
+          <tr><td>Automatizaciones</td><td>Secuencias que trabajan solas (disparador → decisión → acción).</td></tr>
+          <tr><td>Equipo y metas</td><td>Mapa 3D de ventas por estado y ciudad, metas y perfiles del equipo.</td></tr>
+          <tr><td>Integraciones</td><td>Estado de Meta, USPS, Gmail y Sheets.</td></tr>
+          <tr><td>Usuarios</td><td>Crea colaboradores, asígnales un rol y ajusta a qué secciones entran. Solo lo ve el super usuario.</td></tr>
+          <tr><td>Ajustes</td><td>Marca, accesos, cuotas, claves, remitente de guías y datos.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Buscador global</h3>
+      <p>El campo <b>“Buscar… ⌘K”</b> (o <kbd>Ctrl</kbd> + <kbd>K</kbd> en Windows) busca en cuentas, oportunidades, contactos y cotizaciones. Escribe al menos dos letras: busca por nombre, dominio, ciudad, cargo, correo o número de cotización. Al hacer clic en un resultado te lleva a esa ficha.</p>
+
+      <h3>Tu apariencia (paleta de colores)</h3>
+      <p>Abajo en la barra lateral, junto a la llave y la salida, está el botón <b>Paleta</b>. Abre el panel <b>Apariencia</b>, que cambia <b>solo tu cuenta</b>: tus compañeros siguen viendo su propio estilo.</p>
+      <ul>
+        <li><b>Paletas listas:</b> Luxe (ámbar), Océano, Bosque, Rubí, Violeta y Grafito.</li>
+        <li><b>Colores libres:</b> acento del menú, acento 2 y 3 (los usan las tarjetas y las etiquetas), fondo y tarjetas.</li>
+        <li><b>Tipografía:</b> Instrument Sans, Inter, DM Sans, Sora, Manrope, IBM Plex Sans, Space Grotesk o la del sistema.</li>
+        <li><b>Radio de las tarjetas:</b> de 0 (esquinas rectas) a 28 px (muy redondeadas).</li>
+      </ul>
+      <p>La <b>vista previa</b> cambia al instante y <b>Guardar</b> deja el estilo en tu usuario: al entrar desde otro equipo verás el mismo. <b>Por defecto</b> vuelve al estilo original de Luxe.</p>
+      <p>El CRM tiene un <b>video de fondo en bucle</b> (el original y su reversa, para que el salto no se note) y las tarjetas son de <b>vidrio</b>: dejan ver el fondo animado con un velo del color de tu tema, así el texto siempre se lee. En el teléfono se usa una versión vertical del mismo video, más liviana, para que cargue rápido con datos móviles.</p>
+
+      <h3>El botón Guía</h3>
+      <figure>
+        <a href="img/guia-en-app.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/guia-en-app.png" alt="Botón Guía y panel de ayuda dentro de la aplicación"></a>
+        <figcaption>El botón “Guía” abre las instrucciones de la pantalla en la que estás, dentro de la propia aplicación.</figcaption>
+      </figure>
+      <p>Arriba a la derecha, junto al indicador de cuota, está el botón <b>Guía</b>. Abre un panel lateral con las instrucciones de la pantalla actual: qué es, qué significa cada dato y en qué orden se hace, con atajos al final para saltar a la pantalla relacionada.</p>
+      <ul>
+        <li>El <b>punto ámbar</b> sobre el botón indica que esa guía todavía no se ha abierto en ese navegador. Desaparece al leerla.</li>
+        <li>La primera vez que alguien entra aparece el resumen <b>“Primeros pasos”</b> con las cinco cosas que conviene hacer el primer día.</li>
+        <li>Este manual es la versión larga y con capturas de esas mismas guías.</li>
+      </ul>
+
+      <h3>Las tres formas en que se abre el contenido</h3>
+      <div class="cards">
+        <div class="mini"><b>Cajón (drawer)</b><span>Panel que entra por la derecha. Se usa para crear cosas: nueva oportunidad, nueva orden de envío. Tiene “Cancelar” y el botón de crear abajo.</span></div>
+        <div class="mini"><b>Modal</b><span>Ventana centrada. Se usa para ver o editar algo concreto: ficha del pedido, guía, perfil, vista previa de cotización. Se cierra con la X o <kbd>Esc</kbd>.</span></div>
+        <div class="mini"><b>Pestañas y chips</b><span>Dentro de una vista, las pestañas cambian de sección (Pedidos / Bocetos / Materiales / Envíos) y los chips filtran (Todos / B2B / Alto Volumen).</span></div>
+      </div>
+
+      <h3>Encabezado de cada vista</h3>
+      <p>Siempre tiene el mismo orden: nombre de la vista, una línea que la describe, el estado del sistema (<span class="pill">Modo simulación</span>) y la cuota de correos. A la derecha, los botones de acción de esa vista.</p>
+
+      <h3>Asistente IA y sus dos entornos</h3>
+      <p>Abajo a la derecha vive el <b>soldador 3D</b> de Luxe Grip: está siempre ahí, respirando, y al hacer clic cruza los brazos y apoya el puño en el mentón mientras despliega el asistente. Se queda así, pensando, todo el tiempo que el chat esté abierto (con la cabeza inclinada y un balanceo suave); al cerrarlo vuelve a su posición de espera. El asistente puede consultar y modificar todo el CRM. Si tu equipo no tiene WebGL o está con ahorro de datos, en su lugar aparece el botón redondo <b>IA</b>. En el encabezado del chat está el selector <b>“Datos: preguntar / reales / simulación”</b>:</p>
+      <ul>
+        <li><b>preguntar</b> (por defecto): antes de tocar nada, el asistente pregunta si quieres usar los datos reales o los de simulación y muestra dos botones para responder.</li>
+        <li><b>reales</b> o <b>simulación</b>: todas las consultas y cambios del asistente se hacen solo en ese entorno; lo que cree queda ahí.</li>
+      </ul>
+      <p>Los dos entornos son independientes: lo que se crea en simulación nunca aparece ni modifica los datos reales, y al revés. El selector del chat no cambia el modo de operación del CRM para los demás usuarios.</p>
+      <p>Si el muñeco estorba para leer o llenar una tabla, pasa el cursor por encima y aparece una <b>×</b> en su esquina superior: al pulsarla se oculta y en su lugar queda una pestaña pequeña <b>“Muñeco IA”</b> abajo a la derecha que lo trae de vuelta. El CRM recuerda la elección en ese navegador, así que sigue oculto aunque recargues la página o cambies de vista. Aunque esté oculto, el chat se puede abrir desde <b>Ajustes → Inteligencia artificial → Abrir chat</b>.</p>
+
+      <hr class="sep">
+
+      <h2 class="sec" id="dashboard"><span class="n">3.</span> Centro de mando</h2>
+      <p class="lead">Responde tres preguntas en cinco segundos: ¿cuánto llevamos?, ¿qué viene? y ¿qué se está enfriando?</p>
+      <figure>
+        <a href="img/dashboard.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/dashboard.png" alt="Centro de mando"></a>
+        <figcaption>Centro de mando: indicadores, pronóstico, salud del pipeline y oportunidades prioritarias.</figcaption>
+      </figure>
+
+      <h3>Los cuatro indicadores de arriba</h3>
+      <table>
+        <thead><tr><th>Indicador</th><th>Qué mide</th><th>Cómo leerlo</th></tr></thead>
+        <tbody>
+          <tr><td><b>Ingresos cerrados Q4</b></td><td>Dinero de oportunidades ganadas en el trimestre.</td><td>Debajo dice el % de la meta (“Meta al 76.9%”). Si va por debajo del ritmo del trimestre, hay que empujar el pipeline.</td></tr>
+          <tr><td><b>Pipeline ponderado IA</b></td><td>Valor de las oportunidades abiertas <i>ajustado por su probabilidad</i>.</td><td>No es dinero seguro: es lo que se espera cerrar. Debajo aparece cuántas oportunidades lo componen.</td></tr>
+          <tr><td><b>Tasa de conversión</b></td><td>Porcentaje de oportunidades que terminan ganadas.</td><td>Debajo está el ciclo promedio de cierre (días). Si la conversión baja y los días suben, el problema suele estar en Propuesta.</td></tr>
+          <tr><td><b>Cuentas en riesgo</b></td><td>Clientes que dejaron de responder o bajaron de score.</td><td>El importe en riesgo dice cuánto está en juego. Se acciona desde la tarjeta “Alerta de riesgo”.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Pronóstico predictivo de ingresos</h3>
+      <p>Gráfico de barras con dos series: <b>Real</b> (lo cerrado) y <b>Pronóstico IA</b> (lo proyectado según pipeline y velocidad histórica), mes a mes. Sirve para ver si el trimestre alcanza sin esperar al último día.</p>
+
+      <h3>Salud del pipeline</h3>
+      <p>Muestra la <b>probabilidad media ponderada</b> y reparte el dinero en tres bloques:</p>
+      <ul>
+        <li><b>Alta probabilidad</b> — oportunidades maduras, cerca de firmar.</li>
+        <li><b>En maduración</b> — en proceso, necesitan seguimiento.</li>
+        <li><b>En riesgo</b> — estancadas; son las que hay que rescatar primero.</li>
+      </ul>
+
+      <h3>Oportunidades prioritarias</h3>
+      <p>Tabla ordenada por <b>Score IA</b> (la probabilidad que calcula el sistema) con cuatro columnas: Cuenta, Etapa, Valor y Score. <b>Haz clic en cualquier fila</b> y se abre la Cuenta 360° de ese cliente.</p>
+
+      <h3>Alerta de riesgo</h3>
+      <p>La tarjeta roja muestra el caso más urgente: cuenta, importe, motivo (“Sin respuesta de la CFO desde hace 6 días”), días sin respuesta y responsable.</p>
+      <ol class="steps">
+        <li>Lee el motivo y confirma si tiene sentido.</li>
+        <li>Pulsa <b>“Enviar seguimiento”</b>: te lleva a la Bandeja IA con el borrador ya redactado para esa cuenta.</li>
+        <li>Revisa el texto, ajústalo y envíalo (o apruébalo).</li>
+      </ol>
+
+      <div class="tip"><b>Rutina de la mañana</b> Centro de mando → atender la alerta de riesgo → revisar las 5 oportunidades prioritarias → entrar a Pipeline para mover lo que avanzó.</div>
+
+      <h2 class="sec" id="pipeline"><span class="n">4.</span> Pipeline</h2>
+      <p class="lead">Es el tablero donde vive la venta. Cada columna es una etapa y cada tarjeta una oportunidad.</p>
+      <figure>
+        <a href="img/pipeline.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/pipeline.png" alt="Pipeline kanban"></a>
+        <figcaption>Pipeline: cuatro etapas, filtros por flujo comercial y tarjetas con score, valor y siguiente acción.</figcaption>
+      </figure>
+
+      <h3>Qué hay en pantalla</h3>
+      <ul>
+        <li><b>Encabezado:</b> valor ponderado total y número de oportunidades abiertas.</li>
+        <li><b>Filtros:</b> <span class="pill">Todos</span> <span class="pill">B2B</span> <span class="pill">Alto Volumen</span>. Solo cambian lo que se ve, no los datos.</li>
+        <li><b>Columnas (etapas):</b> Calificación IA (conv. 62%), Descubrimiento (54%), Propuesta (71%) y Negociación (88%). Arriba de cada columna: número de tarjetas, total en dinero y el ponderado.</li>
+      </ul>
+
+      <h4>Anatomía de una tarjeta</h4>
+      <table>
+        <thead><tr><th>Dato</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td>Nombre de la cuenta</td><td>El cliente. Es el título de la tarjeta.</td></tr>
+          <tr><td><b>91%</b> (arriba a la derecha)</td><td>Score IA: probabilidad de que se cierre.</td></tr>
+          <tr><td>Contacto · Flujo</td><td>Persona con la que se habla y flujo comercial (B2B Ciclo Largo / Alto Volumen).</td></tr>
+          <tr><td>Importe grande</td><td>Valor de la oportunidad en USD.</td></tr>
+          <tr><td>“Siguiente acción”</td><td>La recomendación concreta que propone el sistema.</td></tr>
+          <tr><td>“en 25 d” y responsable</td><td>Días para el cierre estimado y quién la lleva.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Mover una oportunidad de etapa</h3>
+      <p>Hay dos maneras y las dos son válidas:</p>
+      <ol class="steps">
+        <li><b>Arrastrar:</b> mantén pulsada la tarjeta y suéltala en la columna destino. La columna se ilumina al pasar por encima.</li>
+        <li><b>Con el detalle:</b> haz clic en la tarjeta → se abre el cajón con los datos → pulsa el botón de la etapa a la que pasa. La etapa actual aparece deshabilitada.</li>
+      </ol>
+      <p>Al moverla, la tarjeta cambia de columna, se recalculan los totales y aparece el aviso “Oportunidad movida a …”.</p>
+
+      <h3>Detalle de la oportunidad</h3>
+      <p>El cajón muestra Valor, Score IA, Probabilidad, la recomendación “Siguiente mejor acción IA”, Contacto, Responsable, Origen, Cierre estimado y Flujo. Abajo, los botones de etapa y <b>“Abrir cuenta 360°”</b> para ver el cliente completo.</p>
+
+      <h3>Nueva oportunidad</h3>
+      <figure>
+        <a href="img/nueva-oportunidad.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/nueva-oportunidad.png" alt="Formulario de nueva oportunidad"></a>
+        <figcaption>El cajón de “Nueva oportunidad” pide lo mínimo: cuenta, valor, flujo y etapa.</figcaption>
+      </figure>
+      <table>
+        <thead><tr><th>Campo</th><th>Qué poner</th><th>Regla</th></tr></thead>
+        <tbody>
+          <tr><td>Cuenta corporativa</td><td>Nombre del cliente. Si ya existe, se vincula; si no, se crea la cuenta.</td><td>Obligatorio.</td></tr>
+          <tr><td>Valor estimado (USD)</td><td>Importe esperado del negocio.</td><td>Mayor que cero; si se deja vacío o en 0 el sistema responde “El valor debe ser mayor que cero”.</td></tr>
+          <tr><td>Flujo comercial</td><td>B2B Ciclo Largo o Alto Volumen.</td><td>Define metas y métricas del equipo.</td></tr>
+          <tr><td>Etapa inicial</td><td>Calificación IA, Descubrimiento o Propuesta.</td><td>Negociación no aparece porque no se empieza ahí.</td></tr>
+        </tbody>
+      </table>
+      <p>Al guardar, el sistema asigna la secuencia de bienvenida y calcula el score predictivo. La oportunidad aparece en su columna y el CRM salta al Pipeline.</p>
+
+      <h2 class="sec" id="cronograma"><span class="n">5.</span> Cronograma</h2>
+      <p class="lead">El calendario de la operación: qué se entrega, qué se produce y qué se registró cada día. Responde “¿qué sale esta semana?” sin abrir pedido por pedido.</p>
+      <figure>
+        <a href="img/timeline.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/timeline.png" alt="Cronograma"></a>
+        <figcaption>Cronograma: los cuatro indicadores arriba, el selector Entregas / Pedidos / Creación y el calendario del mes.</figcaption>
+      </figure>
+
+      <h3>Los cuatro indicadores</h3>
+      <table>
+        <thead><tr><th>Indicador</th><th>Qué mide</th></tr></thead>
+        <tbody>
+          <tr><td><b>Próximos 7 días</b></td><td>Entregas programadas en la semana que viene.</td></tr>
+          <tr><td><b>Atrasadas</b></td><td>Envíos con fecha de entrega pasada y sin entregar. Si el número está en rojo, hay que actuar hoy.</td></tr>
+          <tr><td><b>En tránsito</b></td><td>Paquetes que ya salieron y están en camino.</td></tr>
+          <tr><td><b>Pedidos activos</b></td><td>Pedidos en producción o pendientes de despacho.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Qué muestra el calendario</h3>
+      <p>El selector de arriba a la derecha cambia la fecha que se pinta en cada día:</p>
+      <table>
+        <thead><tr><th>Vista</th><th>Qué fecha usa</th></tr></thead>
+        <tbody>
+          <tr><td><b>Entregas</b></td><td>La fecha de entrega de cada envío. Es la vista por defecto.</td></tr>
+          <tr><td><b>Pedidos</b></td><td>La fecha comprometida del pedido de producción.</td></tr>
+          <tr><td><b>Creación</b></td><td>El día en que se registró el pedido: sirve para medir carga de trabajo.</td></tr>
+        </tbody>
+      </table>
+
+      <h4>Paso a paso</h4>
+      <ol class="steps">
+        <li>Elige <b>Entregas</b>, <b>Pedidos</b> o <b>Creación</b>: el calendario se repinta al instante.</li>
+        <li>Muévete con las flechas del mes o vuelve al día de hoy con <b>Hoy</b>.</li>
+        <li>Haz clic en un día para ver, abajo, la lista de lo que cae en esa fecha.</li>
+        <li>Abre cualquier registro para llegar al pedido o al envío con su detalle completo.</li>
+        <li>Empieza siempre por las <b>Atrasadas</b>: son las que cuestan dinero al cliente.</li>
+      </ol>
+      <div class="note"><b>Un pedido sin fecha no aparece</b> Si registras pedidos sin fecha de entrega comprometida, no saldrán en el calendario. Completa la fecha en la ficha del pedido.</div>
+      <div class="tip"><b>Detectar picos de trabajo</b> Con la vista <b>Creación</b> ves cuántos pedidos entraron cada día. Si un día entraron 20 y la bodega despacha 5 por día, esa entrega se va a atrasar.</div>
+
+      <h2 class="sec" id="cuentas"><span class="n">6.</span> Cuentas 360°</h2>
+      <p class="lead">La ficha completa de un cliente. Aquí se entiende la relación antes de llamar.</p>
+      <figure>
+        <a href="img/account.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/account.png" alt="Cuenta 360 grados"></a>
+        <figcaption>Cuenta 360°: salud del cliente, línea de tiempo, comité de compra, oportunidades y copiloto.</figcaption>
+      </figure>
+
+      <h3>Cómo se llega</h3>
+      <p>Desde una fila del Centro de mando, desde el detalle de una oportunidad (“Abrir cuenta 360°”), desde el buscador o desde el menú.</p>
+
+      <h3>Los cuatro indicadores</h3>
+      <table>
+        <thead><tr><th>Indicador</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><b>ARR contratado</b></td><td>Ingreso anual recurrente que aporta el cliente.</td></tr>
+          <tr><td><b>Probabilidad de cierre IA</b></td><td>Qué tan cerca está la oportunidad principal; debajo aparece el score.</td></tr>
+          <tr><td><b>Sentimiento</b></td><td>Cómo se siente el cliente según sus respuestas (positivo, neutro, negativo).</td></tr>
+          <tr><td><b>Firma estimada</b></td><td>Fecha probable de firma.</td></tr>
+        </tbody>
+      </table>
+      <p>Junto al nombre aparecen tres etiquetas de estado: <span class="pill ok">Riesgo bajo</span>, la salud como <b>92/100</b> y <span class="pill">En vivo</span> cuando hay sincronización activa.</p>
+
+      <h3>Las tres pestañas</h3>
+      <div class="cards">
+        <div class="mini"><b>Resumen y actividad</b><span>Línea de tiempo omnicanal: cada llamada, correo, reunión o evento con fecha, canal (Videollamada, Correo, Teléfono) y estado (enviado, recibido, completado).</span></div>
+        <div class="mini"><b>Contactos</b><span>El comité de compra completo: nombre, cargo, rol en la decisión y postura (A favor / En revisión). Aquí se ve a quién hay que convencer.</span></div>
+        <div class="mini"><b>Oportunidades</b><span>Las oportunidades de esa cuenta con etapa y valor.</span></div>
+      </div>
+
+      <h3>Copiloto estratégico IA y cotizaciones</h3>
+      <p>El copiloto resume la situación de la cuenta y sugiere el siguiente movimiento. La tarjeta de Cotizaciones lista las propuestas de ese cliente; con <b>“Abrir”</b> se entra a la cotización.</p>
+
+      <h3>Acciones</h3>
+      <table>
+        <thead><tr><th>Botón</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td><b>Programar llamada</b> / Registrar actividad</td><td>Abre un formulario con <b>Tipo</b> (Llamada, Reunión, Nota, Correo), <b>Título</b> (obligatorio, ej. “Llamada de seguimiento”) y <b>Detalle</b> (qué se acordó). Al guardar aparece en la línea de tiempo.</td></tr>
+          <tr><td><b>Enviar propuesta</b></td><td>Lleva a la cotización más reciente de la cuenta; si no tiene, avisa y abre Cotizaciones.</td></tr>
+          <tr><td><b>Crear oportunidad</b></td><td>Mismo cajón que en Pipeline, para dar de alta un negocio nuevo con este cliente.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="tip"><b>Antes de una llamada</b> Abre la cuenta → pestaña Contactos para ver quién decide y su postura → lee la línea de tiempo (lo último que pasó) → mira el copiloto (qué sugiere) → registra la llamada al terminar.</div>
+
+      <h2 class="sec" id="cotizaciones"><span class="n">7.</span> Cotizaciones</h2>
+      <p class="lead">Propuestas armadas con los pedidos, descuento controlado, envío y envío por correo al cliente.</p>
+      <figure>
+        <a href="img/quotes.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/quotes.png" alt="Cotizaciones"></a>
+        <figcaption>Cotizaciones: resumen, margen, envío al cliente, conceptos y total neto.</figcaption>
+      </figure>
+
+      <h3>Selector y estado</h3>
+      <p>Arriba están las cotizaciones abiertas (<code>#QT-4092</code>, <code>#QT-4091</code>, <code>#QT-4090</code>) con su etiqueta de estado: <span class="pill">Borrador</span> o <span class="pill ok">Enviada</span>. Debajo: cliente y firmante principal.</p>
+
+      <h3>Resumen de la propuesta</h3>
+      <table>
+        <thead><tr><th>Campo</th><th>Qué es</th></tr></thead>
+        <tbody>
+          <tr><td>Valor de lista</td><td>Suma de los conceptos sin descuento.</td></tr>
+          <tr><td>Descuento aplicado</td><td>Porcentaje vigente. Se cambia con los chips <b>0% · 10% · 15%</b>.</td></tr>
+          <tr><td>Aviso de aprobación</td><td>“Auto-aprobado hasta 12%”. Por encima de ese tope la propuesta queda <b>requiere aprobación</b>.</td></tr>
+          <tr><td>Margen bruto neto</td><td>Rentabilidad después del descuento, con barra de color. El umbral mínimo objetivo es <b>68.0%</b>: si baja, la barra se pone en rojo.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Conceptos de la propuesta</h3>
+      <p>Tabla con Concepto, Cantidad, Precio unitario y Subtotal. El botón <b>“Agregar pedido”</b> abre el buscador de pedidos: escribe el número de pedido, el producto, el material o el cliente, y pulsa <b>Agregar</b>. El pedido entra con su producto, su material, su cantidad y su precio real.</p>
+
+      <h3>Resumen financiero y envío</h3>
+      <p>Subtotal de lista − descuento + envío = <b>Total neto</b>. El envío se elige en una lista:</p>
+      <ul>
+        <li><b>USPS Ground</b> — 3 a 5 días (+$180)</li>
+        <li><b>USPS Priority</b> — 1 a 2 días (+$420)</li>
+        <li><b>Express</b> — 24 h (+$890)</li>
+        <li><b>Personalizado</b> — conserva el importe que ya tenía</li>
+      </ul>
+      <p>La condición de pago está fijada en <b>Neto 30 días</b>.</p>
+
+      <h3>Vista previa e impresión</h3>
+      <figure>
+        <a href="img/cotizacion-preview.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/cotizacion-preview.png" alt="Vista previa de la cotización"></a>
+        <figcaption>Vista previa: el documento tal como lo recibe el cliente, con botón “Imprimir / PDF”.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li>Pulsa <b>“Vista previa”</b>: se abre el documento con logo, datos del cliente y la tabla de conceptos.</li>
+        <li>Pulsa <b>“Imprimir / PDF”</b> y elige la impresora o “Guardar como PDF”.</li>
+        <li>Para enviarla por correo, pulsa <b>“Enviar cotización”</b>, escribe el <b>correo del cliente</b> (si la cuenta lo tiene, se llena solo) y confirma: el CRM manda la propuesta con su detalle, el total y la validez.</li>
+        <li>Si te equivocaste de destinatario, pulsa <b>“Volver a borrador”</b> y envíala otra vez.</li>
+      </ol>
+      <div class="note"><b>De dónde sale el correo</b> El envío usa la cuenta configurada en <b>Ajustes → Correo</b>. Queda registrado en la bandeja de <b>Correo</b> y en la <b>Auditoría</b>, y el correo del cliente se guarda en la cotización para el próximo envío.</div>
+
+      <div class="note"><b>Regla de descuento</b> Hasta 12% se aprueba solo. De 12% en adelante el sistema lo marca como “requiere aprobación” y el margen se revisa contra el 68% mínimo antes de enviarla.</div>
+
+      <h2 class="sec" id="inventario"><span class="n">8.</span> Pedidos y envíos</h2>
+      <p class="lead">Cuatro pestañas: los pedidos personalizados con su boceto y su material, la galería de bocetos, los materiales a preparar y la torre de envíos con sus guías.</p>
+      <figure>
+        <a href="img/inventory.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/inventory.png" alt="Pedidos"></a>
+        <figcaption>Pedidos: indicadores de pedidos, pestañas y los botones “Registrar pedido” y “Nueva orden de envío”.</figcaption>
+      </figure>
+
+      <h3>Los cuatro indicadores</h3>
+      <table>
+        <thead><tr><th>Indicador</th><th>Qué mide</th></tr></thead>
+        <tbody>
+          <tr><td><b>Pedidos activos</b></td><td>Pedidos personalizados que todavía no se envían ni se cancelan. Debajo, el dinero comprometido.</td></tr>
+          <tr><td><b>En producción</b></td><td>Pedidos en Diseño, Aprobado o En producción.</td></tr>
+          <tr><td><b>Listos para enviar</b></td><td>Pedidos terminados que esperan su orden de envío.</td></tr>
+          <tr><td><b>Entregas próximas</b></td><td>Pedidos con fecha comprometida en los próximos 7 días. Los atrasados se marcan en rojo.</td></tr>
+        </tbody>
+      </table>
+      <p>Debajo de los indicadores se recuerda la regla del negocio: <b>1 bodega central (Hub Central) que despacha a todo el país</b>.</p>
+
+      <h3>Pestaña Pedidos personalizados</h3>
+      <p>Es la vista principal: los pedidos de Luxe Grip se arman solos con las peticiones que van llegando. Cada pedido se registra con su ficha, su cliente, el <b>material</b> con el que se va a hacer, su precio, su fecha de entrega y el <b>boceto o imagen</b> de lo que se va a crear.</p>
+      <p>Cada pedido aparece como una tarjeta con miniatura del boceto, número (<code>#PED-9001</code>), estado, cliente, material, cantidad, total, prioridad, avance de producción y fecha de entrega. Arriba puedes filtrar por estado (<b>Activos</b>, <b>Todos</b>, Recibido, Diseño, Aprobado, En producción, Listo, Enviado, Cancelado) o buscar por pedido, cliente, producto o material.</p>
+      <ol class="steps">
+        <li>Pulsa <b>Registrar pedido</b>.</li>
+        <li>Elige la <b>cuenta existente</b> (se llenan cliente y contacto) o escribe el nombre de un cliente nuevo.</li>
+        <li>Escribe <b>qué se va a crear</b>, el <b>material</b> en el que se va a hacer (con sugerencias o texto libre), el detalle (medidas, color, grabado), la cantidad y el precio.</li>
+        <li>Sube el <b>boceto o una foto</b> del diseño con “Subir imagen o foto del boceto”. La imagen se comprime en el navegador y se guarda en el servidor del CRM.</li>
+        <li>Define la <b>entrega comprometida</b>, la prioridad y el estado inicial.</li>
+        <li>Pulsa <b>Registrar pedido</b>.</li>
+      </ol>
+      <p>Al hacer clic en una tarjeta se abre la <b>ficha del pedido</b>: imagen del boceto a la izquierda y, a la derecha, el material, el cliente, la entrega, el avance, el dinero (precio, total, anticipo y saldo), el boceto descrito, las notas internas y el formulario <b>Actualizar producción</b>. Desde ahí puedes avanzar el estado (Recibido → Diseño → Aprobado → En producción → Listo → Enviado), cambiar el material, la fecha, la prioridad, la cantidad o el precio, reemplazar el boceto, abrir la Cuenta 360° o eliminar el pedido.</p>
+      <h3>Cambiar el estado sin abrir la ficha</h3>
+      <p>Cada tarjeta, tarjeta compacta, fila de la lista y columna estado de la tabla lleva su <b>estado como menú desplegable</b>: al pulsarlo se abre la lista completa de estados y el pedido se mueve en el momento, sin entrar a la ficha. El color del desplegable sigue el semáforo del CRM: <b>Recibido</b> en ámbar, <b>Listo</b> en dorado, <b>Enviado</b> en verde y el resto en gris.</p>
+      <h3>Mover varios pedidos a la vez</h3>
+      <ol class="steps">
+        <li>Marca la <b>casilla</b> de cada pedido que quieras mover. La casilla de la barra superior marca de una vez <b>todos los que están visibles</b> con el filtro actual.</li>
+        <li>La barra se pone en azul y muestra cuántos llevas seleccionados.</li>
+        <li>Elige el estado en <b>“Cambiar estado a…”</b>.</li>
+        <li>Pulsa <b>Aplicar</b>: todos pasan al estado elegido en una sola operación y la selección se limpia sola.</li>
+        <li>Si te equivocaste, pulsa <b>Quitar</b> para desmarcar sin cambiar nada.</li>
+      </ol>
+      <div class="note"><b>La selección no se pierde al filtrar</b> Puedes marcar dos pedidos en “Diseño”, cambiar el filtro a “Aprobado” y seguir marcando: la barra siempre dice cuántos llevas. Los pedidos que no sigan visibles también se actualizan al aplicar.</div>
+      <div class="note"><b>Estados del pedido</b> <b>Recibido</b> es el pedido tomado; <b>Diseño</b> es cuando se prepara el boceto; <b>Aprobado</b>, cuando el cliente lo acepta; <b>En producción</b>, cuando está en el taller; <b>Listo</b>, cuando puede despacharse; <b>Enviado</b>, cuando ya salió con su guía; <b>Cancelado</b>, cuando no sigue.</div>
+      <div class="tip"><b>Desde Conversaciones</b> también puedes registrar un pedido con el botón <b>Pedido</b> del chat: se abre con el cliente, el contacto y el canal ya llenos.</div>
+      <div class="note"><b>Despachar un pedido</b> Cuando un pedido está <b>Listo</b> y ligado a una cuenta, el botón <b>Despachar</b> (en la tarjeta o en la ficha) abre la orden de envío con ese pedido ya agregado en “Pedidos personalizados listos”. Al crear la guía, el pedido pasa a <b>Enviado</b> y queda registrado en la Cuenta 360°. Si no tiene cuenta, puedes marcarlo Enviado manualmente.</div>
+
+      <h3>Pestaña Bocetos</h3>
+      <p>La galería de las imágenes que aprobaron los clientes. Cada tarjeta muestra el boceto, el número de pedido, el estado, el producto, el cliente, el material y la cantidad. Haz clic en una tarjeta y se abre la ficha del pedido.</p>
+      <div class="note"><b>Dónde viven las imágenes</b> Los bocetos se guardan en el servidor del CRM y quedan ligados a la ficha del pedido, así los ve todo el equipo. Si un pedido no tiene imagen, aparece en la lista principal con el ícono de dibujo.</div>
+
+      <h3>Pestaña Materiales</h3>
+      <p>Agrupa los pedidos activos por material y suma pedidos y piezas. Es la lista de compra del taller: sirve para saber cuánto cobre, cuero o nogal hay que apartar antes de producir.</p>
+      <table>
+        <thead><tr><th>Columna</th><th>Qué significa</th></tr></thead>
+        <tbody>
+          <tr><td>Material</td><td>El material escrito en cada pedido. Si falta, aparece como “Sin material definido” con la etiqueta Revisar.</td></tr>
+          <tr><td>Pedidos</td><td>Cuántos pedidos activos usan ese material.</td></tr>
+          <tr><td>Piezas</td><td>La suma de las cantidades pedidas de ese material.</td></tr>
+        </tbody>
+      </table>
+      <div class="note"><b>Materiales sugeridos</b> Al registrar un pedido puedes elegir de la lista (acero inoxidable, cobre, latón, alpaca, plata .925, cuero vacuno, cuero vegano, nogal, encino, resina epóxica, acrílico, cerámica, vidrio y textil) o escribir cualquier otro. La lista vive en <code>Config.gs</code> → <code>CUSTOM_ORDER_MATERIALS</code>.</div>
+
+      <h3>Pestaña Torre de envíos</h3>
+      <p>Cada envío es una tarjeta con el cliente y el número (<code>#SHP-8841</code>), transportista, servicio y guía; el contenido (“3 Marca 1 + 2 Cacha 1”); el estado (<span class="pill ok">Entregado</span>, <span class="pill">En tránsito</span>, <span class="pill err">Retraso 24h</span>); y en la línea de abajo dirección completa, contacto, peso y medidas, ETA y valor. El botón <b>“Ver guía y tracking”</b> abre el detalle.</p>
+      <figure>
+        <a href="img/envio-tracking.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/envio-tracking.png" alt="Guía y tracking de un envío"></a>
+        <figcaption>Detalle del envío: peso, destino, entrega estimada, número de guía y línea de tiempo de eventos.</figcaption>
+      </figure>
+
+      <h3>Nueva orden de envío, campo por campo</h3>
+      <figure>
+        <a href="img/orden-nueva.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/orden-nueva.png" alt="Formulario de nueva orden de envío"></a>
+        <figcaption>La orden se arma en cinco bloques: cliente, dirección, paquete, qué se envía y transportista.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li><b>Cliente.</b> Elige la cuenta en la lista. Al elegirla, el sistema rellena solo el contacto, la calle, la ciudad, el estado y el ZIP que tiene guardados esa cuenta.</li>
+        <li><b>Contacto y dirección.</b> Verifica el nombre de quien recibe y corrige cualquier dato si el paquete va a otra dirección. Estos cambios valen solo para esta orden, no modifican la ficha del cliente.</li>
+        <li><b>Paquete.</b> Escribe el <b>peso en kg</b> y, si quieres, las <b>medidas</b> (ej. <code>40×30×25 cm</code>).</li>
+        <li><b>Qué se envía.</b> Elige un <b>pedido personalizado en estado Listo</b> y pulsa <b>Agregar</b>. Toma su producto, material, cantidad y precio del pedido. Repite para cada pedido: se van apilando en el carrito con su subtotal, el total de unidades y el total en dinero. Puedes quitar una línea con la X.</li>
+        <li><b>Transportista y servicio.</b> USPS, FedEx, UPS o DHL, y el servicio (Priority Mail, Ground Advantage, Express).</li>
+        <li><b>Crear envío y guía.</b> El sistema genera el número de guía con el formato de ese operador, calcula la entrega estimada, guarda todo y pasa cada pedido a <b>Enviado</b>.</li>
+      </ol>
+
+      <table>
+        <thead><tr><th>Campo</th><th>Regla / qué pasa si falta</th></tr></thead>
+        <tbody>
+          <tr><td>Cliente</td><td>Obligatorio. “Selecciona el cliente” si no hay ninguno.</td></tr>
+          <tr><td>Calle y número</td><td>Obligatorio. Si lo dejas vacío y el cliente tiene dirección guardada, se usa la del cliente.</td></tr>
+          <tr><td>Ciudad / Estado / ZIP</td><td>Obligatorios. El estado va en dos letras (TX, FL, CA…).</td></tr>
+          <tr><td>Peso (kg)</td><td>Obligatorio y mayor que cero. “Escribe el peso del paquete en kg”.</td></tr>
+          <tr><td>Pedidos</td><td>Al menos uno: “Agrega al menos un pedido a la orden”.</td></tr>
+          <tr><td>Estado del pedido</td><td>Solo se despachan pedidos en estado <b>Listo</b>: “El pedido #… aún no está listo para enviar”.</td></tr>
+        </tbody>
+      </table>
+      <p>El resultado es un envío nuevo en la Torre con su número, y cada pedido pasa a <b>Enviado</b> al instante.</p>
+
+      <h3>La etiqueta 4×6 (guía PDF)</h3>
+      <figure>
+        <a href="img/guia-etiqueta.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/guia-etiqueta.png" alt="Etiqueta de envío 4x6 pulgadas"></a>
+        <figcaption>Etiqueta 4×6 in: logo, origen, destino, número de guía, código de barras Code128 y QR de rastreo.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li>En la Torre de envíos pulsa <b>“Ver guía y tracking”</b>.</li>
+        <li>Pulsa <b>“Emitir guía PDF”</b>. Se abre la etiqueta con el logo de la marca.</li>
+        <li>Pulsa <b>“Descargar PDF”</b> y elige “Guardar como PDF” (o la impresora de etiquetas 4×6).</li>
+      </ol>
+      <table>
+        <thead><tr><th>Zona de la etiqueta</th><th>De dónde sale el dato</th></tr></thead>
+        <tbody>
+          <tr><td>Origen / remitente</td><td>Ajustes → “Remitente de las guías” (nombre, dirección, ciudad-ZIP, teléfono y correo de envíos).</td></tr>
+          <tr><td>Destino</td><td>Cliente de la orden + contacto + dirección capturada.</td></tr>
+          <tr><td>Nº de guía y transportista</td><td>Se generan al crear la orden, con el formato del operador (USPS 20 dígitos, FedEx 12, UPS <code>1Z XXX XXX XX XXXX XXXX</code>, DHL <code>JD</code> + 14).</td></tr>
+          <tr><td>Código de barras Code128</td><td>Es el número de guía sin espacios. Sirve para cualquier lector de paquetería.</td></tr>
+          <tr><td>QR</td><td>Abre la página de rastreo del operador al escanearlo con el teléfono.</td></tr>
+          <tr><td>Fecha y entrega estimada</td><td>Fecha de creación y ETA calculada por servicio.</td></tr>
+          <tr><td>Peso / medidas, contenido, valor declarado y estado</td><td>Lo capturado en la orden.</td></tr>
+          <tr><td>Firmas</td><td>Espacios para firma de origen y “Recibido por”.</td></tr>
+        </tbody>
+      </table>
+      <div class="tip"><b>Si la etiqueta sale vacía</b> Revisa que el envío tenga dirección y peso, y que Ajustes → Remitente de las guías esté completo. Con datos de demostración viejos, pulsa Ajustes → Recargar demo.</div>
+
+      <h2 class="sec" id="bodega"><span class="n">9.</span> Bodega</h2>
+      <p class="lead">La sede desde la que se despacha, la numeración de las guías y cuántos paquetes están en custodia. Este CRM trabaja con <b>una sola sede</b>: aquí se administra esa sede.</p>
+      <figure>
+        <a href="img/bodega.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/bodega.png" alt="Bodega"></a>
+        <figcaption>Bodega: los datos de la sede a la izquierda, la custodia actual a la derecha y las ubicaciones internas abajo.</figcaption>
+      </figure>
+
+      <h3>Qué controla cada bloque</h3>
+      <table>
+        <thead><tr><th>Bloque</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td><b>Sede</b></td><td>Nombre, dirección, ciudad, estado, ZIP, teléfono, correo, contacto, capacidad y horario. La dirección se imprime en la etiqueta.</td></tr>
+          <tr><td><b>Prefijo de guía</b></td><td>Las letras con las que empieza el número de guía. Con <code>LG</code>, las guías salen <code>LG-000001</code>, <code>LG-000002</code>…</td></tr>
+          <tr><td><b>Custodia actual</b></td><td>Paquetes que están físicamente en la bodega (registrados, alistados o despachados), separados por estado.</td></tr>
+          <tr><td><b>Ubicaciones internas</b></td><td>Zona, rack, nivel y capacidad. Sirven para saber dónde está guardado cada bulto.</td></tr>
+        </tbody>
+      </table>
+
+      <h4>Configurar la sede</h4>
+      <ol class="steps">
+        <li>Edita los campos de <b>Sede</b>. Los dos importantes son <b>nombre</b> y <b>prefijo de guía</b>.</li>
+        <li>Completa dirección, ciudad, estado, ZIP, teléfono y correo: eso es lo que se imprime en la etiqueta 4×6.</li>
+        <li>Pon la <b>capacidad</b> real de paquetes si quieres controlar la ocupación.</li>
+        <li>Pulsa <b>Guardar sede</b>. El aviso confirma el cambio.</li>
+        <li>Verifica que las guías nuevas ya salgan con el prefijo que elegiste.</li>
+      </ol>
+
+      <h4>Agregar ubicaciones internas</h4>
+      <ol class="steps">
+        <li>En <b>Ubicaciones internas</b> escribe zona (por ejemplo <code>A</code>), rack, nivel y capacidad.</li>
+        <li>Pulsa <b>Agregar</b>: la ubicación aparece en la tabla al instante.</li>
+        <li>Para quitarla usa el botón de basura de su fila.</li>
+      </ol>
+      <div class="tip"><b>La custodia se alimenta sola</b> Cada cambio de estado de un envío mueve el contador. Si el número no cuadra con lo que hay en el piso, es que un envío no se marcó como despachado o entregado.</div>
+
+      <h2 class="sec" id="informes"><span class="n">10.</span> Informes</h2>
+      <p class="lead">El balance logístico: envíos por estado, bodega, cliente, transportista y período, con ingresos, costos y margen. Es la pantalla para cerrar el mes y exportar a contabilidad.</p>
+      <figure>
+        <a href="img/informes.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/informes.png" alt="Informes"></a>
+        <figcaption>Informes: los filtros arriba, los indicadores de emisión y el balance de ingresos, costos y margen.</figcaption>
+      </figure>
+
+      <h3>Los filtros</h3>
+      <table>
+        <thead><tr><th>Filtro</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td><b>Desde</b> y <b>Hasta</b></td><td>Rango de fechas del informe. Vacío significa todo el histórico.</td></tr>
+          <tr><td><b>Estado</b></td><td>Filtra por estado del envío: Registrado, Alistado, Despachado, En tránsito, En reparto, Entregado, Con novedad, Devuelto o Cancelado.</td></tr>
+          <tr><td><b>Bodega</b></td><td>Una sede concreta o todas.</td></tr>
+          <tr><td><b>Transportista</b></td><td>Por ejemplo <code>USPS</code>. Se escribe tal como quedó en el envío.</td></tr>
+          <tr><td><b>Cliente</b></td><td>Nombre o ID de la cuenta.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Qué devuelve</h3>
+      <ul>
+        <li><b>Indicadores:</b> emitidas, pendientes, entregadas, con novedad y anuladas.</li>
+        <li><b>Balance:</b> ingresos, costos y margen del período.</li>
+        <li><b>Repartos:</b> por estado, por transportista, por bodega y los clientes con más envíos.</li>
+        <li><b>Detalle:</b> una fila por envío con serie, cliente, destino, transportista, estado, valor, costo y margen.</li>
+      </ul>
+
+      <h4>Paso a paso</h4>
+      <ol class="steps">
+        <li>Elige <b>Desde</b> y <b>Hasta</b> con el rango que vas a revisar.</li>
+        <li>Ajusta estado, bodega, transportista o cliente si necesitas un corte específico.</li>
+        <li>Pulsa <b>Generar</b>: el bloque de abajo se repinta con las cifras reales.</li>
+        <li>Revisa el <b>margen</b>: ingresos menos costos. Si un transportista sale en negativo, ese es el problema a revisar.</li>
+        <li>Exporta con <b>CSV</b> para Excel o con <b>PDF</b> para imprimir o enviar al cliente.</li>
+      </ol>
+      <div class="note"><b>El margen depende de los costos cargados</b> Si un envío no tiene costo registrado, el margen sale más alto de lo real. Revisa <b>Costos del envío</b> en el pedido antes de cerrar el mes.</div>
+
+      <h2 class="sec" id="importar"><span class="n">11.</span> Importar CSV</h2>
+      <p class="lead">Carga masiva de clientes, envíos o prospectos desde un archivo. Tiene vista previa antes de escribir, detecta duplicados y devuelve el reporte de las filas rechazadas.</p>
+      <figure>
+        <a href="img/importar.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/importar.png" alt="Importar CSV"></a>
+        <figcaption>Importar CSV: tipo de carga, archivo o texto pegado, plantilla, vista previa e importación.</figcaption>
+      </figure>
+
+      <h3>Qué significa cada control</h3>
+      <table>
+        <thead><tr><th>Control</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td><b>Tipo de carga</b></td><td>Clientes y direcciones, Envíos o Prospectos. Cambia las columnas esperadas.</td></tr>
+          <tr><td><b>Plantilla</b></td><td>Descarga el CSV con los encabezados exactos. Es la forma segura de empezar.</td></tr>
+          <tr><td><b>Archivo CSV</b></td><td>El archivo a subir. También puedes pegar el contenido en el cuadro de texto de abajo.</td></tr>
+          <tr><td><b>Vista previa</b></td><td>Valida sin escribir nada: dice cuántas filas entran, cuáles se repiten y cuáles fallan.</td></tr>
+          <tr><td><b>Importar</b></td><td>Escribe de verdad en el CRM. Solo aparece si tienes permiso de edición.</td></tr>
+        </tbody>
+      </table>
+
+      <h4>Paso a paso</h4>
+      <ol class="steps">
+        <li>Elige el <b>Tipo de carga</b> y pulsa <b>Plantilla</b> para descargar el formato.</li>
+        <li>Llena el CSV respetando los encabezados. Guarda en <b>UTF-8</b> para que las tildes no se rompan.</li>
+        <li>Sube el archivo con <b>Archivo CSV</b> o pega el texto en el cuadro.</li>
+        <li>Pulsa <b>Vista previa</b> y revisa el resultado: filas válidas, duplicadas y rechazadas con su motivo.</li>
+        <li>Corrige el archivo si hay rechazos y vuelve a previsualizar.</li>
+        <li>Cuando la vista previa esté limpia, pulsa <b>Importar</b> y revisa el reporte final.</li>
+      </ol>
+      <div class="warning"><b>No se puede deshacer</b> Haz la importación solo después de una vista previa limpia. Los duplicados se detectan por correo, teléfono o guía, pero un archivo con datos distintos puede crear registros nuevos. El tope es de <b>2.000 filas</b> por carga.</div>
+
+      <h2 class="sec" id="ia"><span class="n">12.</span> Inteligencia artificial</h2>
+      <p class="lead">El cerebro del CRM: ordena las oportunidades por probabilidad real, resume historiales, escribe el resumen del día y saca datos de documentos. Si no hay proveedor conectado, funciona con reglas deterministas.</p>
+      <figure>
+        <a href="img/ia.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/ia.png" alt="Inteligencia artificial"></a>
+        <figcaption>IA: indicadores, oportunidades priorizadas por score, pesos del scoring, límite de tokens y los tres generadores.</figcaption>
+      </figure>
+
+      <h3>Qué hay en cada bloque</h3>
+      <table>
+        <thead><tr><th>Bloque</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td><b>Oportunidades priorizadas</b></td><td>Todas las oportunidades ordenadas por score, con valor, probabilidad y la siguiente acción sugerida.</td></tr>
+          <tr><td><b>Score</b></td><td>Nota de 0 a 100 calculada con los pesos: etapa, valor, probabilidad y urgencia.</td></tr>
+          <tr><td><b>Pesos del scoring</b></td><td>Cuánto pesa cada factor. Cámbialos y pulsa <b>Guardar</b>: el ranking se reordena.</td></tr>
+          <tr><td><b>Tokens del mes</b></td><td>Consumo de IA y el límite configurado. En 0 no hay tope.</td></tr>
+          <tr><td><b>Resumen diario</b></td><td>Resumen con lo que hay que atender hoy.</td></tr>
+          <tr><td><b>Resumen de cliente</b></td><td>Historial condensado de una cuenta concreta.</td></tr>
+          <tr><td><b>Extracción de documentos</b></td><td>Lee un adjunto y devuelve los datos en campos estructurados.</td></tr>
+        </tbody>
+      </table>
+
+      <h4>La rutina de la mañana</h4>
+      <ol class="steps">
+        <li>Abre <b>IA</b> y mira las tres primeras filas de <b>Oportunidades priorizadas</b>.</li>
+        <li>Lee la columna <b>Próxima acción</b>: es la sugerencia concreta para mover la venta.</li>
+        <li>Si el orden no te cuadra, ajusta los <b>Pesos del scoring</b> y pulsa <b>Guardar</b>.</li>
+        <li>Pulsa <b>Generar resumen</b> en <b>Resumen diario</b> para tener el parte del día.</li>
+        <li>Para un cliente puntual elige la cuenta en <b>Resumen de cliente</b> y pulsa <b>Generar</b>.</li>
+      </ol>
+
+      <h4>Extraer datos de un documento</h4>
+      <ol class="steps">
+        <li>Sube el documento en el pedido o en la conversación: el CRM le da un ID tipo <code>ATT-…</code>.</li>
+        <li>Pega ese ID en <b>Extracción de documentos</b> y pulsa <b>Extraer datos</b>.</li>
+        <li>El resultado sale como texto estructurado, listo para copiar a la cuenta o al pedido.</li>
+      </ol>
+      <div class="note"><b>Sin proveedor conectado</b> Los resúmenes y la extracción usan reglas deterministas: siguen funcionando, pero son más simples. Conecta una clave en Ajustes → Inteligencia artificial.</div>
+      <div class="tip"><b>El límite de tokens es tu freno de gasto</b> Si llega al tope, las funciones de IA se detienen y avisan; el resto del CRM sigue funcionando normal.</div>
+
+      <h2 class="sec" id="bandeja"><span class="n">13.</span> Bandeja IA</h2>
+      <p class="lead">Los correos los redacta el sistema; tú los revisas, los ajustas y decides si salen.</p>
+      <figure>
+        <a href="img/inbox.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/inbox.png" alt="Bandeja IA"></a>
+        <figcaption>Bandeja IA: lista de borradores a la izquierda, editor del correo a la derecha.</figcaption>
+      </figure>
+
+      <h3>Qué muestra</h3>
+      <ul>
+        <li><b>Cabecera:</b> “6 borradores IA listos · 2 en cola · 0 procesados hoy”.</li>
+        <li><b>Franja de estado:</b> avisa que los correos salen por Gmail en los dos modos (en simulación los datos son de prueba); si el modo real está activo, además se reciben los eventos de Meta. A la derecha, la cuota del día.</li>
+        <li><b>Filtros:</b> <span class="pill">Pendientes</span> (borradores, en cola y con error), <span class="pill">Procesados</span> (enviados y simulados) y <span class="pill">Todos</span>.</li>
+        <li><b>Lista:</b> contacto, cuenta, asunto y estado del correo.</li>
+      </ul>
+
+      <h4>Estados de un correo</h4>
+      <table>
+        <thead><tr><th>Etiqueta</th><th>Qué significa</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill">Borrador IA</span></td><td>Redactado, esperando tu revisión.</td></tr>
+          <tr><td><span class="pill">En cola</span></td><td>Aprobado: sale en la próxima pasada automática (cada 5 minutos).</td></tr>
+          <tr><td><span class="pill ok">Enviado</span></td><td>Salió de verdad por Gmail.</td></tr>
+          <tr><td><span class="pill">Simulado</span></td><td>Se registró pero no salió (modo simulación).</td></tr>
+          <tr><td><span class="pill err">Error</span></td><td>No se pudo enviar; el motivo aparece en el editor.</td></tr>
+          <tr><td><span class="pill">Descartado</span></td><td>Se decidió no enviarlo.</td></tr>
+        </tbody>
+      </table>
+      <p>Si el correo viene de una secuencia, aparece una etiqueta con su nombre y el paso (ej. <b>Recuperación CFO · Paso 2/4</b>).</p>
+
+      <h3>El editor</h3>
+      <table>
+        <thead><tr><th>Elemento</th><th>Para qué sirve</th></tr></thead>
+        <tbody>
+          <tr><td>Destinatario</td><td>Contacto, correo, cuenta y, si aplica, número de cotización.</td></tr>
+          <tr><td>Cuota diaria</td><td>Barra con lo enviado hoy contra el tope.</td></tr>
+          <tr><td><b>Asunto</b></td><td>Se puede reescribir antes de enviar.</td></tr>
+          <tr><td><b>Tono sugerido</b></td><td>Ejecutivo directo con ROI, Técnico consultivo o Ágil de alto volumen.</td></tr>
+          <tr><td><b>Cuerpo</b></td><td>El texto del correo. Editable por completo.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Botones</h3>
+      <table>
+        <thead><tr><th>Botón</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td><b>Actualizar</b></td><td>Vuelve a leer la bandeja (útil si otro compañero aprobó algo).</td></tr>
+          <tr><td><b>Aprobar lote IA</b></td><td>Aprueba <b>todos</b> los borradores de una vez y los manda a la cola. Úsalo solo cuando ya validaste las plantillas.</td></tr>
+          <tr><td><b>Guardar</b></td><td>Guarda los cambios del correo seleccionado sin enviarlo.</td></tr>
+          <tr><td><b>Simular envío</b> / Enviar</td><td>Procesa ese correo ahora y lo envía por Gmail.</td></tr>
+          <tr><td><b>Descartar</b></td><td>Marca el correo como descartado y lo saca de pendientes.</td></tr>
+          <tr><td><b>Registrar actividad</b></td><td>Anota en la cuenta lo que se habló (tipo, título, detalle).</td></tr>
+        </tbody>
+      </table>
+      <div class="warn"><b>Cuidado con “Aprobar lote”</b> Ese botón programa hasta 20 correos reales de golpe, salgan o no del modo simulación. Revisa primero el tono y los destinatarios, y respeta la cuota del día.</div>
+
+      <h2 class="sec" id="chats"><span class="n">14.</span> Conversaciones (Messenger, Instagram y WhatsApp)</h2>
+      <p class="lead">Los mensajes de las tres redes de Meta en una sola bandeja, para contestar sin salir del CRM y sin perder el hilo con el cliente.</p>
+      <figure>
+        <a href="img/conversaciones.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/conversaciones.png" alt="Vista de conversaciones con Messenger, Instagram y WhatsApp"></a>
+        <figcaption>A la izquierda los hilos con su canal y mensajes sin leer; a la derecha la conversación, la cuenta vinculada y el compositor.</figcaption>
+      </figure>
+
+      <h3>Qué muestra</h3>
+      <ul>
+        <li><b>Lista de hilos:</b> nombre del contacto, canal (etiqueta de color), cuenta vinculada, último mensaje, hora y contador de no leídos.</li>
+        <li><b>Filtros:</b> Abiertos / Pendientes / Cerrados / Todos, chips por canal y buscador por nombre, teléfono, cuenta o texto.</li>
+        <li><b>Conversación:</b> burbujas de entrada y salida con hora, autor y estado del envío (enviado, entregado, leído, simulado, error).</li>
+        <li><b>Cabecera del hilo:</b> cuenta vinculada, responsable y estado, más el botón <b>Oportunidad</b>.</li>
+        <li><b>Compositor:</b> escribe y pulsa Enviar (o <kbd>Enter</kbd>; <kbd>Shift</kbd> + <kbd>Enter</kbd> hace salto de línea).</li>
+      </ul>
+
+      <h3>Los tres canales</h3>
+      <table>
+        <thead><tr><th>Canal</th><th>Qué llega</th><th>Qué se puede responder</th></tr></thead>
+        <tbody>
+          <tr><td><b>Messenger</b></td><td>Mensajes a la página de Facebook, incluidos los clics en botones.</td><td>Texto libre dentro de las 24 h del último mensaje del cliente.</td></tr>
+          <tr><td><b>Instagram</b></td><td>DMs de la cuenta profesional, respuestas a historias y anuncios.</td><td>Texto libre dentro de las 24 h.</td></tr>
+          <tr><td><b>WhatsApp</b></td><td>Mensajes al número del negocio (Cloud API): texto, imágenes, audios y botones.</td><td>Texto libre dentro de las 24 h; después, solo plantillas aprobadas.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Atender una conversación</h3>
+      <ol class="steps">
+        <li>Elige el hilo en la lista. Al abrirlo, se marca como leído.</li>
+        <li>Comprueba la <b>cuenta</b> vinculada: si está vacía, elige la cuenta en el selector para que la conversación quede asociada al cliente.</li>
+        <li>Asigna un <b>responsable</b> si le toca a otra persona del equipo.</li>
+        <li>Responde en el compositor y pulsa <b>Enviar</b>.</li>
+        <li>Marca <b>Pendiente</b> si esperas algo del cliente y <b>Cerrado</b> cuando termine; se puede reabrir en cualquier momento.</li>
+      </ol>
+
+      <h3>De la conversación a la venta</h3>
+      <p>El botón <b>Oportunidad</b> abre el formulario de nueva oportunidad con el nombre del contacto ya puesto: solo hay que capturar el valor estimado, el flujo y la etapa. Al guardar, el negocio aparece en el Pipeline y la conversación sigue ligada a esa persona.</p>
+
+      <h3>Ventana de 24 horas</h3>
+      <p>Meta solo permite responder con texto libre durante las <b>24 horas</b> siguientes al último mensaje del cliente. Si el hilo está fuera de ese plazo, el CRM avisa con una franja ámbar (“El cliente escribió por última vez hace X h”) y, en WhatsApp, hay que usar una plantilla aprobada.</p>
+
+      <h3>Conectar el webhook (una sola vez)</h3>
+      <figure>
+        <a href="img/conversaciones-webhook.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/conversaciones-webhook.png" alt="Ventana con la URL y el verify token del webhook de Meta"></a>
+        <figcaption>El botón <b>Webhook</b> muestra la URL exacta que hay que pegar en Meta y el estado de las credenciales de cada canal.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li>En <b>Ajustes → Mensajería Meta</b> captura el <b>Meta App Secret</b>, el <b>Page ID</b> y su <b>token</b>, el <b>Instagram Business Account ID</b> con su token y el <b>Phone Number ID</b> de WhatsApp con su token. Guarda.</li>
+        <li>En <b>Conversaciones → Webhook</b> copia la <b>Callback URL</b> y el <b>Verify token</b>.</li>
+        <li>En Meta for Developers → tu app → <b>Webhooks</b>, pega la URL, el verify token, y suscribe el campo <b>messages</b> en Messenger, Instagram y WhatsApp.</li>
+        <li>Vuelve al CRM y pulsa <b>Probar conexión real</b> en Ajustes → Mensajería Meta: el CRM consulta a Meta con tus tokens y responde canal por canal (token válido, número/página/cuenta, webhook suscrito con el campo <b>messages</b> y la Callback URL que Meta tiene registrada).</li>
+        <li>Con la prueba en verde, escribe desde tu celular o desde otra cuenta: la conversación debe aparecer en la lista al pulsar <b>Actualizar</b> (también se refresca cada 20 segundos).</li>
+      </ol>
+
+      <div class="note"><b>Sin tokens</b> el módulo funciona en modo simulación: las conversaciones se ven y las respuestas se registran, pero no salen de Meta. Es la forma segura de probarlo antes de conectar la página.</div>
+      <div class="tip"><b>Probar sin esperar</b> El botón <b>Simular mensaje</b> de la ventana de Webhook crea un mensaje entrante de prueba por el mismo camino que usa Meta. Sirve para verificar que todo quede guardado.</div>
+      <div class="note"><b>Prueba real vs. simulación</b> <b>Probar conexión real</b> sí habla con graph.facebook.com: si un token está vencido o el webhook no está suscrito, lo dice con el código de Meta. <b>Simular mensaje</b> no sale del CRM: solo comprueba que el mensaje se guarda bien.</div>
+
+      <h2 class="sec" id="automatizaciones"><span class="n">15.</span> Automatizaciones</h2>
+      <p class="lead">Reglas que trabajan solas: cuando pasa algo, el CRM decide y actúa.</p>
+      <figure>
+        <a href="img/automations.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/automations.png" alt="Automatizaciones"></a>
+        <figcaption>Cada secuencia muestra sus tres pasos, en cuántas cuentas está activa y cuánto tiempo ahorra.</figcaption>
+      </figure>
+
+      <h3>Indicadores</h3>
+      <ul>
+        <li><b>Tiempo ahorrado / semana:</b> horas que la automatización evita de trabajo manual.</li>
+        <li><b>Tasa de respuesta IA:</b> correos respondidos sobre correos enviados.</li>
+        <li><b>Pipeline influenciado:</b> dinero en oportunidades abiertas que pasaron por un canal automatizado.</li>
+      </ul>
+
+      <h3>Las tres etapas de una secuencia</h3>
+      <table>
+        <thead><tr><th>Paso</th><th>Qué define</th></tr></thead>
+        <tbody>
+          <tr><td><b>1 · Disparador</b></td><td>El evento que la enciende, ej. “Propuesta abierta 3+ veces sin respuesta”.</td></tr>
+          <tr><td><b>2 · Decisión IA</b></td><td>El criterio y el tono con que responde.</td></tr>
+          <tr><td><b>3 · Acción</b></td><td>Lo que hace: mandar a la Bandeja IA, auto-enviar en horario laboral o crear una tarea.</td></tr>
+        </tbody>
+      </table>
+      <p>Cada tarjeta muestra si está <span class="pill ok">Activa</span> o <span class="pill">Pausada</span>, en cuántas cuentas corre, sus ejecuciones acumuladas y los minutos ahorrados. El botón cambia entre <b>Pausar</b> y <b>Activar</b> sin borrar nada.</p>
+
+      <h3>Nueva secuencia</h3>
+      <table>
+        <thead><tr><th>Campo</th><th>Opciones</th></tr></thead>
+        <tbody>
+          <tr><td>Nombre de la secuencia</td><td>Libre (ej. “Recuperación CFO”).</td></tr>
+          <tr><td>Flujo comercial</td><td>B2B Ciclo Largo o Alto Volumen.</td></tr>
+          <tr><td>Paso 1 · Disparador</td><td>Propuesta abierta 3+ veces sin respuesta · Nuevo lead corporativo entrante · Caída de Score IA &gt; 15 puntos · Contrato firmado · SLA de respuesta vencido.</td></tr>
+          <tr><td>Paso 2 · Condición y tono IA</td><td>Ejecutivo directo con resumen ROI · Técnico consultivo con caso de éxito · Ágil de alto volumen.</td></tr>
+          <tr><td>Paso 3 · Acción final</td><td>Enviar a Bandeja IA para aprobación · Auto-enviar dentro de horario laboral · Crear tarea para el ejecutivo.</td></tr>
+          <tr><td>Activar al guardar</td><td>Casilla. Si la desmarcas, la secuencia queda pausada.</td></tr>
+        </tbody>
+      </table>
+      <div class="note"><b>Todos los envíos pasan por la Bandeja IA</b> Aunque elijas auto-enviar, el correo respeta el modo seguro y la cuota diaria. Nada sale sin control.</div>
+
+      <h2 class="sec" id="equipo"><span class="n">16.</span> Equipo y metas</h2>
+      <p class="lead">El mapa 3D de ventas de Estados Unidos, las metas del equipo y el perfil de cada persona.</p>
+      <figure>
+        <a href="img/analytics.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/analytics.png" alt="Vista de equipo y metas con mapa 3D"></a>
+        <figcaption>Vista a pantalla completa: el mapa al centro y cuatro paneles flotantes con los datos del negocio.</figcaption>
+      </figure>
+
+      <h3>La vista</h3>
+      <p>Es la única vista a pantalla completa: la barra lateral se oculta y se abre con el botón de menú (arriba a la izquierda). Cada estado es una pieza del puzzle; el color indica ventas (de gris grafito a oro, según el volumen).</p>
+      <p>El <b>equipo</b> son los usuarios activos de la sección <b>Usuarios</b>. Cada cuenta tiene un <b>comercial asignado</b> en Cuentas 360 y sus envíos cuentan para esa persona. En modo real no aparecen nombres, metas ni ventas de demostración; si una persona aún no tiene ventas, aparece en cero.</p>
+      <p>Solo los usuarios con rol <b>Ventas</b> cuentan como <b>vendedores</b> y suman en las metas; el super usuario, operaciones y solo lectura aparecen en su propia área (Dirección, Bodega) y no inflan el conteo de vendedores.</p>
+
+      <h3>Barra de herramientas</h3>
+      <table>
+        <thead><tr><th>Botón</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td><b>Centrar</b></td><td>Devuelve el mapa a su posición, giro e inclinación iniciales.</td></tr>
+          <tr><td><b>Datos</b></td><td>Oculta o muestra todos los paneles para ver el mapa limpio.</td></tr>
+          <tr><td><b>Pantalla completa</b></td><td>Amplía el visor a toda la pantalla (si el navegador lo permite).</td></tr>
+          <tr><td><b>Cuotas</b></td><td>Abre el editor de metas por vendedor.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Cómo moverse por el mapa</h3>
+      <table>
+        <thead><tr><th>Gesto</th><th>Resultado</th></tr></thead>
+        <tbody>
+          <tr><td>Clic izquierdo + arrastrar</td><td>Mueve el mapa (paneo).</td></tr>
+          <tr><td><b>Rueda del mouse</b></td><td>Acerca y aleja (zoom).</td></tr>
+          <tr><td><b>Rueda pulsada + arrastrar</b> (o <kbd>Shift</kbd> + arrastrar)</td><td>Gira la figura, como en Blender: azimut e inclinación.</td></tr>
+          <tr><td>Doble clic sobre un estado</td><td>Centra y acerca ese estado.</td></tr>
+          <tr><td>Clic sobre un estado</td><td>Entra al estado: relieve 3D, ciudades y sus ventas.</td></tr>
+          <tr><td>Pasar el mouse por un estado</td><td>Resalta la pieza y muestra nombre, ventas y % del máximo.</td></tr>
+        </tbody>
+      </table>
+
+      <figure>
+        <a href="img/mapa-estado.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/mapa-estado.png" alt="Estado abierto con sus ciudades"></a>
+        <figcaption>Dentro de un estado: Texas se eleva, aparecen sus ciudades con la delimitación oficial y los edificios de las que tienen ventas.</figcaption>
+      </figure>
+
+      <h3>Los cuatro paneles (se colapsan con un clic en su título)</h3>      <div class="cards">
+        <div class="mini"><b>Metas</b><span>Cerrado Q4, meta grupal, proyección de cierre IA, velocidad media del ciclo y tasa de respuesta.</span></div>
+        <div class="mini"><b>Equipo</b><span>Cumplimiento por vendedor con barra y %. Clic en un nombre → su perfil. “Ver todo el equipo” → directorio completo.</span></div>
+        <div class="mini"><b>Zonas</b><span>Top 4 estados con importe, % del total y pedidos, más la <b>reposición sugerida</b> (“Heblilla 1: 18 uds, mínimo 50”) con botón Reponer que lleva al inventario.</span></div>
+        <div class="mini"><b>Canales e IA</b><span>Atribución por canal (WhatsApp Business, Instagram DM &amp; Reels, Facebook Lead Ads, Cotizador Web) y coaching del equipo.</span></div>
+      </div>
+      <p>Abajo, la leyenda de la rampa de color con el rango de ventas ($0 – máximo).</p>
+
+      <h3>Ficha del estado</h3>
+      <p>Al entrar a un estado (por ejemplo Texas) se abre un panel con cuatro datos: <b>Ventas</b>, <b>Ticket promedio</b>, <b>Participación</b> (% del total) y <b>% del máximo</b>. Debajo, cuatro pestañas:</p>
+      <table>
+        <thead><tr><th>Pestaña</th><th>Qué muestra</th></tr></thead>
+        <tbody>
+          <tr><td>Ciudades</td><td>Ranking de ciudades con importe, número de clientes y pedidos, y el comercial que vendió. Clic → ficha de la ciudad.</td></tr>
+          <tr><td>Comerciales</td><td>Quién vendió en ese estado y cuánto. Clic en un comercial → su perfil.</td></tr>
+          <tr><td>Productos</td><td>Qué productos se vendieron en el estado.</td></tr>
+          <tr><td>Ventas</td><td>Todas las ventas del estado, con dos selectores para filtrar <b>por comercial</b> y <b>por producto</b>.</td></tr>
+        </tbody>
+      </table>
+      <p>Se sale con la X, <kbd>Esc</kbd>, <b>“Volver al mapa”</b> o clic en una zona vacía.</p>
+
+      <h3>Modal de la ciudad</h3>
+      <figure>
+        <a href="img/mapa-ciudad-modal.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/mapa-ciudad-modal.png" alt="Modal de ventas por ciudad"></a>
+        <figcaption>El modal muestra el edificio 3D girando, los totales de la ciudad, quién vendió y cada pedido con su producto.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li><b>Haz clic en un edificio</b> de la ciudad (en el mapa, dentro de un estado).</li>
+        <li>Arriba ves <b>Ventas</b>, <b>Pedidos</b> y el nombre del estado. El edificio 3D gira despacio y acompaña el scroll.</li>
+        <li>Los <b>chips de comerciales</b> (ej. Valeria Cruz $52,080) abren el perfil de esa persona.</li>
+        <li>Debajo, una tarjeta por pedido: número, cliente, importe, producto, material, cantidad y descripción, más comercial, fecha y peso.</li>
+        <li>Haz clic en el <b>pedido</b> y se despliega la <b>guía</b>: transportista, estado, número de guía con botón de copiar, destino, fecha de envío, ETA, línea de tiempo de eventos y el enlace <b>“Rastrear en USPS/UPS/FedEx”</b>.</li>
+      </ol>
+
+      <h3>Equipo de trabajo y perfiles</h3>
+      <figure>
+        <a href="img/equipo-directorio.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/equipo-directorio.png" alt="Directorio del equipo"></a>
+        <figcaption>El directorio agrupa al equipo por área: Ventas, Bodega, Tráfico, Publicidad y Dirección.</figcaption>
+      </figure>
+      <p>“Ver todo el equipo” abre el directorio completo con las cinco áreas y, en cada persona, su rol y un resumen (dinero y % de meta, unidades y despachos, envíos y retrasos, oportunidades y conversión). <b>Clic en una tarjeta = perfil completo.</b></p>
+      <figure>
+        <a href="img/perfil-vendedor.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/perfil-vendedor.png" alt="Perfil de un vendedor"></a>
+        <figcaption>Perfil: indicadores, secciones de detalle y actividad reciente de la persona.</figcaption>
+      </figure>
+      <p>El perfil tiene tres partes: los <b>indicadores</b> del área, las <b>secciones</b> (cartera, cumplimiento, despachos, campañas…) y la <b>actividad reciente</b> en línea de tiempo. Desde la ficha de una ciudad también se abre el perfil del comercial que vendió ahí.</p>
+
+      <h3>Ajustar cuotas</h3>
+      <ol class="steps">
+        <li>Pulsa <b>“Cuotas”</b> en la barra de herramientas.</li>
+        <li>Escribe la meta trimestral de cada vendedor (en USD).</li>
+        <li>Pulsa <b>“Guardar cuotas”</b>. El aviso confirma la nueva meta grupal y los paneles se recalculan.</li>
+      </ol>
+
+      <h2 class="sec" id="integraciones"><span class="n">17.</span> Integraciones</h2>
+      <p class="lead">El estado de los canales que alimentan al CRM.</p>
+      <figure>
+        <a href="img/integrations.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/integrations.png" alt="Centro de integraciones"></a>
+        <figcaption>Cada integración indica salud, eventos de los últimos 7 días y si tiene credenciales cargadas.</figcaption>
+      </figure>
+
+      <h3>Tarjetas de integración</h3>
+      <p>Cada canal con su tarjeta: <b>Meta Business Platform</b> (WhatsApp, Instagram y Lead Ads), <b>Facebook Messenger</b>, <b>Instagram DM</b>, <b>WhatsApp Business</b>, <b>USPS Logistics &amp; Tracking</b>, <b>Gmail</b> (correo saliente y respuestas) y dos que vienen apagados: <b>Stripe (pagos)</b> y <b>Shopify (catálogo)</b>, que por ahora son informativos.</p>
+      <p>Cada tarjeta muestra: nombre y descripción, etiqueta de salud (<span class="pill ok">100% OK</span>, <span class="pill">98.8% OK</span>, <span class="pill">Inactiva</span>), eventos de los últimos 7 días, última sincronización y el aviso “Credenciales configuradas” o “Requiere credenciales”.</p>
+      <p>El botón <b>Activar / Desactivar</b> enciende o apaga ese canal. Si una integración aparece en rojo o con “Revisar”, suele ser por claves vencidas: se cargan en Ajustes.</p>
+
+      <h3>Flujos cruzados Meta × USPS</h3>
+      <p>Tabla de eventos que disparan acciones automáticas, con cuatro columnas: <b>Evento origen</b>, <b>Acción automática</b>, <b>Ejecuciones (7d)</b> y <b>Salud</b>. Ejemplos reales del sistema:</p>
+      <ul>
+        <li><b>USPS: Out for Delivery</b> → enviar plantilla de WhatsApp con la guía en vivo.</li>
+        <li><b>USPS: Delivered</b> → encuesta de satisfacción por WhatsApp y actualización de la salud 360°.</li>
+        <li><b>Meta Lead Ads: nuevo lead</b> → crear la oportunidad en el Pipeline y validar el ZIP+4 con USPS.</li>
+      </ul>
+
+      <h3>Botones de la vista</h3>
+      <ul>
+        <li><b>Credenciales:</b> lleva a Ajustes para pegar las claves (USPS API Key, Meta App ID, Meta Verify Token).</li>
+        <li><b>Probar webhooks:</b> lanza una prueba y responde “Webhooks probados: 3/3 correctos”. Sirve para verificar la conexión después de cargar claves.</li>
+        <li><b>Roadmap del CRM:</b> abre el roadmap de ejecución y cobro del proyecto. Solo lo ven el <b>administrador</b> y el <b>super usuario</b>; a los demás roles no les aparece el botón.</li>
+      </ul>
+
+      <h3>Guías de conexión, integración por integración</h3>
+      <p>Cada tarjeta de Ajustes tiene su propio botón de <b>guía de conexión paso a paso</b>, con qué va en cada campo, de dónde sale el dato, cómo se guarda y cómo probar. Son cinco:</p>
+      <table>
+        <thead><tr><th>Guía</th><th>Dónde está el botón</th><th>Qué cubre</th></tr></thead>
+        <tbody>
+          <tr><td><b>Mensajería Meta</b></td><td>Ajustes → Mensajería Meta</td><td>Tokens de Messenger, Instagram y WhatsApp, suscripción de cada canal y pruebas.</td></tr>
+          <tr><td><b>USPS</b></td><td>Ajustes → Integraciones</td><td>Consumer Key vs OAuth, ambiente test/producción, modo simulado/real y monitor.</td></tr>
+          <tr><td><b>Correo (Gmail)</b></td><td>Ajustes → Correo saliente</td><td>Contraseña de aplicación de 16 caracteres, SMTP, puerto y envío de prueba.</td></tr>
+          <tr><td><b>Inteligencia artificial</b></td><td>Ajustes → Inteligencia artificial</td><td>Claves por proveedor, modelos y reparto por tarea.</td></tr>
+          <tr><td><b>Webhooks de Meta</b></td><td>Ajustes → Webhooks de Meta</td><td>Callback URL, Verify Token, firma y suscripción de campos.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Audiencias publicitarias</h3>
+      <figure>
+        <a href="img/audiencias.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/audiencias.png" alt="Panel de exportación de audiencias para Meta y Google Ads"></a>
+        <figcaption>El panel arma el archivo, lo filtra y muestra el encabezado exacto de cada plataforma antes de descargar.</figcaption>
+      </figure>
+      <p>Exporta la base de clientes con sus datos de envío para subirla como <b>público personalizado</b> en Meta Ads o <b>coincidencia de clientes</b> en Google Ads, y así segmentar por estado, por cuánto compró cada cliente o por producto, y crear públicos similares.</p>
+
+      <h4>Paso a paso</h4>
+      <ol class="steps">
+        <li>Abre <b>Integraciones → Exportar audiencias</b> (también hay un botón <b>Audiencias</b> en Cuentas 360° y Pedidos).</li>
+        <li>Filtra el segmento: estado de envío, compradores o sin compra, valor mínimo, producto comprado y última compra desde.</li>
+        <li>Elige el formato de descarga: <b>Meta Ads</b>, <b>Google Ads</b> o <b>CRM completo</b>. Debajo de los botones aparece el encabezado exacto que tendrá el archivo.</li>
+        <li>Revisa la vista previa: cuántos contactos entran, cuántos tienen email y teléfono, y el importe de las cuentas.</li>
+        <li>Pulsa <b>Descargar CSV · Meta Ads</b> (o el formato elegido). Se descarga un CSV llamado <code>audiencia-meta-AAAA-MM-DD.csv</code>, listo para subir a la plataforma.</li>
+        <li>Si quieres revisarlo o analizarlo en Excel, pulsa <b>Descargar Excel · Meta Ads</b> (o el formato elegido): baja un archivo <code>.xlsx</code> con cada dato en su celda correspondiente.</li>
+        <li>Súbelo en <b>Meta Ads Manager → Públicos → Crear público personalizado → Archivo de clientes</b> (o en <b>Google Ads → Herramientas → Audiencias → Coincidencia de clientes</b>).</li>
+      </ol>
+
+      <h4>Qué contiene cada formato</h4>
+      <table>
+        <thead><tr><th>Formato</th><th>Columnas</th><th>Para qué</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>Meta Ads</b></td>
+            <td><code>email, phone, fn, ln, ct, st, zip, country, value</code></td>
+            <td>Público personalizado y públicos similares por valor (la columna <b>value</b> lleva el total comprado por la cuenta del contacto).</td>
+          </tr>
+          <tr>
+            <td><b>Google Ads</b></td>
+            <td><code>Email, Phone, First Name, Last Name, Country, Zip</code></td>
+            <td>Coincidencia de clientes para Search, Shopping, YouTube y Demand Gen.</td>
+          </tr>
+          <tr>
+            <td><b>CRM completo</b></td>
+            <td>Nombre, apellido, email, teléfono, empresa, cargo, industria, ciudad, estado, ZIP, ciudad/estado/ZIP de envío, pedidos, valor total, última compra, productos, comercial y postura</td>
+            <td>Para analizar o armar un segmento propio. Para abrirlo en Excel con cada dato en su celda, usa el botón <b>Descargar Excel</b> (.xlsx).</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h4>Qué significa cada filtro</h4>
+      <table>
+        <thead><tr><th>Filtro</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td>Estado de envío</td><td>Deja solo los contactos cuyo destino de envío más frecuente está en ese estado.</td></tr>
+          <tr><td>Compras</td><td>Todos, solo compradores o solo contactos sin ninguna compra (buenos para captar).</td></tr>
+          <tr><td>Valor mínimo (USD)</td><td>Filtra por lo que ha comprado la cuenta del contacto. Ej. 10,000 deja a los clientes grandes.</td></tr>
+          <tr><td>Producto comprado</td><td>Contactos cuya cuenta compró ese producto (ej. “Cacha 1”).</td></tr>
+          <tr><td>Última compra desde</td><td>Solo quien compró después de esa fecha: útil para reactivar o para excluir compradores recientes.</td></tr>
+          <tr><td>Solo con email o teléfono</td><td>Deja fuera los contactos sin datos de contacto, que no pueden coincidir en ninguna plataforma.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="note"><b>CSV o Excel</b> El <b>CSV</b> usa comas porque es el formato que piden Meta y Google. Si al abrirlo en Excel todo aparece en una sola columna, usa <b>Descargar Excel</b>: genera un <code>.xlsx</code> real con las columnas del formato que tengas seleccionado (Meta Ads, Google Ads o CRM completo), cada campo en su celda y sin importar la configuración regional de Excel.</div>
+      <div class="note"><b>El archivo ya viene normalizado</b> Email en minúsculas, teléfono con código de país y sin símbolos (<code>15125550142</code>), ZIP de 5 dígitos y estado de dos letras. Con eso Meta y Google hacen la coincidencia sin ajustes manuales.</div>
+      <div class="note"><b>Cifrar con SHA-256</b> La casilla convierte email, teléfono, nombre, ciudad, estado y ZIP en un hash de 64 caracteres. Úsala solo si vas a subir el archivo por API o si la plataforma te pide el archivo ya cifrado; al cargarlo a mano en Ads Manager, déjala apagada.</div>
+      <div class="warn"><b>Antes de subir</b> Usa solo contactos que aceptaron recibir comunicaciones y no incluyas datos sensibles: Meta y Google pueden rechazar la lista. Con menos de 100 contactos la coincidencia es baja; se recomiendan listas de 1,000 o más.</div>
+      <div class="note"><b>Estado actual</b> Los webhooks funcionan en modo simulación. Al cargar las claves reales el sistema validará firma y ZIP+4 antes de procesar cualquier evento.</div>
+
+      <h2 class="sec" id="usuarios"><span class="n">18.</span> Usuarios</h2>
+      <p class="lead">Aquí se crean las cuentas de los colaboradores, se les asigna un rol y se ajusta a qué secciones pueden entrar. Es la única sección que solo ve el super usuario.</p>
+      <figure>
+        <a href="img/usuarios.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/usuarios.png" alt="Usuarios y permisos"></a>
+        <figcaption>Usuarios: indicadores de cuentas, tabla de colaboradores y los roles predefinidos con sus permisos.</figcaption>
+      </figure>
+
+      <h3>Los tres indicadores</h3>
+      <table>
+        <thead><tr><th>Indicador</th><th>Qué mide</th></tr></thead>
+        <tbody>
+          <tr><td><b>Usuarios</b></td><td>Cuentas creadas en el CRM, activas o no.</td></tr>
+          <tr><td><b>Activos</b></td><td>Cuentas que pueden iniciar sesión ahora mismo.</td></tr>
+          <tr><td><b>Super usuarios</b></td><td>Cuentas con acceso total, incluida esta pantalla.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Los cinco roles predefinidos</h3>
+      <p>Al crear una cuenta eliges un rol, que es el punto de partida. Después puedes ajustar cada permiso uno por uno.</p>
+      <table>
+        <thead><tr><th>Rol</th><th>Qué puede hacer</th></tr></thead>
+        <tbody>
+          <tr><td><b>Super usuario</b></td><td>Todo, incluida la gestión de usuarios. Su cuenta no se puede eliminar y siempre debe quedar al menos uno activo.</td></tr>
+          <tr><td><b>Administrador</b></td><td>Todo el CRM salvo la pantalla Usuarios.</td></tr>
+          <tr><td><b>Ventas</b></td><td>Pipeline, cuentas, cotizaciones, conversaciones y correo.</td></tr>
+          <tr><td><b>Operaciones</b></td><td>Pedidos, envíos, bodega, importación, informes y cronograma.</td></tr>
+          <tr><td><b>Solo lectura</b></td><td>Consulta de las pantallas principales, sin cambios ni envíos.</td></tr>
+        </tbody>
+      </table>
+
+      <h4>Crear un colaborador</h4>
+      <ol class="steps">
+        <li>Pulsa <b>Nuevo usuario</b>.</li>
+        <li>Escribe el <b>usuario</b> (con el que inicia sesión), el <b>nombre visible</b>, el correo y una <b>contraseña</b> inicial.</li>
+        <li>Elige el <b>rol</b>. Si el rol no encaja del todo, ajusta los permisos por sección y por acción (crear y editar, eliminar, usar la IA, enviar correos, exportar datos).</li>
+        <li>Pulsa <b>Guardar</b>. La cuenta queda activa al instante.</li>
+        <li>Pídele al colaborador que cambie la contraseña al entrar: el CRM se lo recuerda con un aviso en la parte superior.</li>
+      </ol>
+
+      <h4>Restablecer una contraseña</h4>
+      <ol class="steps">
+        <li>En la fila del colaborador pulsa el botón de <b>llave</b> (Restablecer contraseña).</li>
+        <li>Escribe la nueva contraseña temporal y confirma.</li>
+        <li>Avisa al colaborador: al entrar verá el aviso de contraseña temporal hasta que la cambie.</li>
+      </ol>
+      <div class="note"><b>Recuperación por correo</b> Desde la pantalla de entrada, el enlace <b>¿Olvidaste tu contraseña?</b> envía un código de 30 minutos. Para que el correo salga de verdad, el CRM debe tener configurado el remitente y la contraseña de aplicación de Gmail en Ajustes → Correo saliente. Sin eso, el código se genera pero no llega.</div>
+      <div class="tip"><b>Los permisos se aplican al instante</b> El cambio queda activo en el servidor de inmediato; el colaborador verá el menú actualizado al recargar la página.</div>
+
+      <h2 class="sec" id="ajustes"><span class="n">19.</span> Ajustes</h2>
+      <p class="lead">Aquí se configura el CRM. Es la única pantalla que conviene tocar con cuidado: cambia el comportamiento de todo el sistema.</p>
+      <figure>
+        <a href="img/settings.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/settings.png" alt="Ajustes del CRM"></a>
+        <figcaption>Ajustes en ocho bloques. Los cambios se aplican al pulsar “Guardar cambios”.</figcaption>
+      </figure>
+
+      <h3>Marca</h3>
+      <table>
+        <thead><tr><th>Campo</th><th>Qué controla</th></tr></thead>
+        <tbody>
+          <tr><td>Nombre de la marca</td><td>Aparece en la barra lateral y en el encabezado de los correos.</td></tr>
+          <tr><td>Monograma (máx. 3)</td><td>Iniciales que se usan cuando no hay logo (ej. LG).</td></tr>
+          <tr><td>Etiqueta</td><td>Texto pequeño bajo el nombre (ej. “CRM IA”).</td></tr>
+          <tr><td>Nombre del remitente</td><td>Cómo firma el CRM los correos que envía.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Acceso</h3>
+      <p>El acceso es con <b>usuario y contraseña</b>. La pantalla de entrada es una tarjeta a la derecha con la escena de la marca (el pergamino sobre la mesa, con el escudo y las velas); el formulario se escribe sobre el pergamino y detrás corre el video del rancho en el establo, bajo la lluvia. El fuego de las velas se detiene si el sistema pide reducir el movimiento. Las cuentas de los colaboradores y sus permisos se crean en la pantalla <b>Usuarios</b> (la ve solo el super usuario). La lista de <b>correos autorizados</b> se conserva como referencia para la fase de correo.</p>
+
+      <h3>Usuarios y permisos</h3>
+      <p>En el menú lateral, <b>Usuarios</b> abre la administración de cuentas. Solo el super usuario ve esta pantalla y ninguna cuenta de colaborador puede abrirla ni por URL.</p>
+      <table>
+        <thead><tr><th>Acción</th><th>Cómo funciona</th></tr></thead>
+        <tbody>
+          <tr><td><b>Nuevo usuario</b></td><td>Pide usuario (sin espacios), nombre completo y contraseña inicial de al menos 6 caracteres. Al guardar, la persona ya puede entrar.</td></tr>
+          <tr><td><b>Rol</b></td><td>Carga permisos de partida: Administrador, Ventas, Operaciones o Solo lectura. Después puedes marcar o desmarcar cada permiso.</td></tr>
+          <tr><td><b>Secciones</b></td><td>Cada pantalla del menú. Si falta el permiso, la sección desaparece del menú de esa persona.</td></tr>
+          <tr><td><b>Acciones sensibles</b></td><td>Crear y editar registros, usar la IA, enviar correos, eliminar registros y exportar/limpiar/cambiar modo.</td></tr>
+          <tr><td><b>Restablecer contraseña</b></td><td>Asigna una contraseña temporal; al entrar, el CRM avisa de que debe cambiarla.</td></tr>
+          <tr><td><b>Desactivar</b></td><td>Cierra su sesión al instante y le impide entrar sin borrar su historial.</td></tr>
+          <tr><td><b>Eliminar</b></td><td>Borra la cuenta. No afecta a pedidos, cotizaciones ni otros datos.</td></tr>
+        </tbody>
+      </table>
+      <p>El super usuario conserva acceso total, no se puede eliminar y siempre debe quedar al menos uno activo. Cada persona puede cambiar su propia contraseña con el botón de la <b>llave</b> al pie del menú.</p>
+
+      <h3>Modo seguro</h3>
+      <p>La casilla <b>“Simular envíos (no sale ningún correo)”</b>. Marcada, todo correo se registra como simulado. Desmárcala solo cuando las plantillas y los destinatarios estén validados.</p>
+
+      <h3>Envío y cuotas</h3>
+      <table>
+        <thead><tr><th>Campo</th><th>Qué hace</th><th>Valor sugerido</th></tr></thead>
+        <tbody>
+          <tr><td>Tope diario operativo</td><td>Máximo de correos que el CRM envía por día.</td><td>80 (margen seguro para una cuenta de Gmail personal)</td></tr>
+          <tr><td>Lote por ejecución</td><td>Cuántos correos procesa cada pasada automática.</td><td>20</td></tr>
+          <tr><td>Etiqueta de Gmail para respuestas</td><td>Etiqueta donde se buscan las respuestas de clientes para sincronizarlas.</td><td><code>LuxeGrip/CRM</code></td></tr>
+          <tr><td>Meta trimestral (USD)</td><td>Meta global del trimestre; de ella salen los % del CRM.</td><td>Según el plan del año</td></tr>
+          <tr><td>Consumo de hoy</td><td>Solo lectura: enviados / tope.</td><td>—</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Integraciones (credenciales)</h3>
+      <ul>
+        <li><b>USPS API Key</b> — para rastreo real de guías.</li>
+        <li><b>Meta App ID</b> y <b>Meta Verify Token</b> — identifican la app y validan el webhook de Meta.</li>
+        <li><b>ZIP por defecto</b> — se usa cuando una cuenta no tiene ZIP.</li>
+      </ul>
+
+      <h3>Mensajería Meta</h3>
+      <p>Con estos campos se leen y se responden los chats de las tres redes. Sin ellos, Conversaciones funciona en modo simulación.</p>
+      <table>
+        <thead><tr><th>Campo</th><th>Para qué sirve</th></tr></thead>
+        <tbody>
+          <tr><td>Meta App Secret</td><td>Valida la firma HMAC de cada evento del webhook.</td></tr>
+          <tr><td>Facebook Page ID</td><td>Identifica la página de Facebook en el webhook.</td></tr>
+          <tr><td>Page Access Token</td><td>Permite responder por Messenger.</td></tr>
+          <tr><td>Instagram Business Account ID</td><td>Cuenta profesional que recibe los DMs.</td></tr>
+          <tr><td>Instagram Access Token</td><td>Permite responder los DMs de Instagram.</td></tr>
+          <tr><td>WhatsApp Phone Number ID</td><td>Número del negocio en la Cloud API.</td></tr>
+          <tr><td>WhatsApp Access Token</td><td>Permite responder por WhatsApp.</td></tr>
+        </tbody>
+      </table>
+      <div class="tip"><b>Probar conexión real</b> El botón encima de estos campos consulta <b>graph.facebook.com</b> con los tokens guardados y muestra, canal por canal, si el token es válido, si el número/página/cuenta responde y si el webhook está suscrito con el campo <b>messages</b>. No cambia nada: solo lee. Es la forma de saber que la conexión quedó bien antes de esperar mensajes reales.</div>
+
+      <h3>Remitente de las guías</h3>
+      <p>Estos datos se imprimen en el bloque “Origen” de la etiqueta 4×6: <b>Nombre o razón social</b>, <b>Dirección (calle y número)</b>, <b>Ciudad, estado y ZIP</b>, <b>Teléfono</b> y <b>Correo de envíos</b>. Si están vacíos, la etiqueta sale incompleta.</p>
+
+      <h3>Procesos automáticos</h3>
+      <p>Dos procesos: <b>Cola de correos</b> (cada 5 minutos) y <b>Sincronización de respuestas</b> (cada 15 minutos). El botón <b>Activar</b> los programa y <b>Desactivar</b> los quita; el estado se ve en cada fila (“1 trigger(s)”). Sin ellos, los correos aprobados se quedan en cola y las respuestas no entran solas.</p>
+
+      <h3>Datos</h3>
+      <table>
+        <thead><tr><th>Acción</th><th>Qué hace</th><th>Riesgo</th></tr></thead>
+        <tbody>
+          <tr><td><b>Vaciar datos</b></td><td>Deja el CRM sin registros operativos para empezar de cero.</td><td>Muy alto: no se puede deshacer.</td></tr>
+          <tr><td><b>Regenerar</b> (favicon)</td><td>Vuelve a generar el icono de la app.</td><td>Ninguno.</td></tr>
+          <tr><td><b>Recargar demo</b></td><td>Borra y recrea los datos de demostración.</td><td><span class="pill err">Alto</span> se pierde lo capturado.</td></tr>
+        </tbody>
+      </table>
+      <p>Todo lo demás se guarda con el botón <b>“Guardar cambios”</b> de arriba a la derecha.</p>
+
+      <h2 class="sec" id="recorridos"><span class="n">20.</span> Recorridos paso a paso</h2>
+      <p class="lead">Los cinco trabajos que se hacen todos los días, en orden, de principio a fin.</p>
+
+      <h3>A. De un cliente nuevo al paquete en camino</h3>
+      <ol class="steps">
+        <li><b>Busca al cliente.</b> Pulsa <kbd>Ctrl</kbd> + <kbd>K</kbd> y escribe su nombre. Si aparece, abre su Cuenta 360°. Si no existe, salta al paso 2.</li>
+        <li><b>Crea la oportunidad.</b> Pipeline → “Nueva oportunidad”: cuenta, valor, flujo y etapa inicial.</li>
+        <li><b>Trabaja la cuenta.</b> Desde el cajón de la oportunidad, “Abrir cuenta 360°”. Lee la línea de tiempo, identifica al decisor en Contactos y registra la llamada con “Programar llamada”.</li>
+        <li><b>Avanza la etapa</b> arrastrando la tarjeta cuando el cliente responda.</li>
+        <li><b>Cotiza.</b> En Cotizaciones elige la propuesta de esa cuenta, ajusta el descuento con los chips y agrega productos con “Agregar producto”.</li>
+        <li><b>Envía.</b> “Vista previa” para revisar el documento, luego “Imprimir / PDF” si la quieres en papel y “Enviar cotización” con el correo del cliente para mandarla.</li>
+        <li><b>Registra el pedido.</b> Pedidos → “Registrar pedido”: cliente, producto a crear, boceto o imagen, precio y fecha de entrega → “Registrar pedido”.</li>
+        <li><b>Prepara el paquete.</b> Cuando el pedido esté Listo, Pedidos → “Nueva orden de envío”: cliente, dirección, peso, productos con cantidades y transportista → “Crear envío y guía”.</li>
+        <li><b>Imprime la etiqueta.</b> Torre de envíos → “Ver guía y tracking” → “Emitir guía PDF” → “Descargar PDF”.</li>
+        <li><b>Da seguimiento.</b> Cuando el cliente responda, el correo entra a la Bandeja IA y la actividad queda en la Cuenta 360°.</li>
+      </ol>
+
+      <h3>B. Rescatar una cuenta que se está enfriando</h3>
+      <ol class="steps">
+        <li>Centro de mando → tarjeta <b>“Alerta de riesgo”</b>: lee el motivo y el importe en juego.</li>
+        <li>Pulsa <b>“Enviar seguimiento”</b>: abre la Bandeja IA con el borrador de esa cuenta.</li>
+        <li>Ajusta <b>Asunto</b>, <b>Tono</b> y <b>Cuerpo</b>; guarda si quieres revisarlo después.</li>
+        <li>Envía (o simula) el correo y registra la actividad con “Registrar actividad”.</li>
+        <li>Vuelve a la Cuenta 360° y confirma que la línea de tiempo refleje el contacto.</li>
+      </ol>
+
+      <h3>C. Cotizar con descuento controlado</h3>
+      <ol class="steps">
+        <li>Cotizaciones → elige la propuesta de la cuenta.</li>
+        <li>Pulsa el chip de descuento (<b>0% / 10% / 15%</b>) y mira el <b>margen bruto neto</b>: debe quedar sobre <b>68%</b>.</li>
+        <li>Si superas el 12%, el sistema avisa “requiere aprobación”: consíguela antes de enviarla.</li>
+        <li>Revisa el envío (Ground, Priority, Express o personalizado) y el total neto.</li>
+        <li>“Vista previa” → “Imprimir / PDF” si la necesitas en papel → “Enviar cotización” con el correo del cliente.</li>
+      </ol>
+
+      <h3>D. Preparar materiales y despachar</h3>
+      <ol class="steps">
+        <li>Pedidos → pestaña <b>Materiales</b>: revisa cuántas piezas de cada material piden los pedidos activos.</li>
+        <li>Compra o aparta el material y avanza el pedido a <b>En producción</b> en su ficha.</li>
+        <li>Cuando el pedido esté terminado, cámbialo a <b>Listo</b>.</li>
+        <li>Despacha con “Nueva orden de envío”; el pedido pasa a Enviado automáticamente.</li>
+        <li>Verifica la etiqueta en la Torre de envíos antes de pegarla al paquete.</li>
+      </ol>
+
+      <h3>E. Revisar el desempeño del equipo</h3>
+      <ol class="steps">
+        <li>Equipo y metas → panel <b>Metas</b>: cerrado del trimestre contra la meta grupal.</li>
+        <li>Panel <b>Equipo</b>: quién va arriba y quién necesita apoyo. Clic en un nombre para su perfil.</li>
+        <li>Panel <b>Zonas</b>: qué estados concentran las ventas y qué producto hay que reponer.</li>
+        <li>Ajusta metas con <b>“Cuotas”</b> si cambió el plan.</li>
+        <li>Cierra con el mapa: entra al estado líder y revisa ciudad por ciudad quién vendió qué.</li>
+      </ol>
+
+      <h3>F. Cerrar el día</h3>
+      <ol class="steps">
+        <li>Bandeja IA → filtro <b>Pendientes</b>: deja en cero los borradores importantes (guarda o descarta el resto).</li>
+        <li>Pipeline: mueve las tarjetas que avanzaron y verifica que todas tengan siguiente acción.</li>
+        <li>Ajustes → Procesos automáticos: confirma que los dos triggers estén activos.</li>
+        <li>Revisa la cuota de correos del día en la franja superior.</li>
+      </ol>
+
+      <h3>G. Armar una audiencia para Meta o Google Ads</h3>
+      <ol class="steps">
+        <li>Entra a <b>Integraciones → Exportar audiencias</b>.</li>
+        <li>Decide el objetivo: <b>reactivar clientes</b> (última compra hace más de 90 días), <b>vender más a los grandes</b> (valor mínimo alto) o <b>parecidos a los que compran un producto</b> (filtro de producto).</li>
+        <li>Aplica el filtro y mira cuántos contactos entran y cuántos tienen email o teléfono.</li>
+        <li>Elige <b>Meta Ads</b> o <b>Google Ads</b> y descarga.</li>
+        <li>Súbelo en la plataforma como público personalizado / coincidencia de clientes y guárdalo con un nombre que explique el segmento (ej. “Compradores TX 2026”).</li>
+        <li>Para públicos similares, usa esa misma lista como origen y deja que la plataforma busque gente parecida.</li>
+      </ol>
+      <p>Consejo: descarga una lista de <b>compradores</b> para los públicos similares y otra de <b>sin compra</b> para las campañas de captación; así no pagas dos veces por la misma persona.</p>
+
+      <h3>H. Responder por WhatsApp o Instagram y pasarlo a oportunidad</h3>
+      <ol class="steps">
+        <li>Revisa el contador de <b>Conversaciones</b> en el menú: son los mensajes sin leer.</li>
+        <li>Entra, elige el hilo y confirma el canal con la etiqueta de color.</li>
+        <li>Si la cuenta está vacía, selecciónala en <b>Cuenta</b>; si le toca a otra persona, asígnala en <b>Responsable</b>.</li>
+        <li>Responde en el compositor y pulsa Enviar. El mensaje queda con su estado (enviado, simulado o error).</li>
+        <li>Si hay interés de compra, pulsa <b>Oportunidad</b>, captura valor y etapa, y el negocio aparece en el Pipeline.</li>
+        <li>Deja el hilo en <b>Pendiente</b> si esperas respuesta o en <b>Cerrado</b> si ya terminó.</li>
+      </ol>
+
+      <h2 class="sec" id="problemas"><span class="n">21.</span> Mensajes y problemas</h2>
+
+      <h3>Los avisos del sistema, traducidos</h3>
+      <table>
+        <thead><tr><th>Mensaje</th><th>Qué pasó</th><th>Qué hacer</th></tr></thead>
+        <tbody>
+          <tr><td>Acceso restringido</td><td>Tu correo no está en la lista blanca.</td><td>Pide que te agreguen en Ajustes → Acceso, o entra con la cuenta propietaria.</td></tr>
+          <tr><td>No se pudo iniciar / Error de conexión</td><td>Se abrió el HTML fuera del CRM.</td><td>Entra por la dirección del web app, no por un archivo.</td></tr>
+          <tr><td>Selecciona el cliente</td><td>No se eligió cuenta en la orden de envío.</td><td>Elige el cliente en la lista.</td></tr>
+          <tr><td>Agrega al menos un pedido a la orden</td><td>El carrito está vacío.</td><td>Elige un pedido listo y pulsa “Agregar”.</td></tr>
+          <tr><td>Escribe la dirección de entrega / la ciudad / el estado / el ZIP</td><td>Falta un dato de la dirección.</td><td>Complétalo (el estado va en dos letras).</td></tr>
+          <tr><td>Escribe el peso del paquete en kg</td><td>Peso vacío o en cero.</td><td>Escribe el peso real del paquete.</td></tr>
+          <tr><td>El pedido #… aún no está listo para enviar</td><td>Se intentó despachar un pedido que no está en estado Listo.</td><td>Abre su ficha y avanza el estado hasta Listo.</td></tr>
+          <tr><td>Pedido personalizado no encontrado</td><td>El pedido se eliminó o el enlace quedó viejo.</td><td>Actualiza la lista de pedidos y vuelve a seleccionarlo.</td></tr>
+          <tr><td>Escribe en qué material se va a hacer</td><td>El pedido se quiso guardar sin material.</td><td>Escribe o elige el material en el formulario.</td></tr>
+          <tr><td>El valor debe ser mayor que cero</td><td>Oportunidad sin importe.</td><td>Captura el valor estimado en USD.</td></tr>
+          <tr><td>La cuenta es obligatoria</td><td>Oportunidad sin cliente.</td><td>Escribe el nombre de la cuenta.</td></tr>
+          <tr><td>Ese correo ya fue procesado</td><td>Alguien más aprobó o envió ese borrador.</td><td>Pulsa “Actualizar” en la Bandeja IA.</td></tr>
+          <tr><td>El sistema está ocupado, intenta de nuevo</td><td>Dos personas guardando al mismo tiempo.</td><td>Repite la acción en unos segundos.</td></tr>
+          <tr><td>No se pudo cargar el mapa 3D</td><td>Sin conexión a internet (la librería viene de la nube).</td><td>Verifica la conexión; el resto del CRM sigue funcionando.</td></tr>
+          <tr><td>Escribe un mensaje antes de enviar</td><td>El compositor estaba vacío.</td><td>Escribe el texto y vuelve a pulsar Enviar.</td></tr>
+          <tr><td>Conversación no encontrada</td><td>El hilo se borró o se recargó la bandeja.</td><td>Pulsa “Actualizar” y elige el hilo de nuevo.</td></tr>
+          <tr><td>Estado inválido</td><td>Se intentó poner un estado que no existe.</td><td>Usa Abierto, Pendiente o Cerrado.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Situaciones frecuentes</h3>
+      <h4>Los correos no salen</h4>
+      <ul>
+        <li>¿Está activo el <b>modo simulación</b>? Es lo primero que hay que revisar.</li>
+        <li>¿Se agotó la <b>cuota del día</b> (80)? Espera al día siguiente.</li>
+        <li>¿Están los <b>triggers activos</b> en Ajustes → Procesos automáticos?</li>
+        <li>Si el correo está en <b>Error</b>, el motivo aparece en el editor del correo.</li>
+      </ul>
+      <h4>No aparecen datos</h4>
+      <p>Ve a Ajustes → Datos → <b>Recargar demo</b>. Si vienes de una versión anterior del CRM, es necesario para que los envíos traigan dirección, contacto y peso.</p>
+      <h4>La etiqueta sale sin remitente o sin peso</h4>
+      <p>Completa Ajustes → <b>Remitente de las guías</b> y revisa que el envío tenga peso capturado. Los envíos viejos del demo pueden no tenerlo.</p>
+      <h4>El panel lateral no cierra</h4>
+      <p>Usa el botón de menú del encabezado (o la X del propio panel). En la vista Equipo y metas la barra se oculta a propósito: se abre con el botón de menú y se cierra igual.</p>
+      <h4>Un pedido no aparece para despachar</h4>
+      <p>Solo aparecen los pedidos en estado <b>Listo</b>. Abre su ficha y avanza el estado hasta Listo; después vuelve a “Nueva orden de envío”.</p>
+      <h4>No llegan los chats a Conversaciones</h4>
+      <ul>
+        <li>¿La <b>Callback URL</b> está pegada en Meta con el <b>verify token</b> correcto y el campo <b>messages</b> suscrito?</li>
+        <li>¿Los <b>tokens</b> de cada canal están en Ajustes → Mensajería Meta y guardados?</li>
+        <li>Pulsa <b>Actualizar</b> (la lista también se refresca cada 20 segundos).</li>
+        <li>Prueba con <b>Webhook → Simular mensaje</b>: si el mensaje aparece, el problema está en la configuración de Meta, no en el CRM.</li>
+      </ul>
+      <h4>Las respuestas no salen de WhatsApp</h4>
+      <p>Revisa el estado del mensaje: <b>simulado</b> significa que falta token o que el modo simulación está activo; <b>error</b> suele ser la ventana de 24 h cerrada (usa una plantilla aprobada) o un token vencido.</p>
+
+      <h2 class="sec" id="glosario"><span class="n">22.</span> Glosario</h2>
+      <table>
+        <thead><tr><th>Término</th><th>Qué significa en este CRM</th></tr></thead>
+        <tbody>
+          <tr><td><b>Score IA</b></td><td>Probabilidad (%) de que una oportunidad se cierre, calculada con valor, etapa, actividad y respuestas.</td></tr>
+          <tr><td><b>Pipeline ponderado</b></td><td>Suma del valor de cada oportunidad multiplicado por su probabilidad. Es el dinero “esperado”.</td></tr>
+          <tr><td><b>Etapa</b></td><td>Momento de la venta: Calificación IA → Descubrimiento → Propuesta → Negociación.</td></tr>
+          <tr><td><b>Flujo comercial</b></td><td>Tipo de venta: B2B Ciclo Largo (pocas, grandes) o Alto Volumen (muchas, rápidas).</td></tr>
+          <tr><td><b>Comité de compra</b></td><td>Las personas que deciden en el cliente: rol, cargo y postura.</td></tr>
+          <tr><td><b>ARR</b></td><td>Ingreso anual recurrente que aporta una cuenta.</td></tr>
+          <tr><td><b>Ticket promedio</b></td><td>Venta media por pedido en un estado o ciudad.</td></tr>
+          <tr><td><b>Participación</b></td><td>Porcentaje que representa ese estado sobre el total vendido.</td></tr>
+          <tr><td><b>Material</b></td><td>Con qué se va a fabricar el pedido (cobre, latón, cuero, nogal…). Agrupa los pedidos activos en la pestaña Materiales.</td></tr>
+          <tr><td><b>Boceto</b></td><td>La imagen o foto que aprobó el cliente. Se guarda en el servidor y se ve en la pestaña Bocetos.</td></tr>
+          <tr><td><b>Piezas</b></td><td>La cantidad pedida. Suma la lista de materiales y es lo que se despacha.</td></tr>
+          <tr><td><b>Guía</b></td><td>Número de rastreo del paquete, con el formato del transportista.</td></tr>
+          <tr><td><b>ETA</b></td><td>Fecha y hora estimada de entrega.</td></tr>
+          <tr><td><b>Bodega central</b></td><td>Hub Central: el único punto de despacho, que envía a todo el país.</td></tr>
+          <tr><td><b>Secuencia</b></td><td>Automatización de varios pasos que envía correos según lo que haga el cliente.</td></tr>
+          <tr><td><b>Trigger</b></td><td>Proceso programado de Google que corre solo (cola de correos, sincronización).</td></tr>
+          <tr><td><b>Modo simulación</b></td><td>Estado seguro: los correos se registran pero no salen.</td></tr>
+          <tr><td><b>Copiloto IA</b></td><td>Resumen y recomendaciones que el sistema genera para una cuenta.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 class="sec" id="datos"><span class="n">23.</span> Dónde se guarda todo</h2>
+      <p class="lead">Para administradores: el CRM no usa hojas de cálculo. Los datos viven en una base de datos <b>SQLite</b> en el servidor, un único archivo respaldado a diario. Los archivos (bocetos, adjuntos y etiquetas) se guardan en el propio servidor, no en la nube de terceros.</p>
+      <table>
+        <thead><tr><th>Qué</th><th>Dónde vive</th></tr></thead>
+        <tbody>
+          <tr><td>Clientes, oportunidades, cotizaciones, pedidos, envíos, conversaciones y usuarios</td><td>Base de datos del servidor (tablas relacionales).</td></tr>
+          <tr><td>Parámetros de Ajustes, claves de integración y remitente de las guías</td><td>Tabla de configuración de la misma base, con las claves guardadas y nunca visibles en el navegador.</td></tr>
+          <tr><td>Bocetos, imágenes de pedidos, adjuntos del chat y guías PDF</td><td>Carpeta de archivos del servidor, ligada a su registro.</td></tr>
+          <tr><td>Historial de eventos de Meta y auditoría de cambios</td><td>Tablas propias, con límite de registros para que no crezcan sin control.</td></tr>
+          <tr><td>Respaldo</td><td>Copia automática de la base con un comando del servidor; la frecuencia la define quien administra el hosting.</td></tr>
+        </tbody>
+      </table>
+      <div class="warn"><b>Dos entornos separados</b> El CRM guarda por separado los datos de <b>simulación</b> y los <b>reales</b>. Si cargas clientes reales mientras el CRM está en modo simulación, esos registros quedan en el entorno de prueba y no se ven al pasar a modo real. Antes de empezar a operar de verdad, cambia a <b>Modo real</b> en Ajustes → Modo de operación.</div>
+      <div class="tip"><b>Lo que se guarda solo</b> Cada acción (mover una tarjeta, registrar un pedido, crear un envío) se escribe al instante en el servidor y la ven todos los usuarios con permiso. No hay botón de guardar en las pantallas de trabajo.</div>
+
+      <div class="tip"><b>Resumen en una frase</b> El Centro de mando dice <i>qué</i> atender, el Pipeline y las Cuentas 360° dicen <i>a quién</i>, Cotizaciones dice <i>por cuánto</i>, Pedidos y Bodega dicen <i>con qué y de dónde sale</i>, Informes dice <i>cuánto costó</i>, la Bandeja y las Automatizaciones dicen <i>cómo se comunica</i>, IA dice <i>qué conviene hacer primero</i>, y Equipo y metas dice <i>cómo va el equipo</i>.</div>
+
+
+
+
+
+
+      <footer class="doc">
+        Luxe Grip &amp; Cattle Brand · CRM v1.0.0 · Manual de usuario. Las capturas corresponden a los datos de demostración; los importes y nombres cambian con los datos reales.
+      </footer>
+    </div>
+  </main>
+</div>
+</body>
+</html>

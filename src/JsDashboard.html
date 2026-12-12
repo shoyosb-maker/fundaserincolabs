@@ -1,0 +1,172 @@
+<script>
+(function () {
+  'use strict';
+
+  Views.dashboard = function () {
+    return App.api('dashboardData').then(function (d) {
+      var k = d.kpis;
+      var health = d.health;
+      var healthLabel = health.score >= 70 ? 'Saludable' : health.score >= 50 ? 'En observación' : 'Requiere atención';
+      var healthBadge = health.score >= 70 ? 'success' : health.score >= 50 ? 'warn' : 'danger';
+      var total = health.total || 1;
+
+      var kpis =
+        '<div class="card kpi">' +
+          '<div class="kicker">' + App.icon('payments') + 'Ingresos cerrados Q4</div>' +
+          '<div class="kpi-value">' + App.money(k.closedQ4) + '</div>' +
+          '<div class="kpi-foot"><span class="delta">' + App.icon('trending_up') + 'Meta al ' + App.pct(k.closedMetaPct, 1) + '</span>' +
+          '<span>trimestre en curso</span></div>' +
+        '</div>' +
+        '<div class="card kpi">' +
+          '<div class="kicker">' + App.icon('monitoring') + 'Pipeline ponderado IA</div>' +
+          '<div class="kpi-value">' + App.money(k.pipelineWeighted) + '</div>' +
+          '<div class="kpi-foot"><span class="delta">' + App.icon('view_kanban') + k.pipelineCount + ' acuerdos</span><span>activos en curso</span></div>' +
+        '</div>' +
+        '<div class="card kpi">' +
+          '<div class="kicker">' + App.icon('trending_up') + 'Tasa de conversión</div>' +
+          '<div class="kpi-value">' + App.pct(k.conversion, 1) + '</div>' +
+          '<div class="kpi-foot"><span class="delta">' + App.icon('schedule') + k.cycleDays + ' días</span><span>ciclo promedio de cierre</span></div>' +
+        '</div>' +
+        '<div class="card kpi" style="border-color:rgba(255,180,171,.25)">' +
+          '<div class="kicker">' + App.icon('warning') + 'Cuentas en riesgo</div>' +
+          '<div class="kpi-value" style="color:var(--error)">' + k.riskAccounts + '</div>' +
+          '<div class="kpi-foot"><span class="delta down">' + App.money(k.riskValue, true) + '</span><span>requieren acción hoy</span></div>' +
+        '</div>';
+
+      var priorityRows = d.priority.map(function (p) {
+        return '<tr data-act="go-account" data-id="' + App.esc(p.accountId) + '">' +
+          '<td><div class="flex" style="gap:9px">' + App.avatar(p.cuenta, 'sm') +
+            '<div style="min-width:0"><div class="small strong truncate">' + App.esc(p.cuenta) + '</div>' +
+            '<div class="xs muted truncate">' + App.esc(p.owner || '') + '</div></div></div></td>' +
+          '<td>' + App.badge(p.etapaNombre, 'neutral') + '</td>' +
+          '<td class="mono right">' + App.money(p.valor) + '</td>' +
+          '<td class="right"><span class="score ' + App.scoreClass(p.score) + '">' + p.score + '%</span></td>' +
+        '</tr>';
+      }).join('');
+
+      var riskCard = d.risk ? (
+        '<div class="card">' +
+          '<div class="card-head" style="margin-bottom:10px">' +
+            '<div><h3 class="card-title">Alerta de riesgo</h3><p class="card-sub">Señal IA detectada</p></div>' +
+            App.badge('Riesgo alto', 'danger', 'priority_high') +
+          '</div>' +
+          '<div class="small strong">' + App.esc(d.risk.cuenta) + '</div>' +
+          '<div class="mono" style="font-size:19px;margin:6px 0 8px">' + App.money(d.risk.valor) + '</div>' +
+          '<p class="small muted" style="line-height:1.55;margin:0 0 12px">' + App.esc(d.risk.detalle) + '</p>' +
+          '<div class="flex wrap" style="gap:6px;margin-bottom:14px">' +
+            App.badge('Sin respuesta ' + d.risk.dias + ' d', 'warn', 'schedule') +
+            (d.risk.contacto ? App.badge(d.risk.contacto, 'neutral', 'person') : '') +
+          '</div>' +
+          '<button class="btn btn-primary btn-block" data-act="open-draft" data-id="' + App.esc(d.risk.draftId || '') + '">' +
+            App.icon('send') + 'Enviar seguimiento</button>' +
+        '</div>'
+      ) : '<div class="card"><div class="empty">' + App.icon('verified') + 'Sin cuentas en riesgo</div></div>';
+
+      return '' +
+        '<div class="page-head">' +
+          '<div><h2>Centro de mando con IA</h2>' +
+          '<p>Telemetría en vivo · datos de demostración listos para ajustar</p></div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<button class="btn btn-ghost" data-act="go-inbox">' + App.icon('mark_email_unread') + 'Bandeja IA</button>' +
+            '<button class="btn btn-primary" data-act="open-new-deal">' + App.icon('add') + 'Nueva oportunidad</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-4" style="margin-bottom:16px">' + kpis + '</div>' +
+        '<div class="grid grid-2-1" style="margin-bottom:16px">' +
+          '<div class="card">' +
+            '<div class="card-head">' +
+              '<div><h3 class="card-title">Pronóstico predictivo de ingresos</h3>' +
+              '<p class="card-sub">Comparativa entre ingresos cerrados y proyección a 90 días</p></div>' +
+              '<div class="flex" style="gap:12px">' +
+                '<span class="flex xs muted" style="gap:5px"><span style="width:14px;height:2px;background:var(--primary);display:inline-block"></span>Real</span>' +
+                '<span class="flex xs muted" style="gap:5px"><span style="width:14px;height:2px;border-top:2px dashed var(--secondary);display:inline-block"></span>Pronóstico IA</span>' +
+              '</div>' +
+            '</div>' +
+            App.areaChart({ labels: d.forecast.labels, actual: d.forecast.actual, forecast: d.forecast.forecast, label: 'Pronóstico de ingresos' }) +
+          '</div>' +
+          '<div class="card">' +
+            '<div class="card-head" style="margin-bottom:12px">' +
+              '<div><h3 class="card-title">Salud del pipeline</h3><p class="card-sub">Distribución por probabilidad IA</p></div>' +
+              App.badge(healthLabel, healthBadge) +
+            '</div>' +
+            '<div class="flex" style="align-items:flex-end;gap:10px;margin-bottom:6px">' +
+              '<div class="kpi-value" style="font-size:34px">' + health.score + '%</div>' +
+              '<div class="xs muted" style="padding-bottom:6px">probabilidad media ponderada</div>' +
+            '</div>' +
+            '<div class="stack-bar" style="margin:14px 0 16px">' +
+              '<span style="width:' + (health.high / total * 100) + '%;background:var(--tertiary)"></span>' +
+              '<span style="width:' + (health.mid / total * 100) + '%;background:var(--primary-container)"></span>' +
+              '<span style="width:' + (health.low / total * 100) + '%;background:var(--error)"></span>' +
+            '</div>' +
+            '<div class="list-row"><span style="width:8px;height:8px;border-radius:99px;background:var(--tertiary)"></span>' +
+              '<span class="grow small">Alta probabilidad</span><span class="mono small">' + App.money(health.high) + '</span></div>' +
+            '<div class="list-row"><span style="width:8px;height:8px;border-radius:99px;background:var(--primary-container)"></span>' +
+              '<span class="grow small">En maduración</span><span class="mono small">' + App.money(health.mid) + '</span></div>' +
+            '<div class="list-row"><span style="width:8px;height:8px;border-radius:99px;background:var(--error)"></span>' +
+              '<span class="grow small">En riesgo</span><span class="mono small">' + App.money(health.low) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-2-1">' +
+          '<div class="card">' +
+            '<div class="card-head" style="margin-bottom:8px">' +
+              '<div><h3 class="card-title">Oportunidades prioritarias</h3><p class="card-sub">Ordenadas por Score IA</p></div>' +
+              '<button class="btn btn-ghost btn-sm" data-act="go-pipeline">Ver pipeline</button>' +
+            '</div>' +
+            '<div class="table-wrap"><table class="data"><thead><tr>' +
+              '<th>Cuenta</th><th>Etapa</th><th class="right">Valor</th><th class="right">Score IA</th>' +
+            '</tr></thead><tbody>' + priorityRows + '</tbody></table></div>' +
+          '</div>' +
+          riskCard +
+        '</div>';
+    });
+  };
+
+  /* Acciones */
+  App.on('go-inbox', function () { App.go('inbox'); });
+  App.on('go-pipeline', function () { App.go('pipeline'); });
+  App.on('go-account', function (el) { App.go('account', el.getAttribute('data-id')); });
+  App.on('open-draft', function (el) {
+    var id = el.getAttribute('data-id');
+    App.go('inbox', id || '');
+  });
+
+  App.on('open-new-deal', function () {
+    var boot = App.state.boot;
+    App.drawer({
+      title: 'Nueva oportunidad',
+      body:
+        '<form id="deal-form" class="flex-col" style="gap:14px">' +
+          '<label class="field"><span>Cuenta corporativa</span>' +
+            '<input type="text" name="cuenta" placeholder="Ej. AeroTech Industrial" required></label>' +
+          '<label class="field"><span>Valor estimado (USD)</span>' +
+            '<input type="number" name="valor" min="1" step="100" placeholder="120000" required></label>' +
+          '<label class="field"><span>Flujo comercial</span>' +
+            '<select name="flujo">' + App.options(boot.flows) + '</select></label>' +
+          '<label class="field"><span>Etapa inicial</span>' +
+            '<select name="etapa">' +
+              '<option value="calificacion">Calificación IA</option>' +
+              '<option value="descubrimiento">Descubrimiento</option>' +
+              '<option value="propuesta">Propuesta</option>' +
+            '</select></label>' +
+          '<div class="banner info">' + App.icon('auto_awesome') +
+            '<span>Se asignará secuencia de bienvenida y cálculo predictivo de score al guardar.</span></div>' +
+        '</form>',
+      footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="create-deal">Crear oportunidad</button>'
+    });
+  });
+
+  App.on('create-deal', function (el) {
+    var form = document.getElementById('deal-form');
+    var values = App.formValues(form);
+    el.disabled = true;
+    return App.api('saveDeal', values).then(function (res) {
+      App.closeDrawer();
+      App.toast('Oportunidad creada: ' + res.deal.cuenta, 'ok');
+      App.refresh();
+      App.go('pipeline');
+    }).finally(function () { el.disabled = false; });
+  });
+})();
+</script>

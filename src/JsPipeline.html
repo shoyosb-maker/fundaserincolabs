@@ -1,0 +1,167 @@
+<script>
+(function () {
+  'use strict';
+
+  var flowFilter = 'all';
+
+  Views.pipeline = function () {
+    return App.api('pipelineData').then(function (data) {
+      var stages = data.stages.map(function (stage) {
+        var deals = stage.deals.filter(function (d) {
+          return flowFilter === 'all' || d.flujo === flowFilter;
+        });
+        var total = deals.reduce(function (s, d) { return s + d.valor; }, 0);
+        var weighted = deals.reduce(function (s, d) { return s + d.valor * d.probabilidad / 100; }, 0);
+
+        var cards = deals.map(function (d) {
+          return '<article class="deal-card" draggable="true" data-id="' + App.esc(d.id) + '" data-act="deal-open">' +
+            '<div class="top"><span class="name">' + App.esc(d.cuenta) + '</span>' +
+              '<span class="score ' + App.scoreClass(d.score) + '">' + d.score + '%</span></div>' +
+            '<div class="meta">' + App.icon('person') + '<span class="truncate">' + App.esc(d.contacto || 'Sin contacto') + '</span>' +
+              '<span class="muted">·</span><span class="truncate">' + App.esc(d.flujo) + '</span></div>' +
+            '<div class="value">' + App.money(d.valor) + '</div>' +
+            '<div class="next">' + App.esc(d.siguiente_accion || 'Sin siguiente acción definida') + '</div>' +
+            '<div class="meta" style="justify-content:space-between;margin-top:8px">' +
+              '<span>' + App.icon('schedule') + ' ' + App.rel(d.cierre_estimado) + '</span>' +
+              '<span class="xs">' + App.esc(d.owner || '') + '</span></div>' +
+          '</article>';
+        }).join('');
+
+        return '<div class="kanban-col" data-stage="' + App.esc(stage.id) + '">' +
+          '<div class="kanban-head">' +
+            '<span class="kanban-dot" style="background:' + stage.color + '"></span>' +
+            '<span class="name">' + App.esc(stage.name) + '</span>' +
+            '<span class="count">(' + deals.length + ')</span>' +
+            '<span class="conv">Conv. ' + stage.conv + '%</span>' +
+          '</div>' +
+          '<div class="kanban-total">' + App.money(total) + ' · pond. ' + App.money(weighted) + '</div>' +
+          (deals.length ? cards : '<div class="empty" style="padding:26px 10px;font-size:12px">Sin oportunidades</div>') +
+        '</div>';
+      }).join('');
+
+      var totalWeighted = 0, totalCount = 0;
+      data.stages.forEach(function (stage) {
+        stage.deals.forEach(function (d) {
+          if (flowFilter !== 'all' && d.flujo !== flowFilter) return;
+          totalWeighted += d.valor * d.probabilidad / 100;
+          totalCount++;
+        });
+      });
+
+      function chip(value, label) {
+        return '<button class="' + (flowFilter === value ? 'on' : '') + '" data-act="flow-filter" data-flow="' + App.esc(value) + '">' +
+          App.esc(label) + '</button>';
+      }
+
+      return '' +
+        '<div class="page-head">' +
+          '<div><h2>Pipeline de oportunidades</h2>' +
+            '<p><span class="mono strong">' + App.money(totalWeighted) + '</span> ponderado · ' + totalCount + ' oportunidades abiertas</p></div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<div class="chip-toggle">' + chip('all', 'Todos') + chip('B2B Ciclo Largo', 'B2B') + chip('Alto Volumen', 'Alto Volumen') + '</div>' +
+            '<button class="btn btn-primary" data-act="open-new-deal">' + App.icon('add') + 'Nueva oportunidad</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="banner info" style="margin-bottom:16px">' + App.icon('touch_app') +
+          '<span>Arrastra una tarjeta a otra columna para cambiar la etapa, o haz clic para ver el detalle.</span></div>' +
+        '<div class="kanban">' + stages + '</div>';
+    });
+  };
+
+  App.after.pipeline = function () {
+    var cards = document.querySelectorAll('.deal-card');
+    for (var i = 0; i < cards.length; i++) {
+      (function (card) {
+        card.addEventListener('dragstart', function (event) {
+          card.classList.add('dragging');
+          try { event.dataTransfer.setData('text/plain', card.getAttribute('data-id')); } catch (e) {}
+          event.dataTransfer.effectAllowed = 'move';
+        });
+        card.addEventListener('dragend', function () { card.classList.remove('dragging'); });
+      })(cards[i]);
+    }
+    var cols = document.querySelectorAll('.kanban-col');
+    for (var c = 0; c < cols.length; c++) {
+      (function (col) {
+        col.addEventListener('dragover', function (event) {
+          event.preventDefault();
+          col.classList.add('drag-over');
+        });
+        col.addEventListener('dragleave', function () { col.classList.remove('drag-over'); });
+        col.addEventListener('drop', function (event) {
+          event.preventDefault();
+          col.classList.remove('drag-over');
+          var id = '';
+          try { id = event.dataTransfer.getData('text/plain'); } catch (e) {}
+          if (!id) return;
+          var etapa = col.getAttribute('data-stage');
+          App.api('moveDeal', { id: id, etapa: etapa }).then(function (res) {
+            App.toast('Oportunidad movida a ' + res.etapaNombre, 'ok');
+            App.render();
+          }).catch(function (err) { App.toast(err.message, 'err'); });
+        });
+      })(cols[c]);
+    }
+  };
+
+  App.on('flow-filter', function (el) {
+    flowFilter = el.getAttribute('data-flow');
+    App.render();
+  });
+
+  App.on('deal-open', function (el) {
+    var id = el.getAttribute('data-id');
+    App.api('pipelineData').then(function (data) {
+      var deal = null;
+      data.stages.forEach(function (stage) {
+        stage.deals.forEach(function (d) { if (d.id === id) deal = d; });
+      });
+      if (!deal) return;
+      var boot = App.state.boot;
+      var moves = boot.stages.map(function (s) {
+        return '<button class="btn btn-sm ' + (s.id === deal.etapa ? 'btn-primary' : 'btn-ghost') + '" ' +
+          'data-act="deal-move" data-id="' + App.esc(deal.id) + '" data-stage="' + App.esc(s.id) + '"' +
+          (s.id === deal.etapa ? ' disabled' : '') + '>' + App.esc(s.name) + '</button>';
+      }).join('');
+
+      App.drawer({
+        title: deal.cuenta,
+        body:
+          '<div class="flex" style="gap:14px">' +
+            '<div class="stat-mini"><span class="k">Valor</span><span class="v">' + App.money(deal.valor) + '</span></div>' +
+            '<div class="stat-mini"><span class="k">Score IA</span><span class="v" style="color:var(--tertiary)">' + deal.score + '%</span></div>' +
+            '<div class="stat-mini"><span class="k">Probabilidad</span><span class="v">' + deal.probabilidad + '%</span></div>' +
+          '</div>' +
+          '<div class="banner info">' + App.icon('auto_awesome') +
+            '<div><div class="xs strong">Siguiente mejor acción IA</div>' +
+            '<div class="small" style="margin-top:3px">' + App.esc(deal.siguiente_accion || 'Sin recomendación') + '</div></div></div>' +
+          '<div class="list-row"><span class="muted small grow">Contacto</span><span class="small">' + App.esc(deal.contacto || '—') + '</span></div>' +
+          '<div class="list-row"><span class="muted small grow">Responsable</span><span class="small">' + App.esc(deal.owner || '—') + '</span></div>' +
+          '<div class="list-row"><span class="muted small grow">Origen</span><span class="small">' + App.esc(deal.origen || '—') + '</span></div>' +
+          '<div class="list-row"><span class="muted small grow">Cierre estimado</span><span class="small">' + App.dateLong(deal.cierre_estimado) + '</span></div>' +
+          '<div class="list-row"><span class="muted small grow">Flujo</span><span class="small">' + App.esc(deal.flujo) + '</span></div>' +
+          '<div><div class="xs muted" style="margin-bottom:8px">Mover a etapa</div>' +
+            '<div class="flex wrap" style="gap:6px">' + moves + '</div></div>',
+        footer: '<button class="btn btn-ghost" data-act="close-drawer">Cerrar</button>' +
+          '<button class="btn btn-primary" data-act="go-account" data-id="' + App.esc(deal.accountId) + '">' +
+            App.icon('domain') + 'Abrir cuenta 360°</button>'
+      });
+    }).catch(function (err) { App.toast(err.message, 'err'); });
+  });
+
+  App.on('deal-move', function (el) {
+    var id = el.getAttribute('data-id');
+    var etapa = el.getAttribute('data-stage');
+    el.disabled = true;
+    return App.api('moveDeal', { id: id, etapa: etapa }).then(function (res) {
+      App.closeDrawer();
+      App.toast('Oportunidad movida a ' + res.etapaNombre, 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+})();
+</script>

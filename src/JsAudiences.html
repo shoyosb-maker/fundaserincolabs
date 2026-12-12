@@ -1,0 +1,650 @@
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------- */
+  /* Audiencias para Meta Ads y Google Ads                             */
+  /* ---------------------------------------------------------------- */
+
+  var DATA = null;
+  var LAST_FILTERED = [];
+
+  var FORMATS = {
+    meta: {
+      label: 'Meta Ads',
+      hint: 'Custom Audience',
+      extensions: 'Público personalizado',
+      header: ['email', 'phone', 'fn', 'ln', 'ct', 'st', 'zip', 'country', 'value'],
+      hashSkip: { 8: true },
+      build: function (p) {
+        return [p.email, p.phone, p.fn, p.ln, p.ct, p.st, p.zip, p.country, p.value];
+      }
+    },
+    google: {
+      label: 'Google Ads',
+      hint: 'Customer Match',
+      extensions: 'Coincidencia de clientes',
+      header: ['Email', 'Phone', 'First Name', 'Last Name', 'Country', 'Zip'],
+      hashSkip: { 4: true },
+      build: function (p) {
+        return [p.email, p.phone, p.fn, p.ln, p.country, p.zip];
+      }
+    },
+    crm: {
+      label: 'CRM completo',
+      hint: 'Para analizar',
+      header: ['Nombre', 'Apellido', 'Email', 'Telefono', 'Empresa', 'Cargo', 'Industria', 'Ciudad',
+        'Estado', 'ZIP', 'Ciudad de envio', 'Estado de envio', 'ZIP de envio', 'Pedidos', 'Valor total',
+        'Ultima compra', 'Productos', 'Comercial', 'Postura'],
+      hashSkip: null,
+      build: function () { return null; }
+    }
+  };
+
+  /* ---------- utilidades de texto y CSV ---------- */
+
+  function splitName(full) {
+    var parts = String(full || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return { fn: '', ln: '' };
+    if (parts.length === 1) return { fn: parts[0], ln: '' };
+    return { fn: parts[0], ln: parts.slice(1).join(' ') };
+  }
+  function normEmail(value) { return String(value || '').trim().toLowerCase(); }
+  function normPhone(value) {
+    var digits = String(value || '').replace(/\D/g, '');
+    if (digits.length === 10) digits = '1' + digits;
+    if (digits.length === 11 && digits.charAt(0) !== '1') digits = '1' + digits;
+    return digits;
+  }
+  function normText(value) {
+    return String(value || '').toLowerCase()
+      .replace(/[áàäâ]/g, 'a').replace(/[éèëê]/g, 'e').replace(/[íìïî]/g, 'i')
+      .replace(/[óòöô]/g, 'o').replace(/[úùüû]/g, 'u').replace(/ñ/g, 'n')
+      .replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function normZip(value) {
+    var match = String(value || '').match(/\d{5}/);
+    return match ? match[0] : '';
+  }
+  function normState(value) { return String(value || '').trim().toLowerCase().slice(0, 2); }
+
+  function pack(row) {
+    var name = splitName(row.nombre);
+    var estado = String(row.estadoEnvio || row.estado || '').toUpperCase();
+    var ciudad = String(row.ciudadEnvio || row.ciudad || '');
+    var zip = normZip(row.zipEnvio || row.zip || '');
+    return {
+      email: { plain: normEmail(row.email), hash: normEmail(row.email) },
+      phone: { plain: normPhone(row.telefono), hash: normPhone(row.telefono) },
+      fn: { plain: name.fn, hash: normText(name.fn) },
+      ln: { plain: name.ln, hash: normText(name.ln) },
+      ct: { plain: ciudad, hash: normText(ciudad) },
+      st: { plain: estado, hash: normState(estado) },
+      zip: { plain: zip, hash: zip },
+      country: { plain: 'US', hash: 'us' },
+      value: Math.round(Number(row.valor) || 0)
+    };
+  }
+
+  function sha256(text) {
+    var encoder = new TextEncoder();
+    return window.crypto.subtle.digest('SHA-256', encoder.encode(text)).then(function (buffer) {
+      var bytes = Array.prototype.slice.call(new Uint8Array(buffer));
+      return bytes.map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    });
+  }
+
+  function csvCell(value) {
+    var text = String(value === undefined || value === null ? '' : value);
+    return /[",\n;]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  function formatCells(row, formato, hashed) {
+    if (formato === 'crm') {
+      var name = splitName(row.nombre);
+      return Promise.resolve([
+        name.fn, name.ln, row.email, normPhone(row.telefono), row.cuenta, row.cargo, row.industria,
+        row.ciudad, row.estado, row.zip, row.ciudadEnvio, row.estadoEnvio, row.zipEnvio,
+        Number(row.pedidos || 0), Math.round(Number(row.valor || 0)), String(row.ultima || '').slice(0, 10),
+        row.productos || '', row.owner || '', row.postura || ''
+      ]);
+    }
+
+    var spec = FORMATS[formato];
+    var p = pack(row);
+    if (!hashed) {
+      var plain = {
+        email: p.email.plain, phone: p.phone.plain, fn: p.fn.plain, ln: p.ln.plain,
+        ct: p.ct.plain, st: p.st.plain, zip: p.zip.plain, country: p.country.plain, value: p.value
+      };
+      return Promise.resolve(spec.build(plain));
+    }
+    var norm = {
+      email: p.email.hash, phone: p.phone.hash, fn: p.fn.hash, ln: p.ln.hash,
+      ct: p.ct.hash, st: p.st.hash, zip: p.zip.hash, country: p.country.hash, value: p.value
+    };
+    var cells = spec.build(norm);
+    var pending = [];
+    cells.forEach(function (cell, idx) {
+      if (spec.hashSkip && spec.hashSkip[idx]) return;
+      pending.push(sha256(String(cell)).then(function (digest) { cells[idx] = digest; }));
+    });
+    return Promise.all(pending).then(function () { return cells; });
+  }
+
+  function buildCsv(rows, formato, hashed) {
+    var head = FORMATS[formato].header.join(',');
+    var tasks = rows.map(function (row) {
+      return formatCells(row, formato, hashed).then(function (cells) {
+        return cells.map(csvCell).join(',');
+      });
+    });
+    return Promise.all(tasks).then(function (bodies) {
+      return [head].concat(bodies).join('\r\n');
+    });
+  }
+
+  function downloadBlob(name, blob) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(function () {
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }, 2000);
+  }
+
+  function download(name, text) {
+    downloadBlob(name, new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8;' }));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Excel real (.xlsx): cada dato en su celda, sin depender del       */
+  /* separador regional de Excel (coma vs punto y coma).               */
+  /* ---------------------------------------------------------------- */
+
+  var CRC32_TABLE = (function () {
+    var table = new Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    var crc = -1;
+    for (var i = 0; i < bytes.length; i++) {
+      crc = (crc >>> 8) ^ CRC32_TABLE[(crc ^ bytes[i]) & 0xFF];
+    }
+    return (crc ^ -1) >>> 0;
+  }
+
+  function utf8Bytes(text) {
+    if (window.TextEncoder) return new TextEncoder().encode(text);
+    var escaped = unescape(encodeURIComponent(text));
+    var bytes = new Uint8Array(escaped.length);
+    for (var i = 0; i < escaped.length; i++) bytes[i] = escaped.charCodeAt(i);
+    return bytes;
+  }
+
+  function zipStore(files) {
+    function u16(n) { return [n & 255, (n >>> 8) & 255]; }
+    function u32(n) { n = n >>> 0; return [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]; }
+    var localParts = [];
+    var centralParts = [];
+    var offset = 0;
+    files.forEach(function (file) {
+      var name = utf8Bytes(file.name);
+      var crc = crc32(file.data);
+      var local = [].concat(
+        u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0x0021),
+        u32(crc), u32(file.data.length), u32(file.data.length),
+        u16(name.length), u16(0)
+      );
+      localParts.push(new Uint8Array(local), name, file.data);
+      var central = [].concat(
+        u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0x0021),
+        u32(crc), u32(file.data.length), u32(file.data.length),
+        u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset)
+      );
+      centralParts.push(new Uint8Array(central), name);
+      offset += local.length + name.length + file.data.length;
+    });
+    var centralSize = centralParts.reduce(function (sum, part) { return sum + part.length; }, 0);
+    var end = new Uint8Array([].concat(
+      u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length),
+      u32(centralSize), u32(offset), u16(0)
+    ));
+    var all = localParts.concat(centralParts); all.push(end);
+    var out = new Uint8Array(all.reduce(function (sum, part) { return sum + part.length; }, 0));
+    var pos = 0;
+    all.forEach(function (part) { out.set(part, pos); pos += part.length; });
+    return out;
+  }
+
+  function xmlEsc(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+
+  function colName(number) {
+    var name = '';
+    while (number > 0) {
+      var mod = (number - 1) % 26;
+      name = String.fromCharCode(65 + mod) + name;
+      number = Math.floor((number - 1) / 26);
+    }
+    return name;
+  }
+
+  function sheetXml(matrix) {
+    var rows = matrix.map(function (cells, r) {
+      var rowNumber = r + 1;
+      var style = r === 0 ? ' s="1"' : '';
+      var body = cells.map(function (cell, c) {
+        var ref = colName(c + 1) + rowNumber;
+        if (typeof cell === 'number' && isFinite(cell)) {
+          return '<c r="' + ref + '"' + style + '><v>' + cell + '</v></c>';
+        }
+        return '<c r="' + ref + '"' + style + ' t="inlineStr"><is><t xml:space="preserve">' +
+          xmlEsc(cell) + '</t></is></c>';
+      }).join('');
+      return '<row r="' + rowNumber + '">' + body + '</row>';
+    }).join('');
+    var cols = matrix[0].map(function (_, i) {
+      return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="16" customWidth="1"/>';
+    }).join('');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<sheetViews><sheetView workbookViewId="0">' +
+          '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
+        '</sheetView></sheetViews>' +
+        '<cols>' + cols + '</cols>' +
+        '<sheetData>' + rows + '</sheetData>' +
+      '</worksheet>';
+  }
+
+  var XLSX_CONTENT_TYPES =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+
+  var XLSX_ROOT_RELS =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+
+  var XLSX_WORKBOOK =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets><sheet name="CRM" sheetId="1" r:id="rId1"/></sheets>' +
+    '</workbook>';
+
+  var XLSX_WORKBOOK_RELS =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+
+  var XLSX_STYLES =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="2">' +
+        '<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
+        '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
+      '</fonts>' +
+      '<fills count="2">' +
+        '<fill><patternFill patternType="none"/></fill>' +
+        '<fill><patternFill patternType="gray125"/></fill>' +
+      '</fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="2">' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '</cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+    '</styleSheet>';
+
+  function buildXlsx(rows, formato, hashed) {
+    var head = FORMATS[formato].header.slice();
+    return Promise.all(rows.map(function (row) {
+      return formatCells(row, formato, hashed);
+    })).then(function (bodies) {
+      var files = [
+        { name: '[Content_Types].xml', data: utf8Bytes(XLSX_CONTENT_TYPES) },
+        { name: '_rels/.rels', data: utf8Bytes(XLSX_ROOT_RELS) },
+        { name: 'xl/workbook.xml', data: utf8Bytes(XLSX_WORKBOOK) },
+        { name: 'xl/_rels/workbook.xml.rels', data: utf8Bytes(XLSX_WORKBOOK_RELS) },
+        { name: 'xl/styles.xml', data: utf8Bytes(XLSX_STYLES) },
+        { name: 'xl/worksheets/sheet1.xml', data: utf8Bytes(sheetXml([head].concat(bodies))) }
+      ];
+      return new Blob([zipStore(files)], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+    });
+  }
+
+  function stamp() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  /* ---------- filtros ---------- */
+
+  function filterRows(rows, f) {
+    return rows.filter(function (r) {
+      var estado = String(r.estadoEnvio || r.estado || '').toUpperCase();
+      if (f.estado !== 'ALL' && estado !== f.estado) return false;
+      if (f.compra === 'con' && !(r.pedidos > 0)) return false;
+      if (f.compra === 'sin' && r.pedidos > 0) return false;
+      if (f.minValor && Number(r.valor || 0) < Number(f.minValor)) return false;
+      if (f.producto !== 'ALL' && String(r.productos || '').indexOf(f.producto) < 0) return false;
+      if (f.desde && String(r.ultima || '').slice(0, 10) < f.desde) return false;
+      if (f.soloContactables && !r.email && !r.telefono) return false;
+      return true;
+    });
+  }
+
+  function stat(label, value, hint) {
+    return '<div class="aud-stat"><span>' + label + '</span><b>' + value + '</b>' +
+      (hint ? '<i>' + hint + '</i>' : '') + '</div>';
+  }
+
+  /* ---------- pantalla ---------- */
+
+  function openAudience() {
+    (DATA ? Promise.resolve(DATA) : App.api('audienceData')).then(function (data) {
+      DATA = data || { rows: [], estados: [], productos: [], totals: {} };
+      render();
+    }).catch(function (err) {
+      App.toast(err.message || err, 'err');
+    });
+  }
+
+  function render() {
+    var totals = DATA.totals || {};
+    var state = {
+      formato: 'meta',
+      estado: 'ALL',
+      compra: 'todos',
+      minValor: '',
+      producto: 'ALL',
+      desde: '',
+      soloContactables: true,
+      hash: false
+    };
+
+    var estadoOptions = ['<option value="ALL">Todos los estados</option>'].concat(
+      (DATA.estados || []).map(function (code) { return '<option value="' + App.esc(code) + '">' + App.esc(code) + '</option>'; })
+    ).join('');
+
+    var productoOptions = ['<option value="ALL">Todos los productos</option>'].concat(
+      (DATA.productos || []).map(function (p) { return '<option value="' + App.esc(p) + '">' + App.esc(p) + '</option>'; })
+    ).join('');
+
+    App.drawer({
+      title: 'Audiencias para publicidad',
+      body:
+        '<div class="banner info">' + App.icon('groups') +
+          '<div><b>Base de clientes para Meta Ads y Google Ads.</b> Se arma con los contactos del CRM ' +
+          'y con los datos de sus envíos (estado, ZIP, pedidos, valor y productos). ' +
+          'La columna de valor usa el total comprado por la cuenta de cada contacto. ' +
+          'Exporta solo contactos con permiso de marketing. ' +
+          '<b>Para revisarlo en Excel usa “Descargar Excel”: cada dato va en su propia celda.</b> ' +
+          'El CSV es el archivo que se sube a Meta o Google.</div></div>' +
+
+        '<div class="aud-stats">' +
+          stat('Contactos', totals.contactos || 0, 'en el CRM') +
+          stat('Con email', totals.conEmail || 0, 'listos para match') +
+          stat('Con teléfono', totals.conTelefono || 0, 'formato Meta/Google') +
+          stat('Compradores', totals.conCompras || 0, 'con al menos un envío') +
+        '</div>' +
+
+        '<section><div class="gd-kicker" style="margin-bottom:8px">Filtros del segmento</div>' +
+          '<div class="aud-filters">' +
+            '<label class="field"><span>Estado de envío</span><select id="aud-estado">' + estadoOptions + '</select></label>' +
+            '<label class="field"><span>Compras</span><select id="aud-compra">' +
+              '<option value="todos">Todos</option>' +
+              '<option value="con">Solo compradores</option>' +
+              '<option value="sin">Solo sin compra</option>' +
+            '</select></label>' +
+            '<label class="field"><span>Valor mínimo (USD)</span><input type="number" id="aud-min" min="0" step="100" placeholder="0"></label>' +
+            '<label class="field"><span>Producto comprado</span><select id="aud-producto">' + productoOptions + '</select></label>' +
+            '<label class="field"><span>Última compra desde</span><input type="date" id="aud-desde"></label>' +
+            '<label class="field" style="flex-direction:row;align-items:center;gap:8px;padding-top:16px">' +
+              '<input type="checkbox" id="aud-contactables" checked style="width:auto">' +
+              '<span style="font-size:12.5px;color:var(--on-surface)">Solo con email o teléfono</span></label>' +
+          '</div>' +
+        '</section>' +
+
+        '<section><div class="gd-kicker" style="margin-bottom:8px">Formato de descarga</div>' +
+          '<div class="chip-toggle" id="aud-formats">' +
+            '<button type="button" class="on" data-format="meta">Meta Ads</button>' +
+            '<button type="button" data-format="google">Google Ads</button>' +
+            '<button type="button" data-format="crm">CRM completo</button>' +
+          '</div>' +
+          '<div class="xs muted" id="aud-format-hint" style="margin-top:6px"></div>' +
+          '<label class="aud-hash"><input type="checkbox" id="aud-hash" style="width:auto"> ' +
+            '<span>Cifrar con SHA-256 (solo si subes por API o archivo cifrado)</span></label>' +
+        '</section>' +
+
+        '<section><div class="gd-kicker" style="margin-bottom:8px">Vista previa del archivo</div>' +
+          '<div class="aud-head" id="aud-head"></div>' +
+          '<div class="table-wrap" style="max-height:230px;overflow:auto"><table class="data" id="aud-preview"></table></div>' +
+        '</section>' +
+
+        '<div id="aud-warn"></div>',
+
+      footer: '<button class="btn btn-ghost" data-act="audience-reload">' + App.icon('refresh') + 'Recargar</button>' +
+        '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+        '<button class="btn btn-ghost" data-act="audience-download" id="aud-download">' + App.icon('download') + 'Descargar CSV</button>' +
+        '<button class="btn btn-primary" data-act="audience-xlsx" id="aud-xlsx">' + App.icon('table_view') + 'Descargar Excel</button>',
+
+      onMount: function (root) {
+        var el = function (id) { return root.querySelector('#' + id); };
+
+        function paint() {
+          var rows = filterRows(DATA.rows || [], state);
+          LAST_FILTERED = rows;
+          var conEmail = rows.filter(function (r) { return r.email; }).length;
+          var conTel = rows.filter(function (r) { return r.telefono; }).length;
+          var compradores = rows.filter(function (r) { return r.pedidos > 0; }).length;
+          var cuentas = {};
+          rows.forEach(function (r) { cuentas[r.accountId] = Number(r.valor || 0); });
+          var valorCuentas = Object.keys(cuentas).reduce(function (sum, key) { return sum + cuentas[key]; }, 0);
+
+          var stats = root.querySelector('.aud-stats');
+          if (stats) {
+            stats.innerHTML =
+              stat('En el segmento', rows.length, 'contactos filtrados') +
+              stat('Con email', conEmail, 'coincidencia alta') +
+              stat('Con teléfono', conTel, 'con código de país') +
+              stat('Valor de las cuentas', App.money(valorCuentas), Object.keys(cuentas).length + ' cuentas · ' + compradores + ' compradores');
+          }
+
+          var spec = FORMATS[state.formato];
+          var hint = el('aud-format-hint');
+          if (hint) {
+            var formatHint = state.formato === 'crm'
+              ? 'Todas las columnas del CRM, para análisis o para armar un segmento a medida.'
+              : 'Columnas exactas de ' + spec.label + ' (' + spec.extensions + '). ' +
+                (state.hash ? 'Los datos personales van cifrados con SHA-256.' : 'Los datos van en texto; la plataforma los cifra al subirlos.');
+            hint.textContent = formatHint + ' “Descargar Excel” baja este mismo formato en .xlsx, con cada dato en su celda.';
+          }
+
+          var head = el('aud-head');
+          if (head) head.innerHTML = '<code>' + App.esc(spec.header.join(',')) + '</code>';
+
+          var preview = el('aud-preview');
+          if (preview) {
+            var head2 = '<thead><tr>' + spec.header.map(function (h) { return '<th>' + App.esc(h) + '</th>'; }).join('') + '</tr></thead>';
+            var body = rows.slice(0, 8).map(function (r) {
+              var p = pack(r);
+              var cells;
+              if (state.formato === 'crm') {
+                var name = splitName(r.nombre);
+                cells = [name.fn, name.ln, r.email, normPhone(r.telefono), r.cuenta, r.cargo, r.industria,
+                  r.ciudad, r.estado, r.zip, r.ciudadEnvio, r.estadoEnvio, r.zipEnvio,
+                  r.pedidos || 0, Math.round(r.valor || 0), String(r.ultima || '').slice(0, 10),
+                  r.productos || '', r.owner || '', r.postura || ''];
+              } else {
+                cells = spec.build({
+                  email: p.email.plain, phone: p.phone.plain, fn: p.fn.plain, ln: p.ln.plain,
+                  ct: p.ct.plain, st: p.st.plain, zip: p.zip.plain, country: p.country.plain, value: p.value
+                });
+                if (state.hash) {
+                  cells = cells.map(function (c, i) {
+                    return (spec.hashSkip && spec.hashSkip[i]) || typeof c === 'number' ? String(c) : '••••••';
+                  });
+                }
+              }
+              return '<tr>' + cells.map(function (c) { return '<td class="xs">' + App.esc(c) + '</td>'; }).join('') + '</tr>';
+            }).join('');
+            preview.innerHTML = head2 + '<tbody>' + (body || '<tr><td class="muted xs">Sin contactos con estos filtros</td></tr>') + '</tbody>';
+          }
+
+          var warn = el('aud-warn');
+          if (warn) {
+            var messages = '';
+            if (!rows.length) {
+              messages += '<div class="banner warn">' + App.icon('warning') + '<div>No hay contactos con esos filtros. Afloja el valor mínimo o quita el producto.</div></div>';
+            } else if (rows.length < 100 && state.formato !== 'crm') {
+              messages += '<div class="banner warn">' + App.icon('info') + '<div>Con ' + rows.length +
+                ' contactos la coincidencia será baja. Meta y Google piden listas de 1,000+ para que el público funcione bien.</div></div>';
+            }
+            if (state.hash && !(window.crypto && window.crypto.subtle)) {
+              messages += '<div class="banner warn">' + App.icon('error') + '<div>Este navegador no permite cifrar. Abre el CRM por https o descarga sin cifrar.</div></div>';
+            }
+            messages += '<div class="banner info">' + App.icon('shield') +
+              '<div>Usa solo contactos que aceptaron recibir comunicaciones. No incluyas datos sensibles: Meta y Google pueden rechazar la lista.</div></div>';
+            warn.innerHTML = messages;
+          }
+
+          var button = el('aud-download');
+          if (button) {
+            button.innerHTML = App.icon('download') + 'Descargar CSV · ' + spec.label;
+            button.disabled = !rows.length;
+          }
+          var xlsxButton = el('aud-xlsx');
+          if (xlsxButton) {
+            xlsxButton.innerHTML = App.icon('table_view') + 'Descargar Excel · ' + spec.label +
+              (rows.length ? ' (' + rows.length + ')' : '');
+            xlsxButton.disabled = !rows.length;
+          }
+        }
+
+        root.addEventListener('change', function (event) {
+          var t = event.target;
+          if (!t || !t.id) return;
+          if (t.id === 'aud-estado') state.estado = t.value;
+          else if (t.id === 'aud-compra') state.compra = t.value;
+          else if (t.id === 'aud-producto') state.producto = t.value;
+          else if (t.id === 'aud-desde') state.desde = t.value;
+          else if (t.id === 'aud-min') state.minValor = t.value;
+          else if (t.id === 'aud-contactables') state.soloContactables = t.checked;
+          else if (t.id === 'aud-hash') { state.hash = t.checked; }
+          else return;
+          paint();
+        });
+
+        root.addEventListener('input', function (event) {
+          var t = event.target;
+          if (t && t.id === 'aud-min') { state.minValor = t.value; paint(); }
+        });
+
+        var chips = el('aud-formats');
+        if (chips) {
+          chips.addEventListener('click', function (event) {
+            var btn = event.target.closest ? event.target.closest('[data-format]') : null;
+            if (!btn) return;
+            state.formato = btn.getAttribute('data-format');
+            chips.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === btn); });
+            paint();
+          });
+        }
+
+        paint();
+      }
+    });
+
+    var panel = document.querySelector('.drawer');
+    if (panel) panel.classList.add('aud-drawer');
+  }
+
+  /* ---------- acciones ---------- */
+
+  App.on('open-audience', function () { openAudience(); });
+
+  App.on('audience-reload', function () {
+    DATA = null;
+    App.closeDrawer();
+    setTimeout(openAudience, 120);
+  });
+
+  App.on('audience-download', function (el) {
+    var rows = LAST_FILTERED || [];
+    if (!rows.length) { App.toast('No hay contactos en el segmento', 'warn'); return; }
+    var drawer = document.querySelector('.drawer');
+    var formato = 'meta';
+    var hash = false;
+    if (drawer) {
+      var on = drawer.querySelector('#aud-formats button.on');
+      if (on) formato = on.getAttribute('data-format');
+      var hashInput = drawer.querySelector('#aud-hash');
+      hash = !!(hashInput && hashInput.checked);
+    }
+    if (hash && !(window.crypto && window.crypto.subtle)) {
+      App.toast('Este navegador no permite cifrar. Descarga sin cifrar.', 'warn');
+      return;
+    }
+    el.disabled = true;
+    buildCsv(rows, formato, hash).then(function (csv) {
+      download('audiencia-' + formato + '-' + stamp() + '.csv', csv);
+      App.toast('CSV descargado: ' + rows.length + ' filas' + (hash ? ' (SHA-256)' : '') +
+        '. Si lo abres en Excel y sale en una sola celda, usa “Descargar Excel”.', 'ok', 8000);
+    }).catch(function (err) {
+      App.toast(err.message || 'No se pudo generar el archivo', 'err');
+    }).finally(function () { el.disabled = false; });
+  });
+
+  App.on('audience-xlsx', function (el) {
+    var rows = LAST_FILTERED || [];
+    if (!rows.length) { App.toast('No hay contactos en el segmento', 'warn'); return; }
+    var drawer = document.querySelector('.drawer');
+    var formato = 'meta';
+    var hash = false;
+    if (drawer) {
+      var on = drawer.querySelector('#aud-formats button.on');
+      if (on) formato = on.getAttribute('data-format');
+      var hashInput = drawer.querySelector('#aud-hash');
+      hash = !!(hashInput && hashInput.checked);
+    }
+    if (hash && !(window.crypto && window.crypto.subtle)) {
+      App.toast('Este navegador no permite cifrar. Descarga sin cifrar.', 'warn');
+      return;
+    }
+    el.disabled = true;
+    return buildXlsx(rows, formato, hash).then(function (blob) {
+      downloadBlob('audiencia-' + formato + '-' + stamp() + '.xlsx', blob);
+      App.toast('Excel descargado: ' + rows.length + ' filas' + (hash ? ' (SHA-256)' : '') + ', un dato por celda', 'ok');
+    }).catch(function (err) {
+      App.toast(err.message || 'No se pudo generar el Excel', 'err');
+    }).finally(function () { el.disabled = false; });
+  });
+})();
+</script>

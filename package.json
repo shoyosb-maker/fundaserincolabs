@@ -1,0 +1,14 @@
+{
+  "name": "fundaserinco-crm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CRM de Fundaserinco (base funcional Luxe Grip CRM)",
+  "scripts": {
+    "start": "set SERVE_STATIC=1&& node server/server.js",
+    "start:linux": "SERVE_STATIC=1 node server/server.js",
+    "start:prod": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

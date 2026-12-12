@@ -1,0 +1,597 @@
+<script>
+(function () {
+  'use strict';
+
+  var lastZones = [];
+  var lastCitySales = {};
+
+  function normKey(text) {
+    return String(text || '')
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function stateName(code) {
+    var codes = window.US_STATE_CODES || {};
+    for (var name in codes) {
+      if (codes[name] === code) return name;
+    }
+    return code;
+  }
+
+  function cityDetail(code, city) {
+    var entry = lastCitySales[code];
+    if (!entry || !entry.ciudades) return null;
+    var key = normKey(city);
+    for (var i = 0; i < entry.ciudades.length; i++) {
+      if (normKey(entry.ciudades[i].ciudad) === key) return entry.ciudades[i];
+    }
+    return null;
+  }
+
+  function shortDate(iso) {
+    if (!iso) return '-';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 10);
+    return d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function shortDateTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 10);
+    return d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }) + ' · ' +
+      d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function trackUrl(carrier, guia) {
+    var code = String(guia || '').replace(/[^A-Za-z0-9]/g, '');
+    if (!code) return '';
+    var c = String(carrier || '').toUpperCase();
+    if (c.indexOf('USPS') >= 0) return 'https://tools.usps.com/go/TrackConfirmAction?tLabels=' + encodeURIComponent(code);
+    if (c.indexOf('FEDEX') >= 0) return 'https://www.fedex.com/fedextrack/?trknbr=' + encodeURIComponent(code);
+    if (c.indexOf('UPS') >= 0) return 'https://www.ups.com/track?tracknum=' + encodeURIComponent(code);
+    if (c.indexOf('DHL') >= 0) return 'https://www.dhl.com/us-en/home/tracking.html?tracking-id=' + encodeURIComponent(code);
+    return '';
+  }
+
+  function statusVariant(estado) {
+    var e = normKey(estado);
+    if (e.indexOf('entregado') >= 0) return 'ok';
+    if (e.indexOf('retraso') >= 0) return 'warn';
+    if (e.indexOf('transito') >= 0 || e.indexOf('camino') >= 0) return 'info';
+    return '';
+  }
+
+  function trackingHtml(sale) {
+    var url = trackUrl(sale.transportista, sale.guia);
+    var events = (sale.eventos || []).map(function (ev) {
+      return '<li><span class="cm-ev-dot"></span>' +
+          '<div><b>' + App.esc(ev.titulo || 'Evento') + '</b>' +
+          '<span class="cm-ev-date">' + App.esc(shortDateTime(ev.fecha)) + '</span>' +
+          (ev.detalle ? '<span class="cm-ev-detail">' + App.esc(ev.detalle) + '</span>' : '') +
+        '</div></li>';
+    }).join('');
+
+    return '<div class="cm-track">' +
+        '<div class="cm-track-head">' +
+          '<span class="cm-track-carrier">' + App.esc([sale.transportista, sale.servicio].filter(Boolean).join(' · ') || 'Sin transportista') + '</span>' +
+          App.badge(App.esc(sale.estado || 'Sin estado'), statusVariant(sale.estado)) +
+        '</div>' +
+        '<div class="cm-track-code">' +
+          '<span class="mono">' + App.esc(sale.guia || 'Sin guía') + '</span>' +
+          (sale.guia ? '<button class="cm-copy" data-act="copy-guide" data-guide="' + App.esc(sale.guia) + '" title="Copiar guía">' + App.icon('content_copy') + '</button>' : '') +
+        '</div>' +
+        '<div class="cm-track-meta">' +
+          '<span>Destino: ' + App.esc(sale.destino || '-') + '</span>' +
+          '<span>Enviado: ' + App.esc(shortDate(sale.fecha)) + '</span>' +
+          (sale.eta ? '<span>ETA: ' + App.esc(shortDate(sale.eta)) + '</span>' : '') +
+        '</div>' +
+        (events ? '<ol class="cm-timeline">' + events + '</ol>' : '<div class="cm-track-empty">Sin eventos de rastreo registrados.</div>') +
+        (url ? '<a class="cm-track-link" href="' + url + '" target="_blank" rel="noopener">' +
+          App.icon('open_in_new') + 'Rastrear en ' + App.esc(sale.transportista || 'el operador') + '</a>' : '') +
+      '</div>';
+  }
+
+  function prop(label, value, wide) {
+    if (!value) return '';
+    return '<div' + (wide ? ' class="cm-prop-wide"' : '') + '><dt>' + App.esc(label) + '</dt><dd>' + App.esc(value) + '</dd></div>';
+  }
+
+  function shipmentHtml(sale) {
+    var products = (sale.productos || []).map(function (p) {
+      var thumb = p.imagen
+        ? '<img class="cm-thumb" src="' + App.esc(p.imagen) + '" alt="" loading="lazy" onerror="this.remove()">'
+        : '<div class="cm-thumb"></div>';
+      var unit = p.precio ? App.money(p.precio) : '';
+      var cat = [p.categoria, p.subcategoria].filter(Boolean).join(' · ');
+      return '<div class="cm-prod" data-act="toggle-track" role="button" tabindex="0" title="Ver guía del envío">' + thumb +
+          '<div class="grow">' +
+            '<div class="cm-prod-top"><span class="small strong">' + App.esc(p.nombre || 'Producto') +
+              (p.cantidad ? ' <span class="mono xs" style="color:var(--primary)">×' + p.cantidad + '</span>' : '') + '</span>' +
+              '<span class="cm-guide-hint">' + App.icon('local_shipping') + 'Guía</span></div>' +
+            '<dl class="cm-props">' +
+              prop('SKU', p.sku) +
+              prop('Categoría', cat) +
+              prop('Precio unitario', unit) +
+              prop('Variantes', p.variantes, true) +
+              prop('Descripción', p.descripcion, true) +
+            '</dl>' +
+          '</div>' +
+        '</div>';
+    }).join('');
+
+    return '<article class="cm-sale">' +
+        '<div class="cm-sale-head">' +
+          '<div class="small strong">' + App.esc(sale.numero || 'Envío') + ' · ' + App.esc(sale.cliente || '') + '</div>' +
+          '<div class="mono small" style="color:var(--primary)">' + App.money(sale.valor || 0) + '</div>' +
+        '</div>' +
+        (products || '<div class="xs muted">Sin detalle de producto.</div>') +
+        trackingHtml(sale) +
+        '<dl class="cm-props" style="margin-top:10px">' +
+          prop('Comercial', sale.comercial) +
+          prop('Fecha', shortDate(sale.fecha)) +
+          prop('Peso / medidas', sale.peso) +
+        '</dl>' +
+      '</article>';
+  }
+
+  function copyText(text) {
+    function legacy() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+    return new Promise(function (resolve) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { resolve(true); }, function () { resolve(legacy()); });
+          return;
+        }
+      } catch (err) {}
+      resolve(legacy());
+    });
+  }
+
+  var closeModalBase = null;
+  function hookModalClose() {
+    if (closeModalBase) return;
+    closeModalBase = App.closeModal;
+    App.closeModal = function () {
+      stopCity3d();
+      return closeModalBase.apply(App, arguments);
+    };
+    var modalBase = App.modal;
+    App.modal = function (opts) {
+      // Un modal nuevo reemplaza el HTML anterior: hay que soltar el 3D antes,
+      // si no el bucle de render sigue dibujando sobre un canvas desconectado.
+      stopCity3d();
+      return modalBase.apply(App, arguments);
+    };
+  }
+
+  function stopCity3d() {
+    if (window.UsaMap3D && window.UsaMap3D.stopCityPreview) window.UsaMap3D.stopCityPreview();
+  }
+
+  function openCityModal(data) {
+    hookModalClose();
+    var code = data && data.code ? String(data.code) : '';
+    var city = data && data.city ? String(data.city) : 'Ciudad';
+    var detail = (data && data.detail) || cityDetail(code, city);
+
+    var sales = (detail && detail.envios) || [];
+    var total = sales.reduce(function (sum, s) { return sum + Number(s.valor || 0); }, 0);
+    var sellers = (detail && detail.vendedores) || [];
+    var sellerHtml = sellers.length
+      ? sellers.map(function (s) {
+          return '<button class="cm-chip" data-act="team-member-name" data-name="' + App.esc(s.nombre) + '" title="Ver perfil de ' + App.esc(s.nombre) + '">' +
+            App.avatar(s.nombre, 'sm') +
+            '<span class="small">' + App.esc(s.nombre) + '</span>' +
+            '<span class="mono xs muted">' + App.money(s.valor) + '</span></button>';
+        }).join('')
+      : '<span class="xs muted">Sin comercial asignado</span>';
+
+    var body = '<div class="city-modal">' +
+        '<div class="cm-visual">' +
+          '<canvas class="cm-canvas" id="city-3d"></canvas>' +
+          '<span class="cm-badge">' + App.esc(code) + ' · ' + App.esc(city) + '</span>' +
+        '</div>' +
+        '<div class="cm-data">' +
+          '<div class="cm-stats">' +
+            '<div class="cm-stat"><span>Ventas</span><b>' + (total ? App.money(total) : 'Sin ventas') + '</b></div>' +
+            '<div class="cm-stat"><span>Pedidos</span><b>' + sales.length + '</b></div>' +
+            '<div class="cm-stat"><span>Estado</span><b style="font-size:12px">' + App.esc(stateName(code)) + '</b></div>' +
+          '</div>' +
+          '<div class="cm-seller">' + sellerHtml + '</div>' +
+          (sales.length
+            ? '<div class="cm-list">' + sales.map(shipmentHtml).join('') + '</div>'
+            : '<div class="cm-empty">Aún no hay ventas registradas en ' + App.esc(city) + '.<br>' +
+              '<span class="xs muted">Cuando entre un pedido aparecerá aquí con el producto y el comercial.</span></div>') +
+        '</div>' +
+      '</div>';
+
+    App.modal({
+      title: city + ' · ' + (sales.length ? sales.length + (sales.length === 1 ? ' venta' : ' ventas') : 'sin ventas'),
+      size: 'lg',
+      body: body,
+      onMount: function (root) {
+        var canvas = document.getElementById('city-3d');
+        if (canvas && window.UsaMap3D) window.UsaMap3D.cityPreview(canvas, { code: code });
+
+        function closestAct(node, act) {
+          while (node && node !== root) {
+            if (node.getAttribute && node.getAttribute('data-act') === act) return node;
+            node = node.parentNode;
+          }
+          return null;
+        }
+
+        root.addEventListener('click', function (ev) {
+          var copy = closestAct(ev.target, 'copy-guide');
+          if (copy) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            var guide = copy.getAttribute('data-guide') || '';
+            copyText(guide).then(function (ok) {
+              App.toast(ok ? 'Guía copiada: ' + guide : 'No se pudo copiar. Guía: ' + guide, ok ? 'ok' : 'warn');
+            });
+            return;
+          }
+          var toggle = closestAct(ev.target, 'toggle-track');
+          if (toggle) {
+            var card = toggle.closest ? toggle.closest('.cm-sale') : null;
+            if (card) {
+              card.classList.toggle('is-open');
+              toggle.setAttribute('aria-expanded', card.classList.contains('is-open') ? 'true' : 'false');
+              if (card.classList.contains('is-open')) {
+                var panel = card.querySelector('.cm-track');
+                if (panel && panel.scrollIntoView) {
+                  panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }
+              }
+            }
+          }
+        });
+
+        root.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          var toggle = closestAct(ev.target, 'toggle-track');
+          if (!toggle) return;
+          ev.preventDefault();
+          toggle.click();
+        });
+      }
+    });
+  }
+
+
+  /* ---------------------------------------------------------------- */
+  /* Equipo: directorio y perfiles                                     */
+  /* ---------------------------------------------------------------- */
+
+  var AREA_META = {
+    ventas: { label: 'Ventas', icon: 'sell', hint: 'Comerciales y metas' },
+    bodega: { label: 'Bodega', icon: 'inventory_2', hint: 'Pedidos, materiales y despachos' },
+    trafico: { label: 'Tráfico', icon: 'local_shipping', hint: 'Guías y transportistas' },
+    publicidad: { label: 'Publicidad', icon: 'campaign', hint: 'Canales y campañas' },
+    direccion: { label: 'Dirección', icon: 'workspace_premium', hint: 'Visión global del negocio' }
+  };
+
+  function memberSummary(m) {
+    if (m.area === 'ventas') return App.money(m.logrado) + ' · ' + App.pct(m.pct, 1) + ' de meta';
+    if (m.area === 'bodega') return m.unidades + ' uds · ' + m.despachos + ' envíos';
+    if (m.area === 'trafico') return m.envios + ' envíos · ' + m.retrasos + ' retrasos';
+    if (m.area === 'direccion') return App.money(m.logrado) + ' · ' + m.equipo + ' personas';
+    return m.oportunidades + ' opps · ' + App.pct(m.conversion, 1) + ' conv.';
+  }
+
+  function openTeamModal() {
+    App.api('teamData').then(function (t) {
+      var areas = (t.areas || []).map(function (a) {
+        var meta = AREA_META[a.key] || { label: a.label, icon: 'groups', hint: '' };
+        var cards = t.members.filter(function (m) { return m.area === a.key; }).map(function (m) {
+          return '<button class="tm-card" data-act="team-member" data-id="' + App.esc(m.id) + '">' +
+              App.avatar(m.nombre, 'lg') +
+              '<span class="tm-name">' + App.esc(m.nombre) + '</span>' +
+              '<span class="tm-role">' + App.esc(m.rol) + '</span>' +
+              '<span class="tm-stat">' + memberSummary(m) + '</span>' +
+            '</button>';
+        }).join('');
+        return '<section class="tm-area">' +
+            '<header class="tm-area-head">' + App.icon(meta.icon) +
+              '<b>' + App.esc(a.label) + '</b>' +
+              '<span class="tm-count">' + a.total + '</span>' +
+              '<span class="grow"></span>' +
+              '<span class="tm-hint">' + App.esc(meta.hint) + '</span>' +
+            '</header>' +
+            '<div class="tm-cards">' + cards + '</div>' +
+          '</section>';
+      }).join('');
+      App.modal({
+        title: 'Equipo de trabajo · ' + t.total + ' personas',
+        size: 'lg',
+        body: '<div class="tm-wrap">' + areas + '</div>'
+      });
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  }
+
+  function openMemberModal(id) {
+    if (!id) return;
+    App.api('memberProfile', { id: id }).then(function (p) {
+      var m = p.member;
+      var meta = AREA_META[m.area] || { label: m.areaLabel || '', icon: 'person' };
+
+      var head = '<div class="pf-head">' + App.avatar(m.nombre, 'lg') +
+          '<div class="grow" style="min-width:0">' +
+            '<div class="pf-name">' + App.esc(m.nombre) + '</div>' +
+            '<div class="pf-role">' + App.esc(m.rol) + '</div>' +
+            '<div class="pf-chips">' +
+              '<span class="pf-chip">' + App.icon(meta.icon) + App.esc(meta.label) + '</span>' +
+              (m.email ? '<span class="pf-chip pf-chip--soft">' + App.icon('alternate_email') + App.esc(m.email) + '</span>' : '') +
+              (m.meta ? '<span class="pf-chip pf-chip--soft">' + App.icon('flag') + 'Meta ' + App.money(m.meta) + '</span>' : '') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      var kpis = '<div class="pf-kpis">' + p.kpis.map(function (k) {
+        var val = k.money ? App.money(k.v) : (k.pct ? App.pct(k.v, 1) : k.v);
+        return '<div class="pf-kpi"><span>' + App.esc(k.k) + '</span><b>' + val + '</b>' +
+          (k.hint ? '<i>' + App.esc(k.hint) + '</i>' : '') + '</div>';
+      }).join('') + '</div>';
+
+      var sections = p.sections.map(function (s) {
+        var rows = s.rows.map(function (r) {
+          return '<div class="pf-row' + (r.warn ? ' is-warn' : '') + '">' +
+              '<span class="pf-row-label">' + App.esc(r.label) + '</span>' +
+              (r.extra ? '<span class="pf-row-extra">' + App.esc(r.extra) + '</span>' : '') +
+              '<span class="pf-row-val">' + (r.money ? App.money(r.value) : r.value) + '</span>' +
+            '</div>';
+        }).join('');
+        return '<section class="pf-section"><h4>' + App.esc(s.title) + '</h4>' + rows + '</section>';
+      }).join('');
+
+      var timeline = p.timeline.length
+        ? '<section class="pf-section"><h4>Actividad reciente</h4><ol class="pf-timeline">' +
+            p.timeline.map(function (t) {
+              return '<li><span class="pf-dot"></span><div><b>' + App.esc(t.titulo) + '</b>' +
+                '<span class="pf-date">' + App.esc(shortDateTime(t.fecha)) + '</span>' +
+                (t.detalle ? '<span class="pf-detail">' + App.esc(t.detalle) + '</span>' : '') + '</div></li>';
+            }).join('') + '</ol></section>'
+        : '';
+
+      App.modal({
+        title: 'Perfil · ' + meta.label,
+        size: 'lg',
+        body: '<div class="pf-wrap">' + head + kpis + sections + timeline + '</div>',
+        footer: '<button class="btn btn-ghost" data-act="team-all">' + App.icon('groups') + 'Volver al equipo</button>' +
+          '<button class="btn btn-primary" data-act="close-modal">Cerrar</button>'
+      });
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  }
+
+  function openMemberByName(nombre) {
+    var target = String(nombre || '').trim().toLowerCase();
+    if (!target) return;
+    App.api('teamData').then(function (t) {
+      var m = (t.members || []).filter(function (x) {
+        return String(x.nombre || '').trim().toLowerCase() === target;
+      })[0];
+      if (m) openMemberModal(m.id);
+      else App.toast('Ese comercial no está en la lista del equipo', 'warn');
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  }
+
+  App.on('team-all', function () { openTeamModal(); });
+  App.on('team-member', function (el) { openMemberModal(el.getAttribute('data-id')); });
+  App.on('team-member-name', function (el) { openMemberByName(el.getAttribute('data-name')); });
+
+
+  Views.analytics = function () {
+    return Promise.all([
+      App.api('analyticsData'),
+      App.api('citySales').catch(function () { return {}; })
+    ]).then(function (res) {
+      var d = res[0];
+      lastCitySales = res[1] || {};
+      var k = d.kpis;
+      lastZones = d.zones || [];
+      var maxZone = 0;
+      lastZones.forEach(function (z) {
+        var value = Number(z.valor) || 0;
+        if (value > maxZone) maxZone = value;
+      });
+
+      var sellers = d.sellers.map(function (s) {
+        var cls = s.pct >= 100 ? 'good' : s.pct >= 75 ? '' : 'bad';
+        var variant = s.pct >= 100 ? 'success' : s.pct >= 75 ? 'warn' : 'danger';
+        return '<button class="vp-row" data-act="team-member" data-id="' + App.esc(s.id) + '">' +
+          '<div class="grow" style="min-width:0">' +
+            '<div class="flex between" style="margin-bottom:7px;gap:8px">' +
+              '<div class="flex" style="gap:9px;min-width:0">' + App.avatar(s.nombre, 'sm') +
+                '<div style="min-width:0"><div class="small strong truncate">' + App.esc(s.nombre) + '</div>' +
+                '<div class="xs muted truncate">' + App.esc(s.rol) + '</div></div></div>' +
+              '<div class="right nowrap"><span class="mono small">' + App.money(s.logrado) + '</span>' +
+                '<span class="xs muted"> / ' + App.money(s.meta) + '</span></div>' +
+            '</div>' +
+            '<div class="flex" style="gap:10px">' +
+              '<div class="progress ' + cls + ' grow"><span style="width:' + Math.min(100, s.pct) + '%"></span></div>' +
+              App.badge(App.pct(s.pct, 1), variant) +
+            '</div>' +
+          '</div>' +
+        '</button>';
+      }).join('');
+
+      var coaching = d.coaching.map(function (c) {
+        var variant = c.tono === 'positivo' ? 'good' : 'warn';
+        return '<div class="banner ' + variant + '" style="align-items:flex-start;margin-bottom:8px">' +
+          App.icon(c.tono === 'positivo' ? 'trending_up' : 'psychology') +
+          '<div><div class="xs strong">' + App.esc(c.titulo) + '</div>' +
+          '<div class="small" style="margin-top:3px;line-height:1.5">' + App.esc(c.detalle) + '</div></div></div>';
+      }).join('');
+
+      var zones = d.zones.map(function (z, i) {
+        return '<div class="list-row">' +
+          '<span class="mono xs" style="color:var(--primary);width:20px">#' + (i + 1) + '</span>' +
+          '<div class="grow" style="min-width:0"><div class="flex between" style="margin-bottom:4px">' +
+            '<span class="small strong">' + App.esc(z.estado) + '</span>' +
+            '<span class="mono xs">' + App.money(z.valor) + ' · ' + App.pct(z.pct, 1) + '</span></div>' +
+            '<div class="progress thin"><span style="width:' + z.pct + '%"></span></div>' +
+            '<div class="xs muted" style="margin-top:3px">' + z.pedidos + (z.pedidos === 1 ? ' pedido' : ' pedidos') + '</div></div></div>';
+      }).join('');
+
+      var channels = d.channels.map(function (c) {
+        return '<div style="margin-bottom:12px">' +
+          '<div class="flex between" style="margin-bottom:4px">' +
+            '<span class="small">' + App.esc(c.canal) + '</span>' +
+            '<span class="mono xs">' + c.deals + ' · ' + App.pct(c.pct, 1) + '</span></div>' +
+          '<div class="progress"><span style="width:' + c.pct + '%"></span></div></div>';
+      }).join('');
+
+      var materialList = (d.materials || []).slice(0, 4);
+      var materialsBanner = materialList.length ? (
+        '<div class="banner warn" style="margin-top:10px;align-items:flex-start">' + App.icon('texture') +
+          '<div class="grow"><div class="xs strong">Materiales de los pedidos activos</div>' +
+          '<div class="small" style="margin-top:2px">' + materialList.map(function (m) {
+            return App.esc(m.nombre) + ' (' + m.piezas + ' piezas)';
+          }).join(' · ') + '</div></div>' +
+          '<button class="btn btn-ghost btn-sm" data-act="go-inventory">Ver inventario</button></div>'
+      ) : '';
+
+      function panel(pos, title, badgeText, bodyHtml) {
+        return '<section class="visor-panel ' + pos + '">' +
+          '<header class="vp-head" data-act="vp-toggle">' +
+            '<span class="vp-title">' + App.esc(title) + '</span>' +
+            (badgeText ? '<span class="vp-badge">' + App.esc(badgeText) + '</span>' : '') +
+            '<span class="grow"></span>' + App.icon('expand_more') +
+          '</header>' +
+          '<div class="vp-body">' + bodyHtml + '</div>' +
+        '</section>';
+      }
+
+      function stat(label, value, foot, accent) {
+        return '<div class="vp-stat">' +
+          '<span class="vp-stat-k">' + App.esc(label) + '</span>' +
+          '<span class="vp-stat-v' + (accent ? ' accent' : '') + '">' + value + '</span>' +
+          (foot ? '<span class="vp-stat-f">' + foot + '</span>' : '') +
+        '</div>';
+      }
+
+      return '' +
+        '<div class="visor" id="visor">' +
+          '<div class="visor-stage" id="globe3d"></div>' +
+          '<div class="visor-toolbar">' +
+            '<span class="vt-title">' + App.icon('map') + 'Mapa de ventas</span>' +
+            '<span class="vt-sep"></span>' +
+            '<button class="btn btn-ghost btn-sm" data-act="map-reset">' + App.icon('center_focus_strong') + 'Centrar</button>' +
+            '<button class="btn btn-ghost btn-sm" data-act="visor-data">' + App.icon('dashboard') + 'Datos</button>' +
+            '<button class="btn btn-ghost btn-sm" data-act="visor-full">' + App.icon('fullscreen') + 'Pantalla completa</button>' +
+            '<span class="vt-sep"></span>' +
+            '<button class="btn btn-primary btn-sm" data-act="adjust-quotas">' + App.icon('tune') + 'Cuotas</button>' +
+          '</div>' +
+          panel('tl', 'Metas', 'Q4',
+            stat('Cerrado Q4', App.money(k.closed), App.pct(k.achievedPct, 1) + ' de la meta', true) +
+            stat('Meta grupal', App.money(k.meta), d.sellers.length + ' ejecutivos con meta') +
+            stat('Proyección cierre IA', App.pct(k.projectionPct, 1), App.money(k.projectionAmount) + ' estimados') +
+            stat('Velocidad media', k.velocity + ' días', 'ciclo de venta cerrado') +
+            stat('Tasa de respuesta', App.pct(k.responseRate, 1), 'cuentas que respondieron')) +
+          panel('tr', 'Equipo', d.sellers.length + ' vendedores',
+            sellers + '<button class="vp-foot-btn" data-act="team-all">' + App.icon('groups') + 'Ver todo el equipo</button>') +
+          panel('bl', 'Zonas', d.zones.length + ' estados',
+            (zones || '<div class="empty">Sin despachos</div>') + materialsBanner) +
+          panel('br', 'Canales e IA', 'Meta',
+            channels + '<div class="vp-sep"></div>' + coaching) +
+          '<div class="visor-legend">' +
+            '<span class="xs muted">Ventas</span>' +
+            '<span class="globe-scale"></span>' +
+            '<span class="xs muted mono">' + App.money(0) + ' – ' + App.money(maxZone) + '</span>' +
+            '<span class="xs muted">· Arrastra para mover · rueda para zoom · rueda pulsada para girar</span>' +
+          '</div>' +
+        '</div>';
+    });
+  };
+
+  App.on('go-inventory', function () { App.go('inventory'); });
+
+  App.on('map-reset', function () {
+    if (window.UsaMap3D) window.UsaMap3D.reset();
+  });
+
+  App.on('visor-data', function () {
+    var visor = document.getElementById('visor');
+    if (visor) visor.classList.toggle('visor--clean');
+  });
+
+  App.on('visor-full', function () {
+    var visor = document.getElementById('visor');
+    if (!visor) return;
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    var request = visor.requestFullscreen || visor.webkitRequestFullscreen;
+    if (!request) { App.toast('Tu navegador no permite pantalla completa aquí', 'warn'); return; }
+    try {
+      var result = request.call(visor);
+      if (result && result.catch) {
+        result.catch(function () { App.toast('El navegador bloqueó la pantalla completa', 'warn'); });
+      }
+    } catch (err) {
+      App.toast('El navegador bloqueó la pantalla completa', 'warn');
+    }
+  });
+
+  App.on('vp-toggle', function (el) {
+    var panel = el && el.closest ? el.closest('.visor-panel') : null;
+    if (panel) panel.classList.toggle('collapsed');
+  });
+
+  App.after.analytics = function () {
+    var el = document.getElementById('globe3d');
+    if (!el || !window.UsaMap3D) return;
+    window.UsaMap3D.mount(el, {
+      zones: lastZones,
+      citySales: lastCitySales,
+      onCityClick: openCityModal
+    });
+  };
+
+  App.on('adjust-quotas', function () {
+    App.api('analyticsData').then(function (d) {
+      var rows = d.sellers.map(function (s) {
+        return '<label class="field" style="margin-bottom:10px"><span>' + App.esc(s.nombre) + '</span>' +
+          '<input type="number" name="meta_' + App.esc(s.id) + '" value="' + s.meta + '" step="1000" min="0"></label>';
+      }).join('');
+      App.modal({
+        title: 'Ajustar cuotas del equipo',
+        size: 'sm',
+        body: '<form id="quota-form">' + rows + '</form>',
+        footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+          '<button class="btn btn-primary" data-act="save-quotas">Guardar cuotas</button>'
+      });
+    });
+  });
+
+  App.on('save-quotas', function (el) {
+    var form = document.getElementById('quota-form');
+    var quotas = [];
+    form.querySelectorAll('input').forEach(function (input) {
+      quotas.push({ id: input.name.replace('meta_', ''), meta: input.value });
+    });
+    el.disabled = true;
+    return App.api('saveUserQuotas', { quotas: quotas }).then(function (res) {
+      App.closeModal();
+      App.toast('Cuotas actualizadas. Meta grupal: ' + App.money(res.meta), 'ok');
+      App.render();
+      App.refresh();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+})();
+</script>

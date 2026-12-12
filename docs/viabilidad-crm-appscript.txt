@@ -1,0 +1,122 @@
+==============================================================================
+VIABILIDAD: CRM CON GOOGLE APPS SCRIPT
+Enfoque: gestion de correos + envios puntuales a clientes
+Cuenta prevista: Gmail personal (no Workspace)
+Fecha: 2026-12-03
+==============================================================================
+
+
+1. VEREDICTO
+------------------------------------------------------------------------------
+SI, es factible. Apps Script es un buen encaje para un CRM ligero cuyo grueso
+es leer/organizar correo y enviar unos pocos mensajes al dia.
+
+Rango realista donde funciona bien:
+  - 1 a 5 usuarios
+  - Hasta unos 3.000 - 5.000 contactos
+  - Decenas de correos al dia (tope tecnico 100 destinatarios/dia)
+  - Sin secuencias automaticas complejas
+
+Cuando deja de ser suficiente:
+  - Mas de ~100 destinatarios/dia de forma sostenida
+  - Mas de 10 usuarios o permisos por usuario/equipo
+  - Mas de ~10.000 filas en la hoja (se vuelve lento)
+  - Campanas de email marketing con metricas, A/B testing o rebotes
+
+
+2. QUE SI SE PUEDE HACER
+------------------------------------------------------------------------------
+  - Leer hilos de Gmail de cada cliente, con etiquetas y adjuntos.
+  - Enviar correos HTML con plantillas y campos combinados (nombre, empresa...).
+  - Ver el historial completo de conversacion de un contacto.
+  - Registrar respuestas automaticamente (trigger cada 5 min).
+  - Programar seguimientos y una cola de envios por lotes.
+  - Mantener contactos, empresas y oportunidades en Google Sheets.
+  - Panel lateral dentro de Gmail (add-on) con la ficha del contacto.
+  - Todo con coste 0 y sin servidores.
+
+
+3. LIMITES DE ENVIO POR DIA (CUENTA PERSONAL)
+------------------------------------------------------------------------------
+Estos son los limites que aplican a Apps Script con una cuenta @gmail.com.
+El que manda es el mas bajo: Apps Script, no Gmail.
+
+  CONCEPTO                                   LIMITE (Gmail personal)
+  ------------------------------------------ ------------------------
+  Destinatarios por dia (MailApp/GmailApp)         100
+  Destinatarios por mensaje (por correo)            50
+  Correos de prueba / cuenta propia               igual (100)
+  Tiempo maximo por ejecucion                    6 min
+  Tiempo total de triggers por dia               90 min
+  Ejecuciones simultaneas                          30
+  Llamadas a servicios externos (UrlFetch)     20.000/dia
+
+IMPORTANTE - que cuenta como "destinatario":
+  - Cada direccion en Para, CC y CCO suma 1.
+  - No cuenta el numero de correos, sino de direcciones.
+  - Un correo con 1 cliente en Para = 1 destinatario.
+  - Un correo con 20 clientes en CCO = 20 destinatarios.
+
+Comparativa con los limites propios de Gmail (no de Apps Script):
+  - Gmail personal permite mas (~500 destinatarios/dia, ~100 por mensaje).
+  - Pero Apps Script corta antes: 100 destinatarios/dia.
+  - Es decir: el script es el cuello de botella, no la cuenta de correo.
+
+
+4. PLAN DE ENVIO SEGURO (CUENTA PERSONAL)
+------------------------------------------------------------------------------
+No enviar todo de golpe: una ejecucion de 6 min no aguanta 100 correos y
+ademas dispara las alarmas antispam de Gmail.
+
+Recomendacion:
+  - Lotes de 15 a 20 destinatarios por ejecucion.
+  - 4 a 5 ejecuciones repartidas en el dia (ej. 9h, 11h, 13h, 16h).
+  - Tope operativo diario: 80 destinatarios (deja 20 de margen).
+  - Pausa de 30-60 segundos entre correos dentro de un lote.
+  - Nunca superar 50 direcciones en un solo mensaje.
+  - No enviar en fin de semana ni fuera de horario laboral.
+
+Reglas de contenido para no parecer spam:
+  - Personalizar el asunto y el primer parrafo (no plantilla generica).
+  - Incluir firma real y direccion de contacto.
+  - Evitar palabras de venta agresiva y enlaces acortados.
+  - No enviar a listas compradas ni a desconocidos en frio.
+  - Si alguien pide no recibir mas, excluirlo de la hoja de inmediato.
+  - Revisar la tasa de rebotes: si pasa del 5%, parar y limpiar la lista.
+
+
+5. RIESGOS A VIGILAR
+------------------------------------------------------------------------------
+  - Gmail puede marcar la cuenta como spammer si el volumen sube de golpe.
+    Recuperar una cuenta personal sancionada es lento o imposible.
+  - Sheets no es una base de datos: sin transacciones ni indices.
+    Con 2 usuarios escribiendo a la vez hay riesgo de duplicados; usar
+    LockService en cada escritura.
+  - Sin permisos por usuario: quien tenga acceso al web app lo ve todo.
+  - Sin webhooks reales de Gmail: hay que consultar periodicamente (polling).
+
+
+6. CUANDO CAMBIAR DE HERRAMIENTA
+------------------------------------------------------------------------------
+  - Necesitas mas de 100 destinatarios/dia -> pasar a Google Workspace
+    (sube a ~1.500/dia en Apps Script) o a un proveedor de envio
+    (Resend, SendGrid, Amazon SES) manteniendo Apps Script como CRM.
+  - Necesitas 10+ usuarios o datos por equipo -> Postgres/Supabase + app web,
+    o un CRM ya hecho (HubSpot free, Twenty).
+  - Necesitas email marketing con metricas -> proveedor de envio dedicado.
+
+
+7. RESUMEN EN UNA LINEA
+------------------------------------------------------------------------------
+Apps Script sirve para gestionar el correo de clientes y enviar unas decenas
+de mensajes al dia con una cuenta personal; el tope duro son 100
+destinatarios/dia, siendo prudente quedarse en 80.
+
+
+8. IMPLEMENTACION
+------------------------------------------------------------------------------
+El CRM ya esta construido en esta misma carpeta como proyecto de Apps Script
+(10 pantallas, backend, cola de correo y datos demo). Para instalarlo sigue
+INSTALAR.txt. Arranca en modo simulacion: ningun correo sale hasta que lo
+desactives en Ajustes.
+==============================================================================

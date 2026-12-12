@@ -1,0 +1,2254 @@
+<script>
+(function () {
+  'use strict';
+
+  var THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.140.0/build/three.min.js';
+  var GLTF_URL = 'https://cdn.jsdelivr.net/npm/three@0.140.0/examples/js/loaders/GLTFLoader.js';
+  var DRACO_URL = 'https://cdn.jsdelivr.net/npm/three@0.140.0/examples/js/loaders/DRACOLoader.js';
+  var DRACO_DECODER = 'https://www.gstatic.com/draco/v1/decoders/';
+  var MODEL_DEPTH = 0.02;   // altura con la que se modelo cada pieza en Blender
+  var current = null;
+
+  // Map frame: equirectangular scaled by the cosine of the reference latitude.
+  var CENTER_LON = -95.5;
+  var CENTER_LAT = 36.8;
+  var SCALE = 0.052;
+  var COS_LAT = Math.cos(CENTER_LAT * Math.PI / 180);
+  var GAP = 0.972;          // puzzle separation between pieces
+  var BASE_HEIGHT = 0.018;
+  var MAX_EXTRA = 0.13;
+
+  function loadThree() {
+    if (window.THREE) return Promise.resolve(window.THREE);
+    if (window.__threeLoading) return window.__threeLoading;
+    window.__threeLoading = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = THREE_URL;
+      script.async = true;
+      script.onload = function () {
+        if (window.THREE) resolve(window.THREE);
+        else reject(new Error('Three.js no está disponible'));
+      };
+      script.onerror = function () { reject(new Error('No se pudo cargar Three.js')); };
+      document.head.appendChild(script);
+    });
+    return window.__threeLoading;
+  }
+
+  var scriptCache = {};
+  function loadScript(src) {
+    if (scriptCache[src]) return scriptCache[src];
+    scriptCache[src] = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = function () { reject(new Error('No se pudo cargar ' + src)); };
+      document.head.appendChild(script);
+    });
+    return scriptCache[src];
+  }
+
+  function base64ToBuffer(b64) {
+    var bin = atob(String(b64).replace(/[^A-Za-z0-9+/=]/g, ''));
+    var len = bin.length;
+    var bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  // Alaska and Hawaii move to free space so the continental frame stays tight.
+  function inset(lon, lat, code) {
+    if (code === 'AK') {
+      return { lon: -119 + (lon + 152) * 0.34, lat: 22.4 + (lat - 58) * 0.34 };
+    }
+    if (code === 'HI') {
+      return { lon: -110.5 + (lon + 157) * 0.55, lat: 21.2 + (lat - 20.5) * 0.55 };
+    }
+    return { lon: lon, lat: lat };
+  }
+
+  function projX(lon) { return (lon - CENTER_LON) * COS_LAT * SCALE; }
+  function projY(lat) { return (lat - CENTER_LAT) * SCALE; }
+
+  function ringArea(ring) {
+    var area = 0;
+    for (var i = 0; i < ring.length; i++) {
+      var a = ring[i];
+      var b = ring[(i + 1) % ring.length];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    return Math.abs(area / 2);
+  }
+
+  function glowTexture(THREE) {
+    var size = 128;
+    var canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    var grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.32, 'rgba(255,196,116,0.5)');
+    grad.addColorStop(0.72, 'rgba(245,158,11,0.15)');
+    grad.addColorStop(1, 'rgba(245,158,11,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  // Paleta del mapa: grafito (sin ventas) -> bronce -> oro (máximo).
+  // Todo cálido para que combine con el cuero y el dorado de la marca.
+  var MAP_COLORS = {
+    none: 0x333B4A,
+    mid: 0x8A5A22,
+    hot: 0xF2A93B,
+    hover: 0xFFD79A,
+    rim: 0xFFB970,
+    grid: 0x3A2C1B,
+    gridSoft: 0x1A130C
+  };
+
+  function colorFor(THREE, t) {
+    var cold = new THREE.Color(MAP_COLORS.none);
+    var warm = new THREE.Color(MAP_COLORS.mid);
+    var hot = new THREE.Color(MAP_COLORS.hot);
+    if (t <= 0) return cold.clone();
+    if (t < 0.5) return cold.clone().lerp(warm, t / 0.5);
+    return warm.clone().lerp(hot, (t - 0.5) / 0.5);
+  }
+
+  function emissiveFor(THREE, t) {
+    return new THREE.Color(MAP_COLORS.hot).multiplyScalar(0.015 + t * t * 0.3);
+  }
+
+  function escapeXml(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  var CITY_ALIASES = {
+    'nueva york': 'new york',
+    'nueva orleans': 'new orleans',
+    'los angeles': 'los angeles',
+    'san luis': 'st louis',
+    'san pablo': 'st paul',
+    'filadelfia': 'philadelphia'
+  };
+
+  function normCity(name) {
+    var text = String(name || '').toLowerCase();
+    if (text.normalize) text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    text = text.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    return CITY_ALIASES[text] || text;
+  }
+
+  function buildPiece(THREE, rings, color, t, height, code) {
+    if (!rings.length) return null;
+    var outer = rings[0];
+    if (!outer || outer.length < 4) return null;
+
+    function project(ring, ccw) {
+      var pts = [];
+      for (var i = 0; i < ring.length; i++) {
+        var p = inset(ring[i][0], ring[i][1], code);
+        pts.push(new THREE.Vector2(projX(p.lon), projY(p.lat)));
+      }
+      if (pts.length > 1 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-7) pts.pop();
+      if (pts.length < 3) return null;
+      var area = 0;
+      for (var j = 0; j < pts.length; j++) {
+        var a = pts[j];
+        var b = pts[(j + 1) % pts.length];
+        area += a.x * b.y - b.x * a.y;
+      }
+      area /= 2;
+      if (ccw && area < 0) pts.reverse();
+      if (!ccw && area > 0) pts.reverse();
+      return pts;
+    }
+
+    var contour = project(outer, true);
+    if (!contour) return null;
+
+    var cx = 0, cy = 0;
+    for (var k = 0; k < contour.length; k++) { cx += contour[k].x; cy += contour[k].y; }
+    cx /= contour.length;
+    cy /= contour.length;
+
+    function shrink(pts) {
+      return pts.map(function (p) {
+        return new THREE.Vector2(cx + (p.x - cx) * GAP, cy + (p.y - cy) * GAP);
+      });
+    }
+
+    var shape = new THREE.Shape(shrink(contour));
+    for (var h = 1; h < rings.length; h++) {
+      var hole = project(rings[h], false);
+      if (hole) shape.holes.push(new THREE.Path(shrink(hole)));
+    }
+
+    var geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: height,
+      bevelEnabled: false,
+      curveSegments: 1
+    });
+    geometry.computeVertexNormals();
+
+    var material = new THREE.MeshPhongMaterial({
+      color: color,
+      emissive: emissiveFor(THREE, t),
+      shininess: 34,
+      specular: 0x3A3F4A,
+      transparent: false,
+      opacity: 1,
+      depthWrite: true
+    });
+    var mesh = new THREE.Mesh(geometry, material);
+    mesh.userData.baseEmissive = material.emissive.clone();
+    mesh.userData.baseColor = material.color.clone();
+    mesh.userData.anchor = new THREE.Vector3(cx, cy, height);
+    return mesh;
+  }
+
+  function create(container, options, THREE) {
+    var width = container.clientWidth || 800;
+    var height = container.clientHeight || 460;
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    var view = {
+      tx: 0,
+      ty: 0,
+      distance: 4.5,
+      tilt: 0.56,
+      fov: 38,
+      azim: 0,
+      dragging: false
+    };
+
+    function updateCamera() {
+      var horizontal = view.distance * Math.sin(view.tilt);
+      camera.position.set(
+        view.tx + horizontal * Math.sin(view.azim),
+        view.ty - horizontal * Math.cos(view.azim),
+        view.distance * Math.cos(view.tilt)
+      );
+      camera.lookAt(view.tx, view.ty, 0);
+      if (camera.fov !== view.fov) {
+        camera.fov = view.fov;
+        camera.updateProjectionMatrix();
+      }
+      if (key) key.position.copy(camera.position);
+    }
+
+    var key = null;
+    updateCamera();
+
+    var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    var ambient = new THREE.AmbientLight(0xFFFFFF, 0.24);
+    scene.add(ambient);
+    scene.add(new THREE.HemisphereLight(0xA9B4C4, 0x0A0C10, 0.16));
+    key = new THREE.DirectionalLight(0xFFF4DE, 0.66);
+    scene.add(key);
+    var rim = new THREE.DirectionalLight(MAP_COLORS.rim, 0.3);
+    rim.position.set(2.5, 2.5, -3);
+    scene.add(rim);
+    updateCamera();
+
+    var map = new THREE.Group();
+    scene.add(map);
+
+    var plateW = 3.1;
+    var plateH = 2.0;
+    var plateMat;
+    if (window.BOARD_BACKDROP) {
+      var backdrop = new THREE.TextureLoader().load(window.BOARD_BACKDROP, function (tex) {
+        var img = tex.image;
+        if (!img || !img.width) return;
+        var imgAspect = img.width / img.height;
+        var plateAspect = plateW / plateH;
+        if (imgAspect < plateAspect) {
+          var ry = imgAspect / plateAspect;      // la foto es vertical: recorta alto
+          tex.repeat.set(1, ry);
+          tex.offset.set(0, (1 - ry) * 0.58);    // encuadra el emblema, no el borde
+        } else {
+          var rx = plateAspect / imgAspect;
+          tex.repeat.set(rx, 1);
+          tex.offset.set((1 - rx) / 2, 0);
+        }
+        tex.needsUpdate = true;
+      });
+      backdrop.encoding = THREE.sRGBEncoding;
+      plateMat = new THREE.MeshBasicMaterial({ map: backdrop, color: 0x5E5E5E });
+    } else {
+      plateMat = new THREE.MeshPhongMaterial({ color: 0x080D14, emissive: 0x02060B, shininess: 6, specular: 0x101A24 });
+    }
+    var plate = new THREE.Mesh(new THREE.PlaneGeometry(plateW, plateH), plateMat);
+    plate.position.set(0, -0.06, -0.004);
+    map.add(plate);
+
+    var graticule = new THREE.GridHelper(3.1, 14, MAP_COLORS.grid, MAP_COLORS.gridSoft);
+    graticule.material.transparent = true;
+    graticule.material.opacity = 0.28;
+    graticule.rotation.x = Math.PI / 2;
+    graticule.position.set(0, -0.06, 0.001);
+    map.add(graticule);
+
+    var stars = [];
+    for (var s = 0; s < 420; s++) {
+      stars.push(
+        (Math.random() - 0.5) * 16,
+        (Math.random() - 0.5) * 10,
+        -4 - Math.random() * 6
+      );
+    }
+    var starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(stars, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({
+      color: 0x8899AA, size: 0.018, transparent: true, opacity: 0.5
+    })));
+
+    var zones = options.zones || [];
+    var values = {};
+    var maxValue = 0;
+    zones.forEach(function (z) {
+      var value = Number(z.valor) || 0;
+      values[z.estado] = value;
+      if (value > maxValue) maxValue = value;
+    });
+    if (!maxValue) maxValue = 1;
+
+    function money(n) {
+      return '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+    }
+
+    var stateMeshes = [];
+    var centroids = {};
+    var shapes = {};
+    var names = {};
+    var citiesByState = {};
+    var geoData = window.US_STATES_GEO;
+    if (geoData && geoData.features) {
+      geoData.features.forEach(function (feature) {
+        var code = (window.US_STATE_CODES || {})[feature.properties.name] || '';
+        var value = values[code] || 0;
+        var raw = maxValue ? value / maxValue : 0;
+        var t = Math.sqrt(raw);
+        var color = colorFor(THREE, t);
+        var pieceHeight = BASE_HEIGHT;
+
+        // Flat rings kept for the state sheet (silhouette + city overlay).
+        shapes[code] = feature.geometry.coordinates.map(function (rings) {
+          return rings.map(function (ring) {
+            return ring.map(function (pt) {
+              var q = inset(pt[0], pt[1], code);
+              return [projX(q.lon), projY(q.lat)];
+            });
+          });
+        });
+
+        var biggest = null;
+        var biggestArea = -1;
+        feature.geometry.coordinates.forEach(function (rings) {
+          var outer = rings[0];
+          if (!outer || outer.length < 4) return;
+          var area = ringArea(outer);
+          if (area > biggestArea) { biggestArea = area; biggest = outer; }
+        });
+
+        feature.geometry.coordinates.forEach(function (rings) {
+          var mesh = buildPiece(THREE, rings, color, t, pieceHeight, code);
+          if (!mesh) return;
+          mesh.userData.code = code;
+          mesh.userData.name = feature.properties.name;
+          names[code] = feature.properties.name;
+          mesh.userData.value = value;
+          mesh.userData.pct = raw;
+          map.add(mesh);
+          stateMeshes.push(mesh);
+          if (biggest && rings[0] === biggest) {
+            centroids[code] = mesh.userData.anchor.clone();
+          }
+        });
+      });
+    }
+
+    // Puzzle outline on every piece so the separation reads as a join line.
+    var outlineMat = new THREE.LineBasicMaterial({ color: 0xE0A94A, transparent: true, opacity: 0.32 });
+    stateMeshes.forEach(function (mesh) {
+      var edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 24), outlineMat);
+      edges.position.copy(mesh.position);
+      mesh.add(edges);
+    });
+
+    var cityHeights = {};
+    var heights = {};
+    stateMeshes.forEach(function (mesh) {
+      cityHeights[mesh.userData.code] = mesh.userData.anchor.z;
+      heights[mesh.userData.code] = BASE_HEIGHT;
+    });
+
+    var RELIEF_HEIGHT = 0.17;
+    var reliefFor = {};
+    var heightDirty = false;
+
+    function applyHeights() {
+      var meshes = modelRoot ? pickMeshes : stateMeshes;
+      meshes.forEach(function (mesh) {
+        var h = heights[mesh.userData.code];
+        if (h === undefined) return;
+        if (modelRoot) mesh.scale.y = h / MODEL_DEPTH;
+        else mesh.scale.z = h / BASE_HEIGHT;
+      });
+      if (cellsGroup) {
+        var focusHeight = focused && heights[focused] !== undefined ? heights[focused] : 0;
+        cellsGroup.position.z = focusHeight + 0.0016;
+      }
+      if (cityDots && focused) {
+        var range = cityRanges[focused];
+        if (range) {
+          var pos = cityDots.geometry.attributes.position;
+          var topZ = (heights[focused] || BASE_HEIGHT) + 0.008;
+          for (var i = range.start; i < range.start + range.count; i++) pos.setZ(i, topZ);
+          pos.needsUpdate = true;
+        }
+      }
+    }
+
+    // Un estado pequeno no soporta el mismo relieve que Texas: se escala.
+    function reliefHeight(code) {
+      if (reliefFor[code] !== undefined) return reliefFor[code];
+      var box = stateBox(code);
+      if (!box) return RELIEF_HEIGHT;
+      return Math.max(0.012, Math.min(RELIEF_HEIGHT, Math.min(box.w, box.h) * 0.4));
+    }
+
+    function stepHeights() {
+      var changed = false;
+      Object.keys(heights).forEach(function (code) {
+        var target = focused === code ? reliefHeight(code) : BASE_HEIGHT;
+        var h = heights[code];
+        if (Math.abs(target - h) > 0.0008) {
+          heights[code] = h + (target - h) * 0.16;
+          changed = true;
+        } else if (h !== target) {
+          heights[code] = target;
+          changed = true;
+        }
+      });
+      if (changed) {
+        heightDirty = true;
+        applyHeights();
+      }
+    }
+
+    function dotTexture(THREE) {
+      var size = 32;
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      var ctx = canvas.getContext('2d');
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(225,240,255,0.95)';
+      ctx.fill();
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    var cityDots = null;
+    var cityList = [];
+    var cityLabelLayer = document.createElement('div');
+    cityLabelLayer.className = 'city-labels';
+    container.appendChild(cityLabelLayer);
+
+    var citySalesNorm = {};
+    var citySalesRaw = {};
+    var cityStateMeta = {};
+    var salesSource = options.citySales || {};
+    Object.keys(salesSource).forEach(function (code) {
+      var entry = salesSource[code] || {};
+      citySalesRaw[code] = entry.ciudades || [];
+      cityStateMeta[code] = entry;
+      var norm = {};
+      (entry.ciudades || []).forEach(function (c) { norm[normCity(c.ciudad)] = c; });
+      citySalesNorm[code] = norm;
+    });
+
+    var cityRanges = {};
+    if (window.US_CITIES && window.US_CITIES.length) {
+      var cityItems = [];
+      for (var ci = 0; ci < window.US_CITIES.length; ci++) {
+        var c = window.US_CITIES[ci];
+        var top = cityHeights[c[1]] !== undefined ? cityHeights[c[1]] : BASE_HEIGHT;
+        var cx = projX(c[3]);
+        var cy = projY(c[2]);
+        var sale = citySalesNorm[c[1]] ? citySalesNorm[c[1]][normCity(c[0])] : null;
+        cityItems.push({
+          name: c[0], code: c[1], pop: c[4], x: cx, y: cy, z: top + 0.008,
+          sale: sale ? Number(sale.valor) || 0 : 0,
+          salePct: sale ? Number(sale.pct) || 0 : 0
+        });
+      }
+
+      // Ordenadas por estado: permite dibujar solo las del estado elegido.
+      cityItems.sort(function (a, b) {
+        if (a.code !== b.code) return a.code < b.code ? -1 : 1;
+        return b.pop - a.pop;
+      });
+
+      var maxCitySale = 0;
+      cityItems.forEach(function (item) { if (item.sale > maxCitySale) maxCitySale = item.sale; });
+
+      var cityPos = [];
+      var cityColors = [];
+      var cold = new THREE.Color(0x8C7A5E);
+      var warm = new THREE.Color(MAP_COLORS.hot);
+      var rangeStart = 0;
+      var rangeCode = cityItems.length ? cityItems[0].code : '';
+
+      cityItems.forEach(function (item, index) {
+        if (item.code !== rangeCode) {
+          cityRanges[rangeCode] = { start: rangeStart, count: index - rangeStart };
+          rangeCode = item.code;
+          rangeStart = index;
+        }
+        cityPos.push(item.x, item.y, item.z);
+        var color = cold.clone();
+        if (item.sale > 0) {
+          var k = Math.sqrt(item.sale / (maxCitySale || 1));
+          color.lerp(warm, 0.4 + k * 0.6);
+        }
+        cityColors.push(color.r, color.g, color.b);
+        cityList.push(item);
+        (citiesByState[item.code] = citiesByState[item.code] || []).push(item);
+      });
+      if (cityItems.length) {
+        cityRanges[rangeCode] = { start: rangeStart, count: cityItems.length - rangeStart };
+      }
+
+      var cityGeo = new THREE.BufferGeometry();
+      cityGeo.setAttribute('position', new THREE.Float32BufferAttribute(cityPos, 3));
+      cityGeo.setAttribute('color', new THREE.Float32BufferAttribute(cityColors, 3));
+      cityDots = new THREE.Points(cityGeo, new THREE.PointsMaterial({
+        map: dotTexture(THREE),
+        vertexColors: true,
+        size: 0.007,
+        sizeAttenuation: true,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false
+      }));
+      cityDots.visible = false;   // las ciudades solo aparecen al entrar al estado
+      map.add(cityDots);
+      cityList.sort(function (a, b) { return b.pop - a.pop; });
+    }
+
+    // ---- Ciudades del estado enfocado: limites, edificios y etiquetas ----
+    var cellsGroup = null;
+    var cityMeshes = [];
+
+    function clipCell(poly, ax, ay, bx, by) {
+      var mx = (ax + bx) / 2;
+      var my = (ay + by) / 2;
+      var nx = bx - ax;
+      var ny = by - ay;
+      var out = [];
+      for (var i = 0; i < poly.length; i++) {
+        var p = poly[i];
+        var q = poly[(i + 1) % poly.length];
+        var dp = (p[0] - mx) * nx + (p[1] - my) * ny;
+        var dq = (q[0] - mx) * nx + (q[1] - my) * ny;
+        if (dp <= 0) out.push(p);
+        if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) {
+          var t = dp / (dp - dq);
+          out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+        }
+      }
+      return out;
+    }
+
+    function clearCells() {
+      if (!cellsGroup) return;
+      cellsGroup.traverse(function (obj) {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material && obj.material.dispose) obj.material.dispose();
+      });
+      map.remove(cellsGroup);
+      cellsGroup = null;
+    }
+
+    function hashSeed_(text) {
+      var h = 2166136261;
+      for (var i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = (h * 16777619) >>> 0;
+      }
+      return h || 1;
+    }
+
+    function seededRandom_(text) {
+      var s = hashSeed_(text);
+      return function () {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function buildCells(code) {
+      clearCells();
+      cityMeshes = [];
+      var main = (shapes[code] || [])[0];
+      if (!main || !main[0] || main[0].length < 4) return;
+      var base = main[0].map(function (p) { return [p[0], p[1]]; });
+      var limits = (window.CITY_LIMITS || {})[code] || {};
+      var cities = citiesByState[code] || [];
+      cities.forEach(function (c) { c.hasShape = false; });
+
+      var byImportance = cities.slice().sort(function (a, b) {
+        var sa = a.sale > 0 ? 1 : 0;
+        var sb = b.sale > 0 ? 1 : 0;
+        if (sa !== sb) return sb - sa;
+        if (b.sale !== a.sale) return b.sale - a.sale;
+        return b.pop - a.pop;
+      });
+
+      // Prioriza ciudades con limite oficial del Census; si el estado no tiene
+      // datos, cae al Voronoi recortado al contorno (aproximacion).
+      var picked = byImportance.filter(function (c) { return limits[normCity(c.name)]; }).slice(0, 16);
+      var useVoronoi = !picked.length;
+      if (useVoronoi) picked = byImportance.slice(0, 16);
+      if (!picked.length) return;
+
+      var rawShare = maxValue ? (values[code] || 0) / maxValue : 0;
+      var brightState = Math.sqrt(rawShare) > 0.35;
+
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      base.forEach(function (p) {
+        if (p[0] < minX) minX = p[0];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1];
+        if (p[1] > maxY) maxY = p[1];
+      });
+      var span = Math.min(maxX - minX, maxY - minY);
+
+      // El tamano del cluster se limita con la separacion real entre ciudades
+      // para que en estados pequenos (Rhode Island) no se pisen entre si.
+      var gaps = [];
+      picked.forEach(function (a) {
+        var best = Infinity;
+        picked.forEach(function (b) {
+          if (a === b) return;
+          var d = Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2));
+          if (d > 0.0001 && d < best) best = d;
+        });
+        if (isFinite(best)) gaps.push(best);
+      });
+      gaps.sort(function (a, b) { return a - b; });
+      var gapRef = gaps.length ? gaps[Math.floor((gaps.length - 1) * 0.75)] : span;
+      var clusterSpread = Math.max(0.003, Math.min(gapRef * 0.55, span * 0.065));
+      var clusterHeight = Math.max(0.0065, Math.min(gapRef * 0.9, span * 0.17));
+
+      var maxSale = 0;
+      var maxPop = 0;
+      picked.forEach(function (c) {
+        maxSale = Math.max(maxSale, c.sale || 0);
+        maxPop = Math.max(maxPop, c.pop || 0);
+      });
+
+      var group = new THREE.Group();
+      var lineMat = new THREE.LineBasicMaterial({
+        color: brightState ? 0x3A1F00 : 0xFFD8A0,
+        transparent: true,
+        opacity: brightState ? 0.52 : 0.56
+      });
+      var fillSale = new THREE.MeshBasicMaterial({
+        color: brightState ? 0xFFFFFF : 0xFFB020,
+        transparent: true,
+        opacity: brightState ? 0.2 : 0.3,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      var fillPlain = new THREE.MeshBasicMaterial({
+        color: 0x0B1522,
+        transparent: true,
+        opacity: 0.06,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+
+      // Edificios: cuerpo oscuro con aristas doradas (estetica de la marca).
+      var plinthMat = new THREE.MeshBasicMaterial({ color: 0x100B06, transparent: true, opacity: 0.9, depthWrite: false });
+      var plinthEdgeMat = new THREE.LineBasicMaterial({
+        color: 0xFFB970, transparent: true, opacity: 0.55,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+
+
+      function radialTexture(hex) {
+        var size = 64;
+        var canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        var ctx = canvas.getContext('2d');
+        var color = new THREE.Color(hex);
+        var rgb = Math.round(color.r * 255) + ',' + Math.round(color.g * 255) + ',' + Math.round(color.b * 255);
+        var grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, 'rgba(' + rgb + ',0.95)');
+        grad.addColorStop(0.4, 'rgba(' + rgb + ',0.35)');
+        grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        return new THREE.CanvasTexture(canvas);
+      }
+      // Cada ciudad toma un acento de esta paleta (edificios de varios colores).
+      function accentSet(hex) {
+        var c = new THREE.Color(hex);
+        var light = c.clone().lerp(new THREE.Color(0xFFFFFF), 0.42);
+        return {
+          body: new THREE.MeshStandardMaterial({
+            // Sin envMap el metal se lava con las luces: casi difuso.
+            color: c.clone().multiplyScalar(0.62).getHex(),
+            emissive: c.clone().multiplyScalar(0.18).getHex(),
+            emissiveIntensity: 0.5, roughness: 0.72, metalness: 0.06
+          }),
+          edge: new THREE.LineBasicMaterial({
+            color: light.getHex(), transparent: true, opacity: 0.6,
+            blending: THREE.AdditiveBlending, depthWrite: false
+          }),
+          band: new THREE.MeshStandardMaterial({
+            color: c.clone().multiplyScalar(0.75).getHex(),
+            emissive: hex, emissiveIntensity: 1.0, roughness: 0.45, metalness: 0.05
+          }),
+          crown: new THREE.MeshStandardMaterial({
+            color: c.clone().multiplyScalar(0.85).getHex(),
+            emissive: c.clone().multiplyScalar(0.55).getHex(), emissiveIntensity: 0.85, roughness: 0.5, metalness: 0.05
+          }),
+          beam: new THREE.MeshBasicMaterial({
+            color: hex, transparent: true, opacity: 0.18,
+            blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+          }),
+          halo: radialTexture(hex)
+        };
+      }
+      // Oro, ladrillo, verde, cobre y crema: colores de la marca, sin cian.
+      var accents = [0xFFB020, 0xE2564B, 0x56C08A, 0xD98C4A, 0xF0D9A8].map(accentSet);
+
+      function addOutline(pts, owner) {
+        if (!pts || pts.length < 3) return;
+        var vec = pts.map(function (p) { return new THREE.Vector3(p[0], p[1], 0); });
+        var loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(vec), lineMat);
+        loop.userData.city = owner;
+        group.add(loop);
+      }
+
+      function addPolygon(pts, city) {
+        if (!pts || pts.length < 3) return 0;
+        var shape = new THREE.Shape(pts.map(function (p) { return new THREE.Vector2(p[0], p[1]); }));
+        var mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), city.sale > 0 ? fillSale : fillPlain);
+        mesh.userData.code = code;
+        mesh.userData.city = city.name;
+        cityMeshes.push(mesh);
+        group.add(mesh);
+        addOutline(pts, city.name);
+        var area = 0;
+        for (var k = 0; k < pts.length; k++) {
+          var q = pts[(k + 1) % pts.length];
+          area += pts[k][0] * q[1] - q[0] * pts[k][1];
+        }
+        return Math.abs(area) / 2;
+      }
+
+      // Grupo de 2-3 edificios sobre una plataforma oscura: cuerpo navy,
+      // aristas cian, banda luminosa y corona. Las ciudades con ventas suman
+      // un haz de luz.
+      function addCitadel(city, cx, cy, hot, weight) {
+        var accent = accents[hashSeed_(city.name) % accents.length];
+        var rnd = seededRandom_(city.name + '|' + code);
+        var count = 2 + Math.floor(rnd() * 2);
+
+        var plinthW = clusterSpread * 1.25;
+        var plinth = new THREE.Mesh(new THREE.BoxGeometry(plinthW, plinthW, 0.0024), plinthMat);
+        plinth.position.set(cx, cy, 0.0012);
+        plinth.add(new THREE.LineSegments(new THREE.EdgesGeometry(plinth.geometry), plinthEdgeMat));
+        group.add(plinth);
+
+        var tallest = null;
+        var tallestH = 0;
+        for (var i = 0; i < count; i++) {
+          var angle = (i / count) * Math.PI * 2 + rnd() * 0.8;
+          var radius = clusterSpread * (0.26 + rnd() * 0.3);
+          var px = cx + Math.cos(angle) * radius;
+          var py = cy + Math.sin(angle) * radius;
+          var w = clusterSpread * (0.26 + rnd() * 0.16);
+          var d = clusterSpread * (0.26 + rnd() * 0.16);
+          var h = clusterHeight * (0.5 + rnd() * 0.8) * (0.55 + weight * 0.8);
+          var body = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), accent.body);
+          body.position.set(px, py, 0.0024 + h / 2);
+          body.userData.code = code;
+          body.userData.city = city.name;
+          cityMeshes.push(body);
+          body.add(new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), accent.edge));
+
+          var band = new THREE.Mesh(new THREE.BoxGeometry(w * 1.05, d * 1.05, h * 0.055), accent.band);
+          band.position.set(0, 0, h * 0.16);
+          body.add(band);
+
+          var crownH = h * 0.16;
+          var crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.58, d * 0.58, crownH), accent.crown);
+          crown.position.set(0, 0, h / 2 + crownH / 2);
+          body.add(crown);
+
+          group.add(body);
+          if (h > tallestH) { tallestH = h; tallest = body; }
+        }
+
+        var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: accent.halo,
+          transparent: true,
+          opacity: hot ? 0.45 : 0.28,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        }));
+        halo.position.set(cx, cy, 0.0035);
+        var haloScale = clusterSpread * (hot ? 2.6 : 2);
+        halo.scale.set(haloScale, haloScale, 1);
+        group.add(halo);
+
+        if (hot && tallest) {
+          var beamH = tallestH * 1.45;
+          var beam = new THREE.Mesh(
+            new THREE.CylinderGeometry(clusterSpread * 0.022, clusterSpread * 0.075, beamH, 10, 1, true),
+            accent.beam
+          );
+          beam.position.set(
+            tallest.position.x,
+            tallest.position.y,
+            0.0024 + tallestH + beamH / 2
+          );
+          beam.renderOrder = 3;
+          group.add(beam);
+        }
+      }
+
+      picked.forEach(function (city) {
+        var rings = limits[normCity(city.name)];
+        var biggest = null;
+        var biggestArea = 0;
+
+        if (rings && rings.length) {
+          rings.forEach(function (ring) {
+            if (!ring || ring.length < 4) return;
+            var pts = ring.map(function (p) { return [projX(p[0]), projY(p[1])]; });
+            var area = addPolygon(pts, city);
+            if (area > biggestArea) { biggestArea = area; biggest = pts; }
+          });
+        } else {
+          var poly = base;
+          for (var i = 0; i < picked.length && poly.length > 2; i++) {
+            if (picked[i] === city) continue;
+            poly = clipCell(poly, city.x, city.y, picked[i].x, picked[i].y);
+          }
+          if (poly.length >= 3) {
+            addPolygon(poly, city);
+            biggest = poly;
+          }
+        }
+
+        if (!biggest) return;
+        var lx = 0, ly = 0;
+        biggest.forEach(function (p) { lx += p[0]; ly += p[1]; });
+        city.labelX = lx / biggest.length;
+        city.labelY = ly / biggest.length;
+        city.hasShape = true;
+
+        var weight = city.sale > 0
+          ? Math.sqrt(city.sale / (maxSale || 1))
+          : 0.45 * Math.sqrt((city.pop || 0) / (maxPop || 1));
+        addCitadel(city, city.labelX, city.labelY, city.sale > 0, weight);
+      });
+
+      group.userData.voronoi = useVoronoi;
+
+      cellsGroup = group;
+      group.position.z = (heights[code] || BASE_HEIGHT) + 0.0016;
+      map.add(group);
+    }
+
+    // ---- Vista 3D del estado: la camara entra a la pieza y sus ciudades ----
+    var sheetEl = null;
+    var focused = null;
+    var savedView = null;
+    var tween = null;
+    var userAdjusted = false;
+    var fitTick = 0;
+
+    // Si la interfaz cambia de tamano (barra lateral, panel, ventana) se vuelve
+    // a encajar el estado, salvo que el usuario haya movido la camara a mano.
+    function maintainFit() {
+      if (!focused || tween || userAdjusted) return;
+      if ((fitTick++ % 20) !== 0) return;
+      var box = stateBox(focused);
+      if (!box) return;
+      var want = stateView(box);
+      if (Math.abs(want.distance - view.distance) > view.distance * 0.04 ||
+          Math.abs(want.fov - view.fov) > 1.2 ||
+          Math.abs(want.tx - view.tx) > 0.015 ||
+          Math.abs(want.ty - view.ty) > 0.015) {
+        animateViewTo(want, 320);
+      }
+    }
+
+    function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+
+    function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+    function animateViewTo(target, ms) {
+      tween = {
+        t0: nowMs(),
+        ms: ms || 650,
+        from: { tx: view.tx, ty: view.ty, distance: view.distance, tilt: view.tilt, fov: view.fov },
+        to: target
+      };
+    }
+
+    function stateBox(code) {
+      var polys = shapes[code] || [];
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      polys.forEach(function (rings) {
+        rings.forEach(function (ring) {
+          ring.forEach(function (p) {
+            if (p[0] < minX) minX = p[0];
+            if (p[0] > maxX) maxX = p[0];
+            if (p[1] < minY) minY = p[1];
+            if (p[1] > maxY) maxY = p[1];
+          });
+        });
+      });
+      if (!isFinite(minX)) return null;
+      return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
+    }
+
+    function fitDistance(box) {
+      var aspect = Math.max(0.75, camera.aspect || 1.4);
+      var span = Math.max(box.h, box.w / aspect);
+      return Math.max(1.05, span / 0.38);
+    }
+
+    // Caja de un elemento segun el layout, sin transformaciones (las animaciones
+    // de entrada de los paneles moverian la medida).
+    function layoutRect(el) {
+      var base = container.getBoundingClientRect();
+      var parent = el.offsetParent || container.parentNode || container;
+      var pr = parent.getBoundingClientRect();
+      return {
+        l: pr.left - base.left + el.offsetLeft - (parent.scrollLeft || 0),
+        t: pr.top - base.top + el.offsetTop - (parent.scrollTop || 0),
+        w: el.offsetWidth,
+        h: el.offsetHeight
+      };
+    }
+
+    // Espacio libre del visor una vez descontados los paneles flotantes.
+    function freeRect() {
+      var w = container.clientWidth || 1000;
+      var h = container.clientHeight || 700;
+      var left = 10, right = w - 10, top = 10, bottom = h - 10;
+      var els = document.querySelectorAll('.visor-panel, .visor-toolbar, .visor-legend, .state-sheet');
+      for (var i = 0; i < els.length; i++) {
+        var box = layoutRect(els[i]);
+        if (box.w < 12 || box.h < 12) continue;
+        var l = box.l, rr = box.l + box.w, tt = box.t, bb = box.t + box.h;
+        if (rr < w * 0.5) left = Math.max(left, rr + 12);
+        else if (l > w * 0.5) right = Math.min(right, l - 12);
+        else if (bb < h * 0.45) top = Math.max(top, bb + 10);
+        else if (tt > h * 0.5) bottom = Math.min(bottom, tt - 10);
+      }
+      if (right - left < 160) { left = 10; right = w - 10; }
+      if (bottom - top < 160) { top = 10; bottom = h - 10; }
+      return { x: left, y: top, w: right - left, h: bottom - top };
+    }
+
+    // Encaja el estado en el area libre. Usa la distancia de camara segura y,
+    // si el estado es pequeno, cierra el campo de vision (teleobjetivo) en vez
+    // de acercar la camara al relieve.
+    function stateView(box) {
+      var w = container.clientWidth || 1000;
+      var h = container.clientHeight || 700;
+      var free = freeRect();
+      var tilt = 0.48;
+      var dist = 1.0;
+      var tanMax = Math.tan((38 * Math.PI / 180) / 2);
+      var tanV = (box.h * Math.cos(tilt) * h) / (2 * dist * free.h * 0.92);
+      var tanH = (box.w * h) / (2 * dist * free.w * 0.92);
+      var tanNeed = Math.max(tanV, tanH);
+      var fov;
+      if (tanNeed >= tanMax) {
+        fov = 38;
+        dist = dist * tanNeed / tanMax;
+      } else {
+        fov = Math.max(7, 2 * Math.atan(tanNeed) * 180 / Math.PI);
+      }
+      var perPx = 2 * Math.tan((fov * Math.PI / 180) / 2) * dist / h;
+      var cx = free.x + free.w / 2;
+      var cy = free.y + free.h / 2;
+      return {
+        tx: box.x + (w / 2 - cx) * perPx,
+        ty: box.y - (h / 2 - cy) * perPx,
+        distance: dist,
+        tilt: tilt,
+        fov: fov
+      };
+    }
+
+    function applyFocusMaterials() {
+      var meshes = modelRoot ? pickMeshes : stateMeshes;
+      meshes.forEach(function (mesh) {
+        var isFocus = !focused || mesh.userData.code === focused;
+        mesh.visible = isFocus;
+        if (mesh.material) {
+          // Opacas: si fueran translúcidas el fondo de cuero se cuela por la
+          // pieza y el color de ventas se ve lavado.
+          mesh.material.transparent = false;
+          mesh.material.opacity = 1;
+          mesh.material.depthWrite = true;
+          // El estado abierto baja de brillo para que los edificios resalten.
+          var base = mesh.userData.baseColor;
+          if (base) {
+            if (focused && isFocus) {
+              mesh.material.color.copy(base).multiplyScalar(0.86);
+              mesh.material.emissive.copy(mesh.userData.baseEmissive).multiplyScalar(0.6);
+            } else {
+              mesh.material.color.copy(base);
+              mesh.material.emissive.copy(mesh.userData.baseEmissive);
+            }
+          }
+        }
+      });
+      if (ambient) ambient.intensity = focused ? 0.3 : 0.24;
+      if (outlineMat) outlineMat.opacity = focused ? 0.72 : 0.34;
+    }
+
+    function statePanelHtml(code) {
+      var zone = zoneByCode[code] || null;
+      var value = zone ? Number(zone.valor) || 0 : 0;
+      var pedidos = zone ? Number(zone.pedidos) || 0 : 0;
+      var share = totalValue ? Math.round((value / totalValue) * 100) : 0;
+      var cities = citiesByState[code] || [];
+
+      var closeIcon = window.App && App.icon ? App.icon('close') : 'x';
+      var backIcon = window.App && App.icon ? App.icon('arrow_back') : '';
+
+      return '<header class="ss-head">' +
+          '<div class="ss-title">' +
+            '<span class="ss-code">' + escapeXml(code) + '</span>' +
+            '<div><div class="ss-name">' + escapeXml(names[code] || code) + '</div>' +
+            '<div class="ss-sub">' + cities.length + (cities.length === 1 ? ' ciudad' : ' ciudades') +
+              ' - ' + pedidos + (pedidos === 1 ? ' pedido' : ' pedidos') + '</div></div>' +
+          '</div>' +
+          '<button class="ss-close btn btn-ghost btn-icon" aria-label="Salir del estado">' + closeIcon + '</button>' +
+        '</header>' +
+        '<div class="ss-stats">' +
+          '<div class="ss-stat"><span>Ventas</span><b>' + (value ? money(value) : 'Sin ventas') + '</b></div>' +
+          '<div class="ss-stat"><span>Ticket promedio</span><b>' + (pedidos ? money(value / pedidos) : '-') + '</b></div>' +
+          '<div class="ss-stat"><span>Participacion</span><b>' + share + '%</b></div>' +
+          '<div class="ss-stat"><span>% del maximo</span><b>' + Math.round((value / (maxValue || 1)) * 100) + '%</b></div>' +
+        '</div>' +
+        '<div class="ss-tabs">' +
+          '<button class="ss-tab" data-ss="tab" data-tab="ciudades">Ciudades</button>' +
+          '<button class="ss-tab" data-ss="tab" data-tab="vendedores">Comerciales</button>' +
+          '<button class="ss-tab" data-ss="tab" data-tab="productos">Productos</button>' +
+          '<button class="ss-tab" data-ss="tab" data-tab="ventas">Ventas</button>' +
+        '</div>' +
+        '<div class="ss-body" id="ss-body"></div>' +
+        '<footer class="ss-foot">' +
+          '<button class="ss-back btn btn-ghost btn-sm">' + backIcon + 'Volver al mapa</button>' +
+        '</footer>';
+    }
+
+    /* --- Contenido de la ficha de estado (pestanas y filtros) --- */
+    var ssTab = 'ciudades';
+    var ssSeller = '';
+    var ssProduct = '';
+
+    function ssSalesRows(code) {
+      var rows = [];
+      (citySalesRaw[code] || []).forEach(function (c) {
+        (c.envios || []).forEach(function (e) {
+          rows.push({
+            ciudad: c.ciudad,
+            cliente: e.cliente || 'Cliente',
+            comercial: e.comercial || 'Sin asignar',
+            valor: Number(e.valor) || 0,
+            fecha: String(e.fecha || ''),
+            numero: e.numero || '',
+            estado: e.estado || '',
+            productos: e.productos || []
+          });
+        });
+      });
+      rows.sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
+      return rows;
+    }
+
+    function ssProductAgg(code) {
+      var map = {};
+      ssSalesRows(code).forEach(function (s) {
+        if (!s.productos.length) {
+          var blank = map['Sin detalle'] || (map['Sin detalle'] = { nombre: 'Sin detalle', unidades: 0, valor: 0, pedidos: 0, ciudades: {}, imagen: '' });
+          blank.valor += s.valor;
+          blank.pedidos++;
+          blank.ciudades[s.ciudad] = 1;
+          return;
+        }
+        s.productos.forEach(function (item) {
+          var key = item.nombre || 'Sin detalle';
+          var e = map[key] || (map[key] = { nombre: key, unidades: 0, valor: 0, pedidos: 0, ciudades: {}, imagen: item.imagen || '', sku: item.sku || '' });
+          e.unidades += Number(item.cantidad) || 0;
+          e.valor += (Number(item.precio) || 0) * (Number(item.cantidad) || 0);
+          e.pedidos++;
+          e.ciudades[s.ciudad] = 1;
+        });
+      });
+      return Object.keys(map).map(function (k) {
+        var e = map[k];
+        e.ciudades = Object.keys(e.ciudades).length;
+        return e;
+      }).sort(function (a, b) { return b.valor - a.valor || b.unidades - a.unidades; });
+    }
+
+    function ssSellerInfo(code) {
+      var meta = cityStateMeta[code] || {};
+      var list = meta.vendedores || [];
+      var citiesBySeller = {};
+      ssSalesRows(code).forEach(function (s) {
+        if (!citiesBySeller[s.comercial]) citiesBySeller[s.comercial] = {};
+        citiesBySeller[s.comercial][s.ciudad] = 1;
+      });
+      return list.map(function (s) {
+        var cs = citiesBySeller[s.nombre] || {};
+        return { nombre: s.nombre, valor: Number(s.valor) || 0, pedidos: Number(s.pedidos) || 0, ciudades: Object.keys(cs).length };
+      });
+    }
+
+    function ssDateLabel(iso) {
+      var t = Date.parse(iso);
+      if (!t) return '';
+      var days = Math.floor((Date.now() - t) / 86400000);
+      if (days <= 0) return 'hoy';
+      if (days === 1) return 'ayer';
+      if (days < 30) return 'hace ' + days + ' d';
+      return new Date(t).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' });
+    }
+
+    function ssItemsLabel(productos) {
+      if (!productos || !productos.length) return 'Sin detalle de productos';
+      return productos.map(function (p) {
+        return p.nombre + ' ×' + (p.cantidad || 0);
+      }).join(' + ');
+    }
+
+    function ssInitials(name) {
+      return String(name || '?').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+    }
+
+    function renderSsBody(code) {
+      var host = sheetEl && sheetEl.querySelector('#ss-body');
+      if (!host) return;
+      var low = ssSeller;
+      var lowProduct = ssProduct;
+      var sales = ssSalesRows(code);
+      var filtered = sales.filter(function (s) {
+        if (low && s.comercial !== low) return false;
+        if (lowProduct) {
+          var has = s.productos.some(function (p) { return p.nombre === lowProduct; });
+          if (!has) return false;
+        }
+        return true;
+      });
+
+      Array.prototype.forEach.call(sheetEl.querySelectorAll('.ss-tab'), function (btn) {
+        btn.classList.toggle('on', btn.getAttribute('data-tab') === ssTab);
+      });
+
+      var html = '';
+      if (ssTab === 'ciudades') {
+        var cities = citySalesRaw[code] || [];
+        html = cities.length ? '<div class="ss-list">' + cities.map(function (c) {
+          var width = Math.max(3, Math.min(100, Number(c.pct) || 0));
+          var seller = (c.vendedores && c.vendedores.length) ? c.vendedores[0].nombre : '';
+          var clients = (c.envios || []).length;
+          return '<button class="city-row" data-ss="city" data-city="' + escapeXml(c.ciudad) + '">' +
+              '<span class="city-name">' + escapeXml(c.ciudad) + '</span>' +
+              '<span class="city-val">' + money(c.valor) + '</span>' +
+              '<span class="city-bar"><i style="width:' + width + '%"></i></span>' +
+              '<span class="city-meta">' + clients + (clients === 1 ? ' cliente' : ' clientes') + ' - ' + c.pedidos +
+                (c.pedidos === 1 ? ' pedido' : ' pedidos') + (seller ? ' · ' + escapeXml(seller) : '') + '</span>' +
+            '</button>';
+        }).join('') + '</div>'
+          : '<div class="ss-empty">Este estado aun no tiene pedidos.<div class="xs muted" style="margin-top:4px">Sus ' +
+            (citiesByState[code] || []).length + ' ciudades se ven en el mapa 3D.</div></div>';
+      } else if (ssTab === 'vendedores') {
+        var sellers = ssSellerInfo(code);
+        html = sellers.length ? '<div class="ss-summary">Toca un comercial para ver sus ventas</div><div class="ss-list">' +
+          sellers.map(function (s) {
+            return '<button class="ss-ava-row" data-ss="seller" data-seller="' + escapeXml(s.nombre) + '">' +
+                '<span class="ss-ava">' + escapeXml(ssInitials(s.nombre)) + '</span>' +
+                '<span class="ss-row-main"><b>' + escapeXml(s.nombre) + '</b>' +
+                  '<span>' + s.pedidos + (s.pedidos === 1 ? ' pedido' : ' pedidos') + ' · ' + s.ciudades +
+                  (s.ciudades === 1 ? ' ciudad' : ' ciudades') + '</span></span>' +
+                '<span class="ss-row-val">' + money(s.valor) + '</span>' +
+              '</button>';
+          }).join('') + '</div>'
+          : '<div class="ss-empty">Sin comerciales con ventas en este estado.</div>';
+      } else if (ssTab === 'productos') {
+        var products = ssProductAgg(code);
+        html = products.length ? '<div class="ss-summary">Toca un producto para ver quien lo vendio</div><div class="ss-list">' +
+          products.map(function (p) {
+            var thumb = p.imagen
+              ? '<span class="ss-ava ss-ava--img"><span>' + escapeXml(ssInitials(p.nombre)) + '</span>' +
+                '<img src="' + escapeXml(p.imagen) + '" alt="" onerror="this.style.display=\'none\'"></span>'
+              : '<span class="ss-ava">' + escapeXml(ssInitials(p.nombre)) + '</span>';
+            return '<button class="ss-ava-row" data-ss="product" data-product="' + escapeXml(p.nombre) + '">' +
+                thumb +
+                '<span class="ss-row-main"><b>' + escapeXml(p.nombre) + '</b>' +
+                  '<span>' + p.unidades + ' uds · ' + p.pedidos + (p.pedidos === 1 ? ' pedido' : ' pedidos') +
+                  ' · ' + p.ciudades + (p.ciudades === 1 ? ' ciudad' : ' ciudades') + '</span></span>' +
+                '<span class="ss-row-val">' + money(p.valor) + '</span>' +
+              '</button>';
+          }).join('') + '</div>'
+          : '<div class="ss-empty">Sin productos registrados en este estado.</div>';
+      } else {
+        var sellersOpt = ssSellerInfo(code).map(function (s) {
+          return '<option value="' + escapeXml(s.nombre) + '"' + (s.nombre === ssSeller ? ' selected' : '') + '>' +
+            escapeXml(s.nombre) + '</option>';
+        }).join('');
+        var productsOpt = ssProductAgg(code).map(function (p) {
+          return '<option value="' + escapeXml(p.nombre) + '"' + (p.nombre === ssProduct ? ' selected' : '') + '>' +
+            escapeXml(p.nombre) + '</option>';
+        }).join('');
+        var total = filtered.reduce(function (sum, s) { return sum + s.valor; }, 0);
+        var citiesInFilter = {};
+        filtered.forEach(function (s) { citiesInFilter[s.ciudad] = 1; });
+        html =
+          '<div class="ss-filters">' +
+            '<label class="ss-select"><select data-ss="sel-seller"><option value="">Todos los comerciales</option>' +
+              sellersOpt + '</select>' + (window.App && App.icon ? App.icon('expand_more') : '') + '</label>' +
+            '<label class="ss-select"><select data-ss="sel-product"><option value="">Todos los productos</option>' +
+              productsOpt + '</select>' + (window.App && App.icon ? App.icon('expand_more') : '') + '</label>' +
+          '</div>' +
+          '<div class="ss-summary">' + filtered.length + (filtered.length === 1 ? ' venta' : ' ventas') + ' · ' +
+            money(total) + ' · ' + Object.keys(citiesInFilter).length +
+            (Object.keys(citiesInFilter).length === 1 ? ' ciudad' : ' ciudades') +
+            (ssSeller || ssProduct ? ' <button class="ss-clear" data-ss="clear">Limpiar filtros</button>' : '') + '</div>' +
+          (filtered.length ? '<div class="ss-list">' + filtered.map(function (s) {
+            return '<button class="ss-sale" data-ss="city" data-city="' + escapeXml(s.ciudad) + '">' +
+                '<span class="ss-sale-top"><b>' + escapeXml(s.cliente) + '</b>' +
+                  '<span class="ss-sale-val">' + money(s.valor) + '</span></span>' +
+                '<span class="ss-sale-mid">' + escapeXml(s.ciudad) + ' · ' + escapeXml(ssDateLabel(s.fecha)) +
+                  ' · ' + escapeXml(s.comercial) + '</span>' +
+                '<span class="ss-sale-items">' + escapeXml(ssItemsLabel(s.productos)) + '</span>' +
+              '</button>';
+          }).join('') + '</div>' : '<div class="ss-empty">Sin ventas con esos filtros.</div>');
+      }
+      host.innerHTML = html;
+    }
+
+    function closeSheet() {
+      if (sheetEl && sheetEl.parentNode) sheetEl.parentNode.removeChild(sheetEl);
+      sheetEl = null;
+    }
+
+    function showStatePanel(code) {
+      closeSheet();
+      var host = container.parentNode || container;
+      sheetEl = document.createElement('div');
+      sheetEl.className = 'state-sheet';
+      sheetEl.innerHTML = statePanelHtml(code);
+      host.appendChild(sheetEl);
+      requestAnimationFrame(function () { if (sheetEl) sheetEl.classList.add('on'); });
+      var closeBtn = sheetEl.querySelector('.ss-close');
+      if (closeBtn) closeBtn.addEventListener('click', exitState);
+      var backBtn = sheetEl.querySelector('.ss-back');
+      if (backBtn) backBtn.addEventListener('click', exitState);
+
+      sheetEl.addEventListener('click', function (ev) {
+        var el = ev.target && ev.target.closest ? ev.target.closest('[data-ss]') : null;
+        if (!el) return;
+        var act = el.getAttribute('data-ss');
+        if (act === 'tab') {
+          ssTab = el.getAttribute('data-tab');
+          renderSsBody(code);
+        } else if (act === 'seller') {
+          ssSeller = el.getAttribute('data-seller');
+          ssProduct = '';
+          ssTab = 'ventas';
+          renderSsBody(code);
+        } else if (act === 'product') {
+          ssProduct = el.getAttribute('data-product');
+          ssSeller = '';
+          ssTab = 'ventas';
+          renderSsBody(code);
+        } else if (act === 'clear') {
+          ssSeller = '';
+          ssProduct = '';
+          renderSsBody(code);
+        } else if (act === 'city') {
+          openCityModal(code, el.getAttribute('data-city'));
+        }
+      });
+      sheetEl.addEventListener('change', function (ev) {
+        var el = ev.target;
+        if (!el || !el.getAttribute) return;
+        var act = el.getAttribute('data-ss');
+        if (act === 'sel-seller') { ssSeller = el.value; renderSsBody(code); }
+        if (act === 'sel-product') { ssProduct = el.value; renderSsBody(code); }
+      });
+
+      renderSsBody(code);
+    }
+
+    function openCityModal(code, cityName) {
+      if (!cityName) return;
+      if (typeof options.onCityClick === 'function') {
+        var detail = (citySalesNorm[code] || {})[normCity(cityName)] || null;
+        options.onCityClick({ code: code, city: cityName, detail: detail });
+        return;
+      }
+      focusCity(code, cityName);
+    }
+
+    function focusCity(code, cityName) {
+      var list = citiesByState[code] || [];
+      var target = normCity(cityName);
+      for (var i = 0; i < list.length; i++) {
+        var city = list[i];
+        if (normCity(city.name) !== target) continue;
+        userAdjusted = true;
+        animateViewTo({
+          tx: city.labelX !== undefined ? city.labelX : city.x,
+          ty: city.labelY !== undefined ? city.labelY : city.y,
+          distance: Math.max(0.22, view.distance * 0.55),
+          tilt: 0.6,
+          fov: view.fov
+        }, 620);
+        return true;
+      }
+      return false;
+    }
+
+    function enterState(code) {
+      if (!shapes[code]) return;
+      clearHover();
+      tooltip.classList.remove('on');
+      if (!focused) {
+        savedView = { tx: view.tx, ty: view.ty, distance: view.distance, tilt: view.tilt };
+      }
+      focused = code;
+      userAdjusted = false;
+      ssTab = 'ciudades';
+      ssSeller = '';
+      ssProduct = '';
+      applyFocusMaterials();
+      var box = stateBox(code);
+      reliefFor[code] = box
+        ? Math.max(0.012, Math.min(RELIEF_HEIGHT, Math.min(box.w, box.h) * 0.4))
+        : RELIEF_HEIGHT;
+      heightDirty = true;
+      buildCells(code);
+      showStatePanel(code);
+      if (box) animateViewTo(stateView(box), 720);
+    }
+
+    function exitState() {
+      if (!focused) { closeSheet(); return; }
+      focused = null;
+      applyFocusMaterials();
+      clearCells();
+      if (cityDots) {
+        cityDots.visible = false;
+        cityDots.geometry.setDrawRange(0, Infinity);
+      }
+      if (savedView) {
+        animateViewTo({ tx: savedView.tx, ty: savedView.ty, distance: savedView.distance, tilt: savedView.tilt, fov: 38 }, 650);
+        savedView = null;
+      }
+      closeSheet();
+    }
+
+    function onSheetKey(event) {
+      if (event.key === 'Escape' && focused) exitState();
+    }
+    document.addEventListener('keydown', onSheetKey);
+
+    var labelPool = [];
+    function ensureLabelPool(n) {
+      while (labelPool.length < n) {
+        var el = document.createElement('div');
+        el.className = 'city-label';
+        el.style.display = 'none';
+        cityLabelLayer.appendChild(el);
+        labelPool.push(el);
+      }
+    }
+    ensureLabelPool(64);
+
+    var labelVec = new THREE.Vector3();
+    function updateCities() {
+      if (!cityDots) return;
+      // Las ciudades solo se muestran dentro de la vista de un estado.
+      if (!focused) {
+        cityLabelLayer.style.display = 'none';
+        return;
+      }
+      cityLabelLayer.style.display = '';
+
+      var list = (citiesByState[focused] || []).filter(function (c) { return c.hasShape; }).sort(function (a, b) {
+        var sa = a.sale > 0 ? 1 : 0;
+        var sb = b.sale > 0 ? 1 : 0;
+        if (sa !== sb) return sb - sa;
+        if (b.sale !== a.sale) return b.sale - a.sale;
+        return b.pop - a.pop;
+      });
+
+      var w = container.clientWidth;
+      var h = container.clientHeight;
+      // El panel del estado tapa una franja del visor: sus etiquetas quedarian
+      // ocultas detras, asi que se descartan para dejar sitio a otras ciudades.
+      var crect = container.getBoundingClientRect();
+      var srect = sheetEl ? sheetEl.getBoundingClientRect() : null;
+      var hide = srect ? {
+        x0: srect.left - crect.left, x1: srect.right - crect.left,
+        y0: srect.top - crect.top, y1: srect.bottom - crect.top
+      } : null;
+      var boxes = [];
+      var placed = 0;
+      var limit = 16;
+      for (var i = 0; i < list.length; i++) {
+        if (placed >= limit || placed >= labelPool.length) break;
+        var city = list[i];
+        var px = city.labelX !== undefined ? city.labelX : city.x;
+        var py = city.labelY !== undefined ? city.labelY : city.y;
+        labelVec.set(px, py, (heights[focused] || BASE_HEIGHT) + 0.034).project(camera);
+        if (labelVec.z > 1) continue;
+        var sx = (labelVec.x * 0.5 + 0.5) * w;
+        var sy = (-labelVec.y * 0.5 + 0.5) * h;
+        if (sx < 10 || sy < 10 || sx > w - 10 || sy > h - 10) continue;
+        // Las torres que caen detras del panel no se ven: su etiqueta tampoco.
+        if (hide && sx > hide.x0 - 4) continue;
+        var label = city.sale ? city.name + ' ' + money(city.sale) : city.name;
+        var boxW = 20 + label.length * 6.1;
+        // La etiqueta se centra en la torre y se recorta al area visible para que
+        // no acabe debajo del panel del estado.
+        var rightLimit = hide ? hide.x0 - 6 : w - 8;
+        var bx = sx - boxW / 2;
+        if (bx + boxW > rightLimit) bx = rightLimit - boxW;
+        if (bx < 8) bx = 8;
+        // Si dos etiquetas chocan se prueban alturas alternativas antes de
+        // descartar la ciudad, para que quepan mas nombres.
+        var shifts = [0, -19, 19, -38, 38];
+        var box = null;
+        var ly = sy;
+        for (var t = 0; t < shifts.length; t++) {
+          var yy = sy + shifts[t];
+          if (yy < 14 || yy > h - 14) continue;
+          var cand = { x: bx, y: yy - 9, w: boxW, h: 18 };
+          if (hide && cand.x < hide.x1 && cand.x + cand.w > hide.x0 && cand.y < hide.y1 && cand.y + cand.h > hide.y0) continue;
+          var free = true;
+          for (var b = 0; b < boxes.length; b++) {
+            var o = boxes[b];
+            if (cand.x < o.x + o.w && cand.x + cand.w > o.x && cand.y < o.y + o.h && cand.y + cand.h > o.y) {
+              free = false;
+              break;
+            }
+          }
+          if (free) { box = cand; ly = yy; break; }
+        }
+        if (!box) continue;
+        boxes.push(box);
+        var el = labelPool[placed];
+        el.textContent = label;
+        el.dataset.city = city.name;
+        el.className = city.sale ? 'city-label is-sale' : 'city-label';
+        el.style.transform = 'translate(' + box.x.toFixed(1) + 'px,' + ly.toFixed(1) + 'px) translateY(-50%)';
+        if (el.style.display === 'none') el.style.display = '';
+        placed++;
+      }
+      for (var j = placed; j < labelPool.length; j++) {
+        if (labelPool[j].style.display !== 'none') labelPool[j].style.display = 'none';
+      }
+    }
+
+    var glowTex = glowTexture(THREE);
+    zones.forEach(function (z) {
+      var c = centroids[z.estado];
+      var value = Number(z.valor) || 0;
+      if (!c || !value) return;
+      var t = Math.sqrt(value / maxValue);
+      var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xFFB45C,
+        transparent: true,
+        opacity: 0.22 + t * 0.38,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      sprite.position.set(c.x, c.y, c.z + 0.02);
+      var sc = 0.14 + t * 0.26;
+      sprite.scale.set(sc, sc, 1);
+      map.add(sprite);
+    });
+
+    var tooltip = document.createElement('div');
+    tooltip.className = 'globe-tooltip';
+    container.appendChild(tooltip);
+
+    var scan = document.createElement('div');
+    scan.className = 'globe-scan';
+    container.appendChild(scan);
+
+    function tmRow(k, v, accent) {
+      return '<div class="globe-tm-row"><span class="globe-tm-k">' + k + '</span>' +
+        '<span class="globe-tm-v' + (accent ? ' accent' : '') + '">' + v + '</span></div>';
+    }
+
+    var sorted = zones.slice().sort(function (a, b) {
+      return (Number(b.valor) || 0) - (Number(a.valor) || 0);
+    });
+    var totalValue = zones.reduce(function (sum, z) { return sum + (Number(z.valor) || 0); }, 0);
+    var zoneByCode = {};
+    zones.forEach(function (z) { zoneByCode[z.estado] = z; });
+    var topZone = sorted[0];
+    var share = topZone && totalValue ? Math.round((Number(topZone.valor) / totalValue) * 100) : 0;
+
+    var telemetry = document.createElement('div');
+    telemetry.className = 'globe-telemetry';
+    telemetry.innerHTML =
+      tmRow('Ventas totales', money(totalValue), true) +
+      tmRow('Estado líder', topZone ? topZone.estado + ' · ' + money(topZone.valor) : '—', false) +
+      tmRow('Estados activos', String(zones.length), false) +
+      tmRow('Concentración', share + '%', false);
+    container.appendChild(telemetry);
+
+    var pinEls = [];
+    sorted.filter(function (z) {
+      return Number(z.valor) > 0 && centroids[z.estado];
+    }).slice(0, 5).forEach(function (z, i) {
+      var el = document.createElement('div');
+      el.className = 'globe-pin';
+      el.style.setProperty('--gp-h', (i % 2 ? 44 : 22) + 'px');
+      el.innerHTML =
+        '<span class="gp-line"></span>' +
+        '<span class="gp-label"><b>' + z.estado + '</b><i>' + money(z.valor) + '</i></span>' +
+        '<span class="gp-dot"></span>';
+      container.appendChild(el);
+      pinEls.push({ el: el, pos: centroids[z.estado].clone() });
+    });
+
+    var projV = new THREE.Vector3();
+    function updatePins() {
+      if (!pinEls.length) return;
+      // Close-up: city labels take over and the sales pins would clutter.
+      var hidden = view.distance < 2.4 || !!focused;
+      var w = container.clientWidth;
+      var h = container.clientHeight;
+      for (var i = 0; i < pinEls.length; i++) {
+        var pin = pinEls[i];
+        if (hidden) {
+          pin.el.classList.remove('on');
+          continue;
+        }
+        projV.copy(pin.pos).project(camera);
+        var x = (projV.x * 0.5 + 0.5) * w;
+        var y = (-projV.y * 0.5 + 0.5) * h;
+        if (x < 4 || y < 4 || x > w - 4 || y > h - 4) {
+          pin.el.classList.remove('on');
+          continue;
+        }
+        pin.el.style.left = x.toFixed(1) + 'px';
+        pin.el.style.top = y.toFixed(1) + 'px';
+        pin.el.classList.add('on');
+      }
+    }
+
+    var raycaster = new THREE.Raycaster();
+    var pointer = new THREE.Vector2();
+    var hovered = null;
+
+    function clearHover() {
+      if (hovered && hovered.material) {
+        hovered.material.emissive.copy(hovered.userData.baseEmissive);
+      }
+      hovered = null;
+    }
+
+    function updatePointer(event) {
+      var rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function pickMesh(event) {
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      var hits = raycaster.intersectObjects(pickMeshes, false);
+      return hits.length ? hits[0].object : null;
+    }
+
+    // Etiqueta visible cuyo rectangulo contiene el punto (tolerancia 2 px).
+    function labelAt(x, y) {
+      var els = cityLabelLayer.children;
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        var name = el.dataset ? el.dataset.city : null;
+        if (!name || el.style.display === 'none') continue;
+        var b = el.getBoundingClientRect();
+        if (!b.width) continue;
+        if (x >= b.left - 2 && x <= b.right + 2 && y >= b.top - 2 && y <= b.bottom + 2) return name;
+      }
+      return null;
+    }
+
+    function pickCity(event) {
+      if (!cityMeshes.length) return null;
+      // Primero la etiqueta: es lo que el usuario ve y pulsa, y como no recibe
+      // eventos (pointer-events: none) el acierto se resuelve aqui.
+      var onLabel = labelAt(event.clientX, event.clientY);
+      if (onLabel) return onLabel;
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      var hits = raycaster.intersectObjects(cityMeshes, false);
+      if (hits.length) return hits[0].object.userData.city;
+      // Respaldo: las torres son estrechas, asi que tambien cuenta acercarse a
+      // su etiqueta (el punto que el usuario percibe como "la ciudad").
+      var els = cityLabelLayer.children;
+      var best = null;
+      var bestD = 34 * 34;
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        var name = el.dataset ? el.dataset.city : null;
+        if (!name || el.style.display === 'none') continue;
+        var b = el.getBoundingClientRect();
+        if (!b.width) continue;
+        var dx = b.left + b.width / 2 - event.clientX;
+        var dy = b.top + b.height / 2 - event.clientY;
+        var d = dx * dx + dy * dy;
+        if (d < bestD) { bestD = d; best = name; }
+      }
+      return best;
+    }
+
+    function pick(event) {
+      if (focused) {
+        tooltip.classList.remove('on');
+        return;
+      }
+      var mesh = pickMesh(event);
+      if (!mesh) {
+        clearHover();
+        tooltip.classList.remove('on');
+        return;
+      }
+      if (hovered !== mesh) {
+        clearHover();
+        hovered = mesh;
+        hovered.material.emissive.setHex(0x8A5A22);
+      }
+      var data = mesh.userData;
+      tooltip.innerHTML =
+        '<div class="globe-tt-name">' + data.name + (data.code ? ' · ' + data.code : '') + '</div>' +
+        '<div class="globe-tt-value">' + (data.value ? money(data.value) : 'Sin ventas') + '</div>' +
+        (data.value ? '<div class="globe-tt-sub">' + Math.round((data.pct || 0) * 100) + '% del máximo</div>' : '');
+      var rect = container.getBoundingClientRect();
+      tooltip.style.left = (event.clientX - rect.left) + 'px';
+      tooltip.style.top = (event.clientY - rect.top) + 'px';
+      tooltip.classList.add('on');
+    }
+
+    var canvas = renderer.domElement;
+    var down = false;
+    var dragMode = 'pan';
+    var lastX = 0;
+    var lastY = 0;
+    var moved = 0;
+
+    function unitsPerPixel() {
+      return (2 * view.distance * Math.tan((camera.fov * Math.PI / 180) / 2)) / (container.clientHeight || 460);
+    }
+
+    // Navegacion tipo Blender: clic izquierdo mueve, rueda pulsada (o Shift+clic)
+    // orbita alrededor de la figura y la rueda hace zoom.
+    function onDown(event) {
+      dragMode = (event.button === 1 || (event.button === 0 && event.shiftKey)) ? 'orbit' : 'pan';
+      down = true;
+      view.dragging = true;
+      moved = 0;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      if (event.button === 1) event.preventDefault();   // sin autoscroll en Windows
+      try { canvas.setPointerCapture(event.pointerId); } catch (err) {}
+      canvas.style.cursor = 'grabbing';
+      tooltip.classList.remove('on');
+    }
+    function onMove(event) {
+      if (down) {
+        var dx = event.clientX - lastX;
+        var dy = event.clientY - lastY;
+        moved += Math.abs(dx) + Math.abs(dy);
+        if (moved > 4) userAdjusted = true;
+        if (dragMode === 'orbit') {
+          view.azim -= dx * 0.006;
+          // 0.12 = vista cenital, 1.15 = tres cuartos bajo; mas alla se ve el
+          // canto del tablero y la composicion se rompe.
+          view.tilt = Math.max(0.12, Math.min(1.15, view.tilt + dy * 0.005));
+        } else {
+          // El paneo sigue los ejes de la pantalla, aunque la vista este girada.
+          var per = unitsPerPixel();
+          var ca = Math.cos(view.azim);
+          var sa = Math.sin(view.azim);
+          var sx = -dx * per;
+          var sy = dy * per * 1.9;
+          view.tx += sx * ca - sy * sa;
+          view.ty += sx * sa + sy * ca;
+          view.tx = Math.max(-1.9, Math.min(1.9, view.tx));
+          view.ty = Math.max(-1.3, Math.min(1.3, view.ty));
+        }
+        lastX = event.clientX;
+        lastY = event.clientY;
+        updateCamera();
+      } else {
+        pick(event);
+      }
+    }
+    function onUp(event) {
+      down = false;
+      dragMode = 'pan';
+      view.dragging = false;
+      canvas.style.cursor = '';
+      try { canvas.releasePointerCapture(event.pointerId); } catch (err) {}
+    }
+    function onLeave() {
+      if (!down) { clearHover(); tooltip.classList.remove('on'); }
+    }
+      function onWheel(event) {
+        // La rueda acerca/aleja directamente: en modo visor no hay scroll de
+        // pagina que robar, y con Ctrl/Cmd se mantiene el mismo gesto.
+        event.preventDefault();
+        userAdjusted = true;
+        view.distance = Math.max(0.18, Math.min(8.5, view.distance * (1 + event.deltaY * 0.0012)));
+        updateCamera();
+      }
+    function onDoubleClick(event) {
+      var mesh = pickMesh(event);
+      if (!mesh) return;
+      var anchor = mesh.userData.anchor;
+      if (!anchor) {
+        mesh.geometry.computeBoundingBox();
+        var bb = mesh.geometry.boundingBox;
+        anchor = { x: (bb.min.x + bb.max.x) / 2, y: (bb.min.y + bb.max.y) / 2 };
+      }
+      view.tx = anchor.x;
+      view.ty = anchor.y;
+      userAdjusted = true;
+      view.distance = Math.max(0.18, view.distance * 0.72);
+      updateCamera();
+    }
+    function onClick(event) {
+      if (moved > 6) return;
+      // Dentro de un estado las torres se evaluan antes que la placa del estado,
+      // porque el rayo alcanza la placa aunque el clic caiga sobre un edificio.
+      if (focused) {
+        var city = pickCity(event);
+        if (city) {
+          openCityModal(focused, city);
+          return;
+        }
+      }
+      var mesh = pickMesh(event);
+      if (!mesh) {
+        exitState();
+        return;
+      }
+      // Volver a pulsar la placa del estado ya abierto no debe reanimar la vista.
+      if (mesh.userData.code === focused) return;
+      enterState(mesh.userData.code);
+    }
+
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
+    canvas.addEventListener('pointerleave', onLeave);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('dblclick', onDoubleClick);
+    canvas.addEventListener('click', onClick);
+    canvas.addEventListener('auxclick', function (event) {
+      if (event.button === 1) event.preventDefault();
+    });
+
+    function resize() {
+      var w = container.clientWidth;
+      var h = container.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    var observer = null;
+    if (window.ResizeObserver) {
+      observer = new ResizeObserver(resize);
+      observer.observe(container);
+    } else {
+      window.addEventListener('resize', resize);
+    }
+
+    // ---- Modelo del puzzle hecho en Blender (opcional) ----
+    var pickMeshes = stateMeshes;
+    var modelRoot = null;
+
+    function applyModel(root) {
+      if (!document.body.contains(container)) return false;
+      root.rotation.x = Math.PI / 2;   // glTF es Y-up; el mapa del CRM es Z-up
+      var pieces = [];
+      root.traverse(function (obj) {
+        if (!obj.isMesh) return;
+        var code = (obj.userData && obj.userData.code) || obj.name || '';
+        if (!names[code]) return;
+        var value = values[code] || 0;
+        var raw = maxValue ? value / maxValue : 0;
+        var t = Math.sqrt(raw);
+        var material = obj.material.clone();
+        material.color.copy(colorFor(THREE, t));
+        material.emissive = emissiveFor(THREE, t);
+        material.emissiveIntensity = 1;
+        material.roughness = 0.82;
+        material.metalness = 0.05;
+        material.transparent = false;
+        material.opacity = 1;
+        material.depthWrite = true;
+        obj.material = material;
+        obj.userData.code = code;
+        obj.userData.name = names[code];
+        obj.userData.value = value;
+        obj.userData.pct = raw;
+        obj.userData.baseEmissive = material.emissive.clone();
+        obj.scale.y = BASE_HEIGHT / MODEL_DEPTH;   // plano; el relieve se anima aparte
+        pieces.push(obj);
+      });
+      if (!pieces.length) return false;
+      stateMeshes.forEach(function (mesh) { mesh.visible = false; });
+      pickMeshes = pieces;
+      map.add(root);
+      modelRoot = root;
+      return true;
+    }
+
+    if (window.PUZZLE_GLB) {
+      Promise.all([loadScript(GLTF_URL), loadScript(DRACO_URL)])
+        .then(function () {
+          if (!THREE.GLTFLoader) throw new Error('GLTFLoader no disponible');
+          var loader = new THREE.GLTFLoader();
+          if (THREE.DRACOLoader) {
+            var draco = new THREE.DRACOLoader();
+            draco.setDecoderPath(DRACO_DECODER);
+            loader.setDRACOLoader(draco);
+          }
+          return new Promise(function (resolve, reject) {
+            loader.parse(base64ToBuffer(window.PUZZLE_GLB), '', resolve, reject);
+          });
+        })
+        .then(function (gltf) { applyModel(gltf.scene); })
+        .catch(function (err) {
+          // Si el modelo no carga se conserva la geometria procedural.
+          if (window.console) console.warn('[mapa] modelo Blender no cargado:', err && err.message);
+        });
+    }
+
+    // ---- Vista previa 3D del modal de ciudad (modelo de Blender girando) ----
+    var preview = null;
+
+    function stopCityPreview() {
+      if (!preview) return;
+      cancelAnimationFrame(preview.raf);
+      if (preview.observer) preview.observer.disconnect();
+      if (preview.scrollEl && preview.onScroll) preview.scrollEl.removeEventListener('scroll', preview.onScroll);
+      try { preview.renderer.dispose(); } catch (err) {}
+      preview.scene.traverse(function (obj) {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(function (m) { m.dispose(); });
+        }
+      });
+      preview = null;
+    }
+
+    function buildPreviewFallback(group) {
+      var body = new THREE.MeshStandardMaterial({ color: 0x123247, metalness: 0.6, roughness: 0.35 });
+      var light = new THREE.MeshStandardMaterial({ color: 0x2C7D9A, emissive: 0x5DE6FF, emissiveIntensity: 1.1, roughness: 0.3 });
+      var spec = [[-0.6, -0.3, 2.1, 0.42], [0.1, -0.5, 1.4, 0.34], [0.5, 0.2, 2.7, 0.46], [-0.1, 0.5, 1.8, 0.36]];
+      spec.forEach(function (s) {
+        var h = s[2];
+        var mesh = new THREE.Mesh(new THREE.BoxGeometry(s[3], h, s[3]), body);
+        mesh.position.set(s[0], h / 2, s[1]);
+        group.add(mesh);
+        var band = new THREE.Mesh(new THREE.BoxGeometry(s[3] * 1.06, h * 0.06, s[3] * 1.06), light);
+        band.position.set(0, h * 0.2, 0);
+        mesh.add(band);
+      });
+    }
+
+    function cityPreview(canvas, opts) {
+      if (!canvas || !THREE) return;
+      stopCityPreview();
+      var host = canvas.parentNode;
+      var w = canvas.clientWidth || (host && host.clientWidth) || 340;
+      var h = canvas.clientHeight || 230;
+
+      var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      if ('outputEncoding' in renderer && THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.NoToneMapping !== undefined ? THREE.NoToneMapping : renderer.toneMapping;
+
+      var scene = new THREE.Scene();
+      var cam = new THREE.PerspectiveCamera(32, w / h, 0.1, 100);
+      cam.position.set(2.5, 2.15, 3.1);
+      cam.lookAt(0, 1.02, 0);
+      scene.add(new THREE.AmbientLight(0xFFFFFF, 0.34));
+      var key = new THREE.DirectionalLight(0xFFF0D8, 0.95);
+      key.position.set(3.4, 5.2, 3.2);
+      scene.add(key);
+      var fill = new THREE.DirectionalLight(0x9FD8FF, 0.38);
+      fill.position.set(-3.4, 2.4, 3.2);
+      scene.add(fill);
+      var rim = new THREE.DirectionalLight(0x5DE6FF, 0.6);
+      rim.position.set(-4.2, 2.6, -4.2);
+      scene.add(rim);
+      var warm = new THREE.PointLight(0xFFB020, 0.5, 14, 2);
+      warm.position.set(1.6, 0.35, 2.2);
+      scene.add(warm);
+
+      var group = new THREE.Group();
+      scene.add(group);
+
+      var state = { renderer: renderer, scene: scene, raf: 0, observer: null, group: group, glow: [] };
+      // El modal puede tener varios pedidos: el 3D se queda fijo y gira
+      // acompanando el scroll del cuerpo del modal.
+      var scrollEl = canvas.closest ? canvas.closest('.modal-body') : null;
+      state.scrollEl = scrollEl;
+      state.scrollTop = 0;
+      state.angle = 0;
+      if (scrollEl) {
+        state.onScroll = function () { state.scrollTop = scrollEl.scrollTop || 0; };
+        scrollEl.addEventListener('scroll', state.onScroll, { passive: true });
+      }
+      preview = state;
+
+      function tweakMaterials(root) {
+        var glow = [];
+        root.traverse(function (obj) {
+          if (!obj.isMesh || !obj.material) return;
+          var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach(function (mat) {
+            var name = String(mat.name || '');
+            var isEmissive = mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.02;
+            var isGround = name.indexOf('plaza') === 0;
+            // Sin envMap el metal se lava con las luces: se deja casi difuso y
+            // se sube el emisivo para que las bandas se lean como ventanas.
+            if (mat.metalness !== undefined) mat.metalness = isGround ? 0.2 : 0.06;
+            if (mat.roughness !== undefined) mat.roughness = isGround ? 0.62 : 0.52;
+            if (isEmissive) {
+              var base = isGround ? 0.45 : 1.0;
+              if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = base;
+              glow.push({ mat: mat, base: base });
+            } else if (mat.color) {
+              mat.color.lerp(new THREE.Color(0x1D4257), isGround ? 0.1 : 0.32);
+            }
+          });
+        });
+        return glow;
+      }
+
+      function frameModel(root) {
+        var box = new THREE.Box3().setFromObject(root);
+        var size = box.getSize(new THREE.Vector3());
+        var center = box.getCenter(new THREE.Vector3());
+        root.position.x -= center.x;
+        root.position.z -= center.z;
+        root.position.y -= box.min.y;
+
+        // Encuadre por extensiones: el grupo gira, asi que manda el radio
+        // horizontal y la altura total (sin recortar la base ni las agujas).
+        var halfW = Math.max(size.x, size.z) * 0.5;
+        var tanV = Math.tan((cam.fov * Math.PI / 180) / 2);
+        var tanH = tanV * cam.aspect;
+        var distV = (size.y * 0.58) / tanV;
+        var distH = (halfW * 1.04) / tanH;
+        var dist = Math.max(distV, distH) * 1.2;
+        var look = new THREE.Vector3(0, size.y * 0.46, 0);
+        var dir = new THREE.Vector3(0.58, 0.56, 0.76).normalize();
+        cam.position.copy(dir.multiplyScalar(dist).add(look));
+        cam.near = Math.max(0.05, dist * 0.05);
+        cam.far = dist * 6;
+        cam.updateProjectionMatrix();
+        cam.lookAt(look);
+        return size;
+      }
+
+      function spriteTex(rgb) {
+        var s = 64;
+        var cv = document.createElement('canvas');
+        cv.width = cv.height = s;
+        var ctx = cv.getContext('2d');
+        var grad = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+        grad.addColorStop(0, 'rgba(' + rgb + ',0.92)');
+        grad.addColorStop(0.45, 'rgba(' + rgb + ',0.26)');
+        grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, s, s);
+        return new THREE.CanvasTexture(cv);
+      }
+
+      function addGroundFx(size) {
+        var span = Math.max(size.x, size.z);
+        var shadow = new THREE.Mesh(
+          new THREE.CircleGeometry(span * 0.62, 40),
+          new THREE.MeshBasicMaterial({ color: 0x050A12, transparent: true, opacity: 0.55, depthWrite: false })
+        );
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = -0.004;
+        group.add(shadow);
+
+        // Charco de luz en el piso (plano, no sprite: asi no tapa las torres).
+        var glow = new THREE.Mesh(
+          new THREE.CircleGeometry(span * 0.95, 48),
+          new THREE.MeshBasicMaterial({
+            map: spriteTex('255,176,32'),
+            transparent: true,
+            opacity: 0.42,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        glow.rotation.x = -Math.PI / 2;
+        glow.position.y = 0.002;
+        group.add(glow);
+
+        var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: spriteTex('93,230,255'),
+          transparent: true,
+          opacity: 0.16,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        }));
+        halo.position.set(0, size.y * 0.6, -span * 0.62);
+        halo.scale.set(span * 1.7, span * 1.7, 1);
+        group.add(halo);
+      }
+
+      function spin() {
+        if (!preview || preview !== state) return;
+        state.raf = requestAnimationFrame(spin);
+        state.angle += 0.0042;
+        group.rotation.y = state.angle + (state.scrollTop || 0) * 0.0018;
+        // Latido suave de las ventanas iluminadas.
+        if (state.glow.length) {
+          var t = nowMs() * 0.0013;
+          for (var i = 0; i < state.glow.length; i++) {
+            var g = state.glow[i];
+            g.mat.emissiveIntensity = g.base * (0.88 + 0.12 * Math.sin(t + i * 0.7));
+          }
+        }
+        renderer.render(scene, cam);
+      }
+
+      if (window.CITY_TOWERS_MODEL && THREE.GLTFLoader) {
+        var loader = new THREE.GLTFLoader();
+        loader.load(window.CITY_TOWERS_MODEL, function (gltf) {
+          if (preview !== state) return;
+          var root = gltf.scene || gltf.scenes[0];
+          state.glow = tweakMaterials(root);
+          var size = frameModel(root);
+          addGroundFx(size);
+          group.add(root);
+          spin();
+        }, undefined, function () {
+          if (preview !== state) return;
+          var fb = new THREE.Group();
+          group.add(fb);
+          buildPreviewFallback(fb);
+          addGroundFx(frameModel(fb));
+          spin();
+        });
+      } else {
+        var fb2 = new THREE.Group();
+        group.add(fb2);
+        buildPreviewFallback(fb2);
+        addGroundFx(frameModel(fb2));
+        spin();
+      }
+
+      if (window.ResizeObserver) {
+        state.observer = new ResizeObserver(function () {
+          if (preview !== state || !canvas) return;
+          var nw = canvas.clientWidth || w;
+          var nh = canvas.clientHeight || h;
+          if (!nw || !nh) return;
+          renderer.setSize(nw, nh, false);
+          cam.aspect = nw / nh;
+          cam.updateProjectionMatrix();
+        });
+        state.observer.observe(canvas);
+      }
+    }
+
+    var raf = 0;
+    var frame = 0;
+    function animate() {
+      raf = requestAnimationFrame(animate);
+      if (!document.body.contains(container)) { destroy(); return; }
+      if (tween) {
+        var elapsed = nowMs() - tween.t0;
+        var k = Math.min(1, elapsed / tween.ms);
+        var e = easeInOut(k);
+        view.tx = tween.from.tx + (tween.to.tx - tween.from.tx) * e;
+        view.ty = tween.from.ty + (tween.to.ty - tween.from.ty) * e;
+        view.distance = tween.from.distance + (tween.to.distance - tween.from.distance) * e;
+        view.tilt = tween.from.tilt + (tween.to.tilt - tween.from.tilt) * e;
+        var fovTo = tween.to.fov === undefined ? tween.from.fov : tween.to.fov;
+        view.fov = tween.from.fov + (fovTo - tween.from.fov) * e;
+        updateCamera();
+        if (k >= 1) tween = null;
+      }
+      stepHeights();
+      maintainFit();
+      updatePins();
+      if ((frame++ % 3) === 0) updateCities();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    return {
+      renderer: renderer,
+      scene: scene,
+      observer: observer,
+      canvas: canvas,
+      getView: function () {
+        return {
+          tx: view.tx, ty: view.ty, distance: view.distance,
+          tilt: view.tilt, azim: view.azim, focused: focused
+        };
+      },
+      cityPreview: cityPreview,
+      stopCityPreview: stopCityPreview,
+      reset: function () {
+        if (focused) exitState();
+        view.tx = 0;
+        view.ty = 0;
+        view.azim = 0;
+        view.distance = 4.5;
+        view.tilt = 0.56;
+        view.fov = 38;
+        tween = null;
+        updateCamera();
+      },
+      focus: function (code) {
+        enterState(code);
+        return true;
+      },
+      enterState: function (code) {
+        enterState(code);
+      },
+      exitState: function () {
+        exitState();
+      },
+      destroy: function () {
+        stopCityPreview();
+        closeSheet();
+        clearCells();
+        document.removeEventListener('keydown', onSheetKey);
+        cancelAnimationFrame(raf);
+        if (observer) observer.disconnect();
+        else window.removeEventListener('resize', resize);
+        canvas.removeEventListener('pointerdown', onDown);
+        canvas.removeEventListener('pointermove', onMove);
+        canvas.removeEventListener('pointerup', onUp);
+        canvas.removeEventListener('pointercancel', onUp);
+        canvas.removeEventListener('pointerleave', onLeave);
+        canvas.removeEventListener('wheel', onWheel);
+        canvas.removeEventListener('dblclick', onDoubleClick);
+        canvas.removeEventListener('click', onClick);
+        try { renderer.dispose(); } catch (err) {}
+        scene.traverse(function (obj) {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach(function (m) { m.dispose(); });
+            else obj.material.dispose();
+          }
+        });
+        if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      }
+    };
+  }
+
+  function destroy() {
+    if (!current) return;
+    try { current.destroy(); } catch (err) {}
+    current = null;
+  }
+
+  function fallback(container, error) {
+    container.innerHTML =
+      '<div class="globe-fallback">' +
+        '<span class="ms">map</span>' +
+        '<div>No se pudo cargar el mapa 3D.</div>' +
+        '<div class="xs muted">' + (error && error.message ? String(error.message) : '') + '</div>' +
+      '</div>';
+  }
+
+  window.UsaMap3D = {
+    mount: function (container, options) {
+      if (!container) return;
+      destroy();
+      container.innerHTML = '<div class="globe-loading"><span class="ms">map</span><div>Cargando mapa…</div></div>';
+      loadThree().then(function (THREE) {
+        if (!document.body.contains(container)) return;
+        try {
+          current = create(container, options || {}, THREE);
+        } catch (err) {
+          fallback(container, err);
+        }
+      }).catch(function (err) {
+        fallback(container, err);
+      });
+    },
+    destroy: destroy,
+    reset: function () {
+      if (current && current.reset) current.reset();
+    },
+    getView: function () {
+      return current && current.getView ? current.getView() : null;
+    },
+    focus: function (code) {
+      return current && current.focus ? current.focus(code) : false;
+    },
+    enterState: function (code) {
+      if (current && current.enterState) current.enterState(code);
+    },
+    exitState: function () {
+      if (current && current.exitState) current.exitState();
+    },
+    cityPreview: function (canvas, opts) {
+      if (current && current.cityPreview) current.cityPreview(canvas, opts);
+    },
+    stopCityPreview: function () {
+      if (current && current.stopCityPreview) current.stopCityPreview();
+    }
+  };
+})();
+</script>
+

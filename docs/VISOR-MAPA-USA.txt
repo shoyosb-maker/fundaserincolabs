@@ -1,0 +1,528 @@
+==============================================================================
+LUXE GRIP CRM - VISOR DE MAPA USA (ESPECIFICACION Y DECISIONES)
+==============================================================================
+Documento de referencia para no perder la idea original.
+Estado: fases 1 a 10 implementadas (mapa en puzle, layout full-bleed, vista de
+estado con ventas por ciudad, limites oficiales del Census, edificios 3D por
+ciudad, modal de ciudad con el comercial y el detalle de las ventas, ficha de
+estado con pestanas/filtros por comercial y producto, y capa visual iOS).
+Ultima actualizacion: 2026-12-04
+
+
+------------------------------------------------------------------------------
+0. ARCHIVOS INVOLUCRADOS
+------------------------------------------------------------------------------
+  UsaMap.html         Renderizador del mapa (Three.js): piezas, colores,
+                      relieve al seleccionar, halos, pines, ciudades, camara.
+  UsStatesData.html   GeoJSON simplificado de los 52 estados/territorios.
+  UsCitiesData.html   2701 ciudades (nombre, estado, lat, lon, poblacion).
+  UsCityLimits.html   Limites oficiales de 658 ciudades (Census TIGER 2023).
+  BoardBackdrop.html  Fondo del tablero en base64 (assets/tablero.jpg).
+  PuzzleModel.html    GLB del puzzle en base64 (generado en Blender).
+  CityTowersModel.html GLB del cluster de torres del modal de ciudad (base64).
+  blender/            build_puzzle.py (script bpy) + puzzle-usa.glb.
+  tools/              build_city_limits.py (regenera UsCityLimits.html);
+                      build_city_towers.py + embed_city_towers.py (regeneran
+                      el modelo del modal de ciudad).
+  JsAnalytics.html    Vista "Equipo y metas": arma el visor y los paneles.
+  JsCore.html         Toggle de "visor-mode" en App.render (oculta sidebar).
+  Styles.html         Estilos .visor, .visor-panel, .globe-* (HUD).
+  Index.html          Incluye UsaMap en lugar del antiguo globo.
+
+
+------------------------------------------------------------------------------
+1. VISION
+------------------------------------------------------------------------------
+Dejar de mostrar "un planeta Tierra" y en su lugar mostrar el MAPA DE ESTADOS
+UNIDOS EN PIEZAS (puzzle 3D), navegable, ocupando todo el espacio posible de la
+pantalla. Todos los demas datos del modulo Equipo y metas (metas, vendedores,
+zonas, coaching, canales) pasan a ser paneles flotantes superpuestos ENCIMA del
+visor, no bloques apilados debajo.
+
+Referencias visuales: dashboards "big data" (fondo oscuro, marcos HUD, datos
+flotando sobre el mapa central, heatmap por zonas, pines con etiqueta).
+
+
+------------------------------------------------------------------------------
+2. LAYOUT
+------------------------------------------------------------------------------
+  +----------------------------------------------------------------------+
+  | [menu] LUXE GRIP CRM   Equipo y metas   [Centrar][Datos][Pantalla][Cuotas]
+  +----------------------------------------------------------------------+
+  |  +-------------+                                      +-----------+  |
+  |  | METAS (KPI) |                                      | EQUIPO    |  |
+  |  |             |            MAPA USA EN PUZLE          | vendedores|  |
+  |  +-------------+            (ocupa todo)               +-----------+  |
+  |                                                                      |
+  |   +------------------------+              +------------------------+ |
+  |   | ZONAS CON MAS PEDIDOS  |              | COACHING / CANALES     | |
+  |   +------------------------+              +------------------------+ |
+  +----------------------------------------------------------------------+
+
+- El visor ocupa TODO el ancho y alto disponible del area de contenido.
+- La barra lateral de navegacion se oculta en esta vista y se abre como
+  panel desplegable desde un boton de menu (izquierda), para no robar ancho.
+- Los paneles de datos son tarjetas translucidas (glass) con borde HUD,
+  colapsables, con z-index encima del canvas y pointer-events solo en la
+  tarjeta (el resto del mapa sigue navegable).
+- En pantallas pequenas los paneles se vuelven una fila inferior desplazable
+  o se ocultan tras un boton "Datos".
+
+
+------------------------------------------------------------------------------
+3. MAPA EN PUZLE
+------------------------------------------------------------------------------
+- Proyeccion plana (equirectangular ajustada por cos(lat media)), sin esfera.
+- Un objeto extruido por estado (52 features: 50 estados + DC + territorios).
+- Separacion entre piezas ~1.5% (efecto puzzle, se ve el borde/luz entre
+  estados).
+- Altura: el mapa base es plano (todas las piezas a 0.018). Solo la pieza del
+  estado seleccionado se eleva animada al entrar a el (hasta 0.17; en estados
+  muy pequenos el relieve se escala para no quedar desproporcionado); al salir
+  vuelve a plano. Las ventas se leen por color.
+- Color por ventas: escala frio (gris azulado) -> ambar -> dorado Luxe Grip.
+- Borde/linea de cada estado en dorado tenue (lectura de "puzzle").
+- Tablero base: placa con la imagen de marca (cuero y madera, emblema del
+  toro) recortada tipo "cover" y atenuada al 37% para que no compita con el
+  mapa; si falta BoardBackdrop.html se usa la placa oscura anterior.
+- Los estados son ligeramente translucidos (opacidad 0.9; 0.94 el estado
+  enfocado) para que se vea el tablero detras. Los edificios de las ciudades
+  se mantienen opacos.
+  [Fase 12: las piezas pasaron a ser OPACAS. Con transparencia el cuero del
+  tablero se colaba y el color de ventas se veia lavado; ahora el tablero se
+  ve alrededor del mapa y entre las juntas del puzzle.]
+- Alaska y Hawaii se reubican abajo a la izquierda (inset), como en los mapas
+  comerciales, para no deformar el encuadre.
+- Cámara con inclinacion (perspectiva ~35 grados) para que se vea el volumen.
+
+
+------------------------------------------------------------------------------
+4. NAVEGACION
+------------------------------------------------------------------------------
+  (Diseño original: arrastrar = pan, Ctrl/Cmd + rueda = zoom, boton "Girar"
+  para rotacion automatica. Cambiado en la fase 12 a navegacion tipo Blender.)
+
+  Arrastrar              mover el mapa (pan, en ejes de pantalla)
+  Rueda                  zoom directo (el visor no hace scroll de pagina)
+  Rueda pulsada          orbitar: giro (azimut) e inclinacion (tilt)
+  Shift + arrastrar      lo mismo que la rueda pulsada
+  Doble clic en estado   centra y acerca ese estado
+  Boton "Centrar"        restaura encuadre, giro e inclinacion
+  Hover                  resalta estado + tooltip (nombre, ventas, % maximo)
+  Clic                   abre panel de detalle del estado (fase 3)
+  (El boton "Girar" se elimino.)
+
+- Limites de zoom y de desplazamiento para no perder el mapa de vista.
+- Reconocer touch: 1 dedo = pan, 2 dedos = zoom.
+
+
+------------------------------------------------------------------------------
+5. CAPAS DE DATOS SOBRE EL MAPA
+------------------------------------------------------------------------------
+  1) Relleno por ventas (color).
+  2) Halo de calor por estado con pedidos (aditivo, escalado por volumen).
+  3) Pines con linea guia sobre los N estados top (etiqueta COD + $).
+  4) Telemetria en esquina: ventas totales, estado lider, estados activos,
+     concentracion del lider.
+  5) Leyenda de escala (frio -> caliente) + rango $0 - $max.
+  6) CIUDADES: solo dentro de la vista de un estado. Se toman hasta 16
+     ciudades del estado (primero las que tienen ventas) y se dibuja el
+     LIMITE OFICIAL de cada una con los poligonos del Census
+     (UsCityLimits.html); si un estado no tuviera datos se cae al respaldo de
+     celdas de Voronoi recortadas al contorno estatal. Sobre ese limite se
+     levanta un grupo de 2-3 EDIFICIOS por ciudad (estetica HUD: cuerpo
+     oscuro, aristas luminosas, banda de pisos y corona). Cada ciudad toma un
+     acento de la paleta (cian, ambar, coral, verde, violeta) para que la
+     mancha de edificios tenga variedad de color, sin perder el fondo navy.
+     El alto de los edificios escala con las ventas de la ciudad; las que
+     venden llevan ademas un haz de luz del mismo acento. El tamano del grupo
+     se limita con la separacion real entre ciudades para que en estados
+     pequenos no se pisen.
+     Las etiquetas son pastillas oscuras con borde (ambar si la ciudad tiene
+     ventas) y flotan por encima de los edificios para que se lean sobre el
+     estado iluminado.
+     No se usan puntos en el mapa general (solo ruido visual).
+
+
+------------------------------------------------------------------------------
+6. PANELES SUPERPUESTOS (modales de datos)
+------------------------------------------------------------------------------
+Cada panel se puede colapsar a una pestana vertical y recuerda su estado en
+localStorage ("lg.visor.panels").
+
+  - METAS: meta grupal, proyeccion IA, velocidad, tasa de respuesta.
+  - EQUIPO: cumplimiento por vendedor (barra + %), con scroll interno.
+  - ZONAS: top estados con pedidos (USPS) + reposicion sugerida.
+  - COACHING: hallazgos IA.
+  - CANALES: origen por canal (Meta).
+  - VISTA 3D DEL ESTADO (clic en un estado): la camara vuela al estado y
+    se queda solo esa pieza a color (el resto al 12% de opacidad), con sus
+    ciudades iluminadas. Se abre una ficha a la derecha con el total del
+    estado (ventas, ticket promedio, participacion, % del maximo) y cuatro
+    pestanas estilo iOS:
+      Ciudades     importe, clientes, pedidos y comercial principal por ciudad.
+      Comerciales  ventas por vendedor con pedidos y ciudades cubiertas.
+      Productos    unidades, importe, pedidos y ciudades por producto (con
+                   miniatura del pedido).
+      Ventas       todos los envios (cliente, ciudad, fecha relativa, comercial
+                   y productos) con filtros por comercial y por producto,
+                   resumen del filtro y "Limpiar filtros".
+    Cualquier fila de Ciudades o Ventas abre el modal de la ciudad; una fila
+    de Comerciales/Productos salta a Ventas ya filtrada.
+    Clic en una ciudad del ranking abre el modal de esa ciudad.
+    Clic sobre un edificio o sobre su etiqueta abre el mismo modal.
+    El clic en otra pieza cambia de estado; el clic fuera de las piezas
+    cierra la vista.
+    Se sale con la X, con Esc o con "Volver al mapa"; la camara regresa al
+    encuadre anterior.
+
+Etiquetas de ciudad:
+  - Se centran sobre la torre y se recortan al area visible, para que no
+    queden debajo del panel del estado.
+  - Si dos etiquetas chocan se prueban alturas alternativas antes de
+    descartar la ciudad; las que tienen ventas van primero y en ambar.
+  - Son clicables (cursor pointer) y abren el modal de la ciudad.
+
+Encuadre de la vista de estado:
+  - El estado se encaja en el rectangulo libre que dejan los paneles (se
+    descuentan panel izquierdo, panel de estado, barra de herramientas y
+    leyenda), con un 8% de margen.
+  - La camara no se acerca al modelo: se queda a una distancia segura y el
+    campo de vision se cierra (teleobjetivo) para que estados pequenos como
+    Rhode Island tambien llenen el area sin deformarse.
+  - El encuadre se recalcula si cambia el tamano de la ventana o de los
+    paneles, salvo que el usuario haya movido la camara a mano.
+
+Reglas:
+  - No tapan el centro del mapa (se anclan a esquinas).
+  - Contraste alto, fondo rgba(10,13,19,.82) + blur, borde 1px.
+  - En modo "pantalla completa" (F11 o boton) se ocultan todos con una tecla
+    (Espacio) para ver el mapa limpio.
+  - Los formularios (ajustar cuotas, agregar producto) siguen siendo modales
+    centrados encima de todo.
+
+
+------------------------------------------------------------------------------
+7. DATOS
+------------------------------------------------------------------------------
+Fuente principal: hoja Shipments (estado_geo, valor, fecha, pedido, producto).
+Agregados en Api.gs -> analyticsData:
+  zones: [{ estado, valor, pedidos }]
+  sellers, coaching, channels, kpis, materials (materiales de pedidos activos)
+Nuevo en fase 3: citySales() -> { "TX": { total, pedidos, ciudades:
+[{ciudad, valor, pedidos, pct, vendedor, envios}] } }. La ciudad se toma de
+Shipments.destino ("Austin, TX 78701" -> "Austin") y se cruza con el catalogo
+de ciudades por nombre normalizado (con alias ES->EN: "Los Ángeles" ->
+"Los Angeles").
+
+Fase 8 (modal de ciudad): cada ciudad trae ademas
+  vendedor  nombre del comercial; se deriva del owner del deal ganado mas
+            reciente de la cuenta y, si no hay deal, del owner de la cuenta.
+  envios[]  un item por envio con folio, cuenta, valor, carrier, guia,
+            estado del envio, fecha, eta, destino, peso/medidas,
+            productos[] (nombre, cantidad, pedido, material, precio unitario
+            e imagen del pedido) y eventos[] con la linea de tiempo de
+            ShipmentEvents (fecha, titulo, detalle), que es lo que alimenta
+            la guia del modal de ciudad.
+Los nombres de producto se cruzan con la hoja CustomOrders normalizando
+minusculas y acentos (helper slug_), asi "Cacha grabada" coincide con
+"CACHA GRABADA".
+
+Datos demo (fase 10): Seed.gs siembra 15 cuentas en TX/FL/CA/NY y 18 envios.
+Los envios usan productos de los pedidos y el valor es cantidad x precio del
+pedido. Texas concentra
+12 pedidos en 6 ciudades (Austin, Houston, Dallas, Fort Worth, San Antonio y
+El Paso) atendidos por 6 comerciales distintos (Valeria Cruz, Camila Duarte,
+Javier Rios, Mateo Villalobos, Andres Morales y Marina Silva). Para verlo en
+una hoja ya existente: Ajustes -> "Recargar demo".
+
+Ficha de estado (fase 10): todo se calcula en el navegador a partir de
+citySales(), sin llamadas extra. ssSalesRows() aplana los envios del estado,
+ssSellerInfo() agrega por comercial y ssProductAgg() por producto (unidades,
+importe a precio del pedido, pedidos y ciudades). Los filtros de la pestana
+Ventas solo ocultan filas ya cargadas, asi que responden al instante.
+
+Sin ventas: el estado se muestra en gris frio, altura minima, y el tooltip
+dice "Sin ventas". Nunca se oculta una pieza del puzzle.
+
+
+------------------------------------------------------------------------------
+8. FASES
+------------------------------------------------------------------------------
+  FASE 1 (hecha)  Mapa USA en puzle navegable, reemplaza el globo.
+                  Pan, zoom con Ctrl, centrar, hover, pines, calores.
+  FASE 2 (hecha)  Layout full-bleed: sidebar colapsable, paneles de datos
+                  superpuestos y colapsables.
+  FASE 3 (base)  Clic en estado -> modal con ventas, pedidos y % del maximo.
+                  Falta: historico, ticket promedio y top productos.
+  FASE 4 (hecha)  Modelo .glb hecho en Blender 5.3: un objeto por estado con
+                  extrusion, chaflan y material propio (state_TX...), exportado
+                  con Draco (333 KB) e incrustado en PuzzleModel.html. Se carga
+                  con GLTFLoader + DRACOLoader y la altura se escala por ventas;
+                  si falla, queda la geometria procedural como respaldo.
+                  Fuente: blender/build_puzzle.py
+  FASE 5 (opc.)  Autoplay / presentacion para pantallas grandes (TV).
+  FASE 6 (hecha) Ciudades reales: se reemplazo el Voronoi por los limites
+                  oficiales de "Incorporated Places" del Census (TIGER/Line
+                  2023, 1:500k, dominio publico). 658 ciudades (16 por
+                  estado), simplificadas con Douglas-Peucker a 0.006 grados.
+                  Genera UsCityLimits.html con tools/build_city_limits.py.
+  FASE 7 (hecha) Edificios por ciudad en la vista de estado: 2-3 torres
+                  sobre el limite de cada ciudad, con estetica HUD (aristas y
+                  bandas luminosas, corona, base oscura y halo) y acento de
+                  color por ciudad (cian, ambar, coral, verde, violeta). El
+                  alto escala con las ventas y las ciudades con ventas llevan
+                  haz de luz. Clic en la torre acerca la camara a la ciudad.
+  FASE 8 (hecha) Modal de ciudad: al pulsar un edificio (o su etiqueta) se
+                  abre un modal con un cluster de torres 3D girando despacio
+                  (modelo de Blender, CityTowersModel.html), el resumen de la
+                  ciudad (ventas, pedidos, estado), quien vendio (comercial
+                  con su monto) y una ficha por envio: SKU, categoria, precio
+                  unitario, variantes, descripcion, transportista, guia,
+                  estado del envio, fecha, destino y peso/medidas. Si la
+                  ciudad no tiene ventas lo dice explicitamente.
+  FASE 9 (hecha) Modelo del modal rediseñado (Blender 5.3): plaza hexagonal
+                  oscura con anillo y losas, 7 torres con podio, fuste
+                  escalonado de 4 cuerpos, bandas de ventanas emisivas, rotulo
+                  lateral, remate, caseta de azotea y aguja en las dos mas
+                  altas, mas 5 bloques bajos de relleno. En el visor: encuadre
+                  automatico por extensiones (nada se recorta al girar), luz
+                  clave calida + relleno cian + contraluz, charco de luz en el
+                  piso, sombra de contacto y latido suave de las ventanas.
+                  Fuente: tools/build_city_towers.py -> blender/city-towers.glb
+                  (141 KB, sin Draco) y tools/embed_city_towers.py lo incrusta
+                  en base64 dentro de CityTowersModel.html.
+  FASE 10 (hecha) Ventas navegables por estado y capa visual iOS.
+                  a) Datos demo: 15 cuentas en 6 estados y 18 envios con
+                     productos de los pedidos (Marca 1, Cacha 1, Heblilla 1,
+                     Gorra 1, Funda Vaquera 1). Texas queda con 12 pedidos, 6
+                     ciudades y 6 comerciales distintos, asi que se puede ver
+                     quien vendio, que producto y en que ciudad. Los importes
+                     cuadran con cantidad x precio del pedido.
+                  b) Ficha de estado con pestanas (Ciudades / Comerciales /
+                     Productos / Ventas). Comerciales y Productos agregan por
+                     vendedor y por SKU (unidades, importe, pedidos y ciudades);
+                     al tocar una fila se abre la pestana Ventas ya filtrada.
+                     Ventas lista cada envio (cliente, ciudad, fecha relativa,
+                     comercial y productos) con dos selectores para filtrar por
+                     comercial y por producto, resumen del filtro y "Limpiar
+                     filtros". Cualquier fila abre el modal de la ciudad.
+                  c) Capa iOS: fondo con blur + saturacion, tarjetas
+                     translucidas de 26px, animacion con curva de resorte,
+                     boton de cierre circular, control segmentado y selectores
+                     tipo iOS; el drawer lateral y los toasts usan el mismo
+                     lenguaje visual.
+  FASE 11 (hecha) Ajustes del modal de ciudad y guia por envio.
+                  a) Se quitaron los bordes de las tarjetas (stats, ventas,
+                     guia y miniaturas): ahora usan solo relleno translucido y
+                     esquinas de 14-18px.
+                  b) Al tocar un producto se despliega la guia del envio:
+                     transportista + servicio, estado, numero de guia con boton
+                     de copiar, destino, fecha, ETA, linea de tiempo con los
+                     ShipmentEvents y enlace "Rastrear en <carrier>". Un segundo
+                     toque la pliega. Los eventos salen de citySales().
+                  c) El visor 3D es sticky dentro del cuerpo del modal y su
+                     rotacion se suma al scroll (angulo base + scrollTop *
+                     0.0018), asi acompana la lectura cuando hay varios pedidos.
+                  d) Los campos largos del producto (variantes, descripcion)
+                     ocupan toda la fila para que la tarjeta no se estire.
+  FASE 12 (hecha) Mapa sin "Girar", paneles glass y perfiles del equipo.
+                  a) Se elimino el boton "Girar" del toolbar (y el modo de
+                     rotacion automatica del visor con su API toggleSpin /
+                     isSpinning). El mapa se mueve arrastrando con el puntero
+                     y se acerca/aleja con la rueda del mouse sin necesidad de
+                     Ctrl; el doble clic sigue centrando el estado pulsado y
+                     "Centrar" devuelve la vista general.
+                  b) Los paneles del visor (Metas, Equipo, Zonas, Canales,
+                     toolbar y leyenda) pasan a vidrio: fondo translucido con
+                     blur + saturacion, sin bordes y con radios de 16-20px.
+                     Las filas del panel Equipo son botones y hay un pie "Ver
+                     todo el equipo".
+                  c) Nuevo directorio del equipo en un modal con cinco areas
+                     (Ventas, Bodega, Trafico, Publicidad, Direccion), contador
+                     por area y tarjetas glass; cada tarjeta muestra el resumen
+                     del area (meta cumplida, unidades, envios, conversion o
+                     vision global).
+                  d) Perfil individual: cabecera con avatar, rol, correo y
+                     meta, cuatro KPI, secciones propias de cada area (ventas
+                     por ciudad y por producto, oportunidades abiertas, stock
+                     bajo minimo y por bodega, envios por transportista y con
+                     retraso, oportunidades por canal, automatizaciones,
+                     ventas por comercial y equipo por area) y linea de tiempo
+                     con la actividad reciente. Se abre desde el panel Equipo,
+                     desde el directorio y desde el chip del comercial en el
+                     modal de ciudad.
+                  e) Backend: endpoints teamData() y memberProfile({id}), con
+                     los helpers areaOfRole_(), sellersByAccount_() (compartido
+                     con citySales) y unitsFromItems_(). El area se deduce del
+                     rol, asi que un usuario nuevo cae solo en su area.
+                  f) Al abrir otro modal se libera el 3D del modal anterior
+                     (App.modal queda envuelto para llamar stopCityPreview),
+                     evitando bucles de render sobre un canvas ya desconectado.
+  FASE 13 (hecha) Paleta del mapa y guía de envío imprimible.
+                  a) El mapa usa una sola rampa cálida: grafito azulado
+                     (#333B4A) para estados sin ventas, bronce (#8A5A22) en el
+                     medio y oro (#F2A93B) en el máximo. Se acabaron los
+                     acentos cian (hover, pines, graticula y aristas de los
+                     edificios) que ensuciaban la lectura sobre el cuero.
+                  b) Las piezas del puzzle son opacas. Antes eran translúcidas
+                     y el fondo de cuero se colaba por la pieza, así que el
+                     color de ventas se veía lavado.
+                  c) Se bajó la energía de las luces (ambiente 0.24, hemisférica
+                     0.16, key 0.66) para que los colores no se quemen; el
+                     estado abierto baja un 14% de brillo para que resalten los
+                     edificios, que ahora usan una paleta cálida (oro, ladrillo,
+                     verde, cobre, crema) con metalness 0.06 y roughness 0.72.
+                  d) La leyenda (color y texto de la escala) quedó alineada con
+                     la rampa nueva.
+                  e) Guía de envío imprimible en Guia.html: etiqueta 4x6 in
+                     (102 x 152 mm) en crema y dorado con el logo hexagonal,
+                     bloques origen/destino, número de guía grande, código de
+                     barras Code128-B real (misma tabla que la especificación,
+                     verificado contra el patrón oficial), QR del rastreo
+                     (QrCode.html, qrcode-generator MIT), metadatos, firmas y
+                     pie. Se imprime sola: la clase body.printing-guia y el
+                     @page se inyectan solo al pulsar "Descargar PDF".
+                  f) trackingUrl_() centraliza las URLs de rastreo de USPS,
+                     FedEx, UPS y DHL; shipmentData() devuelve guide{} con
+                     origen, destino (calle incluida), código limpio y URL, y
+                     createShipment() genera números con el formato de cada
+                     operador (USPS 20 dígitos, FedEx 12, UPS 1Z..., DHL JD...).
+  FASE 14 (hecha) Navegación del visor como en Blender.
+                  a) Clic izquierdo: mueve (paneo). La rueda pulsada (botón
+                     central) o Shift + clic: orbita la figura sobre su centro
+                     (azimut y ángulo de cámara), igual que el botón central de
+                     Blender. La rueda sigue haciendo zoom.
+                  b) El ángulo vertical está acotado (0.12 a 1.15 rad) para no
+                     llegar al canto del tablero donde la composición se rompe.
+                     "Centrar" devuelve azimut 0 y la inclinación inicial.
+                  c) El paneo se resuelve en los ejes de la pantalla, así que
+                     sigue sintiéndose correcto aunque la vista esté girada.
+                  d) Las etiquetas de ciudad pasan a pointer-events: none: antes
+                     se tragaban el arrastre y no se podía mover ni girar cuando
+                     el cursor caía encima de una. El clic se resuelve por
+                     cercanía en pickCity() (34 px).
+                  e) Se añadió UsaMap3D.getView() (tx, ty, distance, tilt, azim y
+                     estado activo) para depurar la cámara desde la consola.
+
+
+------------------------------------------------------------------------------
+9. CRITERIOS DE ACEPTACION
+------------------------------------------------------------------------------
+  [x] Se ve el mapa de EE.UU. como piezas separadas, no una esfera.
+  [x] Se puede arrastrar para moverse y hacer zoom sin trabar el scroll.
+  [x] El visor ocupa el alto completo del area de trabajo.
+  [x] El menu lateral se abre y cierra desde un boton y no consume ancho.
+  [x] Los datos del modulo se leen sobre el mapa, no debajo.
+  [x] Clic en un estado muestra su detalle (ventas, pedidos, % del maximo).
+  [x] Al entrar a un estado se dibujan los limites oficiales de sus ciudades.
+  [x] Clic en un edificio (o en su etiqueta) abre el modal de la ciudad con el
+      vendedor y el detalle de lo vendido.
+  [x] La rueda del mouse hace zoom y el arrastre mueve el mapa (sin boton
+      "Girar" y sin Ctrl).
+  [x] Cada miembro del equipo (ventas, bodega, trafico, publicidad y
+      direccion) tiene perfil propio con KPI, secciones y actividad.
+  [x] El mapa usa una rampa calida (grafito -> bronce -> oro) sin acentos cian
+      y las piezas son opacas para que el color de ventas no se lave.
+  [x] Cada envio puede imprimir su guia 4x6 in con logo, codigo de barras y QR.
+  [x] La rueda pulsada (o Shift + arrastre) gira la figura como en Blender y la
+      rueda hace zoom, incluso dentro de un estado y sobre una etiqueta.
+  [ ] Funciona en mobile (pan con 1 dedo, zoom con 2).
+
+
+------------------------------------------------------------------------------
+10. DECISIONES TECNICAS
+------------------------------------------------------------------------------
+- Three.js r140 por CDN (UMD global), sin build ni bundler.
+- Geometria desde UsStatesData.html (GeoJSON simplificado, 66 KB). Cada anillo
+  se proyecta a plano, se extruye y se centra en su propio centroide; la
+  separacion del puzzle se logra encogiendo cada pieza un 1.5%.
+- NO se usa Blender para el tablero: el resultado visual es el mismo y pesa
+  cero. Blender queda como opcion estetica para un modelo esculpido (fase 4).
+- Un solo canvas WebGL por vista; se destruye al salir de la ruta.
+- Fallback: si el CDN falla, se muestra la lista de zonas (sin mapa).
+- Sin dependencias nuevas en Apps Script; todo es HTML/JS servido por doGet.
+- Limites de ciudad: U.S. Census TIGER/Line 2023, cartographic boundary
+  1:500.000 (cb_2023_us_place_500k). Es dominio publico, se puede incrustar
+  sin licencias ni API keys. Se simplifica en Python (pyshp + Douglas-Peucker)
+  y el resultado (435 KB) viaja dentro de UsCityLimits.html.
+- El nombre de la ciudad se normaliza igual en Python y en JS (minusculas, sin
+  acentos, sin sufijos "city/town/CDP") para cruzar los datos de ventas con
+  los poligonos.
+- Modelo del modal de ciudad: blender/city-towers.glb se exporta con
+  export_yup=True (Y arriba), asi que se carga sin rotacion extra. Los
+  materiales son metalicos y sin envMap se lavan con las luces: el preview del
+  modal los deja casi difusos (metalness 0.06, roughness 0.52), oscurece el
+  cuerpo navy y sube el emisivo de las bandas para que se lean como ventanas.
+  La plaza (materiales "plaza*") se mantiene oscura.
+- Encuadre del modal: se calcula desde el bounding box con el peor caso de
+  giro (radio horizontal y altura) y un 20% de margen, la camara mira al 46%
+  de la altura y el near/far se recalculan; asi el modelo nunca se recorta
+  mientras rota. El render usa sRGB sin tone mapping para no desaturar los
+  emisivos. El giro (0.0042 rad/cuadro) y el latido de las ventanas viven en
+  un requestAnimationFrame que se cancela y libera geometrias/materiales al
+  cerrar el modal.
+- Un canvas WebGL adicional solo mientras el modal de ciudad esta abierto; el
+  cierre se engancha con monkey-patch de App.closeModal porque App.on()
+  guarda un unico handler por evento. App.modal tambien se envuelve para
+  soltar el 3D cuando otro modal reemplaza el contenido.
+- El area de cada persona se deduce del texto de su rol (areaOfRole_): asi
+  bodega, trafico, publicidad y direccion se agrupan solos y un usuario nuevo
+  no requiere tocar el visor. teamData y memberProfile comparten
+  sellersByAccount_ con citySales, por lo que el comercial que aparece en el
+  mapa es el mismo que en su perfil.
+- La rampa de color vive en MAP_COLORS (UsaMap.html) y la leyenda del panel
+  repite los mismos tres hexadecimales; si se cambia una, cambiar la otra.
+- Guia.html genera la etiqueta en el navegador: Code128-B con la tabla oficial
+  (107 simbolos) dibujada en canvas a 4x y QR con qrcode-generator embebido
+  (MIT, 57 KB) para no depender de un CDN. El barcode se verifico comparando
+  el patron de modulos renderizado contra la tabla de la especificacion.
+- La impresion de la guia aisla la etiqueta con body.printing-guia y un
+  <style> con @page inyectado en el momento; asi el resto de imprimibles
+  (cotizaciones) conserva el tamano de pagina normal.
+- syncSheetHeaders_ (Store.gs) reordena la cabecera de cada hoja al esquema
+  actual conservando los datos por nombre de columna. Es lo que permite
+  agregar 'direccion' a Accounts sin romper instalaciones existentes.
+- La camara del visor se controla con cuatro valores (tx, ty, distance, tilt)
+  mas azim: el paneo corre en los ejes de la pantalla y la orbita cambia azim y
+  tilt. Cualquier vista nueva que necesite encuadrar un estado debe pasar por
+  animateViewTo({...}) para no pelear con el tween.
+- Las etiquetas HTML sobre el canvas (ciudades, pines, tooltip) deben ser
+  pointer-events: none; si no, roban pointerdown y bloquean mover/girar.
+
+
+------------------------------------------------------------------------------
+11. CAPA VISUAL iOS (fase 10)
+------------------------------------------------------------------------------
+Aplica a modales, drawer y toasts desde Styles.html, sin tocar la logica:
+
+- Fondo: rgba(4,6,10,.52) + backdrop-filter blur(22px) saturate(150%), para
+  que el visor 3D se intuya detras sin robar contraste.
+- Tarjeta: degradado translucido + blur(34px) saturate(180%), borde hairline
+  rgba(255,255,255,.11), radio 26px y sombra de 100px con brillo interior.
+- Entrada: 420 ms con cubic-bezier(.32,.72,0,1) (curva tipo resorte iOS) y
+  salida inmediata al cerrar.
+- Cabecera: titulo de 17px con letter-spacing negativo y boton de cierre
+  circular translucido (30px). El pie repite el mismo hairline.
+- Controles: control segmentado (.ss-tabs) con pulgar translucido, selectores
+  nativos con apariencia quitada (.ss-select), chips redondeados (.cm-chip).
+- Filas: lista agrupada con hover suave, avatar circular con iniciales o
+  miniatura del producto, importe en mono y metadatos en gris secundario.
+- Coherencia: el drawer lateral y los toasts usan el mismo material y curva;
+  los scrollbars pasan a 6px con pulgar translucido.
+- Fase 12 extendio el mismo material a los paneles del visor (.visor-panel,
+  .visor-toolbar, .visor-legend), ya sin bordes, y a las tarjetas del
+  directorio de equipo (.tm-card) y de los perfiles (.pf-kpi, .pf-row).
+
+
+------------------------------------------------------------------------------
+12. RIESGOS Y MITIGACION
+------------------------------------------------------------------------------
+- Moviles de gama baja: limitar a pixelRatio 2 y geometria sin bevel.
+- Muchos pines: limitar a 4-6 y escalonar etiquetas para evitar choques.
+- Paneles tapando el mapa: anclaje a esquinas, colapsables, tecla Espacio.
+- Datos vacios: mapa gris completo con leyenda "sin pedidos".
+- backdrop-filter no soportado: el fondo de la tarjeta ya es opaco al 88-94%,
+  asi que la legibilidad se mantiene aunque no haya desenfoque.
+
+==============================================================================

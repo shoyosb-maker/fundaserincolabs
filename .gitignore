@@ -1,0 +1,32 @@
+# clasp (configuración local de cada máquina; contiene el Script ID)
+.clasp.json
+
+# Nunca subir credenciales de Google
+.clasprc.json
+
+# Dependencias
+node_modules/
+
+# Base de datos y archivos locales del backend
+server/data/
+
+# Artefactos locales de desarrollo
+_preview.html
+docs/preview.html
+*.log
+.work/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Entornos y secretos (el ejemplo sí se versiona)
+.env
+.env.*
+!.env.example
+deploy/.env
+*.pem
+*.key
+
+# Respaldos automáticos de Blender
+*.blend1

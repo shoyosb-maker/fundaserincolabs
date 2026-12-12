@@ -1,0 +1,221 @@
+==============================================================================
+LUXE GRIP CRM — HALLAZGOS VS. PROPUESTA COMERCIAL (Fase 1 y Fase 2)
+==============================================================================
+Documento de trabajo. NO es la propuesta: la propuesta enviada no se modifica.
+Objetivo: dejar por escrito qué falta del CRM construido frente a lo que la
+propuesta "Propuesta-Luxe-Grip-Tracking.html" cotiza como Fase 1 (CRM base)
+y Fase 2 (USPS).
+
+Referencia de la propuesta (publicada 03/12/2026, sin cambios):
+  https://shoyosb-maker.github.io/propuesta-traking-luxe-grip/
+  Propuesta-Luxe-Grip-Tracking.html
+
+Proyecto auditado:
+  C:\Users\User1\Desktop\luxe grip CRM  (Apps Script + Sheets + HTML/JS)
+
+Fecha del hallazgo: 2026-12-04
+
+
+------------------------------------------------------------------------------
+0. VEREDICTO
+------------------------------------------------------------------------------
+  Fase 1  ->  NO completa.
+              0 de 9 modulos al 100% · 6 parciales · 3 sin iniciar.
+  Fase 2  ->  NO iniciada (solo maqueta de interfaz).
+
+El CRM actual es un CRM COMERCIAL (cuentas, oportunidades, cotizador, catalogo,
+correo con IA, tablero de ventas). La propuesta describe un CRM
+LOGISTICO-COMERCIAL (bodegas, custodia, guias de entrega con PDF y QR,
+tracking USPS, importacion CSV, permisos por rol).
+
+
+------------------------------------------------------------------------------
+1. FASE 1 — DETALLE POR MODULO DE LA PROPUESTA
+------------------------------------------------------------------------------
+
+1.1 Usuarios, roles y seguridad (§3.1) ...................... PARCIAL
+  Hay:    login con cuenta Google + lista blanca de correos (Auth.gs, guard_).
+  Falta:  - Roles configurables (administrador, comercial, bodega, consulta).
+            Users.rol existe pero NO se aplica en ninguna parte.
+            Todo usuario nuevo se crea como "Administrador" (resolveUser_).
+          - Permisos por modulo y por accion (crear/editar/eliminar/exportar).
+          - Registro de actividad para auditoria (Activities es actividad
+            comercial, no bitacora de cambios).
+
+1.2 Clientes y direcciones (§3.2) .......................... PARCIAL
+  Hay:    Accounts (nombre, dominio, industria, tamano, salud, ARR, riesgo,
+          owner, ciudad/estado/zip) y Contacts (nombre, email, telefono,
+          cargo, postura, canal, notas).
+  Falta:  - Identificacion tributaria (tax id) y tipo persona/empresa.
+          - Multiples direcciones por cliente (envio, facturacion, bodega)
+            con direccion predeterminada.
+          - Etiquetas, segmentos y documentos adjuntos.
+          - Exportacion de resultados de busqueda.
+          - Busqueda por identificacion y por telefono (globalSearch solo
+            cubre nombre, dominio, ciudad y email).
+
+1.3 Prospectos y oportunidades (§3.3) ...................... PARCIAL
+  Hay:    Deals con etapa, estado ganado/perdido, valor, score, owner,
+          origen; Activities con tipo/titulo/detalle/actor/canal/fecha;
+          siguiente_accion; kanban con arrastrar y soltar.
+  Falta:  - Etapas de la propuesta (nuevo, contactado, calificado,
+            cotizacion, ganado, perdido). Hoy: Calificacion IA,
+            Descubrimiento, Propuesta, Negociacion + estado aparte.
+          - Conversion prospecto -> cliente conservando historial
+            (no existe flujo de conversion).
+          - Motivo de perdida.
+          - Vista de lista con filtros por responsable y etapa.
+
+1.4 Bodegas y ubicaciones (§3.4) ........................... NO INICIADO
+  Hay:    "bodega" es solo un texto en Products ("Bodega Norte", "Hub
+          Central", "Bodega Sur").
+  Falta:  - Registro de bodegas/sedes con direccion, contacto, horario y
+            capacidad.
+          - Ubicaciones internas (zona, rack, nivel) y asignacion de espacios.
+          - Asignacion de clientes y paquetes a cada bodega.
+          - Control de custodia (recepcion, ubicacion, salida, novedades).
+          - Etiquetas QR para ubicaciones y paquetes.
+
+1.5 Envios y guia de entrega (§3.5) ........................ PARCIAL BAJO
+  Hay:    Shipments + ShipmentEvents, createShipment, shipmentData,
+          numero #SHP-xxxx, estados "En transito / Retraso 24h / Entregado",
+          enlace externo a tools.usps.com.
+  Falta:  - Numeracion consecutiva por bodega o prefijo con control de
+            duplicados (hoy la guia son 22 digitos ALEATORIOS).
+          - Guia de entrega en PDF con logo, remitente, destinatario,
+            contenido, peso, fecha, codigo QR y linea de firma.
+            ("Emitir guia PDF" hoy solo hace window.print()).
+          - Codigo QR (no hay generador de QR en el proyecto).
+          - Reimpresion, anulacion y trazabilidad de la guia.
+          - 9 estados del envio (faltan 6): registrado, alistado,
+            despachado, en transito, en reparto, entregado, con novedad,
+            devuelto, cancelado.
+          - Datos de envio: bodega de origen, bultos, dimensiones, valor
+            declarado, observaciones (hoy peso va vacio y valor = precio x
+            cantidad del producto).
+
+1.6 Balances e informes (§3.6) ............................. PARCIAL BAJO
+  Hay:    KPIs comerciales, ventas por estado y por ciudad (analyticsData,
+          citySales), margen estimado de cotizacion (25.8% fijo).
+  Falta:  - Envios por estado, bodega, cliente y periodo.
+          - Guias emitidas / pendientes / entregadas / con novedad.
+          - Balance operativo y financiero por periodo (ingresos facturados,
+            costos estimados, margen).
+          - Informes por cliente, bodega, transportista y rango de fechas
+            con exportacion a CSV y PDF.
+
+1.7 Notificaciones por correo (§3.7) ....................... PARCIAL BAJO
+  Hay:    motor de correo (GmailApp) con cuota diaria, modo simulacion,
+          registro en Emails y aprobacion de borradores con IA.
+  Falta:  - Los 6 correos transaccionales: bienvenida al cliente, asignacion
+            de prospecto, guia generada, cambio de estado del envio,
+            confirmacion de entrega y registro de novedad.
+          - Plantillas bilingues editables desde la app.
+          - Disparo automatico por evento (hoy se envia desde la bandeja).
+          - Verificacion de dominio remitente (SPF/DKIM): con GmailApp no
+            aplica; requiere proveedor transaccional propio.
+
+1.8 Importacion y exportacion CSV (§3.8) ................... NO INICIADO
+  Hay:    nada de carga CSV (el catalogo scrapeado se retiro del CRM).
+  Falta:  - Carga de CSV UTF-8 de clientes, direcciones, prospectos y envios.
+          - Vista previa, validacion de campos y deteccion de duplicados.
+          - Reporte descargable de filas rechazadas con su motivo.
+          - Limite inicial de 2.000 filas por archivo.
+
+1.9 Campos minimos para importar (§3.9) .................... NO INICIADO
+  Consecuencia de 1.8: no existe el mapeo de columnas (client_name, tax_id,
+  email, phone, address_line, city/state/zip, warehouse, reference,
+  packages, weight, notes).
+
+
+------------------------------------------------------------------------------
+2. FASE 2 — USPS (§3.10)
+------------------------------------------------------------------------------
+  Estado: NO INICIADA. Solo existe la maqueta:
+    - Ajustes: campo "USPS API Key" (JsSettings.html:83) guardado en Settings.
+    - Enlace externo de tracking a tools.usps.com (Api.gs:930).
+    - Filas demo de integracion (Seed.gs: INT-5002, IEV-7001..7003) y una
+      tarjeta de integracion en la vista Integraciones.
+
+  Falta todo el alcance cotizado:
+    - Consulta del tracking de cada pedido contra la API de USPS.
+    - Actualizacion del historial del envio con los eventos.
+    - Normalizacion de estados USPS -> estados internos.
+    - Panel de monitoreo (en transito, entregados, con novedad).
+    - Alertas internas y notificacion automatica al cliente.
+    - Control de duplicados y registro de errores de consulta.
+    - Frecuencia de actualizacion configurable (hoy no existe scheduler de
+      tracking; los triggers solo procesan correo y sincronizacion de bandeja).
+
+
+------------------------------------------------------------------------------
+3. LO QUE EXISTE Y LA PROPUESTA NO PIDE (no cuenta para el cumplimiento)
+------------------------------------------------------------------------------
+  - Inventario sobre pedido: cada peticion con su boceto y material (retirado
+    el catalogo scrapeado de 793 productos; ya no hay hoja Catalog/Products).
+  - Cotizador con items, descuentos, envio, PDF por impresion del navegador.
+  - Bandeja con borradores generados por IA, tonos y secuencias.
+  - Automatizaciones y "salud" de integraciones.
+  - Visor 3D de ventas: mapa de EE.UU. en piezas, limites oficiales de
+    ciudades (Census TIGER) y relieve por estado.
+  - Busqueda global y avatares de equipo.
+
+
+------------------------------------------------------------------------------
+4. QUE FALTA, EN ORDEN DE TRABAJO PROPUESTO
+------------------------------------------------------------------------------
+  Bloque A — Guia de entrega real (§3.5)
+    1. Numeracion consecutiva por bodega/prefijo + anti-duplicados.
+    2. PDF de guia con logo, remitente, destinatario, contenido, peso,
+       fecha, QR y linea de firma.
+    3. Reimpresion, anulacion y trazabilidad.
+    4. Los 9 estados del envio y sus transiciones.
+
+  Bloque B — Bodegas, ubicaciones y custodia (§3.4)
+    5. Hoja Warehouses (direccion, contacto, horario, capacidad).
+    6. Ubicaciones internas (zona/rack/nivel) y asignacion.
+    7. Custodia: recepcion, ubicacion, salida, novedad.
+    8. Etiquetas QR de ubicaciones y paquetes.
+
+  Bloque C — Clientes y direcciones (§3.2)
+    9. Direcciones multiples con predeterminada + tax id + adjuntos.
+
+  Bloque D — Roles y auditoria (§3.1)
+   10. Catalogo de roles y permisos por modulo/accion aplicados en el backend
+       (no solo en la interfaz).
+   11. Bitacora de auditoria de cambios relevantes.
+
+  Bloque E — CSV (§3.8 y §3.9)
+   12. Importador con vista previa, validacion, duplicados y reporte de
+       rechazos (2.000 filas, UTF-8) + exportador.
+   13. Mapeo de los 12 campos minimos.
+
+  Bloque F — Correos transaccionales (§3.7)
+   14. Plantillas bilingues editables y disparo por evento sin duplicados.
+   15. Proveedor transaccional con SPF/DKIM (o mantener GmailApp y ajustar
+       la promesa de la propuesta).
+
+  Bloque G — Informes y balances (§3.6)
+   16. Informes por cliente/bodega/transportista/periodo con CSV y PDF.
+   17. Balance ingresos-costos-margen por periodo.
+
+  Bloque H — Fase 2 USPS (§3.10)
+   18. Cliente de la API, normalizacion de estados, panel de monitoreo,
+       alertas, deduplicacion y registro de errores.
+
+  Nota: los bloques A, B y D son los que mas pesan para que un cliente
+  logistico reconozca el producto como "su CRM".
+
+
+------------------------------------------------------------------------------
+5. DATOS DE LA PROPUESTA QUE NO SE TOCAN
+------------------------------------------------------------------------------
+  Fase 1: $5.300.000 COP · 5 semanas.
+  Fase 2: $400.000 COP · 3 semanas.
+  Base:   $5.700.000 COP · 8 semanas.
+  Opcionales: Fase 3 Meta $1.600.000 (3 semanas) · Fase 4 IA $3.400.000
+  (4 semanas). Total con opcionales: $10.700.000 COP · 15 semanas.
+  IVA: no causa (exportacion de servicios).
+  Mantenimiento: USD 75/mes.
+
+==============================================================================

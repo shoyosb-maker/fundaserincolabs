@@ -1,0 +1,647 @@
+==============================================================================
+LUXE GRIP CRM — GUÍA DE INSTALACIÓN
+Proyecto de Google Apps Script + HTML Service
+Versión 1.0.0
+==============================================================================
+
+NOTA: la interfaz actual se sirve en https://crmluxegrip.online desde un
+servidor Hetzner, con API Node + SQLite (carpeta server/ del repositorio),
+login de super usuario y despliegue automático desde GitHub. Esta guía describe
+la instalación histórica en Google Apps Script + Google Sheets, que ya no se
+usa en producción.
+
+Contenido
+  1. Qué incluye
+  2. Requisitos
+  3. Instalación rápida (clasp)
+  4. Instalación manual (sin instalar nada)
+  5. Primera ejecución y publicación
+  6. Acceso y correos autorizados
+  7. Envío de correos: modo seguro y cuotas
+  8. Automatizaciones programadas
+  9. Estructura de archivos
+ 10. Problemas frecuentes
+ 11. Notas de seguridad y límites
+ 12. Inventario de pedidos personalizados
+ 13. Logo y favicon
+ 14. Visor de mapa USA
+ 15. Órdenes de envío (bodega única)
+ 16. Audiencias para Meta y Google Ads
+ 18. Verificación después de instalar
+
+
+------------------------------------------------------------------------------
+1. QUÉ INCLUYE
+------------------------------------------------------------------------------
+  - 10 pantallas: centro de mando, pipeline kanban, cuenta 360°, bandeja IA,
+    automatizaciones, analítica de equipo, cotizaciones, inventario/despachos,
+    integraciones y ajustes.
+  - Backend completo en Apps Script con Google Sheets como base de datos.
+  - Cola de envío de correo con cuotas y modo simulación.
+  - Sincronización de respuestas de Gmail por etiqueta.
+  - Inventario sobre pedido: cada petición entra con su boceto y el material
+    con el que se va a hacer (sin catálogo precargado).
+  - Logo de la marca integrado y favicon propio.
+  - Visor 3D del mapa de Estados Unidos tipo puzzle, a pantalla completa, con
+    ventas por estado y paneles flotantes.
+  - Datos demo precargados para probar sin configurar nada.
+
+  IMPORTANTE: al instalar, el modo simulación está ACTIVADO. Ningún correo
+  sale de tu cuenta hasta que lo desactives en Ajustes.
+
+
+------------------------------------------------------------------------------
+2. REQUISITOS
+------------------------------------------------------------------------------
+  - Una cuenta de Google (personal @gmail.com es suficiente).
+  - Navegador actualizado.
+  - Opcional: Node.js 16+ y clasp para subir el proyecto desde el editor.
+
+
+------------------------------------------------------------------------------
+3. INSTALACIÓN RÁPIDA (clasp)
+------------------------------------------------------------------------------
+  a) Instala clasp y autentica:
+
+       npm install -g @google/clasp
+       clasp login
+
+  b) Crea el proyecto en https://script.google.com:
+       - Nuevo proyecto
+       - Renómbralo "Luxe Grip CRM"
+       - Configuración del proyecto → copia el ID de la secuencia de comandos
+
+  c) En la raíz del repo, crea .clasp.json a partir del ejemplo:
+
+       cd "C:\Users\User1\Desktop\luxe grip CRM"
+       Copy-Item .clasp.example.json .clasp.json
+       # edita .clasp.json y reemplaza TU_SCRIPT_ID por el ID copiado
+
+     Los archivos desplegables están en src/ y el ejemplo ya apunta ahí.
+
+  d) Sube los archivos y abre el editor:
+
+       clasp push --force
+       clasp open-script
+
+  e) Continúa en el punto 5 (primera ejecución y publicación).
+
+  Nota: .clasp.json NO se sube al repositorio; cada máquina crea el suyo.
+
+
+------------------------------------------------------------------------------
+4. INSTALACIÓN MANUAL (sin instalar nada)
+------------------------------------------------------------------------------
+  a) Entra a https://script.google.com y pulsa "Nuevo proyecto".
+  b) Renombra el proyecto como "Luxe Grip CRM".
+  c) Menú superior: Configuración del proyecto → activa
+     "Mostrar el archivo appsscript.json en el editor".
+  d) Copia el contenido de src/appsscript.json en el archivo
+     appsscript.json del editor.
+  e) Crea un archivo de script por cada .gs de la carpeta src/
+     (Archivo → Nuevo → Archivo de script) y pega su contenido:
+        Code.gs, Config.gs, Store.gs, Auth.gs, Seed.gs, Mail.gs,
+        Logo.gs, CustomOrders.gs, Admin.gs, Api.gs, Chat.gs
+  f) Crea un archivo HTML por cada .html de la carpeta src/
+     (Archivo → Nuevo → Archivo HTML) y pega su contenido.
+     Usa EXACTAMENTE estos nombres, sin extensión:
+        Index, Styles, JsCore, JsGuides, JsDashboard, JsPipeline, JsAccount,
+        JsInbox, JsChats, JsAutomations, JsAnalytics, JsQuotes, JsInventory,
+        JsIntegrations, JsAudiences, JsSettings, UsaMap, UsStatesData,
+        UsCitiesData, UsCityLimits, BoardBackdrop, CityTowersModel,
+        PuzzleModel, QrCode, Guia
+     Ojo: son archivos grandes con datos incrustados (PuzzleModel 455 KB,
+     UsCityLimits 435 KB, BoardBackdrop 210 KB, CityTowersModel 190 KB).
+     Se crean igual que los demás, pero el editor puede tardar unos segundos;
+     copiar y pegar con Ctrl+A / Ctrl+V y esperar a que termine.
+     QrCode.html (57 KB) y Guia.html son la etiqueta imprimible: QrCode trae
+     el generador de QR (qrcode-generator, licencia MIT) y Guia la plantilla.
+     JsGuides.html es la ayuda dentro de la app: el contenido del botón "Guía"
+     de la barra superior (una guía por pantalla).
+     JsAudiences.html es la exportación de audiencias para Meta Ads y
+     Google Ads (CSV con los contactos y sus datos de envío).
+  g) Guarda (Ctrl+S). Continúa en el punto 5.
+
+
+------------------------------------------------------------------------------
+5. PRIMERA EJECUCIÓN Y PUBLICACIÓN
+------------------------------------------------------------------------------
+  a) En el editor, selecciona la función "firstRun" y pulsa Ejecutar.
+     Autoriza los permisos cuando Google los pida.
+     Esto crea la hoja de datos y carga los datos demo.
+     La primera vez verás una advertencia de "Google no ha verificado esta
+     aplicación": es normal en proyectos propios → Configuración avanzada →
+     Ir a Luxe Grip CRM (no seguro).
+
+  b) Implementar → Nueva implementación → Tipo: Aplicación web.
+
+       Descripción:      Luxe Grip CRM
+       Ejecutar como:    Yo (tu correo)
+       Quién tiene acceso: Cualquier usuario con cuenta de Google
+
+  c) Copia la URL del web app y ábrela. La primera carga tarda unos segundos.
+
+  d) Cada vez que cambies el código, crea una NUEVA versión:
+     Implementar → Gestionar implementaciones → editar → Nueva versión.
+
+
+------------------------------------------------------------------------------
+6. ACCESO Y CORREOS AUTORIZADOS
+------------------------------------------------------------------------------
+  - Si el campo "Correos autorizados" está VACÍO, solo el propietario del
+    script (quien lo implementó) puede entrar.
+  - Para agregar personas: Ajustes → Acceso → escribe los correos separados
+    por coma → Guardar cambios.
+  - Cualquier persona con la URL pero sin autorización verá una pantalla de
+    "Acceso restringido" con su correo.
+  - Cada usuario autorizado se agrega automáticamente a la hoja Users.
+
+  6.1 ACCESO PARA PERSONAS DE OTROS DOMINIOS
+  ------------------------------------------
+  Con "Ejecutar como: yo" y una cuenta personal, Google puede no exponer el
+  correo del visitante (Session.getActiveUser devuelve vacío). En ese caso
+  esa persona verá "Acceso restringido" aunque esté en la lista.
+
+  Opciones:
+    a) Compartir solo con cuentas del mismo dominio.
+    b) Implementar como "Ejecutar como: el usuario que accede". Cada persona
+       autoriza los permisos y necesita acceso de edición a la hoja de datos.
+    c) Usar la URL como secreto y dejar la lista de correos vacía (solo el
+       propietario entra por correo; el resto requeriría el enlace).
+
+  Si trabajas solo con tu cuenta personal, la opción por defecto funciona
+  sin cambios.
+
+
+------------------------------------------------------------------------------
+7. ENVÍO DE CORREOS: MODO SEGURO Y CUOTAS
+------------------------------------------------------------------------------
+  Estados de un correo en la Bandeja IA:
+     borrador   → generado por IA, pendiente de revisión
+     aprobado   → en cola, lo procesa el trigger
+     enviado    → salió por Gmail
+     simulado   → procesado con modo seguro activo (no salió)
+     error      → fallo al enviar (revisar columna error en la hoja Emails)
+
+  Flujo recomendado:
+     1. Revisa el borrador y edítalo.
+     2. "Enviar ahora" (un solo correo) o "Aprobar lote IA" (hasta 20).
+     3. El trigger de cola procesa el resto cada 5 minutos.
+
+  Cuotas con cuenta personal @gmail.com:
+     - 100 destinatarios/día (límite de Apps Script, no de Gmail)
+     - 50 destinatarios por mensaje
+     - 6 minutos por ejecución · 90 minutos/día de triggers
+     - El CRM usa por defecto un tope operativo de 80/día y lotes de 20.
+
+  Para activar el envío real:
+     Ajustes → Modo seguro → desmarca "Simular envíos" → Guardar.
+     Hazlo solo cuando ya hayas validado las plantillas y los destinatarios.
+
+  Con Google Workspace el límite de Apps Script sube a ~1.500/día, pero
+  este proyecto está pensado y configurado para cuenta personal.
+
+
+------------------------------------------------------------------------------
+8. AUTOMATIZACIONES PROGRAMADAS
+------------------------------------------------------------------------------
+  Se crean dos triggers:
+     - processEmailQueue: cada 5 minutos → procesa la cola aprobada.
+     - syncInbox: cada 15 minutos → busca respuestas en Gmail con la
+       etiqueta configurada (por defecto: LuxeGrip/CRM) y las registra
+       como actividad del contacto.
+
+  Activación:
+     - Desde el CRM: Ajustes → Procesos automáticos → Activar.
+     - O desde el editor: ejecutar installTriggers().
+  Desactivación:
+     - Ajustes → Desactivar, o ejecutar removeTriggers().
+
+  Requisito para la sincronización: crea en Gmail la etiqueta
+  "LuxeGrip/CRM" y aplícala a los hilos que quieras seguir. Puedes cambiar
+  el nombre en Ajustes → Etiqueta de Gmail.
+
+
+------------------------------------------------------------------------------
+9. ESTRUCTURA DE ARCHIVOS
+------------------------------------------------------------------------------
+  appsscript.json     Manifiesto (zona horaria, web app, runtime V8)
+  Code.gs             doGet, include, menú de hoja, firstRun
+  Config.gs           Marca, etapas, esquema de hojas, ajustes por defecto
+  Store.gs            Capa de datos (Sheets), bloqueos, utilidades
+  Auth.gs             Lista blanca de correos y resolución de usuario
+  (Los archivos de código y HTML están en src/.)
+  CustomOrders.gs     Pedidos personalizados: bocetos, material y cotización
+  Admin.gs            Administración de la hoja, respaldos y exportaciones
+  Seed.gs             Datos demo e inicialización idempotente
+  Mail.gs             Cuota, envío, cola, sync de Gmail, triggers
+  Logo.gs             Logo embebido (base64) + favicon en Drive
+  UsaMap.html         Visor 3D (Three.js): mapa de EE.UU. en puzle, paneles
+  UsCitiesData.html   2701 ciudades (nombre, estado, lat, lon, poblacion)
+  UsCityLimits.html   Limites oficiales de 658 ciudades (Census TIGER 2023)
+  BoardBackdrop.html  Fondo del tablero 3D en base64 (assets/tablero.jpg)
+  CityTowersModel.html Modelo 3D del cluster de ciudad (GLB de Blender)
+  PuzzleModel.html    Modelo 3D del puzzle en base64 (GLB hecho en Blender)
+  blender/            build_puzzle.py + city-towers.glb / puzzle-usa.glb
+  tools/              build_city_limits.py (regenera UsCityLimits.html) y
+                      build_city_towers.py + embed_city_towers.py (modelo del
+                      modal de ciudad). No se suben al proyecto.
+  VISOR-MAPA-USA.txt  Especificacion del visor y fases pendientes
+  UsStatesData.html   GeoJSON simplificado de los 52 estados/territorios
+  CustomOrders.gs     Pedidos personalizados: bocetos, material y cotización
+  Api.gs              Todas las funciones que consume el frontend
+  Chat.gs             Webhook de Meta y mensajería de los tres canales
+  Index.html          Shell de la aplicación
+  Styles.html         Sistema de diseño (tema oscuro Luxe Grip)
+  JsCore.html         Router, API, componentes, gráficas, búsqueda
+  JsGuides.html       Ayuda dentro de la app (botón "Guía" de cada pantalla)
+  JsDashboard.html    Centro de mando
+  JsPipeline.html     Pipeline kanban con arrastrar y soltar
+  JsAccount.html      Cuenta 360° (timeline, comité, copiloto)
+  JsInbox.html        Bandeja IA y editor de borradores
+  JsChats.html        Conversaciones de Messenger, Instagram y WhatsApp
+  JsAutomations.html  Secuencias y automatizaciones
+  JsAnalytics.html    Equipo, metas, zonas y canales
+  JsQuotes.html       Cotizaciones, descuentos y firma
+  JsInventory.html    Pedidos con boceto y material, despachos y guía PDF
+  QrCode.html         Generador de QR embebido (qrcode-generator 2.0.4, MIT)
+  Guia.html           Plantilla de la etiqueta 4x6 in + código de barras Code128
+  JsIntegrations.html Meta, USPS y flujos cruzados
+  JsAudiences.html    Audiencias para Meta Ads y Google Ads (CSV)
+  JsSettings.html     Ajustes, cuotas, triggers, datos
+
+  Hojas creadas automáticamente:
+     Settings, Users, Accounts, Contacts, Deals, Activities, Emails,
+     Automations, Quotes, QuoteItems, CustomOrders,
+     Shipments, ShipmentEvents, Integrations, IntegrationEvents, SyncedMessages
+
+  Documentación (no se instala: queda fuera del proyecto de Apps Script,
+  por eso está excluida en .claspignore):
+     docs/manual-usuario/MANUAL-USUARIO.html   Manual de usuario final
+     docs/INSTALAR.txt                         Esta guía de instalación
+     docs/VISOR-MAPA-USA.txt                   Concepto y fases del mapa 3D
+     docs/HALLAZGOS-VS-PROPUESTA.txt           Pendientes frente a la propuesta
+
+
+------------------------------------------------------------------------------
+10. PROBLEMAS FRECUENTES
+------------------------------------------------------------------------------
+  "Acceso restringido"
+     → Tu correo no está en la lista blanca. Agrégralo desde una cuenta con
+       acceso (Ajustes → Correos autorizados) o ejecuta firstRun y revisa
+       que el propietario sea tu cuenta.
+
+  "No se pudo iniciar / Error de conexión"
+     → Estás abriendo el HTML fuera de Apps Script. Usa la URL del web app.
+
+  Los gráficos o estilos no cargan
+     → Revisa la conexión: las fuentes vienen de Google Fonts. La app
+       funciona igual con fuentes del sistema.
+
+  No aparecen datos
+     → Ejecuta firstRun o ve a Ajustes → Datos → "Recargar demo".
+
+  Los correos no salen
+     → Es lo esperado si el modo simulación está activo. Desactívalo en
+       Ajustes. Revisa también la cuota diaria y la columna error en Emails.
+
+  Gmail no sincroniza respuestas
+     → Verifica que exista la etiqueta indicada y que el trigger syncInbox
+       esté activo. La búsqueda usa "newer_than:3d".
+
+  La primera carga es lenta
+     → Apps Script crea todas las hojas en el primer acceso. Es normal.
+
+
+------------------------------------------------------------------------------
+11. NOTAS DE SEGURIDAD Y LÍMITES
+------------------------------------------------------------------------------
+  - Los datos viven en una hoja de Google Sheets creada por el script.
+    No se envía nada a servidores externos.
+  - Las claves de Meta y USPS se guardan en la hoja Settings. Para producción
+    se recomienda moverlas a Propiedades del script (Configuración del
+    proyecto → Propiedades del script) y leerlas con
+    PropertiesService.getScriptProperties().
+  - Los webhooks de Meta y USPS están en modo simulación: no hacen llamadas
+    reales todavía. Al cargar las claves se puede conectar la API real.
+  - Google Sheets no es una base de datos transaccional. Con 2+ usuarios
+    escribiendo a la vez, las escrituras pasan por LockService para evitar
+    duplicados, pero el volumen recomendado es de miles de filas, no cientos
+    de miles.
+  - Límite duro con cuenta personal: 100 destinatarios/día. Para más volumen,
+    migrar a Google Workspace (~1.500/día) o a un proveedor de envío
+    (Resend, SendGrid, SES) manteniendo este CRM como panel.
+
+------------------------------------------------------------------------------
+12. INVENTARIO DE PEDIDOS PERSONALIZADOS
+------------------------------------------------------------------------------
+  El inventario arranca vacío y ya no trae catálogo ni pedidos precargados:
+  se arma con las peticiones que van llegando. Cada pedido guarda:
+
+     - El producto y el material con el que se va a hacer.
+     - El boceto descrito y una imagen o foto (Google Drive).
+     - Cliente, contacto, cantidad, precio, anticipo, prioridad y agenda.
+
+  Dónde se ve:
+     - Inventario → "Pedidos personalizados": la vista principal.
+     - Inventario → "Bocetos": galería de las imágenes aprobadas.
+     - Inventario → "Materiales": pedidos activos agrupados por material,
+       con pedidos y piezas. Es la lista de compra del taller.
+     - Cotizaciones → "Agregar pedido": busca en el inventario por número,
+       producto, material o cliente y agrega la partida con su precio.
+
+  Cómo se guarda:
+     - Hoja CustomOrders del Google Sheets; la columna material guarda el
+       material elegido para fabricar el pedido.
+     - Los materiales sugeridos están en Config.gs (CUSTOM_ORDER_MATERIALS):
+       Acero inoxidable, Cobre, Latón, Alpaca, Plata .925, Cuero vacuno,
+       Cuero vegano, Nogal, Encino, Resina epóxica, Acrílico, Cerámica,
+       Vidrio y Textil. Se puede escribir cualquier otro.
+
+  Nota: al ser inventario sobre pedido no hay stock precargado ni
+  reimportación de catálogo.
+
+------------------------------------------------------------------------------
+13. LOGO Y FAVICON
+------------------------------------------------------------------------------
+  - El logo va embebido en Logo.gs como base64, así que no depende de ningún
+    CDN ni de permisos externos. Se muestra en la barra lateral y en la
+    pantalla de "Acceso restringido".
+  - El favicon se genera la primera vez que se abre el web app: el script sube
+    una copia del logo (128x128) a tu Google Drive, la comparte como "cualquier
+    persona con el enlace" y usa esa URL en setFaviconUrl(). Requiere el
+    permiso de Drive la primera vez.
+  - Para regenerarlo (por ejemplo si borraste el archivo de Drive):
+    Ajustes → Datos → Icono de la app → "Regenerar" y recarga la página.
+  - El archivo logo-favicon.png queda en la carpeta como respaldo; no se sube
+    a Apps Script.
+
+------------------------------------------------------------------------------
+14. VISOR DE MAPA USA (EQUIPO Y METAS)
+------------------------------------------------------------------------------
+  - "Equipo y metas" es una vista a PANTALLA COMPLETA: el mapa de Estados
+    Unidos en piezas extruidas (puzzle 3D) ocupa todo el area de trabajo y
+    los demas datos flotan encima en paneles.
+  - La barra lateral se oculta en esta vista. Se abre con el boton de menu
+    (arriba a la izquierda) como panel desplegable.
+  - Alturas: el mapa base es PLANO (todas las piezas a 0.018). Al entrar a un
+    estado, esa pieza sube animada hasta 0.17 (relieve) y las celdas de ciudad
+    y las etiquetas la acompanan; al salir vuelve a plano. Las ventas se leen
+    por color, no por altura.
+  - Interaccion (como en Blender):
+       Clic + arrastrar       → mover el mapa en el plano
+       Rueda del mouse        → zoom (acerca / aleja)
+       Rueda pulsada + arrastrar (o Shift + arrastrar) → girar la figura
+                                (orbita: azimut y inclinacion, acotada para no
+                                perder el encuadre)
+       Doble clic             → centra y acerca el estado
+       Clic                   → entra al estado en 3D con sus ciudades y ventas
+       Hover                  → resalta el estado + tooltip (nombre, ventas, % maximo)
+       Boton "Centrar"        → vuelve el encuadre y el giro al estado inicial
+       Boton "Datos"          → oculta/muestra todos los paneles para ver el mapa limpio
+       Boton "Pantalla completa" → fullscreen del visor (si el navegador lo permite)
+  - Paneles superpuestos (colapsables al hacer clic en su cabecera):
+       Metas (arriba izq.)  cerrado Q4, meta, proyeccion IA, velocidad, respuesta
+       Equipo (arriba der.) cumplimiento por vendedor
+       Zonas (abajo izq.)   top estados + reposicion sugerida
+       Canales e IA (abajo der.) atribucion Meta + coaching
+  - Capa HUD (estilo "big data", sin Blender): marco con esquinas, rejilla de
+    fondo, linea de barrido, telemetria horizontal arriba al centro (ventas
+    totales, estado lider, estados activos, concentracion) y pines con linea
+    guia sobre los 5 estados con mas ventas. Cada estado con pedidos lleva un
+    halo de calor aditivo escalado por volumen.
+  - Alaska y Hawai se reubican abajo a la izquierda para no deformar el
+    encuadre del continente.
+  - Ciudades: en el mapa general NO se dibujan puntos (evitaban ruido). Al
+    entrar a un estado aparecen sus 16 ciudades principales con la
+    delimitacion de cada una: celdas de Voronoi recortadas al contorno del
+    estado, con linea clara sobre estados oscuros y linea oscura sobre
+    estados con ventas. Las ciudades con ventas llevan relleno destacado y
+    su etiqueta muestra el monto; el resto, solo el nombre.
+    (Son areas de influencia calculadas por cercania, no el limite oficial
+    de cada municipio.)
+  - Ficha de estado: al hacer clic en un estado la camara vuela a su pieza
+    3D (modelo de Blender) y el resto del mapa se atenua; se abre un panel
+    con ventas, ticket promedio, participacion y el ranking de ventas POR
+    CIUDAD (la ciudad se toma de Shipments.destino). Clic en una ciudad del
+    ranking acerca la camara a esa ciudad. Se sale con la X, Esc, "Volver al
+    mapa" o clic en una zona vacia.
+  - Three.js se carga desde jsdelivr (v0.140). Si no hay conexion, se muestra
+    un aviso; el resto del CRM sigue funcionando.
+  - Geometria: UsStatesData.html, GeoJSON simplificado (52 features, 66 KB).
+  - Para pasar al modelo de Blender (opcional):
+       1. Exportar el modelo como .glb (incluyendo el puzzle de estados).
+       2. Cargarlo con GLTFLoader en UsaMap.html (o incrustarlo en base64).
+       3. Mantener el coloreado por estado: cada pieza debe conservar un
+          nombre/codigo de estado en userData.
+    La capa de datos (zones, tooltip, leyenda, paneles) ya esta separada.
+  - Modelo 3D hecho en Blender 5.3 (opcional pero incluido):
+       blender/build_puzzle.py genera una pieza por estado con extrusion,
+       chaflan (bevel) y material propio, y la exporta a puzzle-usa.glb con
+       compresion Draco (333 KB). Cada objeto se llama como el estado (TX,
+       CA...) y lleva la base en z = 0 para escalar la altura segun ventas.
+       Ese GLB se incrusta en PuzzleModel.html (base64) y UsaMap.html lo
+       carga con GLTFLoader + DRACOLoader. Si el modelo no carga (sin
+       internet, por ejemplo) se usa la geometria procedural de respaldo.
+       Para regenerarlo:
+         blender --background --factory-startup ^
+           --python blender/build_puzzle.py -- <geo.json> blender/puzzle-usa.glb
+       donde <geo.json> = { "geo": US_STATES_GEO, "codes": US_STATE_CODES }
+       (se extrae de UsStatesData.html). Despues hay que volver a generar
+       PuzzleModel.html con el GLB en base64.
+  - Para cambiar el modelo por uno propio: exportar el .glb con un objeto
+    por estado llamado con su codigo y volver a incrustarlo en base64.
+  - Documento de referencia con todo el concepto: VISOR-MAPA-USA.txt
+
+------------------------------------------------------------------------------
+15. ÓRDENES DE ENVÍO (BODEGA ÚNICA)
+------------------------------------------------------------------------------
+  - Se trabaja con UNA sola bodega, "Hub Central" (Config.gs → APP.warehouse),
+    que despacha a todo el país. Por eso los formularios ya no piden bodega.
+  - Inventario es sobre pedido. En la pestaña "Pedidos personalizados" el
+    botón "Registrar pedido" crea una ficha en la hoja CustomOrders con:
+    cliente y contacto, producto a crear, material, detalle, cantidad, precio,
+    anticipo, prioridad, estado, fecha comprometida, boceto descrito y una
+    imagen o foto del boceto. La imagen se comprime en el navegador, se sube a Drive
+    (carpeta "Luxe Grip CRM · Pedidos personalizados") y se guarda su URL en
+    la columna imagen. Los estados son Recibido → Diseño → Aprobado →
+    En producción → Listo → Enviado (o Cancelado). La ficha del pedido permite
+    avanzar el estado, reemplazar el boceto y abrir la Cuenta 360°.
+  - Inventario → "Nueva orden de envío" pide, en este orden:
+       1. Cliente          (de la hoja Accounts; trae contacto y dirección)
+       2. Dirección        (calle, ciudad, estado y ZIP; autollenados del
+                            cliente y editables para esta orden)
+       3. Paquete          (peso en kg y medidas, ej. 40×30×25 cm)
+       4. Qué se envía     (uno o varios pedidos en estado Listo; se agregan
+                            a un carrito y muestran el total en unidades y
+                            en dinero)
+       5. Transportista    (USPS, UPS, FedEx, DHL) y servicio
+  - Al crear la orden se genera el número de guía con el formato del operador,
+    el pedido pasa a Enviado, se calcula la ETA y se guarda en la
+    hoja Shipments (columnas contacto, direccion, items, peso, destino) más
+    un evento "Etiqueta creada · Hub Central" en ShipmentEvents.
+  - Si el peso o la dirección se dejan vacíos, la función devuelve un error
+    claro. Si la dirección se deja vacía pero el cliente tiene una guardada,
+    se usa la del cliente.
+  - "Emitir guía PDF" toma esos datos (contacto, dirección, peso, contenido)
+    y arma la etiqueta 4x6 in. El remitente sale de Ajustes → "Remitente de
+    las guías" (ship_from_*).
+  - Los envíos de ejemplo del demo ya vienen con dirección y peso; si vienes
+    de una versión anterior pulsa Ajustes → "Recargar demo" para regenerarlos.
+
+------------------------------------------------------------------------------
+16. AUDIENCIAS PARA META Y GOOGLE ADS
+------------------------------------------------------------------------------
+  - Para qué sirve: descargar la base de clientes con sus datos de envío y
+    subirla como público personalizado (Meta) o coincidencia de clientes
+    (Google), y así segmentar o crear públicos similares a partir de quien
+    ya compró.
+  - Dónde está: Integraciones → "Exportar audiencias" (también hay un botón
+    "Audiencias" en Cuentas 360° e Inventario).
+  - Qué datos salen: los contactos de la hoja Contacts, enriquecidos con su
+    cuenta y con el resumen de envíos de esa cuenta (estado, ciudad y ZIP de
+    destino más frecuente, número de pedidos, valor total, última compra y
+    productos comprados).
+  - Filtros: estado de envío, compradores / sin compra, valor mínimo
+    acumulado, producto comprado, última compra desde y "solo con email o
+    teléfono".
+  - Tres formatos de descarga (CSV, separado por comas, UTF-8):
+       Meta Ads      email, phone, fn, ln, ct, st, zip, country, value
+       Google Ads    Email, Phone, First Name, Last Name, Country, Zip
+       CRM completo  todas las columnas, incluidos pedidos, valor, ultima
+                     compra y productos (para análisis o segmentos propios)
+  - Boton "Descargar Excel": genera un .xlsx real (Office Open XML) con las
+    columnas del formato seleccionado (Meta Ads, Google Ads o CRM completo),
+    una por celda. No usa comas ni punto y coma, asi que Excel lo abre bien
+    en cualquier configuracion regional. El .xlsx se arma en el navegador
+    (ZIP + XML) sin librerias externas y respeta el filtro y la casilla de
+    SHA-256.
+  - Nota: el CSV "CRM completo" sigue separado por comas (estandar). Si al
+    abrirlo en Excel todo cae en una celda, es por la configuracion regional;
+    en ese caso usa "Descargar Excel".
+  - Normalización incluida: email en minúsculas, teléfono con código de país
+    y sin símbolos (15125550142), ZIP de 5 dígitos, estado de 2 letras.
+  - Casilla "Cifrar con SHA-256": convierte los campos personales en hash
+    (64 caracteres) para subirlos por API o cuando la plataforma pida el
+    archivo ya cifrado. Con la casilla apagada, el CSV va en texto y Meta o
+    Google lo cifran al subirlo (es lo normal en el cargador de archivos).
+  - La columna "value" (solo Meta) lleva el total comprado por la cuenta del
+    contacto, para públicos basados en valor.
+  - Aviso en pantalla: con menos de 100 contactos la coincidencia es baja;
+    Meta y Google recomiendan listas de 1.000 o más.
+  - Requisito legal: sube solo contactos que hayan aceptado recibir
+    comunicaciones. No incluyas datos sensibles: la plataforma puede
+    rechazar la lista.
+
+------------------------------------------------------------------------------
+17. CONVERSACIONES (MESSENGER, INSTAGRAM Y WHATSAPP)
+------------------------------------------------------------------------------
+  - Qué hace: recibe por webhook los mensajes de las tres redes de Meta, los
+    guarda en el CRM y permite responder desde la vista "Conversaciones".
+  - Hojas nuevas: Conversations (un registro por contacto/canal) y
+    ChatMessages (cada mensaje). Se crean solas al abrir la app.
+  - Sin tokens el módulo funciona en MODO SIMULACIÓN: las conversaciones se
+    ven y las respuestas quedan registradas, pero no salen de Meta.
+
+  Puesta en marcha (una sola vez):
+    1. En Meta for Developers crea una app de tipo "Business" y agrégale los
+       productos Messenger, Instagram y WhatsApp.
+    2. Ajustes → Mensajería Meta: carga el App Secret, el Page ID con su Page
+       Access Token, el Instagram Business Account ID con su token, y el
+       WhatsApp Phone Number ID con su token. Guarda.
+    3. Ajustes → Integraciones: define el "Meta Verify Token" (una palabra
+       secreta inventada, por ejemplo luxegrip-2026) y guarda.
+    4. Conversaciones → botón "Webhook": copia la Callback URL y el Verify
+       Token.
+    5. En Meta → Webhooks pega la URL, el verify token y suscribe el campo
+       "messages" en cada producto (Messenger, Instagram, WhatsApp).
+    6. Vuelve al CRM y pulsa "Actualizar", o usa "Webhook → Simular mensaje"
+       para comprobar que el camino funciona de punta a punta.
+
+  Cómo entra y cómo sale:
+    - Entrada: doGet responde el challenge de verificación de Meta y doPost
+      procesa los eventos. El mismo despliegue sirve para la app y el webhook.
+    - Emparejamiento automático: si el teléfono de WhatsApp coincide con la
+      ficha de un contacto, la conversación queda vinculada a su cuenta; si
+      no, se puede vincular a mano con el selector "Cuenta".
+    - Salida: Graph API v21.0 con el token de cada canal
+      (Messenger: me/messages · Instagram: {ig-id}/messages ·
+      WhatsApp: {phone-id}/messages). Si falla, el mensaje queda con estado
+      "error" y el motivo guardado.
+    - Ventana de 24 h: fuera de ese plazo Meta solo acepta plantillas
+      aprobadas; la vista lo avisa antes de escribir.
+    - Estados de entrega de WhatsApp (sent, delivered, read, failed) se
+      actualizan solos en el mensaje.
+  - Firma del webhook: Apps Script no expone las cabeceras HTTP, así que la
+    firma X-Hub-Signature-256 se valida solo si llega como parámetro "sig"
+    (por ejemplo desde un proxy). Como protección básica, la URL del webhook
+    lleva el verify token como parámetro "token"; si no coincide, el evento se
+    descarta.
+
+------------------------------------------------------------------------------
+18. VERIFICACIÓN DESPUÉS DE INSTALAR
+------------------------------------------------------------------------------
+Haz estas once comprobaciones en la URL del web app (4 minutos):
+
+  1. Abre la app. Debe cargar el Centro de mando con "Modo simulación" arriba.
+     Si sale "Acceso restringido", tu correo no está autorizado: agrégalo en
+     Ajustes → Acceso (o deja el campo vacío para permitir solo al dueño).
+
+  2. Ve a "Equipo y metas". El mapa de EE.UU. debe aparecer con Texas en
+     ámbar y el texto "Ventas totales" con un importe (no $0).
+     Arrastra con el clic izquierdo para mover, usa la rueda para zoom y
+     pulsa la rueda (o Shift + arrastre) para girar la figura como en Blender.
+     Si no aparece el mapa, revisa que existan UsaMap.html, UsStatesData.html,
+     BoardBackdrop.html, CityTowersModel.html y PuzzleModel.html con esos
+     nombres exactos.
+
+  3. Pulsa Texas: se abre la ficha con las pestañas Ciudades / Comerciales /
+     Productos / Ventas. Si todo está vacío, ve a Ajustes → "Recargar demo"
+     y vuelve a entrar.
+
+  4. En la pestaña Productos toca "Cacha 1": debe saltar a Ventas filtrada.
+     Toca una venta: se abre el modal de la ciudad con el edificio 3D girando.
+
+  5. Dentro del modal, toca un pedido: se despliega la guía con la línea de
+     tiempo y el botón de copiar. "Rastrear en USPS/FedEx" abre el sitio del
+     operador (requiere internet).
+
+  6. Inventario → "Nueva orden de envío": elige un cliente, la dirección se
+     llena sola, escribe el peso (ej. 3.5) y agrega uno o dos pedidos en
+     estado Listo. Al crear, el envío aparece en "Despachos" con dirección,
+     contacto, peso y contenido, y cada pedido pasa a Enviado.
+
+  7. Inventario → "Ver guía y tracking" → "Emitir guía PDF": sale la etiqueta
+     4x6 in con el logo, el número grande, el código de barras Code128 y el QR.
+     "Descargar PDF" abre el diálogo del navegador; elige "Guardar como PDF"
+     (o una impresora de etiquetas 4x6). El QR abre el rastreo del operador al
+     escanearlo. Si la etiqueta sale sin datos, pulsa "Recargar demo".
+
+  8. Ajustes → "Activar" automatizaciones: debe quedar en 2 triggers
+     (cola de correos cada 5 min y sync cada 15 min). Con "Desactivar" vuelve
+     a 0.
+
+  9. En cualquier pantalla, pulsa "Guía" (arriba a la derecha): se abre un
+     panel con las instrucciones de esa pantalla en concreto. La primera vez
+     que entras aparece el resumen "Primeros pasos". El punto ámbar sobre el
+     botón significa que esa guía aún no se ha abierto en este navegador.
+
+ 10. Integraciones → "Exportar audiencias": debe abrir el panel con los
+     contactos, los filtros y la vista previa. Elige Meta Ads y pulsa
+     "Descargar N filas": baja un CSV con las columnas
+     email,phone,fn,ln,ct,st,zip,country,value. Prueba también Google Ads y
+     la casilla de SHA-256 (los datos personales salen cifrados).
+     Pulsa "Descargar Excel": debe bajar un .xlsx que se abre en Excel con
+     cada dato en su celda.
+
+ 11. Conversaciones: deben verse los 4 hilos de demostración con su canal.
+     Abre uno y responde: el mensaje queda como "simulado" mientras no haya
+     tokens. Pulsa "Webhook" y luego "Simular mensaje": debe entrar un mensaje
+     nuevo y subir el contador de no leídos.
+
+Si algo falla, el registro de ejecuciones del editor (Ejecuciones) muestra el
+error con la función exacta que lo lanzó.
+
+==============================================================================
+Listo. Cualquier ajuste de marca, etapas o campos se hace en Config.gs.
+==============================================================================

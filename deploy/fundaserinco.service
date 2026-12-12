@@ -1,0 +1,27 @@
+[Unit]
+Description=Fundaserinco CRM
+Documentation=https://github.com/shoyosb-maker/fundaserincolabs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fundaserinco
+Group=fundaserinco
+WorkingDirectory=/opt/fundaserinco
+EnvironmentFile=/etc/fundaserinco.env
+ExecStart=/usr/bin/node /opt/fundaserinco/server/server.js
+Restart=always
+RestartSec=3
+SyslogIdentifier=fundaserinco
+UMask=0077
+StateDirectory=fundaserinco
+StateDirectoryMode=0750
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/fundaserinco
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Copia externa de respaldos del CRM Fundaserinco
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/fundaserinco-crm-backup-offsite
+Nice=10
+IOSchedulingClass=idle

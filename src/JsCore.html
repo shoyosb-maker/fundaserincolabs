@@ -1,0 +1,607 @@
+<script>
+(function () {
+  'use strict';
+
+  var Views = window.Views = window.Views || {};
+  var App = window.App = {};
+  var actions = App.actions = {};
+  var afterRender = App.after = {};
+  var state = App.state = { boot: null, route: 'dashboard', params: {}, token: 0 };
+  App.on = function (name, handler) { actions[name] = handler; };
+
+  /* ---------------------------------------------------------------- */
+  /* Utilidades                                                        */
+  /* ---------------------------------------------------------------- */
+  function esc(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function money(n, compact) {
+    var v = Number(n) || 0;
+    if (compact && Math.abs(v) >= 1000000) return '$' + (v / 1000000).toFixed(2) + 'M';
+    if (compact && Math.abs(v) >= 1000) return '$' + Math.round(v / 1000) + 'k';
+    return '$' + Math.round(v).toLocaleString('en-US');
+  }
+  function pct(n, digits) {
+    var v = Number(n) || 0;
+    return (digits ? v.toFixed(digits) : Math.round(v)) + '%';
+  }
+  function dateShort(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' });
+  }
+  function dateLong(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' });
+  }
+  function timeShort(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  }
+  function rel(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    var diff = Math.round((d.getTime() - Date.now()) / 86400000);
+    if (diff === 0) return 'hoy';
+    if (diff === -1) return 'ayer';
+    if (diff === 1) return 'mañana';
+    if (diff < 0) return 'hace ' + Math.abs(diff) + ' d';
+    return 'en ' + diff + ' d';
+  }
+  function initials(name) {
+    var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'LG';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  function icon(name, cls) { return '<span class="ms ' + (cls || '') + '" aria-hidden="true">' + esc(name) + '</span>'; }
+  function badge(text, variant, ico) {
+    return '<span class="badge ' + (variant || 'neutral') + '">' + (ico ? icon(ico) : '') + esc(text) + '</span>';
+  }
+  function scoreClass(n) { return n >= 80 ? '' : n >= 60 ? 'mid' : 'low'; }
+  function avatar(name, size) {
+    return '<span class="avatar ' + (size || '') + '">' + esc(initials(name)) + '</span>';
+  }
+  function optionList(list, selected) {
+    return list.map(function (v) {
+      return '<option value="' + esc(v) + '"' + (v === selected ? ' selected' : '') + '>' + esc(v) + '</option>';
+    }).join('');
+  }
+  function skeleton() {
+    return '<div class="grid grid-4" style="margin-bottom:16px">' +
+      new Array(5).join('<div class="skeleton" style="height:112px"></div>') + '</div>' +
+      '<div class="skeleton" style="height:320px"></div>';
+  }
+
+  App.esc = esc; App.money = money; App.pct = pct; App.dateShort = dateShort;
+  App.dateLong = dateLong; App.timeShort = timeShort; App.rel = rel; App.initials = initials;
+  App.icon = icon; App.badge = badge; App.scoreClass = scoreClass; App.avatar = avatar;
+  App.options = optionList;
+
+  /* ---------------------------------------------------------------- */
+  /* API                                                               */
+  /* ---------------------------------------------------------------- */
+  App.api = function (name, payload) {
+    return new Promise(function (resolve, reject) {
+      if (!window.google || !google.script || !google.script.run) {
+        reject(new Error('Ejecuta la app desde Google Apps Script (Implementar → Web app).'));
+        return;
+      }
+      var runner = google.script.run
+        .withSuccessHandler(function (result) { resolve(result); })
+        .withFailureHandler(function (err) {
+          reject(new Error((err && err.message) || 'Error de conexión'));
+        });
+      if (payload === undefined) runner[name]();
+      else runner[name](payload);
+    });
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Toasts, modal y drawer                                            */
+  /* ---------------------------------------------------------------- */
+  App.toast = function (message, type, ms) {
+    var root = document.getElementById('toast-root');
+    var el = document.createElement('div');
+    el.className = 'toast ' + (type || '');
+    el.innerHTML = '<div class="flex" style="gap:8px;align-items:flex-start">' +
+      icon(type === 'err' ? 'error' : type === 'ok' ? 'check_circle' : 'info') +
+      '<div class="grow">' + esc(message) + '</div></div>';
+    root.appendChild(el);
+    setTimeout(function () {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity .2s';
+      setTimeout(function () { el.remove(); }, 220);
+    }, ms || 4200);
+  };
+
+  App.modal = function (opts) {
+    var root = document.getElementById('modal-root');
+    root.innerHTML =
+      '<div class="modal-wrap" data-act="modal-backdrop">' +
+        '<div class="modal ' + (opts.size || '') + '">' +
+          '<div class="modal-head"><h3 class="card-title" style="font-size:15px">' + esc(opts.title || '') + '</h3>' +
+          '<button class="btn btn-ghost btn-icon" data-act="close-modal" aria-label="Cerrar">' + icon('close') + '</button></div>' +
+          '<div class="modal-body" id="modal-body">' + (opts.body || '') + '</div>' +
+          (opts.footer ? '<div class="modal-foot">' + opts.footer + '</div>' : '') +
+        '</div>' +
+      '</div>';
+    document.body.style.overflow = 'hidden';
+    var modalBody = root.querySelector('.modal-body');
+    if (modalBody) modalBody.scrollTop = 0;
+    if (typeof opts.onMount === 'function') opts.onMount(root);
+  };
+
+  App.closeModal = function () {
+    document.getElementById('modal-root').innerHTML = '';
+    document.body.style.overflow = '';
+  };
+
+  App.drawer = function (opts) {
+    var root = document.getElementById('drawer-root');
+    root.innerHTML =
+      '<div class="scrim" data-act="close-drawer"></div>' +
+      '<aside class="drawer" role="dialog" aria-label="' + esc(opts.title || '') + '">' +
+        '<div class="drawer-head"><h3 class="card-title" style="font-size:15px">' + esc(opts.title || '') + '</h3>' +
+        '<button class="btn btn-ghost btn-icon" data-act="close-drawer" aria-label="Cerrar">' + icon('close') + '</button></div>' +
+        '<div class="drawer-body">' + (opts.body || '') + '</div>' +
+        (opts.footer ? '<div class="drawer-foot">' + opts.footer + '</div>' : '') +
+      '</aside>';
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(function () {
+      var s = root.querySelector('.scrim'); if (s) s.classList.add('show');
+      var d = root.querySelector('.drawer'); if (d) d.classList.add('show');
+    });
+    var drawerBody = root.querySelector('.drawer-body');
+    if (drawerBody) drawerBody.scrollTop = 0;
+    if (typeof opts.onMount === 'function') opts.onMount(root);
+  };
+
+  App.closeDrawer = function () {
+    var root = document.getElementById('drawer-root');
+    var s = root.querySelector('.scrim'); if (s) s.classList.remove('show');
+    var d = root.querySelector('.drawer'); if (d) d.classList.remove('show');
+    setTimeout(function () { root.innerHTML = ''; document.body.style.overflow = ''; }, 200);
+  };
+
+  var confirmCallback = null;
+  App.confirm = function (title, message, okLabel, onOk, danger) {
+    confirmCallback = onOk;
+    App.modal({
+      title: title,
+      size: 'sm',
+      body: '<p class="small" style="line-height:1.6;margin:0">' + esc(message) + '</p>',
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+        '<button class="btn ' + (danger ? 'btn-danger' : 'btn-primary') + '" data-act="confirm-yes">' +
+        esc(okLabel || 'Confirmar') + '</button>'
+    });
+  };
+  App.on('confirm-yes', function (el) {
+    var fn = confirmCallback;
+    confirmCallback = null;
+    App.closeModal();
+    if (fn) return fn();
+  });
+
+  App.formValues = function (form) {    var out = {};
+    if (!form) return out;
+    var nodes = form.querySelectorAll('input, select, textarea');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el.name) continue;
+      if (el.type === 'checkbox') out[el.name] = el.checked;
+      else out[el.name] = el.value;
+    }
+    return out;
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Acciones delegadas                                                */
+  /* ---------------------------------------------------------------- */
+  document.addEventListener('click', function (event) {
+    var el = event.target.closest ? event.target.closest('[data-act]') : null;
+    if (!el) return;
+    var tag = (el.tagName || '').toUpperCase();
+    if (tag === 'SELECT' || tag === 'INPUT') return;
+    var name = el.getAttribute('data-act');
+    if (name === 'modal-backdrop') {
+      if (event.target === el) App.closeModal();
+      return;
+    }
+    var handler = actions[name];
+    if (!handler) return;
+    event.preventDefault();
+    Promise.resolve()
+      .then(function () { return handler(el, event); })
+      .catch(function (err) { App.toast(err.message || String(err), 'err'); });
+  });
+
+  document.addEventListener('change', function (event) {
+    var el = event.target.closest ? event.target.closest('select[data-act], input[data-act]') : null;
+    if (!el) return;
+    var handler = actions[el.getAttribute('data-act')];
+    if (!handler) return;
+    Promise.resolve()
+      .then(function () { return handler(el, event); })
+      .catch(function (err) { App.toast(err.message || String(err), 'err'); });
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if ((event.metaKey || event.ctrlKey) && String(event.key).toLowerCase() === 'k') {
+      event.preventDefault();
+      App.openSearch();
+    }
+    if (event.key === 'Escape') {
+      var sidebar = document.getElementById('sidebar');
+      if (document.getElementById('modal-root').innerHTML) App.closeModal();
+      else if (document.getElementById('drawer-root').innerHTML) App.closeDrawer();
+      else if (sidebar && sidebar.classList.contains('open')) App.toggleSidebar(false);
+    }
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Router                                                            */
+  /* ---------------------------------------------------------------- */
+  var ROUTES = {
+    dashboard:   { title: 'Centro de mando', sub: 'Centro de mando con IA' },
+    pipeline:    { title: 'Pipeline', sub: 'Pipeline de oportunidades' },
+    account:     { title: 'Cuentas 360°', sub: 'Vista 360° del cliente' },
+    inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
+    chats:       { title: 'Conversaciones', sub: 'Messenger, Instagram y WhatsApp' },
+    automations: { title: 'Automatizaciones', sub: 'Automatizaciones y secuencias IA' },
+    analytics:   { title: 'Equipo y metas', sub: 'Analítica de equipo y metas' },
+    quotes:      { title: 'Cotizaciones', sub: 'Cotizaciones y propuestas' },
+    inventory:   { title: 'Inventario', sub: 'Pedidos personalizados y despachos' },
+    integrations:{ title: 'Integraciones', sub: 'Centro de integraciones' },
+    settings:    { title: 'Ajustes', sub: 'Configuración del CRM' }
+  };
+
+  var NAV = [
+    { id: 'dashboard', label: 'Centro de mando', icon: 'space_dashboard' },
+    { id: 'pipeline', label: 'Pipeline', icon: 'view_kanban' },
+    { id: 'account', label: 'Cuentas 360°', icon: 'domain' },
+    { id: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
+    { id: 'inventory', label: 'Inventario', icon: 'inventory_2' },
+    { id: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread', badge: 'drafts' },
+    { id: 'chats', label: 'Conversaciones', icon: 'forum', badge: 'chats' },
+    { id: 'automations', label: 'Automatizaciones', icon: 'bolt' },
+    { id: 'analytics', label: 'Equipo y metas', icon: 'leaderboard' },
+    { id: 'integrations', label: 'Integraciones', icon: 'hub' }
+  ];
+
+  function parseHash() {
+    var raw = (location.hash || '').replace(/^#\/?/, '');
+    var parts = raw.split('/').filter(Boolean);
+    var name = parts[0] || 'dashboard';
+    if (!ROUTES[name]) name = 'dashboard';
+    return { name: name, params: { id: parts[1] ? decodeURIComponent(parts[1]) : '' } };
+  }
+
+  App.go = function (name, id) {
+    var hash = '#/' + name + (id ? '/' + encodeURIComponent(id) : '');
+    if (location.hash === hash) App.render();
+    else location.hash = hash;
+  };
+
+  App.render = function () {
+    var route = parseHash();
+    state.route = route.name;
+    state.params = route.params;
+    var token = ++state.token;
+    var sidebar = document.getElementById('sidebar');
+    if (sidebar) {
+      sidebar.classList.remove('open');
+      var scrim = document.querySelector('.nav-scrim');
+      if (scrim) scrim.classList.remove('show');
+    }
+
+    document.querySelectorAll('.nav-item').forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('data-route') === route.name);
+    });
+    var meta = ROUTES[route.name];
+    var titleEl = document.getElementById('topbar-title');
+    var subEl = document.getElementById('topbar-sub');
+    if (titleEl) titleEl.textContent = meta.title;
+    if (subEl) subEl.textContent = meta.sub;
+    if (typeof App.onRouteChange === 'function') App.onRouteChange(route.name);
+
+    var shell = document.querySelector('.app-shell');
+    if (shell) shell.classList.toggle('visor-mode', route.name === 'analytics');
+
+    var view = document.getElementById('view');
+    view.innerHTML = skeleton();
+
+    var fn = Views[route.name];
+    if (!fn) { view.innerHTML = '<div class="empty">Vista no disponible</div>'; return; }
+    Promise.resolve()
+      .then(function () { return fn(route.params, state.boot); })
+      .then(function (html) {
+        if (token !== state.token) return;
+        view.innerHTML = html;
+        var hook = afterRender[route.name];
+        if (hook) hook(route.params);
+      })
+      .catch(function (err) {
+        if (token !== state.token) return;
+        view.innerHTML = '<div class="empty">' + icon('error') + '<div>No se pudo cargar la vista</div>' +
+          '<div class="xs" style="margin-top:6px">' + esc(err.message || err) + '</div></div>';
+      });
+  };
+
+  window.addEventListener('hashchange', App.render);
+
+  /* ---------------------------------------------------------------- */
+  /* Shell                                                             */
+  /* ---------------------------------------------------------------- */
+  function navHtml(boot) {
+    return NAV.map(function (item) {
+      var count = 0;
+      if (boot.counts) {
+        if (item.badge === 'drafts') count = boot.counts.drafts || 0;
+        if (item.badge === 'chats') count = boot.counts.chats || 0;
+      }
+      return '<a href="#/' + item.id + '" class="nav-item" data-route="' + item.id + '">' +
+        icon(item.icon) + '<span class="label">' + esc(item.label) + '</span>' +
+        (count ? '<span class="nav-badge" id="nav-badge-' + item.id + '">' + count + '</span>' : '') + '</a>';
+    }).join('');
+  }
+
+  function quotaHtml(boot) {
+    var q = boot.quota || { used: 0, cap: 80, limit: 100 };
+    var cls = q.remaining <= 0 ? 'danger' : q.remaining <= 20 ? 'warn' : '';
+    return '<span class="quota-chip ' + cls + '" title="Límite de Apps Script: ' + q.limit + ' destinatarios/día · tope operativo ' + q.cap + '">' +
+      '<span class="dot"></span><strong>' + q.used + '/' + q.cap + '</strong> enviados hoy</span>';
+  }
+
+  App.renderShell = function () {
+    var boot = state.boot;
+    var user = boot.user || {};
+    var brand = boot.brand || {};
+    document.getElementById('app').innerHTML =
+      '<div class="app-shell">' +
+        '<aside class="sidebar" id="sidebar">' +
+          '<div>' +
+            '<div class="brand">' +
+              '<div class="brand-mark' + (window.APP_LOGO ? ' logo' : '') + '">' +
+                (window.APP_LOGO
+                  ? '<img src="' + esc(window.APP_LOGO) + '" alt="' + esc(brand.name || 'Luxe Grip') + '">'
+                  : esc(brand.monogram || 'LG')) +
+              '</div>' +
+              '<div><div class="brand-name">' + esc(brand.name || 'Luxe Grip') + '</div>' +
+              '<div class="brand-tag">' + esc(brand.tagline || 'CRM IA') + '</div></div>' +
+              '<button class="btn btn-ghost btn-icon sidebar-close" data-act="sidebar-close" aria-label="Cerrar menú">' + icon('close') + '</button>' +
+            '</div>' +
+            '<button class="cmd-button" data-act="open-search">' +
+              '<span class="flex" style="gap:6px">' + icon('search') + '<span>Buscar…</span></span>' +
+              '<span class="cmd-key">⌘K</span>' +
+            '</button>' +
+            '<nav class="nav" aria-label="Navegación principal">' + navHtml(boot) + '</nav>' +
+          '</div>' +
+          '<div class="sidebar-foot">' +
+            avatar(user.nombre || 'Usuario') +
+            '<div class="grow" style="min-width:0">' +
+              '<div class="small strong truncate">' + esc(user.nombre || 'Usuario') + '</div>' +
+              '<div class="xs muted truncate">' + esc(user.rol || '') + '</div>' +
+            '</div>' +
+            '<a href="#/settings" class="btn btn-ghost btn-icon" title="Ajustes">' + icon('settings') + '</a>' +
+          '</div>' +
+        '</aside>' +
+        '<div class="nav-scrim" data-act="sidebar-close"></div>' +
+        '<div class="main">' +
+          '<header class="topbar">' +
+            '<button class="btn btn-ghost btn-icon mobile-toggle" data-act="toggle-sidebar" aria-label="Abrir menú" aria-expanded="false">' + icon('menu') + '</button>' +
+            '<div style="min-width:0">' +
+              '<h1 id="topbar-title">Centro de mando</h1>' +
+              '<div class="crumb" id="topbar-sub">Centro de mando con IA</div>' +
+            '</div>' +
+            '<div class="topbar-spacer"></div>' +
+            '<button class="btn btn-ghost btn-sm guide-btn" id="guide-btn" data-act="open-guide" title="Guía de esta pantalla">' +
+              icon('menu_book') + '<span class="guide-btn-txt">Guía</span></button>' +
+            (boot.settings && boot.settings.dry_run
+              ? '<span class="badge warn" title="Los envíos se registran pero no salen">' + icon('science') + 'Modo simulación</span>'
+              : '') +
+            quotaHtml(boot) +
+          '</header>' +
+          '<main class="content" id="view"></main>' +
+        '</div>' +
+      '</div>';
+  };
+
+  App.refresh = function () {
+    return App.api('bootstrap').then(function (boot) {
+      if (!boot || !boot.ok) return;
+      state.boot = boot;
+      var q = document.querySelector('.quota-chip');
+      if (q) q.outerHTML = quotaHtml(boot);
+      setNavBadge_('inbox', boot.counts ? boot.counts.drafts : 0);
+      setNavBadge_('chats', boot.counts ? boot.counts.chats : 0);
+    }).catch(function () {});
+  };
+
+  function setNavBadge_(route, count) {
+    var link = document.querySelector('.nav-item[data-route="' + route + '"]');
+    if (!link) return;
+    var badge = link.querySelector('.nav-badge');
+    if (count) {
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'nav-badge';
+        link.appendChild(badge);
+      }
+      badge.textContent = count;
+    } else if (badge) {
+      badge.remove();
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Búsqueda global                                                   */
+  /* ---------------------------------------------------------------- */
+  App.openSearch = function () {
+    App.modal({
+      title: 'Buscar en Luxe Grip CRM',
+      size: 'sm',
+      body: '<input type="text" id="search-input" placeholder="Cuenta, contacto, oportunidad o cotización…" autocomplete="off">' +
+        '<div id="search-results" class="search-results" style="margin-top:14px"></div>',
+      onMount: function () {
+        var input = document.getElementById('search-input');
+        var results = document.getElementById('search-results');
+        var timer = null;
+        input.focus();
+        input.addEventListener('input', function () {
+          clearTimeout(timer);
+          var q = input.value.trim();
+          if (q.length < 2) { results.innerHTML = '<div class="muted small">Escribe al menos 2 caracteres.</div>'; return; }
+          timer = setTimeout(function () {
+            App.api('globalSearch', q).then(function (data) {
+              results.innerHTML = renderSearch(data);
+            }).catch(function () { results.innerHTML = '<div class="muted small">Sin resultados.</div>'; });
+          }, 220);
+        });
+        results.innerHTML = '<div class="muted small">Escribe al menos 2 caracteres.</div>';
+      }
+    });
+  };
+
+  function renderSearch(data) {
+    function group(title, items, routeFn) {
+      if (!items.length) return '';
+      return '<div><div class="search-group-title">' + esc(title) + '</div>' +
+        items.map(function (it) {
+          return '<div class="search-hit" data-act="search-go" data-route="' + routeFn(it) + '">' +
+            icon('chevron_right') +
+            '<div class="grow" style="min-width:0"><div class="small strong truncate">' + esc(it.nombre) + '</div>' +
+            '<div class="xs muted truncate">' + esc(it.meta) + '</div></div></div>';
+        }).join('') + '</div>';
+    }
+    var html = group('Cuentas', data.accounts, function (i) { return 'account/' + i.id; }) +
+      group('Oportunidades', data.deals, function (i) { return 'account/' + i.id; }) +
+      group('Contactos', data.contacts, function (i) { return 'account/' + i.id; }) +
+      group('Cotizaciones', data.quotes, function (i) { return 'quotes/' + i.id; });
+    return html || '<div class="muted small">Sin resultados.</div>';
+  }
+
+  App.on('open-search', function () { App.openSearch(); });
+  App.on('search-go', function (el) { App.closeModal(); App.go(el.getAttribute('data-route')); });
+  App.toggleSidebar = function (force) {
+    var sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+    var open = typeof force === 'boolean' ? force : !sidebar.classList.contains('open');
+    sidebar.classList.toggle('open', open);
+    var shell = document.querySelector('.app-shell');
+    var scrim = document.querySelector('.nav-scrim');
+    if (scrim) scrim.classList.toggle('show', open && !!shell && shell.classList.contains('visor-mode'));
+    var toggle = document.querySelector('.mobile-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  App.on('toggle-sidebar', function () { App.toggleSidebar(); });
+  App.on('sidebar-close', function () { App.toggleSidebar(false); });
+  App.on('close-modal', function () { App.closeModal(); });
+  App.on('close-drawer', function () { App.closeDrawer(); });
+
+  /* ---------------------------------------------------------------- */
+  /* Gráficas                                                          */
+  /* ---------------------------------------------------------------- */
+  App.areaChart = function (cfg) {
+    var width = 780, height = 230;
+    var pad = { top: 14, right: 16, bottom: 30, left: 52 };
+    var labels = cfg.labels || [];
+    var actual = cfg.actual || [];
+    var forecast = cfg.forecast || [];
+    var values = [];
+    actual.forEach(function (v) { if (v !== null && v !== undefined) values.push(v); });
+    forecast.forEach(function (v) { if (v !== null && v !== undefined) values.push(v); });
+    var max = Math.max.apply(null, values.concat([1]));
+    var step = Math.pow(10, Math.floor(Math.log10(max))) / 2;
+    max = Math.ceil(max / step) * step;
+    var innerW = width - pad.left - pad.right;
+    var innerH = height - pad.top - pad.bottom;
+    var n = Math.max(1, labels.length - 1);
+    function x(i) { return pad.left + (innerW * i) / n; }
+    function y(v) { return pad.top + innerH - (v / max) * innerH; }
+
+    var grid = '';
+    for (var g = 0; g <= 3; g++) {
+      var gy = pad.top + (innerH * g) / 3;
+      var gv = max - (max * g) / 3;
+      grid += '<line class="grid-line" x1="' + pad.left + '" y1="' + gy + '" x2="' + (width - pad.right) + '" y2="' + gy + '"/>' +
+        '<text class="axis-label" x="' + (pad.left - 8) + '" y="' + (gy + 3) + '" text-anchor="end">' + money(gv, true) + '</text>';
+    }
+
+    var actualPath = '';
+    var areaPath = '';
+    var started = false;
+    var firstX = null, lastX = null;
+    for (var i = 0; i < actual.length; i++) {
+      if (actual[i] === null || actual[i] === undefined) continue;
+      var px = x(i), py = y(actual[i]);
+      actualPath += (started ? ' L' : 'M') + px + ' ' + py;
+      if (!started) { firstX = px; areaPath = 'M' + px + ' ' + (pad.top + innerH); }
+      areaPath += ' L' + px + ' ' + py;
+      lastX = px;
+      started = true;
+    }
+    if (started) areaPath += ' L' + lastX + ' ' + (pad.top + innerH) + ' Z';
+
+    var forecastPath = '';
+    var fStarted = false;
+    for (var f = 0; f < forecast.length; f++) {
+      if (forecast[f] === null || forecast[f] === undefined) continue;
+      forecastPath += (fStarted ? ' L' : 'M') + x(f) + ' ' + y(forecast[f]);
+      fStarted = true;
+    }
+
+    var points = '';
+    for (var p = 0; p < actual.length; p++) {
+      if (actual[p] === null || actual[p] === undefined) continue;
+      points += '<circle class="point" cx="' + x(p) + '" cy="' + y(actual[p]) + '" r="3"/>';
+    }
+
+    var xLabels = labels.map(function (l, idx) {
+      return '<text class="axis-label" x="' + x(idx) + '" y="' + (height - 10) + '" text-anchor="middle">' + esc(l) + '</text>';
+    }).join('');
+
+    return '<svg class="chart" viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="' + esc(cfg.label || 'Gráfica') + '">' +
+      '<defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#FFC174" stop-opacity=".28"/>' +
+      '<stop offset="100%" stop-color="#FFC174" stop-opacity="0"/></linearGradient></defs>' +
+      grid + (areaPath ? '<path class="area" d="' + areaPath + '"/>' : '') +
+      (actualPath ? '<path class="line" d="' + actualPath + '"/>' : '') +
+      (forecastPath ? '<path class="line-forecast" d="' + forecastPath + '"/>' : '') +
+      points + xLabels + '</svg>';
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Arranque                                                          */
+  /* ---------------------------------------------------------------- */
+  App.boot = function () {
+    App.api('bootstrap').then(function (boot) {
+      if (!boot || boot.ok === false) {
+        document.getElementById('app').innerHTML =
+          '<div class="empty" style="padding-top:120px">' + icon('lock') +
+          '<h2 style="font-family:var(--font-display)">Acceso restringido</h2>' +
+          '<p>Tu cuenta <strong>' + esc((boot && boot.email) || '') + '</strong> no está autorizada.</p>' +
+          '<p class="xs">Agrega el correo en Ajustes → Correos autorizados desde una cuenta con acceso.</p></div>';
+        return;
+      }
+      state.boot = boot;
+      App.renderShell();
+      App.render();
+    }).catch(function (err) {
+      document.getElementById('app').innerHTML =
+        '<div class="empty" style="padding-top:120px">' + icon('cloud_off') +
+        '<h2 style="font-family:var(--font-display)">No se pudo iniciar</h2>' +
+        '<p class="small">' + esc(err.message || err) + '</p>' +
+        '<p class="xs muted">Publica el proyecto como web app en Apps Script.</p></div>';
+    });
+  };
+})();
+</script>

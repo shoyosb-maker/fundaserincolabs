@@ -1,0 +1,109 @@
+<script>
+(function () {
+  'use strict';
+
+  Views.automations = function () {
+    return App.api('automationsData').then(function (data) {
+      var k = data.kpis;
+
+      var cards = data.automations.map(function (a) {
+        return '<div class="card">' +
+          '<div class="card-head" style="margin-bottom:12px">' +
+            '<div><div class="flex" style="gap:8px;margin-bottom:5px">' +
+              App.badge(a.flujo, 'secondary', 'route') +
+              App.badge(a.activa ? 'Activa' : 'Pausada', a.activa ? 'success' : 'neutral', a.activa ? 'bolt' : 'pause') +
+            '</div>' +
+            '<h3 class="card-title" style="font-size:15px">' + App.esc(a.nombre) + '</h3>' +
+            '<p class="card-sub">' + (a.activa ? 'Activa en ' + a.cuentas + ' cuentas' : 'Sin ejecuciones') +
+              ' · ' + App.esc(a.metrica) + '</p></div>' +
+            '<button class="btn ' + (a.activa ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="auto-toggle" data-id="' + App.esc(a.id) + '">' +
+              App.icon(a.activa ? 'pause' : 'play_arrow') + (a.activa ? 'Pausar' : 'Activar') + '</button>' +
+          '</div>' +
+          '<div class="grid grid-3" style="gap:8px">' +
+            step('1', 'Disparador', a.disparador) +
+            step('2', 'Decisión IA', a.condicion) +
+            step('3', 'Acción', a.accion) +
+          '</div>' +
+          '<div class="flex between" style="margin-top:12px">' +
+            '<span class="xs muted">' + a.ejecuciones + ' ejecuciones acumuladas</span>' +
+            '<span class="badge mono">' + (a.ejecuciones ? Math.round(a.ejecuciones * 2.2) + ' min ahorrados' : '—') + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      function step(num, label, text) {
+        return '<div style="background:var(--container);border:1px solid var(--outline-variant);border-radius:8px;padding:10px">' +
+          '<div class="flex" style="gap:6px;margin-bottom:5px">' +
+            '<span class="mono xs" style="color:var(--primary)">' + num + '</span>' +
+            '<span class="xs muted" style="text-transform:uppercase;letter-spacing:.06em">' + App.esc(label) + '</span></div>' +
+          '<div class="small" style="line-height:1.45">' + App.esc(text) + '</div></div>';
+      }
+
+      return '' +
+        '<div class="page-head">' +
+          '<div><h2>Automatizaciones y secuencias IA</h2>' +
+            '<p>' + k.active + ' flujos activos · ' + data.automations.length + ' en total</p></div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<button class="btn btn-primary" data-act="auto-new">' + App.icon('add') + 'Nueva secuencia</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-3" style="margin-bottom:16px">' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('schedule') + 'Tiempo ahorrado / semana</div>' +
+            '<div class="kpi-value">' + k.timeSaved + ' hrs</div>' +
+            '<div class="kpi-foot"><span>calculado sobre ejecuciones reales</span></div></div>' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('forum') + 'Tasa de respuesta IA</div>' +
+            '<div class="kpi-value">' + App.pct(k.responseRate, 1) + '</div>' +
+            '<div class="kpi-foot"><span>correos respondidos vs. enviados</span></div></div>' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('auto_awesome') + 'Pipeline influenciado</div>' +
+            '<div class="kpi-value">' + App.money(k.influenced) + '</div>' +
+            '<div class="kpi-foot"><span>' + k.influencedDeals + ' oportunidades abiertas de canales Meta</span></div></div>' +
+        '</div>' +
+        '<div class="flex-col">' + (cards || '<div class="empty">Sin automatizaciones</div>') + '</div>';
+    });
+  };
+
+  App.on('auto-toggle', function (el) {
+    el.disabled = true;
+    return App.api('toggleAutomation', { id: el.getAttribute('data-id') }).then(function (res) {
+      App.toast(res.activa ? 'Secuencia activada' : 'Secuencia pausada', 'ok');
+      App.render();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+
+  App.on('auto-new', function () {
+    var boot = App.state.boot;
+    App.api('automationsData').then(function (data) {
+      App.drawer({
+        title: 'Nueva secuencia IA',
+        body:
+          '<form id="auto-form" class="flex-col" style="gap:14px">' +
+            '<label class="field"><span>Nombre de la secuencia</span>' +
+              '<input type="text" name="nombre" placeholder="Ej. Recuperación CFO" required></label>' +
+            '<label class="field"><span>Flujo comercial</span><select name="flujo">' + App.options(boot.flows) + '</select></label>' +
+            '<label class="field"><span>Paso 1 · Disparador</span><select name="disparador">' + App.options(data.options.triggers) + '</select></label>' +
+            '<label class="field"><span>Paso 2 · Condición y tono IA</span><select name="condicion">' + App.options(data.options.tones) + '</select></label>' +
+            '<label class="field"><span>Paso 3 · Acción final</span><select name="accion">' + App.options(data.options.actions) + '</select></label>' +
+            '<label class="field" style="flex-direction:row;align-items:center;gap:8px">' +
+              '<input type="checkbox" name="activa" checked style="width:auto">' +
+              '<span style="font-size:13px;color:var(--on-surface)">Activar al guardar</span></label>' +
+            '<div class="banner info">' + App.icon('info') +
+              '<span>Las acciones de envío pasan por la Bandeja IA y respetan el modo seguridad.</span></div>' +
+          '</form>',
+        footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+          '<button class="btn btn-primary" data-act="auto-save">Crear secuencia</button>'
+      });
+    });
+  });
+
+  App.on('auto-save', function (el) {
+    var values = App.formValues(document.getElementById('auto-form'));
+    el.disabled = true;
+    return App.api('saveAutomation', values).then(function () {
+      App.closeDrawer();
+      App.toast('Secuencia creada', 'ok');
+      App.render();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+})();
+</script>

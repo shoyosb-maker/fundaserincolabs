@@ -1,0 +1,493 @@
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------- */
+  /* Guías por pantalla: qué es, qué se ve y en qué orden se hace      */
+  /* ---------------------------------------------------------------- */
+
+  var GUIDES = {
+
+    dashboard: {
+      title: 'Centro de mando',
+      icon: 'space_dashboard',
+      intro: 'Es la foto del día. Responde tres cosas de un vistazo: cuánto llevamos, qué viene en camino y qué se está enfriando.',
+      blocks: [
+        { type: 'steps', title: 'Rutina de la mañana (5 minutos)', items: [
+          'Mira la tarjeta <b>Alerta de riesgo</b>: es el cliente con más dinero en juego y menos respuesta.',
+          'Pulsa <b>Enviar seguimiento</b> y revisa el correo que se abre en la Bandeja IA.',
+          'Recorre la tabla <b>Oportunidades prioritarias</b> (ordenada por Score IA) y abre las tres primeras.',
+          'Entra a <b>Pipeline</b> y mueve las tarjetas de las oportunidades que avanzaron ayer.',
+          'Si un indicador está muy por debajo de la meta, avisa al equipo antes del mediodía.'
+        ] },
+        { type: 'terms', title: 'Qué significa cada número', items: [
+          ['Ingresos cerrados Q4', 'Dinero de oportunidades ganadas en el trimestre. Debajo, el % de la meta.'],
+          ['Pipeline ponderado IA', 'Valor de lo abierto multiplicado por su probabilidad. Es dinero esperado, no seguro.'],
+          ['Tasa de conversión', 'Porcentaje de oportunidades que se ganan. Debajo, el ciclo medio de cierre en días.'],
+          ['Cuentas en riesgo', 'Clientes que dejaron de responder o bajaron de score, con el importe en juego.'],
+          ['Score IA', 'Probabilidad (%) de que una oportunidad se cierre.']
+        ] },
+        { type: 'list', title: 'Los dos gráficos', items: [
+          '<b>Pronóstico predictivo:</b> barras de lo real contra la proyección IA, mes a mes.',
+          '<b>Salud del pipeline:</b> probabilidad media y reparto del dinero en alta probabilidad, en maduración y en riesgo.'
+        ] },
+        { type: 'tip', text: 'Haz clic en cualquier fila de la tabla de prioridades y se abre la Cuenta 360° de ese cliente.' }
+      ],
+      quick: [{ route: 'pipeline', label: 'Ir a Pipeline' }, { route: 'inbox', label: 'Abrir Bandeja IA' }]
+    },
+
+    pipeline: {
+      title: 'Pipeline',
+      icon: 'view_kanban',
+      intro: 'El tablero de la venta. Cada columna es una etapa y cada tarjeta una oportunidad con su valor y su probabilidad.',
+      blocks: [
+        { type: 'terms', title: 'Las cuatro etapas', items: [
+          ['Calificación IA', 'El cliente entra y el sistema mide si vale la pena.'],
+          ['Descubrimiento', 'Se detecta la necesidad y quién decide.'],
+          ['Propuesta', 'Ya hay cotización enviada.'],
+          ['Negociación', 'Se ajustan precio y condiciones para firmar.']
+        ] },
+        { type: 'steps', title: 'Mover una oportunidad', items: [
+          'Opción 1: arrastra la tarjeta y suéltala en la columna destino (la columna se ilumina).',
+          'Opción 2: haz clic en la tarjeta, revisa el detalle y pulsa la etapa nueva en los botones de abajo.',
+          'Confirma el aviso “Oportunidad movida a …” y que los totales de la columna cambiaron.'
+        ] },
+        { type: 'terms', title: 'Qué trae cada tarjeta', items: [
+          ['Score IA (esquina)', 'Probabilidad de cierre de esa oportunidad.'],
+          ['Contacto · Flujo', 'Con quién se habla y el tipo de venta (B2B Ciclo Largo o Alto Volumen).'],
+          ['Siguiente acción', 'La recomendación concreta que propone el sistema.'],
+          ['“en 25 d”', 'Días que faltan para el cierre estimado.']
+        ] },
+        { type: 'steps', title: 'Crear una oportunidad nueva', items: [
+          'Pulsa <b>Nueva oportunidad</b> (arriba a la derecha).',
+          'Escribe la <b>Cuenta corporativa</b>. Si no existe, se crea sola.',
+          'Captura el <b>Valor estimado (USD)</b>: debe ser mayor que cero.',
+          'Elige <b>Flujo comercial</b> y <b>Etapa inicial</b> (no se empieza en Negociación).',
+          'Pulsa <b>Crear oportunidad</b>: queda con secuencia de bienvenida y score calculado.'
+        ] },
+        { type: 'tip', text: 'Los filtros Todos / B2B / Alto Volumen solo cambian lo que ves; no borran ni mueven nada.' }
+      ],
+      quick: [{ route: 'dashboard', label: 'Volver al Centro de mando' }, { route: 'quotes', label: 'Ir a Cotizaciones' }]
+    },
+
+    account: {
+      title: 'Cuentas 360°',
+      icon: 'domain',
+      intro: 'La ficha completa de un cliente: qué ha pasado, quién decide, qué se le cotizó y qué conviene hacer ahora.',
+      blocks: [
+        { type: 'steps', title: 'Antes de llamar a un cliente', items: [
+          'Abre la pestaña <b>Contactos</b> y ubica al decisor y su postura (A favor / En revisión).',
+          'Lee la <b>línea de tiempo</b>: lo último que pasó y por qué canal.',
+          'Revisa el <b>Copiloto estratégico IA</b>: resume la cuenta y sugiere el siguiente movimiento.',
+          'Al terminar la llamada, pulsa <b>Programar llamada</b> y registra Tipo, Título y Detalle.'
+        ] },
+        { type: 'terms', title: 'Los cuatro indicadores', items: [
+          ['ARR contratado', 'Ingreso anual recurrente que aporta la cuenta.'],
+          ['Probabilidad de cierre IA', 'Qué tan cerca está la oportunidad principal.'],
+          ['Sentimiento', 'Cómo se siente el cliente según sus respuestas.'],
+          ['Firma estimada', 'Fecha probable de firma.']
+        ] },
+        { type: 'list', title: 'Las tres pestañas', items: [
+          '<b>Resumen y actividad:</b> historial omnicanal de llamadas, correos y reuniones.',
+          '<b>Contactos:</b> el comité de compra completo.',
+          '<b>Oportunidades:</b> los negocios abiertos de esa cuenta.'
+        ] },
+        { type: 'terms', title: 'Acciones', items: [
+          ['Programar llamada', 'Registra una actividad en la línea de tiempo.'],
+          ['Enviar propuesta', 'Lleva a la cotización más reciente de la cuenta.'],
+          ['Crear oportunidad', 'Da de alta un negocio nuevo para este cliente.']
+        ] },
+        { type: 'tip', text: 'La etiqueta de salud (por ejemplo 92/100) resume actividad, respuesta y riesgo: si baja de 70, la cuenta necesita atención esta semana.' }
+      ],
+      quick: [{ route: 'pipeline', label: 'Ir a Pipeline' }, { route: 'inbox', label: 'Abrir Bandeja IA' }]
+    },
+
+    quotes: {
+      title: 'Cotizaciones',
+      icon: 'receipt_long',
+      intro: 'Propuestas armadas con los pedidos del inventario, descuento controlado, envío y firma electrónica.',
+      blocks: [
+        { type: 'steps', title: 'Armar y enviar una propuesta', items: [
+          'Elige la cotización en los botones de arriba (#QT-…).',
+          'Ajusta el descuento con los chips <b>0% / 10% / 15%</b>.',
+          'Verifica el <b>margen bruto neto</b>: el umbral mínimo es 68%.',
+          'Agrega partidas con <b>Agregar pedido</b>: busca por número, producto, material o cliente y pulsa Agregar.',
+          'Revisa el total neto (subtotal − descuento + envío).',
+          'Pulsa <b>Vista previa</b> para ver el documento, luego <b>Imprimir / PDF</b>.',
+          'Cierra la vista previa y pulsa <b>Enviar a firma</b>.'
+        ] },
+        { type: 'terms', title: 'Parámetros de la propuesta', items: [
+          ['Descuento', 'Hasta 12% se aprueba solo. De 12% en adelante queda “requiere aprobación”.'],
+          ['Margen bruto neto', 'Rentabilidad después del descuento. Bajo 68% la barra se pone en rojo.'],
+          ['Envío', 'USPS Ground +$180 (3-5 días), USPS Priority +$420 (1-2 días), Express +$890 (24 h) o personalizado.'],
+          ['Condición de pago', 'Fijada en Neto 30 días.'],
+          ['Firmante principal', 'La persona del cliente que firma la propuesta.']
+        ] },
+        { type: 'warn', text: 'Si el descuento supera el 12% o el margen baja del 68%, consigue la aprobación antes de enviar a firma.' }
+      ],
+      quick: [{ route: 'inventory', label: 'Ir a Inventario' }, { route: 'account', label: 'Ver la cuenta' }]
+    },
+
+    inventory: {
+      title: 'Inventario y envíos',
+      icon: 'inventory_2',
+      intro: 'El inventario se arma solo con las peticiones que van llegando: cada pedido entra con su boceto y el material con el que se va a hacer. Los despachos salen con su guía desde una sola bodega (Hub Central).',
+      blocks: [
+        { type: 'list', title: 'Las cuatro pestañas', items: [
+          '<b>Pedidos personalizados:</b> cada petición con su cliente, su material, su boceto, su precio y su fecha de entrega. Es la vista principal.',
+          '<b>Bocetos:</b> la galería de las imágenes que aprobaron los clientes, ligada a la ficha de cada pedido.',
+          '<b>Materiales:</b> los pedidos activos agrupados por material, con pedidos y piezas. Es la lista de compra del taller.',
+          '<b>Torre de envíos:</b> todos los despachos con su estado, dirección, contacto, peso y guía.'
+        ] },
+        { type: 'steps', title: 'Registrar un pedido personalizado', items: [
+          'Pulsa <b>Registrar pedido</b> en la cabecera.',
+          'Elige la <b>cuenta existente</b> o escribe el nombre de un cliente nuevo, con su contacto y teléfono.',
+          'Escribe <b>qué se va a crear</b>, el <b>material</b> en el que se va a hacer, el detalle (medidas, color, grabado), la cantidad y el precio.',
+          'Sube el <b>boceto o una foto</b> del diseño: se guarda en Drive y queda adjunto a la ficha del pedido.',
+          'Define la <b>entrega comprometida</b>, la prioridad y el estado inicial.',
+          'Pulsa <b>Registrar en inventario</b>: el pedido aparece agendado en la pestaña con su material y su boceto.'
+        ] },
+        { type: 'steps', title: 'Mover el pedido en producción', items: [
+          'Haz clic en la tarjeta para abrir la <b>ficha del pedido</b>.',
+          'Revisa el material, el avance, el dinero (total, anticipo y saldo), el boceto y las notas internas.',
+          'Pulsa <b>Avanzar</b> o cambia el <b>Estado</b> en “Actualizar producción”: Recibido → Diseño → Aprobado → En producción → Listo → Enviado.',
+          'Si el cliente cambia el diseño, usa <b>Reemplazar boceto</b> o <b>Quitar</b>; si cambia el material, corrígelo en “Actualizar producción”.',
+          'Los pedidos se ordenan por fecha de entrega; los atrasados se marcan en rojo.',
+          'Al llegar a <b>Listo</b> y si el pedido está ligado a una cuenta, usa <b>Despachar</b> para abrir la orden de envío con ese pedido ya agregado; al crear la guía el pedido pasa solo a Enviado.'
+        ] },
+        { type: 'tip', text: 'También puedes registrar un pedido desde una conversación de WhatsApp, Messenger o Instagram con el botón <b>Pedido</b>: se abre con el cliente y el canal ya llenos.' },
+        { type: 'steps', title: 'Crear una orden de envío', items: [
+          'Pulsa <b>Nueva orden de envío</b>.',
+          'Elige el <b>Cliente</b>: se rellenan contacto y dirección solos. Corrígelos si el paquete va a otro lado.',
+          'Revisa <b>calle, ciudad, estado y ZIP</b>.',
+          'Escribe el <b>peso en kg</b> y, si quieres, las medidas (ej. 40×30×25 cm).',
+          'En <b>Qué se envía</b> elige un pedido en estado <b>Listo</b> y pulsa <b>Agregar</b>. Repite para cada pedido.',
+          'Elige <b>transportista</b> y servicio.',
+          'Pulsa <b>Crear envío y guía</b>: se genera el número de guía y el pedido pasa a Enviado.'
+        ] },
+        { type: 'terms', title: 'Reglas de la orden', items: [
+          ['Sin pedidos', 'No deja crear: “Agrega al menos un pedido a la orden”.'],
+          ['Sin peso', 'No deja crear: “Escribe el peso del paquete en kg”.'],
+          ['Pedido no listo', 'Avisa que el pedido todavía no está listo para enviar.'],
+          ['Dirección vacía', 'Si el cliente tiene una guardada, se usa esa.']
+        ] },
+        { type: 'steps', title: 'Imprimir la etiqueta 4×6', items: [
+          'En la Torre de envíos pulsa <b>Ver guía y tracking</b> sobre el envío.',
+          'Pulsa <b>Emitir guía PDF</b>: aparece la etiqueta con logo, código de barras y QR.',
+          'Pulsa <b>Descargar PDF</b> y elige “Guardar como PDF” o la impresora de etiquetas.'
+        ] },
+        { type: 'terms', title: 'Boceto y material', items: [
+          ['Material', 'Con qué se va a fabricar el pedido. Agrupa los pedidos activos en la pestaña Materiales.'],
+          ['Boceto', 'La imagen o foto que aprobó el cliente. Se guarda en Drive y se ve en la pestaña Bocetos.'],
+          ['Piezas', 'La cantidad pedida. Es lo que suma la lista de materiales y lo que se despacha.']
+        ] },
+        { type: 'tip', text: 'El remitente que se imprime en la etiqueta sale de Ajustes → Remitente de las guías. Si la etiqueta sale incompleta, revisa ese bloque.' },
+        { type: 'tip', text: 'El botón <b>Audiencias</b> exporta los contactos con su estado, ZIP y compras para segmentar en Meta Ads o Google Ads.' }
+      ],
+      quick: [{ route: 'settings', label: 'Remitente de guías' }, { route: 'quotes', label: 'Ir a Cotizaciones' }]
+    },
+
+    inbox: {
+      title: 'Bandeja IA',
+      icon: 'mark_email_unread',
+      intro: 'Los correos los redacta el sistema; tú los revisas, los ajustas y decides si salen.',
+      blocks: [
+        { type: 'steps', title: 'Revisar y enviar un correo', items: [
+          'Abre un correo de la lista (filtro <b>Pendientes</b>).',
+          'Lee el destinatario, la cuenta y el tono sugerido.',
+          'Ajusta <b>Asunto</b>, <b>Tono</b> y <b>Cuerpo</b> si hace falta.',
+          'Pulsa <b>Guardar</b> si lo vas a revisar después, o <b>Enviar / Simular envío</b> para procesarlo.',
+          'Si no aplica, pulsa <b>Descartar</b>.'
+        ] },
+        { type: 'terms', title: 'Estados de un correo', items: [
+          ['Borrador IA', 'Redactado, esperando tu revisión.'],
+          ['En cola', 'Aprobado: sale en la próxima pasada automática (cada 5 minutos).'],
+          ['Enviado', 'Salió de verdad por Gmail.'],
+          ['Simulado', 'Se registró pero no salió (modo simulación).'],
+          ['Error', 'No se pudo enviar; el motivo aparece en el editor.'],
+          ['Descartado', 'Se decidió no enviarlo.']
+        ] },
+        { type: 'warn', text: '<b>Aprobar lote IA</b> aprueba todos los borradores de golpe. Úsalo solo cuando las plantillas y los destinatarios ya estén validados, y revisa la cuota del día (arriba a la derecha).' },
+        { type: 'tip', text: 'Con el modo simulación activo ningún correo sale de tu cuenta: ideal para probar secuencias sin riesgo.' }
+      ],
+      quick: [{ route: 'automations', label: 'Ver Automatizaciones' }, { route: 'settings', label: 'Modo seguro y cuotas' }]
+    },
+
+    chats: {
+      title: 'Conversaciones',
+      icon: 'forum',
+      intro: 'Los mensajes de Facebook Messenger, Instagram y WhatsApp en una sola bandeja, para responder sin salir del CRM.',
+      blocks: [
+        { type: 'steps', title: 'Atender una conversación', items: [
+          'Elige el hilo en la lista (los números naranjas son mensajes sin leer).',
+          'Revisa la cuenta vinculada y el responsable; si no tiene, asígnalo abajo del nombre.',
+          'Escribe la respuesta y pulsa <b>Enviar</b> (Enter también envía; Shift + Enter hace salto de línea).',
+          'Usa <b>Pendiente</b> si hay que esperar algo del cliente y <b>Cerrado</b> cuando termine.',
+          'Con <b>Oportunidad</b> se crea un negocio en el Pipeline con el nombre de esa persona.'
+        ] },
+        { type: 'terms', title: 'Qué significa cada parte', items: [
+          ['Canal', 'Messenger, Instagram o WhatsApp. El color de la etiqueta lo identifica.'],
+          ['Ventana de 24 h', 'Meta solo deja responder libremente durante 24 h desde el último mensaje del cliente. Pasado ese plazo se usan plantillas aprobadas.'],
+          ['Webhook', 'La dirección que Meta llama cada vez que llega un mensaje. Se copia desde el botón Webhook.'],
+          ['Token', 'La clave de cada canal. Sin token los mensajes quedan en modo simulación.'],
+          ['Estado', 'Abierto (en curso), Pendiente (esperando) o Cerrado (atendido).']
+        ] },
+        { type: 'note', text: 'Los mensajes entrantes se guardan solos; la lista se actualiza cada 20 segundos y con el botón <b>Actualizar</b>.' },
+        { type: 'tip', text: 'Si un hilo no reconoce al cliente, usa el selector <b>Cuenta</b> para vincularlo: desde ahí ya aparece en su Cuenta 360°.' }
+      ],
+      quick: [{ route: 'settings', label: 'Cargar tokens' }, { route: 'pipeline', label: 'Ir a Pipeline' }]
+    },
+
+    automations: {
+      title: 'Automatizaciones',
+      icon: 'bolt',
+      intro: 'Reglas que trabajan solas: cuando pasa algo, el CRM decide y actúa por ti.',
+      blocks: [
+        { type: 'terms', title: 'Los tres pasos de una secuencia', items: [
+          ['1 · Disparador', 'El evento que la enciende, por ejemplo “Propuesta abierta 3+ veces sin respuesta”.'],
+          ['2 · Decisión IA', 'El criterio y el tono con que responde al cliente.'],
+          ['3 · Acción', 'Lo que hace: mandar a la Bandeja IA, auto-enviar en horario laboral o crear una tarea.']
+        ] },
+        { type: 'steps', title: 'Crear una secuencia', items: [
+          'Pulsa <b>Nueva secuencia</b>.',
+          'Escribe el <b>nombre</b> y elige el <b>flujo comercial</b>.',
+          'Selecciona el <b>disparador</b> (5 opciones), el <b>tono IA</b> (3 opciones) y la <b>acción final</b> (3 opciones).',
+          'Deja marcada <b>Activar al guardar</b> solo si ya la probaste.',
+          'Pulsa <b>Crear secuencia</b>.'
+        ] },
+        { type: 'list', title: 'En cada tarjeta verás', items: [
+          'Si está <b>Activa</b> o <b>Pausada</b> y en cuántas cuentas corre.',
+          'Sus ejecuciones acumuladas y los minutos ahorrados.',
+          'El botón <b>Pausar / Activar</b>, que no borra nada.'
+        ] },
+        { type: 'note', text: 'Todo envío de una secuencia pasa por la Bandeja IA y respeta el modo seguro y la cuota diaria.' }
+      ],
+      quick: [{ route: 'inbox', label: 'Abrir Bandeja IA' }, { route: 'settings', label: 'Procesos automáticos' }]
+    },
+
+    analytics: {
+      title: 'Equipo y metas',
+      icon: 'leaderboard',
+      intro: 'El mapa 3D de ventas de Estados Unidos, las metas del equipo y el perfil de cada persona.',
+      blocks: [
+        { type: 'terms', title: 'Cómo mover el mapa (como en Blender)', items: [
+          ['Clic + arrastrar', 'Mueve el mapa.'],
+          ['Rueda del mouse', 'Zoom: acerca y aleja.'],
+          ['Rueda pulsada + arrastrar (o Shift + arrastrar)', 'Gira la figura: azimut e inclinación.'],
+          ['Doble clic en un estado', 'Lo centra y lo acerca.'],
+          ['Clic en un estado', 'Entra al estado con sus ciudades y ventas.']
+        ] },
+        { type: 'steps', title: 'Ver quién vendió qué en una ciudad', items: [
+          'Entra al estado (clic) y luego haz clic en un <b>edificio</b> de la ciudad.',
+          'El modal muestra ventas y pedidos de la ciudad y el edificio girando.',
+          'Los chips de <b>comerciales</b> abren el perfil de esa persona.',
+          'Haz clic en el <b>pedido</b> de una ciudad y se despliega la guía con la línea de tiempo.',
+          'Usa <b>Rastrear en USPS/UPS/FedEx</b> para abrir el rastreo del operador.'
+        ] },
+        { type: 'list', title: 'Los cuatro paneles', items: [
+          '<b>Metas:</b> cerrado del trimestre, meta grupal, proyección IA, velocidad y tasa de respuesta.',
+          '<b>Equipo:</b> cumplimiento por vendedor; clic en un nombre abre su perfil.',
+          '<b>Zonas:</b> top 4 estados y la reposición sugerida de inventario.',
+          '<b>Canales e IA:</b> atribución por canal y coaching del equipo.'
+        ] },
+        { type: 'steps', title: 'Ajustar metas del equipo', items: [
+          'Pulsa <b>Cuotas</b> en la barra de herramientas del mapa.',
+          'Escribe la meta de cada vendedor en USD.',
+          'Pulsa <b>Guardar cuotas</b>: se recalcula la meta grupal.'
+        ] },
+        { type: 'tip', text: 'El botón <b>Datos</b> oculta todos los paneles para ver el mapa limpio; <b>Centrar</b> devuelve el encuadre y el giro iniciales.' }
+      ],
+      quick: [{ route: 'inventory', label: 'Ver materiales' }, { route: 'settings', label: 'Ajustar meta trimestral' }]
+    },
+
+    integrations: {
+      title: 'Integraciones',
+      icon: 'hub',
+      intro: 'El estado de los canales que alimentan al CRM: Meta, USPS, Gmail, Sheets, Stripe y Shopify.',
+      blocks: [
+        { type: 'terms', title: 'Qué dice cada tarjeta', items: [
+          ['Salud', '100% OK, 98.8% OK o Inactiva. “Revisar” suele significar claves vencidas.'],
+          ['Eventos / 7 d', 'Cuántos eventos entraron o salieron en la última semana.'],
+          ['Última sincronización', 'Cuándo se habló por última vez con ese servicio.'],
+          ['Credenciales', '“Configuradas” o “Requiere credenciales”.']
+        ] },
+        { type: 'steps', title: 'Dejar un canal operativo', items: [
+          'Pulsa <b>Credenciales</b> (o ve a Ajustes → Integraciones).',
+          'Pega la clave que corresponda: USPS API Key, Meta App ID y Meta Verify Token.',
+          'Vuelve a Integraciones y pulsa <b>Probar webhooks</b>.',
+          'Confirma el aviso “Webhooks probados: 3/3 correctos”.'
+        ] },
+        { type: 'list', title: 'Flujos cruzados Meta × USPS', items: [
+          'USPS: Out for Delivery → plantilla de WhatsApp con la guía en vivo.',
+          'USPS: Delivered → encuesta de satisfacción y actualización de la salud del cliente.',
+          'Meta Lead Ads: nuevo lead → crea la oportunidad en el Pipeline y valida el ZIP+4.'
+        ] },
+        { type: 'steps', title: 'Exportar una audiencia para ads', items: [
+          'Pulsa <b>Exportar audiencias</b> (también está en Cuentas 360° e Inventario).',
+          'Filtra el segmento: estado de envío, compradores, valor mínimo o producto comprado.',
+          'Elige el formato: <b>Meta Ads</b>, <b>Google Ads</b> o CRM completo.',
+          'Revisa la vista previa y pulsa <b>Descargar CSV</b> para Ads Manager o Google Ads.',
+          'Si lo quieres revisar en Excel, pulsa <b>Descargar Excel</b>: baja un .xlsx del formato seleccionado con cada dato en su celda (no depende de la coma o el punto y coma de tu Excel).'
+        ] },
+        { type: 'note', text: 'El archivo ya va normalizado (email en minúsculas, teléfono con código de país, ZIP de 5 dígitos). La casilla SHA-256 solo se usa si vas a subirlo por API.' },
+        { type: 'note', text: 'Los webhooks trabajan en modo simulación hasta que se cargan las claves reales.' }
+      ],
+      quick: [{ route: 'settings', label: 'Ir a Ajustes' }, { route: 'inventory', label: 'Ver guías de envío' }]
+    },
+
+    settings: {
+      title: 'Ajustes',
+      icon: 'settings',
+      intro: 'Aquí se configura el CRM. Es la pantalla que cambia el comportamiento de todo el sistema: tócala con cuidado.',
+      blocks: [
+        { type: 'terms', title: 'Qué controla cada bloque', items: [
+          ['Marca', 'Nombre, monograma, etiqueta y nombre del remitente de los correos.'],
+          ['Acceso', 'Correos autorizados (separados por coma). Vacío = solo el propietario.'],
+          ['Modo seguro', 'Si “Simular envíos” está marcado, ningún correo sale de verdad.'],
+          ['Envío y cuotas', 'Tope diario (80), lote por ejecución (20), etiqueta de Gmail y meta trimestral.'],
+          ['Integraciones', 'USPS API Key, Meta App ID, Meta Verify Token y ZIP por defecto.'],
+          ['Remitente de las guías', 'Datos que se imprimen en la etiqueta 4×6: nombre, dirección, ciudad-ZIP, teléfono y correo.'],
+          ['Procesos automáticos', 'Activa o desactiva la cola de correos (5 min) y la sincronización de respuestas (15 min).'],
+          ['Datos', 'Abrir hoja, regenerar icono, recargar demo y vaciar.']
+        ] },
+        { type: 'steps', title: 'Cambiar cualquier parámetro', items: [
+          'Edita los campos del bloque que corresponda.',
+          'Pulsa <b>Guardar cambios</b> (arriba a la derecha).',
+          'Recarga la vista donde se usa ese dato para verlo aplicado.'
+        ] },
+        { type: 'warn', text: '<b>Recargar demo</b> borra y recrea los datos de prueba. <b>Vaciar</b> deja todas las hojas sin registros. Ninguna de las dos se puede deshacer.' },
+        { type: 'tip', text: 'Antes de quitar el modo simulación, confirma el tope diario y la lista de correos autorizados.' }
+      ],
+      quick: [{ route: 'dashboard', label: 'Volver al inicio' }]
+    }
+  };
+
+  var WELCOME = {
+    title: 'Primeros pasos',
+    icon: 'waving_hand',
+    intro: 'Bienvenido a Luxe Grip CRM. Estas son las cinco cosas que conviene hacer el primer día. Cada pantalla tiene su propio botón <b>Guía</b> arriba a la derecha.',
+    blocks: [
+      { type: 'steps', title: 'Para empezar sin perderte', items: [
+        'Revisa el <b>Centro de mando</b>: ahí está el pulso del negocio y la primera alerta que hay que atender.',
+        'Entra a <b>Pipeline</b> y abre una tarjeta para ver el detalle de una oportunidad.',
+        'En <b>Cuentas 360°</b> revisa el comité de compra de un cliente y registra una actividad de prueba.',
+        'En <b>Inventario</b> registra un pedido con material y boceto, y emite la etiqueta PDF de un pedido listo.',
+        'En <b>Equipo y metas</b> abre el mapa, entra a un estado y haz clic en un edificio.'
+      ] },
+      { type: 'note', text: 'Si tu pantalla está vacía, ve a Ajustes → Datos → <b>Recargar demo</b> para cargar los datos de ejemplo.' },
+      { type: 'tip', text: 'Las guías se abren con el botón <b>Guía</b> de la barra superior y se adaptan a la pantalla en la que estés.' }
+    ],
+    quick: []
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Render                                                            */
+  /* ---------------------------------------------------------------- */
+
+  function blockHtml(b) {
+    if (b.type === 'steps') {
+      return '<section class="gd-block"><h4>' + b.title + '</h4><ol class="gd-steps">' +
+        b.items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol></section>';
+    }
+    if (b.type === 'terms') {
+      return '<section class="gd-block"><h4>' + b.title + '</h4>' +
+        b.items.map(function (row) {
+          return '<div class="gd-term"><b>' + row[0] + '</b><span>' + row[1] + '</span></div>';
+        }).join('') + '</section>';
+    }
+    if (b.type === 'list') {
+      return '<section class="gd-block"><h4>' + b.title + '</h4><ul class="gd-bullets">' +
+        b.items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></section>';
+    }
+    if (b.type === 'tip') return '<div class="banner good">' + App.icon('lightbulb') + '<div>' + b.text + '</div></div>';
+    if (b.type === 'warn') return '<div class="banner warn">' + App.icon('warning') + '<div>' + b.text + '</div></div>';
+    if (b.type === 'note') return '<div class="banner info">' + App.icon('info') + '<div>' + b.text + '</div></div>';
+    return '';
+  }
+
+  function guideBody(g) {
+    var quick = (g.quick || []).length
+      ? '<div class="gd-quick">' + g.quick.map(function (q) {
+          return '<button class="btn btn-ghost btn-sm" data-act="guide-go" data-route="' + App.esc(q.route) + '">' +
+            App.icon('arrow_forward') + App.esc(q.label) + '</button>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="gd-head">' +
+        '<span class="gd-icon">' + App.icon(g.icon || 'menu_book') + '</span>' +
+        '<div><div class="gd-kicker">Guía de esta pantalla</div>' +
+          '<div class="gd-title">' + g.title + '</div></div>' +
+      '</div>' +
+      '<p class="gd-intro">' + g.intro + '</p>' +
+      g.blocks.map(blockHtml).join('') +
+      quick;
+  }
+
+  function openGuide(route) {
+    var key = route && GUIDES[route] ? route : 'dashboard';
+    var g = GUIDES[key];
+    markSeen(key);
+    updateDot();
+    App.drawer({
+      title: 'Guía · ' + g.title,
+      body: guideBody(g),
+      footer: '<button class="btn btn-primary" data-act="close-drawer">' + App.icon('check') + 'Entendido</button>'
+    });
+    var panel = document.querySelector('.drawer');
+    if (panel) panel.classList.add('gd-drawer');
+  }
+
+  function openWelcome() {
+    try { if (localStorage.getItem('lgcrm.guide.welcome') === '1') return; } catch (e) { return; }
+    App.modal({
+      title: 'Bienvenido a Luxe Grip CRM',
+      size: 'lg',
+      body: guideBody(WELCOME),
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+        '<button class="btn btn-primary" data-act="guide-open-current">' + App.icon('menu_book') + 'Ver la guía de esta pantalla</button>',
+      onMount: function () {
+        try { localStorage.setItem('lgcrm.guide.welcome', '1'); } catch (e) {}
+      }
+    });
+  }
+
+  function updateDot() {
+    var btn = document.getElementById('guide-btn');
+    if (!btn) return;
+    var route = (App.state && App.state.route) || 'dashboard';
+    var pending = !isSeen(route);
+    btn.classList.toggle('has-new', pending);
+    btn.setAttribute('title', pending ? 'Guía de esta pantalla (sin leer)' : 'Guía de esta pantalla');
+  }
+
+  function isSeen(route) {
+    try { return localStorage.getItem('lgcrm.guide.seen.' + route) === '1'; } catch (e) { return true; }
+  }
+  function markSeen(route) {
+    try { localStorage.setItem('lgcrm.guide.seen.' + route, '1'); } catch (e) {}
+  }
+
+  App.openGuide = openGuide;
+
+  App.on('open-guide', function () {
+    openGuide(App.state && App.state.route);
+  });
+
+  App.on('guide-go', function (el) {
+    var route = el.getAttribute('data-route');
+    App.closeDrawer();
+    if (route) App.go(route);
+  });
+
+  App.on('guide-open-current', function () {
+    var route = App.state && App.state.route;
+    App.closeModal();
+    openGuide(route);
+  });
+
+  // El shell avisa en cada cambio de vista: punto de "sin leer" y bienvenida.
+  App.onRouteChange = function () {
+    updateDot();
+    setTimeout(openWelcome, 600);
+  };
+})();
+</script>

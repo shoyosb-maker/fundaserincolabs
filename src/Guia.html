@@ -1,0 +1,206 @@
+<!--
+  Guia.html · Plantilla imprimible de la guía de envío (PDF) de Luxe Grip.
+  - Guia.sheet(guide, logo): arma el HTML de la etiqueta (crema + dorado).
+  - Guia.barcode(texto): dibuja un Code128-B real en canvas y devuelve un data URI.
+  - Guia.qr(texto): usa QrCode.html (qrcode-generator, MIT) y devuelve un data URI.
+  Todo se genera en el navegador: la guía sale sin depender de ningún servicio.
+-->
+<script>
+(function () {
+  'use strict';
+
+  // Anchos de cada símbolo Code128 (6 elementos: barra/espacio alternados).
+  // Los índices 0..102 son datos, 103..105 inicio A/B/C y 106 la parada.
+  var CODE128 = [
+    '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312',
+    '132212', '221213', '221312', '231212', '112232', '122132', '122231', '113222',
+    '123122', '123221', '223211', '221132', '221231', '213212', '223112', '312131',
+    '311222', '321122', '321221', '312212', '322112', '322211', '212123', '212321',
+    '232121', '111323', '131123', '131321', '112313', '132113', '132311', '211313',
+    '231113', '231311', '112133', '112331', '132131', '113123', '113321', '133121',
+    '313121', '211331', '231131', '213113', '213311', '213131', '311123', '311321',
+    '331121', '312113', '312311', '332111', '314111', '221411', '431111', '111224',
+    '111422', '121124', '121421', '141122', '141221', '112214', '112412', '122114',
+    '122411', '142112', '142211', '241211', '221114', '413111', '241112', '134111',
+    '111242', '121142', '121241', '114212', '124112', '124211', '411212', '421112',
+    '421211', '212141', '214121', '412121', '111143', '111341', '131141', '114113',
+    '114311', '411113', '411311', '113141', '114131', '311141', '411131', '211412',
+    '211214', '211232', '2331112'
+  ];
+
+  /** Convierte el texto a codewords Code128-B (con checksum y parada). */
+  function code128Codes(text) {
+    var clean = String(text || '').replace(/[^\x20-\x7E]/g, '');
+    if (!clean) return [];
+    var codes = [104];
+    var sum = 104;
+    for (var i = 0; i < clean.length; i++) {
+      var value = clean.charCodeAt(i) - 32;
+      codes.push(value);
+      sum += value * (i + 1);
+    }
+    codes.push(sum % 103);
+    codes.push(106);
+    return codes;
+  }
+
+  /** Code128-B en PNG (data URI). Se dibuja a 4x para que imprima nítido. */
+  function barcode(text, opts) {
+    opts = opts || {};
+    var codes = code128Codes(text);
+    if (!codes.length) return '';
+    var scale = opts.scale || 4;
+    var barWidth = opts.barWidth || 2;
+    var quiet = 10;                       // zona de silencio mínima (módulos)
+    var modules = quiet * 2;
+    codes.forEach(function (code) {
+      var pattern = CODE128[code];
+      for (var i = 0; i < pattern.length; i++) modules += Number(pattern.charAt(i));
+    });
+
+    var canvas = document.createElement('canvas');
+    canvas.width = modules * barWidth * scale;
+    canvas.height = (opts.height || 22) * scale;
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);   // fondo transparente: se apoya en el crema
+    ctx.fillStyle = opts.color || '#1B1A17';
+
+    var x = quiet * barWidth * scale;
+    codes.forEach(function (code) {
+      var pattern = CODE128[code];
+      for (var i = 0; i < pattern.length; i++) {
+        var w = Number(pattern.charAt(i)) * barWidth * scale;
+        if (i % 2 === 0) ctx.fillRect(x, 0, w, canvas.height);   // barras en pares
+        x += w;
+      }
+    });
+    return canvas.toDataURL('image/png');
+  }
+
+  /** QR (ECC M) con el enlace de rastreo. */
+  function qr(text, opts) {
+    opts = opts || {};
+    if (!text || typeof qrcode !== 'function') return '';
+    try {
+      var code = qrcode(0, opts.level || 'M');
+      code.addData(String(text));
+      code.make();
+      var count = code.getModuleCount();
+      var quiet = 4;                       // zona de silencio del estándar QR
+      var cell = opts.cell || 4;
+      var size = (count + quiet * 2) * cell;
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = opts.color || '#1B1A17';
+      for (var row = 0; row < count; row++) {
+        for (var col = 0; col < count; col++) {
+          if (code.isDark(row, col)) {
+            ctx.fillRect((col + quiet) * cell, (row + quiet) * cell, cell, cell);
+          }
+        }
+      }
+      return canvas.toDataURL('image/png');
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function esc(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fecha(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 10);
+    var dd = ('0' + d.getDate()).slice(-2);
+    var mm = ('0' + (d.getMonth() + 1)).slice(-2);
+    return dd + '/' + mm + '/' + d.getFullYear();
+  }
+
+  /**
+   * Etiqueta 4x6 in (102 x 152 mm) lista para imprimir.
+   * guide: { numero, guia, codigo, transportista, servicio, estado, peso, items,
+   *          valor, eta, creado, destino:{...}, origen:{...}, trackingUrl }
+   */
+  function sheet(guide, logoUri) {
+    var g = guide || {};
+    var destino = g.destino || {};
+    var origen = g.origen || {};
+    var code = g.codigo || String(g.guia || '').replace(/[^A-Za-z0-9]/g, '');
+    var bar = barcode(code);
+    var qrUri = qr(g.trackingUrl || code);
+
+    return '' +
+    '<article class="guia-sheet">' +
+      '<div class="guia-frame">' +
+        '<header class="guia-head">' +
+          (logoUri ? '<img class="guia-logo" src="' + esc(logoUri) + '" alt="Luxe Grip">' : '') +
+          '<div class="guia-brand">' +
+            '<div class="guia-brand-top">LUXE GRIP AND</div>' +
+            '<div class="guia-brand-bottom">CATTLE BRAND</div>' +
+          '</div>' +
+          '<h1 class="guia-title">GUÍA DE ENVÍO<span>SHIPPING MANIFEST</span></h1>' +
+        '</header>' +
+
+        '<section class="guia-parties">' +
+          '<div class="guia-party">' +
+            '<h2>Origen <span>Sender</span></h2>' +
+            '<b>' + esc(origen.nombre) + '</b>' +
+            '<p>' + esc(origen.linea1) + '</p>' +
+            '<p>' + esc(origen.ciudad) + '</p>' +
+            '<p class="guia-mono">' + esc(origen.telefono) + '</p>' +
+          '</div>' +
+          '<div class="guia-party">' +
+            '<h2>Destino <span>Recipient</span></h2>' +
+            '<b>' + esc(destino.cuenta || '—') + '</b>' +
+            (destino.contacto ? '<p>' + esc(destino.contacto) + '</p>' : '') +
+            (destino.linea1 ? '<p>' + esc(destino.linea1) + '</p>' : '') +
+            '<p>' + esc(destino.ciudad || '') + '</p>' +
+            (destino.telefono ? '<p class="guia-mono">' + esc(destino.telefono) + '</p>' : '') +
+          '</div>' +
+        '</section>' +
+
+        '<section class="guia-tracking">' +
+          '<div class="guia-tracking-head">' +
+            '<span>Nº de guía · Tracking no.</span>' +
+            '<span class="guia-carrier">' + esc(g.transportista || '') + ' · ' + esc(g.servicio || '') + '</span>' +
+          '</div>' +
+          '<div class="guia-tracking-code">' + esc(g.guia || '—') + '</div>' +
+          '<div class="guia-codes">' +
+            (bar ? '<img class="guia-bar" src="' + bar + '" alt="' + esc(code) + '">' : '') +
+            (qrUri ? '<img class="guia-qr" src="' + qrUri + '" alt="Rastreo">' : '') +
+          '</div>' +
+          (qrUri ? '<div class="guia-codes-hint">Escanea el QR para rastrear el envío</div>' : '') +
+        '</section>' +
+
+        '<section class="guia-meta">' +
+          '<div><span>Fecha</span><b>' + fecha(g.creado) + '</b></div>' +
+          '<div><span>Entrega estimada</span><b>' + fecha(g.eta) + '</b></div>' +
+          '<div><span>Peso / medidas</span><b>' + esc(g.peso || '—') + '</b></div>' +
+          '<div><span>Contenido</span><b>' + esc(g.items || '—') + '</b></div>' +
+          '<div><span>Valor declarado</span><b>' + (Number(g.valor) ? '$' + Number(g.valor).toLocaleString('en-US') : '—') + '</b></div>' +
+          '<div><span>Estado</span><b>' + esc(g.estado || '—') + '</b></div>' +
+        '</section>' +
+
+        '<section class="guia-signs">' +
+          '<div class="guia-sign"><span></span><small>Firma origen</small></div>' +
+          '<div class="guia-sign"><span></span><small>Recibido por</small></div>' +
+        '</section>' +
+
+        '<footer class="guia-foot">' +
+          '<span>' + esc(g.numero || '') + '</span>' +
+          '<span>luxegrip.com · ' + esc(origen.email || '') + '</span>' +
+        '</footer>' +
+      '</div>' +
+    '</article>';
+  }
+
+  window.Guia = { sheet: sheet, barcode: barcode, qr: qr, code128Codes: code128Codes };
+})();
+</script>

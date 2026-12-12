@@ -1,0 +1,272 @@
+<script>
+(function () {
+  'use strict';
+
+  Views.quotes = function (params) {
+    return App.api('quotesData').then(function (data) {
+      var id = (params && params.id) || (data.selected && data.selected.id);
+      if (!data.selected && !id) {
+        return '<div class="empty">' + App.icon('receipt_long') + '<div>Aún no hay cotizaciones.</div>' +
+          '<button class="btn btn-primary" style="margin-top:14px" data-act="go-pipeline">Ir al pipeline</button></div>';
+      }
+      var promise = id && (!data.selected || data.selected.id !== id)
+        ? App.api('quoteDetail', id)
+        : Promise.resolve(data.selected);
+      return promise.then(function (q) { return renderQuote(q, data); });
+    });
+  };
+
+  function renderQuote(q, data) {
+    var estadoBadge = q.estado === 'enviada_firma'
+      ? App.badge('Enviada a firma', 'secondary', 'draw')
+      : App.badge('Borrador', 'warn', 'edit');
+
+    var chips = data.quotes.map(function (item) {
+      return '<button class="' + (item.id === q.id ? 'on' : '') + '" data-act="quote-select" data-id="' + App.esc(item.id) + '">' +
+        App.esc(item.numero) + '</button>';
+    }).join('');
+
+    var discountChips = [0, 10, 15].map(function (d) {
+      return '<button class="' + (Number(q.descuento) === d ? 'on' : '') + '" data-act="quote-discount" data-id="' + App.esc(q.id) + '" data-value="' + d + '">' + d + '%</button>';
+    }).join('');
+
+    var items = q.items.map(function (it) {
+      return '<tr>' +
+        '<td><div class="small strong">' + App.esc(it.concepto) + '</div>' +
+          '<div class="xs muted">' + App.esc(it.detalle) + '</div></td>' +
+        '<td class="mono right nowrap">' + it.cantidad + ' ' + App.esc(it.unidad) + '</td>' +
+        '<td class="mono right nowrap">' + App.money(it.precio) + '</td>' +
+        '<td class="mono right nowrap">' + App.money(it.subtotal) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    var shippingOptions = data.shippingOptions.map(function (s) {
+      return '<option value="' + s.precio + '"' + (Number(q.envio) === s.precio ? ' selected' : '') + '>' +
+        s.nombre + ' · ' + s.detalle + ' (+' + App.money(s.precio) + ')</option>';
+    }).join('');
+
+    var marginClass = q.margen >= 68 ? 'good' : 'bad';
+
+    return '' +
+      '<div class="page-head">' +
+        '<div>' +
+          '<div class="flex" style="gap:8px;margin-bottom:6px">' + estadoBadge +
+            App.badge(q.numero, 'neutral', 'receipt_long') + '</div>' +
+          '<h2>' + App.esc(q.cuenta) + '</h2>' +
+          '<p>Contrato 24 meses · B2B Enterprise · ' + App.esc(q.firmante) + '</p></div>' +
+        '<div class="spacer"></div>' +
+        '<div class="page-actions">' +
+          '<div class="chip-toggle">' + chips + '</div>' +
+          '<button class="btn btn-ghost" data-act="quote-preview" data-id="' + App.esc(q.id) + '">' + App.icon('visibility') + 'Vista previa</button>' +
+          '<button class="btn btn-primary" data-act="quote-sign" data-id="' + App.esc(q.id) + '">' + App.icon('draw') + 'Enviar a firma</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="grid grid-1-2">' +
+        '<div class="flex-col">' +
+          '<div class="card">' +
+            '<div class="card-head" style="margin-bottom:12px"><h3 class="card-title">Resumen de la propuesta</h3></div>' +
+            '<div class="list-row"><span class="muted small grow">Valor de lista anual</span>' +
+              '<span class="mono">' + App.money(q.subtotal) + '</span></div>' +
+            '<div class="list-row"><span class="muted small grow">Contrato</span><span class="small">24 meses</span></div>' +
+            '<div class="list-row"><span class="muted small grow">Descuento aplicado</span>' +
+              '<span class="mono">' + q.descuento + '%</span></div>' +
+            '<div class="chip-toggle" style="margin:12px 0 6px">' + discountChips + '</div>' +
+            '<div class="xs muted" style="margin-bottom:14px">Auto-aprobado hasta 12% · ' +
+              (q.descuento > 12 ? '<span style="color:var(--primary)">requiere aprobación</span>' : 'sin aprobación adicional') + '</div>' +
+            '<div class="flex between" style="margin-bottom:5px"><span class="small">Margen bruto neto</span>' +
+              '<span class="mono small">' + App.pct(q.margen, 1) + '</span></div>' +
+            '<div class="progress ' + marginClass + '"><span style="width:' + Math.min(100, q.margen) + '%"></span></div>' +
+            '<div class="xs muted" style="margin-top:5px">Umbral mínimo objetivo: 68.0%</div>' +
+          '</div>' +
+
+          '<div class="card">' +
+            '<div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">Firma electrónica</h3>' +
+              '<p class="card-sub">' + (q.estado === 'enviada_firma' ? 'Enviada' : 'Lista para envío') + '</p></div>' +
+              App.badge(q.estado === 'enviada_firma' ? 'Pendiente' : 'Lista', q.estado === 'enviada_firma' ? 'warn' : 'success') + '</div>' +
+            '<div class="list-row"><span class="muted small grow">Firmante principal</span>' +
+              '<span class="small right">' + App.esc(q.firmante) + '</span></div>' +
+            '<div class="list-row"><span class="muted small grow">Validez de la oferta</span>' +
+              '<span class="small">' + App.dateLong(q.validez) + '</span></div>' +
+            '<div class="list-row"><span class="muted small grow">Última actividad</span>' +
+              '<span class="small">Revisado por Legal</span></div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="flex-col">' +
+          '<div class="card">' +
+            '<div class="card-head" style="margin-bottom:8px"><div><h3 class="card-title">Conceptos de la propuesta</h3>' +
+              '<p class="card-sub">' + q.items.length + ' partidas activas</p></div>' +
+              '<button class="btn btn-ghost btn-sm" data-act="quote-add-product" data-id="' + App.esc(q.id) + '">' +
+                App.icon('add') + 'Agregar pedido</button></div>' +
+            '<div class="table-wrap"><table class="data"><thead><tr>' +
+              '<th>Concepto</th><th class="right">Cantidad</th><th class="right">Precio unitario</th><th class="right">Subtotal</th>' +
+            '</tr></thead><tbody>' + (items || '<tr><td colspan="4" class="muted">Sin partidas</td></tr>') + '</tbody></table></div>' +
+          '</div>' +
+
+          '<div class="card">' +
+            '<div class="card-head" style="margin-bottom:10px"><h3 class="card-title">Resumen financiero</h3></div>' +
+            '<div class="list-row"><span class="muted small grow">Subtotal de lista</span>' +
+              '<span class="mono">' + App.money(q.subtotal) + '</span></div>' +
+            '<div class="list-row"><span class="muted small grow">Descuento volumen (' + q.descuento + '%)</span>' +
+              '<span class="mono" style="color:var(--tertiary)">−' + App.money(q.descuentoImporte) + '</span></div>' +
+            '<div class="list-row"><span class="muted small grow">Envío</span>' +
+              '<span style="max-width:280px;width:100%"><select data-act="quote-shipping" data-id="' + App.esc(q.id) + '">' +
+                shippingOptions + '<option value="' + q.envio + '"' + (data.shippingOptions.some(function (s) { return s.precio === Number(q.envio); }) ? ' hidden' : '') + '>Personalizado (+' + App.money(q.envio) + ')</option>' +
+              '</select></span></div>' +
+            '<div class="list-row"><span class="muted small grow">Condición de pago</span><span class="small">Neto 30 días</span></div>' +
+            '<div class="flex between" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--outline-variant)">' +
+              '<span class="strong">Total neto</span>' +
+              '<span class="mono" style="font-size:22px;color:var(--primary)">' + App.money(q.total) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  App.on('quote-select', function (el) { App.go('quotes', el.getAttribute('data-id')); });
+
+  App.on('quote-discount', function (el) {
+    el.disabled = true;
+    return App.api('saveQuote', {
+      id: el.getAttribute('data-id'),
+      descuento: Number(el.getAttribute('data-value'))
+    }).then(function () {
+      App.toast('Descuento actualizado', 'ok');
+      App.render();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+
+  App.on('quote-shipping', function (el) {
+    return App.api('saveQuote', {
+      id: el.getAttribute('data-id'),
+      envio: Number(el.value)
+    }).then(function () {
+      App.toast('Envío actualizado', 'ok');
+      App.render();
+    }).catch(function (err) { App.toast(err.message, 'err'); });
+  });
+
+  App.on('quote-preview', function (el) {
+    App.api('quoteDetail', el.getAttribute('data-id')).then(function (q) {
+      var rows = q.items.map(function (it) {
+        return '<tr><td>' + App.esc(it.concepto) + '<div style="font-size:10px;color:#666">' + App.esc(it.detalle) + '</div></td>' +
+          '<td style="text-align:right">' + it.cantidad + ' ' + App.esc(it.unidad) + '</td>' +
+          '<td style="text-align:right">' + App.money(it.precio) + '</td>' +
+          '<td style="text-align:right">' + App.money(it.subtotal) + '</td></tr>';
+      }).join('');
+      App.modal({
+        title: 'Vista previa · ' + q.numero,
+        size: 'lg',
+        body: '<div class="print-doc" style="background:#fff;color:#1a1a1a;padding:34px;border-radius:10px;font-family:Arial,sans-serif">' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #eee;padding-bottom:14px;margin-bottom:20px">' +
+            '<div><div style="font-size:20px;font-weight:700">Luxe Grip</div>' +
+            '<div style="font-size:11px;color:#777">Propuesta comercial · ' + App.esc(q.numero) + '</div></div>' +
+            '<div style="text-align:right;font-size:11px;color:#555">' +
+              '<div><strong>' + App.esc(q.cuenta) + '</strong></div>' +
+              '<div>' + App.dateLong(q.validez) + '</div></div>' +
+          '</div>' +
+          '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+            '<thead><tr style="border-bottom:1px solid #ddd;text-align:left">' +
+              '<th style="padding:6px 0">Concepto</th><th style="text-align:right">Cantidad</th>' +
+              '<th style="text-align:right">Precio</th><th style="text-align:right">Subtotal</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table>' +
+          '<div style="margin-top:18px;border-top:1px solid #eee;padding-top:12px;font-size:12px">' +
+            '<div style="display:flex;justify-content:space-between;padding:3px 0"><span>Subtotal</span><span>' + App.money(q.subtotal) + '</span></div>' +
+            '<div style="display:flex;justify-content:space-between;padding:3px 0"><span>Descuento (' + q.descuento + '%)</span><span>−' + App.money(q.descuentoImporte) + '</span></div>' +
+            '<div style="display:flex;justify-content:space-between;padding:3px 0"><span>Envío</span><span>' + App.money(q.envio) + '</span></div>' +
+            '<div style="display:flex;justify-content:space-between;padding:8px 0;font-size:16px;font-weight:700;border-top:1px solid #ddd;margin-top:6px"><span>Total</span><span>' + App.money(q.total) + '</span></div>' +
+          '</div>' +
+          '<div style="margin-top:24px;font-size:11px;color:#777">Firmante: ' + App.esc(q.firmante) + ' · Neto 30 días</div>' +
+        '</div>',
+        footer: '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+          '<button class="btn btn-primary" data-act="print-quote">' + App.icon('print') + 'Imprimir / PDF</button>'
+      });
+    });
+  });
+
+  App.on('print-quote', function () { window.print(); });
+
+  App.on('quote-sign', function (el) {
+    var id = el.getAttribute('data-id');
+    App.confirm('Enviar a firma', 'Se marcará la propuesta como enviada a firma y quedará registrada en la cuenta.', 'Enviar', function () {
+      return App.api('sendQuote', { id: id }).then(function () {
+        App.toast('Propuesta enviada a firma', 'ok');
+        App.render();
+      });
+    });
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Agregar pedidos personalizados del inventario a la cotización     */
+  /* ---------------------------------------------------------------- */
+  var pickerQuoteId = '';
+
+  App.on('quote-add-product', function (el) {
+    pickerQuoteId = el.getAttribute('data-id');
+    App.modal({
+      title: 'Agregar pedido del inventario',
+      size: 'lg',
+      body:
+        '<input type="text" id="picker-search" placeholder="Buscar por número, producto, material o cliente…" autocomplete="off">' +
+        '<div id="picker-results" style="margin-top:12px;max-height:54vh;overflow-y:auto"></div>',
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>',
+      onMount: function () {
+        var input = document.getElementById('picker-search');
+        input.focus();
+        var timer = null;
+        input.addEventListener('input', function () {
+          clearTimeout(timer);
+          timer = setTimeout(function () { loadPicker(input.value); }, 250);
+        });
+        loadPicker('');
+      }
+    });
+  });
+
+  function loadPicker(query) {
+    var box = document.getElementById('picker-results');
+    if (!box) return;
+    box.innerHTML = '<div class="muted small" style="padding:12px">Buscando…</div>';
+    App.api('customOrderOptions', { q: query }).then(function (d) {
+      if (!d.items.length) {
+        box.innerHTML = '<div class="empty" style="padding:24px">' + App.icon('search_off') +
+          'Sin pedidos que coincidan. Registra el pedido en Inventario primero.</div>';
+        return;
+      }
+      box.innerHTML = d.items.map(function (o) {
+        var thumb = o.imagen
+          ? '<img src="' + App.esc(o.imagen) + '" alt="" loading="lazy" style="width:34px;height:34px;object-fit:cover;border-radius:6px;flex:0 0 34px">'
+          : '<span class="avatar sm">' + App.icon('draw') + '</span>';
+        return '<div class="list-row">' + thumb +
+          '<div class="grow" style="min-width:0"><div class="small strong truncate">' + App.esc(o.producto) + '</div>' +
+          '<div class="xs muted truncate">' + App.esc(o.numero) + ' · ' + App.esc(o.material || 'Sin material') +
+            ' · ' + o.cantidad + (o.cantidad === 1 ? ' pieza' : ' piezas') +
+            (o.cuenta ? ' · ' + App.esc(o.cuenta) : '') + '</div></div>' +
+          '<span class="mono small nowrap">' + App.money(o.precio * o.cantidad) + '</span>' +
+          '<button class="btn btn-primary btn-sm" data-act="quote-add-item" data-order="' + App.esc(o.id) + '">' +
+            App.icon('add') + 'Agregar</button>' +
+        '</div>';
+      }).join('') +
+        '<div class="xs muted" style="padding-top:8px">Mostrando ' + d.items.length + ' de ' + d.total +
+        ' pedidos. Refina la búsqueda para ver otros.</div>';
+    }).catch(function (err) {
+      box.innerHTML = '<div class="empty" style="padding:20px">' + App.esc(err.message) + '</div>';
+    });
+  }
+
+  App.on('quote-add-item', function (el) {
+    el.disabled = true;
+    return App.api('addQuoteItem', {
+      quoteId: pickerQuoteId,
+      orderId: el.getAttribute('data-order')
+    }).then(function () {
+      App.closeModal();
+      App.toast('Pedido agregado a la cotización', 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+})();
+</script>

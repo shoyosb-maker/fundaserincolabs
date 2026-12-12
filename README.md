@@ -1,0 +1,82 @@
+# Fundaserinco CRM
+
+CRM comercial de **Fundaserinco** (soluciones integrales de ingeniería y tecnología, Pereira, Colombia). Está construido sobre la base funcional del Luxe Grip CRM: conserva todos los menús, pantallas y conexiones, con la identidad de Fundaserinco y los fondos animados desactivados en esta fase.
+
+## Estado de esta copia
+
+- Todas las funcionalidades del CRM original están presentes: Centro de mando, Pipeline, Cronograma, Cuentas 360°, Cotizaciones, Pedidos, Bodega, Informes, Importar, IA, Bandeja IA, Conversaciones, Automatizaciones, Equipo y metas, Integraciones, Usuarios y Ajustes.
+- Marca, monograma `FS`, favicon provisional y paleta azul/coral de Fundaserinco aplicados.
+- **Sin fondo animado** en el CRM ni en el acceso: se usa un fondo neutro. El video y las imágenes de marca anteriores no se copiaron.
+- **Sin logo definitivo**: hay un espacio reservado (monograma `FS`) para el logo que se elija.
+- Base de datos limpia: solo el super usuario inicial y los ajustes de marca (sin cuentas, pedidos ni envíos demo).
+- Los datos de logística siguen el modelo original (USPS, USD, estados de EE. UU.). La adaptación al negocio de Fundaserinco (servicios/proyectos, COP, ciudades de Colombia, guías locales) queda para la siguiente fase.
+
+## Arranque local (Windows)
+
+Requiere **Node.js 22 o superior** (usa `node:sqlite`, sin dependencias externas).
+
+```powershell
+cd "D:\escritorio\Personal\CRM FUNDASERINCO"
+npm start
+```
+
+También puedes arrancarlo manualmente:
+
+```powershell
+$env:SERVE_STATIC = "1"
+$env:PORT = "8787"
+node server/server.js
+```
+
+Abre <http://127.0.0.1:8787>. La app arranca en **modo real sin datos de ejemplo**; en **Ajustes → Modo de operación** puedes pasar a simulación para ver la interfaz con datos de demostración.
+
+- Super usuario inicial: `admin` · contraseña: `123`. **Cámbiala al entrar.**
+- La base SQLite se crea sola en `server/data/crm.db`.
+- Para producción: `node server/server.js` detrás de nginx, que sirve `index.html` y publica `/api/`; define `AUTH_SECRET` para que las sesiones sobrevivan reinicios.
+
+## Configuración
+
+- `server/seed/brand.json`: nombre, monograma, etapas de pipeline, flujos y canales. Solo se lee si la base está vacía.
+- `server/seed/settings.json`: ajustes iniciales (marca, remitente, bodega, cuotas, credenciales vacías de Meta y USPS). También solo se aplica con la base vacía.
+- `server/seed/accounts.json`: cuentas iniciales; está vacío a propósito.
+- En la app: **Ajustes** cambia marca, remitente, integraciones y modo simulación; **Usuarios** crea colaboradores con roles y permisos; **Integraciones** concentra Meta, USPS, Gmail y el estado de los flujos.
+
+## Estructura
+
+```
+index.html          Aplicación completa (HTML + CSS + JS en un solo archivo)
+server/             API Node + SQLite, sin dependencias externas
+  server.js         HTTP, sesión, estáticos y ruteo /api/rpc
+  api.js            Métodos del CRM (pedidos, cotizaciones, envíos, IA, etc.)
+  db.js             Esquema SQLite y seeds
+  guia.js / qr.js   Guía de envío PDF con código de barras y QR
+  media/            Modelos 3D y librerías que usa la interfaz
+docs/               Documentación histórica del proyecto original (referencia)
+src/                Backend histórico de Google Apps Script (no se usa)
+```
+
+## Recursos 3D
+
+- `constructor fundaserinco animado.glb`: personaje con esqueleto de 30 huesos (incluye dedos), clips `Idle`, `Caminar` y `Saludar`, y el logo de Fundaserinco en la espalda del chaleco y en el bolsillo delantero (4,7 MB, listo para three.js).
+- `constructor fundaserinco rig.blend`: escena editable en Blender 5.3.
+- `assets/logo fundaserinco*.png`: logo recortado con fondo transparente y versión con borde blanco.
+- Scripts y detalles en [tools/blender/constructor/README.md](tools/blender/constructor/README.md).
+
+## Despliegue
+
+- Repositorio: <https://github.com/shoyosb-maker/fundaserincolabs>
+- Servidor: `89.167.99.218` (Hetzner)
+- Dominio: `fundaserincolabs.com` (DNS en Hostinger)
+
+El despliegue automático está en `.github/workflows/deploy.yml`: cada push a `main` entra por SSH al servidor, actualiza `/opt/fundaserinco` y reinicia el servicio `fundaserinco`. La app corre en `127.0.0.1:8787` detrás de Nginx, con la base en `/var/lib/fundaserinco/crm.db` y HTTPS con Let's Encrypt.
+
+Los pasos completos (DNS, primer push, preparación del servidor, secrets de GitHub Actions y HTTPS) están en [deploy/README.md](deploy/README.md).
+
+## Pendiente para las siguientes fases
+
+1. Logo definitivo y favicon de Fundaserinco.
+2. Fondos animados del CRM y del acceso.
+3. Adaptación del modelo de negocio: servicios/proyectos, moneda COP, direcciones y guías de Colombia.
+4. Revisar textos de ayuda y el manual de usuario con la operación real.
+
+> Los archivos de `docs/` y `src/` provienen del proyecto Luxe Grip y se conservan solo como referencia técnica.

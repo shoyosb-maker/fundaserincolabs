@@ -1,0 +1,113 @@
+<script>
+(function () {
+  'use strict';
+
+  var ICONS = {
+    meta: 'campaign', usps: 'local_post_office', gmail: 'mail',
+    sheets: 'table_view', stripe: 'credit_card', shopify: 'shopping_bag',
+    messenger: 'chat', instagram: 'photo_camera', whatsapp: 'forum'
+  };
+
+  Views.integrations = function () {
+    return App.api('integrationsData').then(function (data) {
+      var cards = data.integrations.map(function (i) {
+        var ok = i.salud.indexOf('OK') !== -1;
+        return '<div class="card">' +
+          '<div class="card-head" style="margin-bottom:10px">' +
+            '<div class="flex" style="gap:10px">' +
+              '<span class="avatar">' + App.icon(ICONS[i.tipo] || 'extension') + '</span>' +
+              '<div><div class="small strong">' + App.esc(i.nombre) + '</div>' +
+                '<div class="xs muted">' + App.esc(i.detalle) + '</div></div>' +
+            '</div>' +
+            App.badge(i.activo ? (ok ? i.salud : 'Revisar') : 'Inactiva', i.activo ? (ok ? 'success' : 'warn') : 'neutral') +
+          '</div>' +
+          '<div class="flex between" style="margin-bottom:12px">' +
+            '<span class="xs muted">' + (i.eventos ? i.eventos + ' eventos / 7 d' : 'Sin actividad') + '</span>' +
+            '<span class="xs muted">' + (i.ultima_sync ? 'Última sync ' + App.rel(i.ultima_sync) : '—') + '</span>' +
+          '</div>' +
+          '<div class="flex between" style="gap:8px">' +
+            '<span class="xs ' + (i.configurado ? 'muted' : '') + '" style="' + (i.configurado ? '' : 'color:var(--primary)') + '">' +
+              (i.configurado ? 'Credenciales configuradas' : 'Requiere credenciales') + '</span>' +
+            '<button class="btn btn-sm ' + (i.activo ? 'btn-ghost' : 'btn-primary') + '" data-act="integration-toggle" data-id="' + App.esc(i.id) + '">' +
+              (i.activo ? 'Desactivar' : 'Activar') + '</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      var flows = data.events.map(function (e) {
+        var ok = e.salud.indexOf('OK') !== -1;
+        return '<tr>' +
+          '<td><div class="small strong">' + App.esc(e.evento) + '</div>' +
+            '<div class="xs muted">' + App.esc(e.integracion) + '</div></td>' +
+          '<td class="small">' + App.esc(e.accion) + '</td>' +
+          '<td class="mono right">' + e.ejecuciones + '</td>' +
+          '<td class="right">' + App.badge(e.salud, ok ? 'success' : 'warn') + '</td>' +
+        '</tr>';
+      }).join('');
+
+      return '' +
+        '<div class="page-head">' +
+          '<div><h2>Centro de integraciones</h2>' +
+            '<p>Meta Business Platform · USPS · Gmail · Sheets</p></div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<button class="btn btn-ghost" data-act="go-settings">' + App.icon('key') + 'Credenciales</button>' +
+            '<button class="btn btn-primary" data-act="test-webhooks">' + App.icon('sync') + 'Probar webhooks</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-3" style="margin-bottom:16px">' + cards + '</div>' +
+
+        '<div class="card" style="margin-bottom:16px">' +
+          '<div class="card-head" style="margin-bottom:10px">' +
+            '<div class="flex" style="gap:10px">' +
+              '<span class="avatar">' + App.icon('groups') + '</span>' +
+              '<div><div class="small strong">Audiencias publicitarias</div>' +
+                '<div class="xs muted">Base de clientes con datos de envío, lista para Meta Ads y Google Ads</div></div>' +
+            '</div>' +
+            App.badge('Meta + Google', 'secondary', 'ads_click') +
+          '</div>' +
+          '<p class="card-sub" style="margin:0 0 12px">Descarga los contactos con su estado, ZIP, número de pedidos, valor y productos comprados. ' +
+            'Se filtra por estado, compradores, producto o última compra, y sale en el formato exacto de cada plataforma.</p>' +
+          '<div class="flex wrap" style="gap:6px">' +
+            App.badge('Custom Audience', 'neutral', 'campaign') +
+            App.badge('Customer Match', 'neutral', 'search') +
+            App.badge('CSV', 'neutral', 'description') +
+          '</div>' +
+          '<div class="flex" style="justify-content:flex-end;margin-top:12px">' +
+            '<button class="btn btn-primary btn-sm" data-act="open-audience">' + App.icon('download') + 'Exportar audiencias</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="card">' +
+          '<div class="card-head" style="margin-bottom:8px">' +
+            '<div><h3 class="card-title">Flujos cruzados Meta × USPS</h3>' +
+              '<p class="card-sub">Eventos que disparan acciones automáticas</p></div>' +
+            App.badge('En vivo', 'success', 'sensors') + '</div>' +
+          '<div class="table-wrap"><table class="data"><thead><tr>' +
+            '<th>Evento origen</th><th>Acción automática</th><th class="right">Ejecuciones (7d)</th><th class="right">Salud</th>' +
+          '</tr></thead><tbody>' + (flows || '<tr><td colspan="4" class="muted">Sin flujos</td></tr>') + '</tbody></table></div>' +
+        '</div>' +
+        '<div class="banner info" style="margin-top:14px">' + App.icon('shield') +
+          '<span>Los webhooks están en modo simulación. Al cargar las claves reales en Ajustes, el sistema validará firma y ZIP+4 antes de procesar.</span></div>';
+    });
+  };
+
+  App.on('integration-toggle', function (el) {
+    el.disabled = true;
+    return App.api('toggleIntegration', { id: el.getAttribute('data-id') }).then(function (res) {
+      App.toast(res.activo ? 'Integración activada' : 'Integración desactivada', 'ok');
+      App.render();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+
+  App.on('test-webhooks', function (el) {
+    el.disabled = true;
+    return App.api('runWebhookTest').then(function (res) {
+      var ok = res.results.filter(function (r) { return r.ok; }).length;
+      App.toast('Webhooks probados: ' + ok + '/' + res.results.length + ' correctos', ok === res.results.length ? 'ok' : 'warn');
+      App.render();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+
+  App.on('go-settings', function () { App.go('settings'); });
+})();
+</script>

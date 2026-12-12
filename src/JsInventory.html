@@ -1,0 +1,1129 @@
+<script>
+(function () {
+  'use strict';
+
+  /* Pedidos personalizados: estado de filtros y caché para la vista */
+  var orderState = { q: '', estado: 'activos' };
+  var orderCache = { orders: [], states: [], priorities: [], materials: [], accounts: [] };
+  var orderDraft = { imagen: '' };
+  var DEFAULT_ORDER_STATES = ['Recibido', 'Diseño', 'Aprobado', 'En producción', 'Listo', 'Enviado', 'Cancelado'];
+
+  Views.inventory = function () {
+    return Promise.all([
+      App.api('inventoryData'),
+      App.api('accountsList')
+    ]).then(function (res) {
+      var d = res[0];
+      var accounts = res[1] || [];
+      var custom = d.customSummary || {
+        activos: 0, enProduccion: 0, listos: 0, entregas7: 0, atrasados: 0, valor: 0, total: 0,
+        conBoceto: 0, materiales: 0
+      };
+      orderState = { q: '', estado: 'activos' };
+      orderCache.orders = d.customOrders || [];
+      orderCache.states = d.customStates || DEFAULT_ORDER_STATES;
+      orderCache.priorities = d.customPriorities || ['Normal', 'Alta', 'Urgente'];
+      orderCache.materials = d.suggestedMaterials || [];
+      orderCache.accounts = accounts;
+
+      var shipments = d.shipments.map(function (sh) {
+        var variant = sh.estado === 'Retraso 24h' ? 'danger' : sh.estado === 'Entregado' ? 'success' : 'secondary';
+        var destino = [sh.direccion, sh.destino].filter(Boolean).join(' · ');
+        return '<div class="card" style="margin-bottom:10px">' +
+          '<div class="flex between wrap" style="gap:10px">' +
+            '<div class="flex" style="gap:10px;min-width:0">' +
+              '<span class="avatar sm">' + App.icon(sh.transportista === 'USPS' ? 'local_post_office' : 'local_shipping') + '</span>' +
+              '<div style="min-width:0"><div class="small strong truncate">' + App.esc(sh.cuenta) + ' · ' + App.esc(sh.numero) + '</div>' +
+                '<div class="xs muted truncate">' + App.esc(sh.transportista) + ' ' + App.esc(sh.servicio) + ' · ' +
+                  App.esc(sh.guia) + ' · ' + App.esc(sh.items) + '</div></div>' +
+            '</div>' +
+            '<div class="flex" style="gap:8px">' + App.badge(sh.estado, variant) +
+              '<button class="btn btn-ghost btn-sm" data-act="shipment-open" data-id="' + App.esc(sh.id) + '">' +
+                App.icon('route') + 'Ver guía y tracking</button></div>' +
+          '</div>' +
+          '<div class="flex wrap" style="gap:14px;margin-top:10px">' +
+            '<span class="xs muted">' + App.icon('place') + ' ' + App.esc(destino || sh.destino) + '</span>' +
+            (sh.contacto ? '<span class="xs muted">' + App.icon('person') + ' ' + App.esc(sh.contacto) + '</span>' : '') +
+            (sh.peso ? '<span class="xs muted">' + App.icon('scale') + ' ' + App.esc(sh.peso) + '</span>' : '') +
+            '<span class="xs muted">' + App.icon('schedule') + ' ETA ' + App.dateShort(sh.eta) + ' ' + App.timeShort(sh.eta) + '</span>' +
+            '<span class="xs muted">' + App.icon('payments') + ' ' + App.money(sh.valor) + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      var bocetos = orderCache.orders.filter(function (o) { return !!o.imagen; });
+      var materiales = d.customMaterials || [];
+
+      var bocetosPanel =
+        '<div id="tab-bocetos" style="display:none">' +
+          '<div class="flex between wrap" style="gap:10px;margin-bottom:12px">' +
+            '<div><h3 class="card-title">Bocetos de los pedidos</h3>' +
+              '<p class="card-sub">Cada petición con la imagen o el boceto que aprobó el cliente</p></div>' +
+            App.badge(bocetos.length + (bocetos.length === 1 ? ' boceto' : ' bocetos'), 'secondary', 'photo_library') +
+          '</div>' +
+          (bocetos.length
+            ? '<div class="boceto-grid">' + bocetos.map(bocetoCard).join('') + '</div>'
+            : '<div class="empty">' + App.icon('draw') +
+              '<div style="margin-top:6px">Aún no hay bocetos.</div>' +
+              '<div class="xs muted" style="margin-top:4px">Sube la imagen al registrar un pedido y aparecerá aquí.</div></div>') +
+          '<div class="xs muted" style="margin-top:12px">' + App.icon('photo_library') +
+            ' Las imágenes viven en Google Drive y quedan ligadas a la ficha del pedido.</div>' +
+        '</div>';
+
+      var materialsPanel =
+        '<div id="tab-materiales" style="display:none">' +
+          '<div class="flex between wrap" style="gap:10px;margin-bottom:12px">' +
+            '<div><h3 class="card-title">Materiales a preparar</h3>' +
+              '<p class="card-sub">Piezas de los pedidos activos agrupadas por material</p></div>' +
+            App.badge(materiales.length + (materiales.length === 1 ? ' material' : ' materiales'), 'secondary', 'texture') +
+          '</div>' +
+          (materiales.length
+            ? '<div class="table-wrap"><table class="data"><thead><tr>' +
+                '<th>Material</th><th class="right">Pedidos</th><th class="right">Piezas</th>' +
+              '</tr></thead><tbody>' + materiales.map(function (m) {
+                return '<tr><td><div class="flex" style="gap:8px;align-items:center">' +
+                    '<span class="avatar sm">' + App.icon('texture') + '</span>' +
+                    '<span class="small strong">' + App.esc(m.nombre) + '</span>' +
+                    (m.nombre === 'Sin material definido' ? App.badge('Revisar', 'warn') : '') +
+                  '</div></td>' +
+                  '<td class="mono right">' + m.pedidos + '</td>' +
+                  '<td class="mono right strong">' + m.piezas + '</td>' +
+                '</tr>';
+              }).join('') + '</tbody></table></div>' +
+              '<div class="xs muted" style="margin-top:10px">' + App.icon('shopping_cart') +
+                ' Esta lista sirve para comprar o apartar el material de los pedidos activos.</div>'
+            : '<div class="empty">' + App.icon('texture') + 'Aún no hay pedidos activos con material.</div>') +
+        '</div>';
+
+      var orderChips = [['activos', 'Activos'], ['todos', 'Todos']].concat(
+        orderCache.states.map(function (st) { return [st, st]; })
+      ).map(function (pair) {
+        var count = pair[0] === 'activos'
+          ? orderCache.orders.filter(function (o) { return o.estado !== 'Enviado' && o.estado !== 'Cancelado'; }).length
+          : pair[0] === 'todos' ? orderCache.orders.length
+          : orderCache.orders.filter(function (o) { return o.estado === pair[0]; }).length;
+        return '<button class="' + (orderState.estado === pair[0] ? 'on' : '') + '" data-act="order-filter" data-estado="' +
+          App.esc(pair[0]) + '">' + App.esc(pair[1]) + ' (' + count + ')</button>';
+      }).join('');
+
+      var orderPanel =
+        '<div id="tab-pedidos">' +
+          '<div class="flex between wrap" style="gap:10px;margin-bottom:12px">' +
+            '<div class="chip-toggle" id="order-filters" style="flex-wrap:wrap;max-width:100%">' + orderChips + '</div>' +
+            '<div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<input type="text" id="order-search" placeholder="Buscar pedido, cliente, producto o material…" style="min-width:220px;max-width:320px">' +
+              App.badge(custom.activos + ' activos', 'secondary', 'pending_actions') +
+              App.badge(custom.conBoceto + ' con boceto', 'neutral', 'photo_library') +
+            '</div>' +
+          '</div>' +
+          '<div id="order-results">' + renderOrderResults() + '</div>' +
+          '<div class="xs muted" style="margin-top:12px">' + App.icon('photo_library') +
+            ' Los bocetos e imágenes se guardan en Google Drive y quedan adjuntos a la ficha del pedido.</div>' +
+        '</div>';
+
+      return '' +
+        '<div class="page-head">' +
+          '<div><h2>Inventario de pedidos</h2>' +
+            '<p>' + custom.activos + ' pedidos activos · ' + custom.enProduccion + ' en producción · ' +
+              custom.listos + ' listos · ' + custom.conBoceto + ' con boceto · ' + custom.materiales + ' materiales</p></div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<button class="btn btn-ghost" data-act="open-audience">' + App.icon('groups') + 'Audiencias</button>' +
+            '<button class="btn btn-ghost" data-act="new-shipment">' + App.icon('local_shipping') + 'Nueva orden de envío</button>' +
+            '<button class="btn btn-primary" data-act="new-custom-order">' + App.icon('edit_note') + 'Registrar pedido</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-4" style="margin-bottom:16px">' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('pending_actions') + 'Pedidos activos</div>' +
+            '<div class="kpi-value">' + custom.activos + '</div>' +
+            '<div class="kpi-foot"><span>' + App.money(custom.valor) + ' en producción y agenda</span></div></div>' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('precision_manufacturing') + 'En producción</div>' +
+            '<div class="kpi-value">' + custom.enProduccion + '</div>' +
+            '<div class="kpi-foot"><span>diseño, aprobado y taller</span></div></div>' +
+          '<div class="card kpi"><div class="kicker">' + App.icon('check_circle') + 'Listos para enviar</div>' +
+            '<div class="kpi-value">' + custom.listos + '</div>' +
+            '<div class="kpi-foot"><span>paso a orden de envío</span></div></div>' +
+          '<div class="card kpi"' + (custom.atrasados ? ' style="border-color:rgba(255,180,171,.3)"' : '') + '>' +
+            '<div class="kicker">' + App.icon('event') + 'Entregas próximas</div>' +
+            '<div class="kpi-value"' + (custom.atrasados ? ' style="color:var(--error)"' : '') + '>' + custom.entregas7 + '</div>' +
+            '<div class="kpi-foot"><span>' + (custom.atrasados ? custom.atrasados + ' atrasados · ' : '') + 'próximos 7 días</span></div></div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="tabbar">' +
+            '<button class="on" data-act="inv-tab" data-tab="pedidos">Pedidos personalizados (' + custom.activos + ')</button>' +
+            '<button data-act="inv-tab" data-tab="bocetos">Bocetos (' + custom.conBoceto + ')</button>' +
+            '<button data-act="inv-tab" data-tab="materiales">Materiales (' + custom.materiales + ')</button>' +
+            '<button data-act="inv-tab" data-tab="ship">Torre de envíos (' + d.shipments.length + ')</button>' +
+          '</div>' +
+          orderPanel +
+          bocetosPanel +
+          materialsPanel +
+          '<div id="tab-ship" style="display:none">' +
+            '<div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">Torre de envíos</h3>' +
+              '<p class="card-sub">Seguimiento unificado de paqueterías</p></div>' +
+              App.badge('USPS REST API v3', 'secondary', 'hub') + '</div>' +
+            (shipments || '<div class="empty">Sin envíos</div>') +
+          '</div>' +
+        '</div>';
+    });
+  };
+
+  function bocetoCard(o) {
+    return '<div class="card boceto-card" data-act="custom-order-open" data-id="' + App.esc(o.id) + '" title="Abrir ficha del pedido">' +
+        '<img src="' + App.esc(o.imagen) + '" alt="Boceto de ' + App.esc(o.producto) + '" loading="lazy">' +
+        '<div class="boceto-body">' +
+          '<div class="flex between" style="gap:6px">' +
+            '<span class="mono xs muted">' + App.esc(o.numero) + '</span>' +
+            App.badge(o.estado, orderStateVariant(o.estado)) +
+          '</div>' +
+          '<div class="small strong truncate" style="margin-top:3px">' + App.esc(o.producto) + '</div>' +
+          '<div class="xs muted truncate">' + App.esc(o.cuenta || 'Cliente sin cuenta') + '</div>' +
+          '<div class="flex wrap" style="gap:4px;margin-top:7px">' +
+            App.badge(o.material || 'Sin material', o.material ? 'neutral' : 'warn', 'texture') +
+            App.badge(o.cantidad + (o.cantidad === 1 ? ' pieza' : ' piezas'), 'neutral', 'inventory_2') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Pedidos personalizados: lista, tarjetas y filtros                 */
+  /* ---------------------------------------------------------------- */
+
+  function filterOrders() {
+    var q = orderState.q.trim().toLowerCase();
+    return orderCache.orders.filter(function (o) {
+      if (orderState.estado === 'activos' && (o.estado === 'Enviado' || o.estado === 'Cancelado')) return false;
+      if (orderState.estado !== 'activos' && orderState.estado !== 'todos' && o.estado !== orderState.estado) return false;
+      if (!q) return true;
+      return [o.numero, o.producto, o.material, o.cuenta, o.contacto, o.detalle, o.boceto, o.estado, o.prioridad]
+        .join(' ').toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function nextOrderState(estado) {
+    var states = orderCache.states.filter(function (st) { return st !== 'Cancelado'; });
+    var i = states.indexOf(estado);
+    if (i < 0 || i >= states.length - 1) return '';
+    return states[i + 1];
+  }
+
+  function orderStateVariant(estado) {
+    if (estado === 'Enviado') return 'success';
+    if (estado === 'Cancelado') return 'neutral';
+    if (estado === 'Listo') return 'secondary';
+    if (estado === 'Recibido') return 'warn';
+    return 'neutral';
+  }
+
+  function orderCard(o) {
+    var prioridadVariant = o.prioridad === 'Urgente' ? 'danger' : o.prioridad === 'Alta' ? 'warn' : 'neutral';
+    var cerrado = o.estado === 'Enviado' || o.estado === 'Cancelado';
+    var entrega = o.fecha_compromiso ? App.dateShort(o.fecha_compromiso) : 'Sin fecha';
+    var entregaBadge = '';
+    if (o.atrasado) entregaBadge = App.badge('Atrasado', 'danger', 'warning');
+    else if (!cerrado && o.dias_para_entrega !== null && o.dias_para_entrega <= 7) {
+      entregaBadge = App.badge(App.rel(o.fecha_compromiso), 'warn', 'schedule');
+    }
+    var thumb = o.imagen
+      ? '<img class="order-thumb" src="' + App.esc(o.imagen) + '" alt="Boceto de ' + App.esc(o.producto) + '" loading="lazy">'
+      : '<div class="order-thumb empty">' + App.icon('draw') + '</div>';
+    var next = nextOrderState(o.estado);
+    return '<div class="card order-card" data-act="custom-order-open" data-id="' + App.esc(o.id) + '" title="Abrir ficha del pedido">' +
+        '<div class="order-card-top">' + thumb +
+          '<div class="grow" style="min-width:0">' +
+            '<div class="flex between" style="gap:8px;margin-bottom:3px">' +
+              '<span class="mono xs muted">' + App.esc(o.numero) + '</span>' +
+              App.badge(o.estado, orderStateVariant(o.estado)) +
+            '</div>' +
+            '<div class="small strong truncate">' + App.esc(o.producto) + '</div>' +
+            '<div class="xs muted truncate">' + App.esc(o.cuenta || 'Cliente sin cuenta') +
+              (o.contacto ? ' · ' + App.esc(o.contacto) : '') + '</div>' +
+            '<div class="flex wrap" style="gap:4px;margin-top:6px">' +
+              App.badge(o.material || 'Sin material', o.material ? 'neutral' : 'warn', 'texture') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex between wrap" style="margin-top:10px;gap:8px">' +
+          '<span class="xs muted">' + o.cantidad + (o.cantidad === 1 ? ' pieza' : ' piezas') +
+            ' · ' + App.money(o.total) + '</span>' +
+          App.badge(o.prioridad, prioridadVariant, 'flag') +
+        '</div>' +
+        '<div class="progress order-progress ' + (o.progreso >= 90 ? 'good' : '') + '">' +
+          '<span style="width:' + o.progreso + '%"></span></div>' +
+        '<div class="flex between wrap" style="margin-top:9px;gap:8px;align-items:center">' +
+          '<span class="xs muted flex" style="gap:4px">' + App.icon('event') + entrega + entregaBadge + '</span>' +
+          (o.estado === 'Listo' && o.accountId
+            ? '<button class="btn btn-ghost btn-sm" data-act="order-ship" data-id="' + App.esc(o.id) + '">' +
+              App.icon('local_shipping') + 'Despachar</button>'
+            : (next
+              ? '<button class="btn btn-ghost btn-sm" data-act="order-advance" data-id="' + App.esc(o.id) +
+                '" data-next="' + App.esc(next) + '">' + App.icon('arrow_forward') + App.esc(next) + '</button>'
+              : '')) +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderOrderResults() {
+    var list = filterOrders();
+    if (!list.length) {
+      if (!orderCache.orders.length) {
+        return '<div class="empty">' + App.icon('edit_note') +
+          '<div style="margin-top:6px">Aún no hay pedidos registrados.</div>' +
+          '<div class="xs muted" style="margin-top:4px">Registra el primer pedido con su boceto y el material en el que se va a hacer.</div>' +
+          '<button class="btn btn-primary" style="margin-top:14px" data-act="new-custom-order">' +
+            App.icon('add_photo_alternate') + 'Registrar primer pedido</button></div>';
+      }
+      return '<div class="empty">' + App.icon('search_off') + 'Sin pedidos con ese filtro</div>';
+    }
+    return '<div class="order-grid">' + list.map(orderCard).join('') + '</div>';
+  }
+
+  function renderOrders() {
+    var box = document.getElementById('order-results');
+    if (box) box.innerHTML = renderOrderResults();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Imagen del boceto: compresión en el navegador y envío a Drive     */
+  /* ---------------------------------------------------------------- */
+
+  function compressImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !file.type || file.type.indexOf('image/') !== 0) {
+        reject(new Error('Selecciona una imagen (JPG, PNG, WEBP o GIF)'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('No se pudo leer la imagen')); };
+      reader.onload = function () {
+        var original = String(reader.result || '');
+        var img = new Image();
+        img.onerror = function () { resolve(original); };
+        img.onload = function () {
+          try {
+            var maxDim = 1400;
+            var scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            var w = Math.max(1, Math.round(img.width * scale));
+            var h = Math.max(1, Math.round(img.height * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            var quality = 0.82;
+            var out = canvas.toDataURL('image/jpeg', quality);
+            while (out.length > 900 * 1024 && quality > 0.4) {
+              quality -= 0.12;
+              out = canvas.toDataURL('image/jpeg', quality);
+            }
+            resolve(out);
+          } catch (err) {
+            resolve(original);
+          }
+        };
+        img.src = original;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function dateInputValue(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var m = ('0' + (d.getMonth() + 1)).slice(-2);
+    var day = ('0' + d.getDate()).slice(-2);
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  function materialsDatalist() {
+    return orderCache.materials.map(function (m) {
+      return '<option value="' + App.esc(m) + '"></option>';
+    }).join('');
+  }
+
+  App.after.inventory = function () {
+    var orderInput = document.getElementById('order-search');
+    if (!orderInput) return;
+    var orderTimer = null;
+    orderInput.addEventListener('input', function () {
+      clearTimeout(orderTimer);
+      orderTimer = setTimeout(function () {
+        orderState.q = orderInput.value;
+        renderOrders();
+      }, 200);
+    });
+  };
+
+  App.on('inv-tab', function (el) {
+    var tab = el.getAttribute('data-tab');
+    ['pedidos', 'bocetos', 'materiales', 'ship'].forEach(function (name) {
+      var panel = document.getElementById('tab-' + name);
+      if (panel) panel.style.display = name === tab ? '' : 'none';
+    });
+    el.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); });
+    el.classList.add('on');
+  });
+
+  App.on('order-filter', function (el) {
+    orderState.estado = el.getAttribute('data-estado');
+    var bar = document.getElementById('order-filters');
+    if (bar) {
+      bar.querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); });
+    }
+    el.classList.add('on');
+    renderOrders();
+  });
+
+  App.on('order-ship', function (el) {
+    var id = el.getAttribute('data-id');
+    var order = orderCache.orders.filter(function (o) { return o.id === id; })[0];
+    if (!order || !order.accountId) {
+      App.toast('Vincula el pedido a una cuenta para generar la guía', 'warn');
+      return;
+    }
+    App.closeModal();
+    return openShipmentDrawer({ customOrderId: id, accountId: order.accountId });
+  });
+
+  App.on('order-advance', function (el) {
+    var id = el.getAttribute('data-id');
+    var next = el.getAttribute('data-next');
+    if (!id || !next) return;
+    el.disabled = true;
+    return App.api('updateCustomOrder', { id: id, estado: next }).then(function (res) {
+      App.toast('Pedido ' + res.order.numero + ' → ' + next, 'ok');
+      var modalOpen = !!document.getElementById('modal-root').innerHTML;
+      App.render();
+      if (modalOpen) openCustomOrder(id);
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+
+  App.on('shipment-open', function (el) {
+    var id = el.getAttribute('data-id');
+    App.api('shipmentData', id).then(function (data) {
+      var sh = data.shipment;
+      var events = data.events.map(function (e) {
+        return '<div class="tl-item"><span class="tl-icon">' + App.icon('trip_origin') + '</span>' +
+          '<div class="tl-title">' + App.esc(e.titulo) + '<span class="tl-when">' + App.dateShort(e.fecha) + ' ' + App.timeShort(e.fecha) + '</span></div>' +
+          '<div class="tl-body">' + App.esc(e.detalle) + '</div></div>';
+      }).join('');
+
+      App.modal({
+        title: 'Guía y tracking · ' + sh.numero,
+        size: 'sm',
+        body:
+          '<div style="background:var(--container);border:1px solid var(--outline-variant);border-radius:12px;padding:16px;margin-bottom:14px">' +
+            '<div class="flex between" style="margin-bottom:8px">' +
+              '<span class="xs" style="letter-spacing:.1em;text-transform:uppercase;color:var(--on-variant)">' +
+                App.esc(sh.transportista) + ' ' + App.esc(sh.servicio) + '</span>' +
+              App.badge(sh.estado, sh.estado === 'Retraso 24h' ? 'danger' : 'secondary') + '</div>' +
+            '<div class="mono" style="font-size:15px;letter-spacing:.06em">' + App.esc(sh.guia) + '</div>' +
+            '<div class="list-row" style="margin-top:10px"><span class="muted xs grow">Peso / medidas</span>' +
+              '<span class="xs">' + App.esc(sh.peso || '—') + '</span></div>' +
+            '<div class="list-row"><span class="muted xs grow">Destino</span><span class="xs right">' + App.esc(sh.destino) + '</span></div>' +
+            '<div class="list-row"><span class="muted xs grow">Entrega estimada</span>' +
+              '<span class="xs">' + App.dateLong(sh.eta) + ' ' + App.timeShort(sh.eta) + '</span></div>' +
+          '</div>' +
+          '<div class="card-title" style="margin-bottom:10px">Línea de tiempo</div>' +
+          '<div class="timeline">' + (events || '<div class="muted small">Sin eventos</div>') + '</div>',
+        footer: '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+          (data.trackingUrl
+            ? '<a class="btn btn-ghost" href="' + App.esc(data.trackingUrl) + '" target="_blank" rel="noopener">' +
+              App.icon('open_in_new') + 'Rastrear</a>'
+            : '') +
+          '<button class="btn btn-primary" data-act="print-guide" data-id="' + App.esc(sh.id) + '">' +
+            App.icon('picture_as_pdf') + 'Emitir guía PDF</button>'
+      });
+    }).catch(function (err) { App.toast(err.message, 'err'); });
+  });
+
+  /** Guía imprimible: etiqueta 4x6 in con logo, código de barras y QR. */
+  App.on('print-guide', function (el) {
+    var id = el.getAttribute('data-id');
+    if (!id) return;
+    App.api('shipmentData', id).then(function (res) {
+      var guide = (res && res.guide) || null;
+      if (!guide) throw new Error('Sin datos de la guía');
+      App.modal({
+        title: 'Guía de envío · ' + (guide.guia || guide.numero || ''),
+        size: 'sm',
+        body: '<div class="guia-stage">' + Guia.sheet(guide, window.APP_LOGO || '') + '</div>',
+        footer: '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+          '<button class="btn btn-primary" data-act="do-print-guide">' + App.icon('print') + 'Descargar PDF</button>'
+      });
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  });
+
+  App.on('do-print-guide', function () {
+    // La clase aísla la etiqueta: en @media print solo se imprime la guía.
+    // El @page se inyecta aquí (y no en Styles) para no afectar otros imprimibles.
+    document.body.classList.add('printing-guia');
+    var pageStyle = document.createElement('style');
+    pageStyle.id = 'guia-page-style';
+    pageStyle.textContent = '@page { size: 102mm 152mm; margin: 0; }';
+    document.head.appendChild(pageStyle);
+    var done = function () {
+      document.body.classList.remove('printing-guia');
+      if (pageStyle.parentNode) pageStyle.parentNode.removeChild(pageStyle);
+      window.removeEventListener('afterprint', done);
+    };
+    window.addEventListener('afterprint', done);
+    window.print();
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Nueva orden de envío: cliente, dirección, peso y pedidos          */
+  /* ---------------------------------------------------------------- */
+
+  var US_STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
+    'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX',
+    'UT','VT','VA','WA','WV','WI','WY','DC'];
+
+  function openShipmentDrawer(prefill) {
+    var pre = prefill || {};
+    return Promise.all([App.api('accountsList'), App.api('inventoryData')]).then(function (res) {
+      var accounts = res[0] || [];
+      var inventory = res[1] || {};
+      var readyOrders = (inventory.customOrders || []).filter(function (o) { return o.estado === 'Listo'; });
+      var warehouse = inventory.warehouse || 'Hub Central';
+      var bySku = {};
+      var lines = [];   // [{ sku, cantidad }]
+
+      readyOrders.forEach(function (o) {
+        bySku['CUSTOM:' + o.id] = {
+          sku: 'CUSTOM:' + o.id,
+          nombre: o.producto,
+          precio: o.precio,
+          material: o.material || '',
+          disponible: o.cantidad,
+          custom: true,
+          numero: o.numero
+        };
+      });
+
+      var accountOptions = accounts.map(function (a) {
+        return '<option value="' + App.esc(a.id) + '"' + (pre.accountId === a.id ? ' selected' : '') +
+          ' data-dir="' + App.esc(a.direccion || '') +
+          '" data-ciudad="' + App.esc(a.ciudad || '') + '" data-estado="' + App.esc(a.estado || '') +
+          '" data-zip="' + App.esc(a.zip || '') + '" data-contacto="' + App.esc(a.contacto || '') + '">' +
+          App.esc(a.nombre) + '</option>';
+      }).join('');
+
+      var productOptions = readyOrders.length
+        ? '<optgroup label="Pedidos personalizados listos">' +
+            readyOrders.map(function (o) {
+              return '<option value="CUSTOM:' + App.esc(o.id) + '">' + App.esc(o.producto) + ' · ' +
+                App.esc(o.material || 'Sin material') + ' · ' +
+                o.cantidad + (o.cantidad === 1 ? ' pieza' : ' piezas') + ' · ' + App.money(o.precio) +
+                ' · ' + App.esc(o.numero) + '</option>';
+            }).join('') + '</optgroup>'
+        : '<option value="">No hay pedidos listos para despachar</option>';
+
+      if (pre.customOrderId) {
+        var co = readyOrders.filter(function (o) { return o.id === pre.customOrderId; })[0];
+        if (co) lines.push({ sku: 'CUSTOM:' + co.id, cantidad: co.cantidad });
+      }
+
+      function money(n) { return App.money(n); }
+
+      function totals() {
+        var units = 0;
+        var value = 0;
+        lines.forEach(function (l) {
+          var p = bySku[l.sku];
+          if (!p) return;
+          units += l.cantidad;
+          value += l.cantidad * p.precio;
+        });
+        return { units: units, value: value };
+      }
+
+      function linesHtml() {
+        if (!lines.length) {
+          return '<div class="empty" style="padding:18px">Todavía no agregaste pedidos. Elige uno y pulsa "Agregar".</div>';
+        }
+        return '<div class="list">' + lines.map(function (l) {
+          var p = bySku[l.sku] || {};
+          var sub = (p.precio || 0) * l.cantidad;
+          return '<div class="list-row" data-line="' + App.esc(l.sku) + '">' +
+              '<span class="grow" style="min-width:0">' +
+                '<span class="small strong truncate" style="display:block">' + App.esc(p.nombre || l.sku) + '</span>' +
+                '<span class="xs muted truncate" style="display:block">' +
+                  (p.custom ? 'Pedido ' + App.esc(p.numero) : App.esc(l.sku)) + ' · ' + money(p.precio || 0) + ' c/u</span>' +
+              '</span>' +
+              '<input type="number" min="1" max="' + (p.disponible || 1) + '" value="' + l.cantidad + '"' +
+                (p.custom ? ' readonly' : '') + ' data-qty="' + App.esc(l.sku) + '" style="width:74px">' +
+              '<span class="mono xs" style="min-width:74px;text-align:right">' + money(sub) + '</span>' +
+              '<button class="btn btn-ghost btn-icon" data-cart="del" data-sku="' + App.esc(l.sku) + '" title="Quitar">' +
+                App.icon('close') + '</button>' +
+            '</div>';
+        }).join('') + '</div>';
+      }
+
+      function refresh() {
+        var t = totals();
+        var linesBox = document.getElementById('ship-lines');
+        var totalBox = document.getElementById('ship-totals');
+        if (linesBox) linesBox.innerHTML = linesHtml();
+        if (totalBox) {
+          totalBox.innerHTML = '<span>' + t.units + (t.units === 1 ? ' unidad' : ' unidades') + ' · ' +
+            lines.length + (lines.length === 1 ? ' pedido' : ' pedidos') + '</span>' +
+            '<span class="mono strong">' + money(t.value) + '</span>';
+        }
+      }
+
+      App.drawer({
+        title: 'Nueva orden de envío',
+        body:
+          '<form id="ship-form" class="flex-col" style="gap:16px">' +
+
+            '<section>' +
+              '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('person') + ' Cliente</div>' +
+              '<div class="ship-two">' +
+                '<label class="field"><span>Cliente</span><select name="accountId" id="ship-account">' +
+                  accountOptions + '</select></label>' +
+                '<label class="field"><span>Contacto que recibe</span>' +
+                  '<input type="text" name="contacto" id="ship-contacto" placeholder="Nombre de quien recibe"></label>' +
+              '</div>' +
+            '</section>' +
+
+            '<section>' +
+              '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('place') + ' Dirección de entrega</div>' +
+              '<div class="flex-col" style="gap:10px">' +
+                '<label class="field"><span>Calle y número</span>' +
+                  '<input type="text" name="direccion" id="ship-direccion" placeholder="4100 Congress Ave Suite 200" required></label>' +
+                '<div class="ship-addr">' +
+                  '<label class="field"><span>Ciudad</span>' +
+                    '<input type="text" name="ciudad" id="ship-ciudad" placeholder="Austin" required></label>' +
+                  '<label class="field"><span>Estado</span><select name="estadoGeo" id="ship-estado">' +
+                    US_STATES.map(function (st) { return '<option>' + st + '</option>'; }).join('') +
+                  '</select></label>' +
+                  '<label class="field"><span>ZIP</span>' +
+                    '<input type="text" name="zip" id="ship-zip" inputmode="numeric" maxlength="10" placeholder="78701" required></label>' +
+                '</div>' +
+              '</div>' +
+            '</section>' +
+
+            '<section>' +
+              '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('scale') + ' Paquete</div>' +
+              '<div class="ship-two">' +
+                '<label class="field"><span>Peso (kg)</span>' +
+                  '<input type="number" name="peso" id="ship-peso" min="0.1" step="0.1" value="1" required></label>' +
+                '<label class="field"><span>Medidas (opcional)</span>' +
+                  '<input type="text" name="medidas" placeholder="40×30×25 cm"></label>' +
+              '</div>' +
+            '</section>' +
+
+            '<section>' +
+              '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('inventory_2') + ' Qué se envía</div>' +
+              '<div class="flex" style="gap:8px;margin-bottom:10px">' +
+                '<select id="ship-product" style="flex:1;min-width:0">' + productOptions + '</select>' +
+                '<input type="number" id="ship-qty" min="1" value="1" style="width:78px">' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-cart="add">' + App.icon('add') + 'Agregar</button>' +
+              '</div>' +
+              '<div id="ship-lines"></div>' +
+              '<div class="flex between" id="ship-totals" style="margin-top:10px;font-size:12px"></div>' +
+              '<div class="xxs muted" style="margin-top:4px">Se despacha desde ' + App.esc(warehouse) + ' y el pedido pasa a Enviado al confirmar.</div>' +
+            '</section>' +
+
+            '<section>' +
+              '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('local_shipping') + ' Transportista</div>' +
+              '<div class="ship-two">' +
+                '<label class="field"><span>Paquetería</span><select name="transportista">' +
+                  '<option>USPS</option><option>FedEx</option><option>UPS</option><option>DHL</option></select></label>' +
+                '<label class="field"><span>Servicio</span><select name="servicio">' +
+                  '<option>Priority Mail</option><option>Ground Advantage</option><option>Express</option></select></label>' +
+              '</div>' +
+            '</section>' +
+
+          '</form>',
+        footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+          '<button class="btn btn-primary" data-act="save-shipment">Crear envío y guía</button>',
+        onMount: function (root) {
+          refresh();
+
+          // Autollenar la dirección con la cuenta elegida.
+          var accountSelect = root.querySelector('#ship-account');
+          function fillAccount() {
+            var opt = accountSelect.options[accountSelect.selectedIndex];
+            if (!opt) return;
+            root.querySelector('#ship-direccion').value = opt.getAttribute('data-dir') || '';
+            root.querySelector('#ship-ciudad').value = opt.getAttribute('data-ciudad') || '';
+            var st = opt.getAttribute('data-estado') || '';
+            var estadoSelect = root.querySelector('#ship-estado');
+            if (st && US_STATES.indexOf(st) >= 0) estadoSelect.value = st;
+            root.querySelector('#ship-zip').value = opt.getAttribute('data-zip') || '';
+            root.querySelector('#ship-contacto').value = opt.getAttribute('data-contacto') || '';
+          }
+          accountSelect.addEventListener('change', fillAccount);
+          fillAccount();
+
+          function addLine() {
+            var select = root.querySelector('#ship-product');
+            var qtyInput = root.querySelector('#ship-qty');
+            var sku = select.value;
+            if (!sku) return;
+            var product = bySku[sku];
+            if (!product) { App.toast('Selecciona un pedido listo para despachar', 'warn'); return; }
+            var qty = product && product.custom ? product.disponible : (parseInt(qtyInput.value, 10) || 1);
+            var existing = lines.filter(function (l) { return l.sku === sku; })[0];
+            if (existing) {
+              existing.cantidad += qty;
+              if (product) existing.cantidad = Math.min(existing.cantidad, product.disponible);
+            } else {
+              lines.push({ sku: sku, cantidad: qty });
+            }
+            qtyInput.value = 1;
+            refresh();
+          }
+
+          root.addEventListener('click', function (event) {
+            var add = event.target.closest ? event.target.closest('[data-cart="add"]') : null;
+            if (add) { event.preventDefault(); addLine(); return; }
+            var del = event.target.closest ? event.target.closest('[data-cart="del"]') : null;
+            if (del) {
+              event.preventDefault();
+              var sku = del.getAttribute('data-sku');
+              lines = lines.filter(function (l) { return l.sku !== sku; });
+              refresh();
+            }
+          });
+
+          root.addEventListener('change', function (event) {
+            var qty = event.target.getAttribute ? event.target.getAttribute('data-qty') : null;
+            if (!qty) return;
+            var value = Math.max(1, parseInt(event.target.value, 10) || 1);
+            var product = bySku[qty];
+            if (product && value > product.disponible) {
+              value = product.disponible;
+              App.toast('Solo hay ' + product.disponible + ' unidades de ' + product.nombre, 'warn');
+            }
+            lines.forEach(function (l) { if (l.sku === qty) l.cantidad = value; });
+            refresh();
+          });
+        }
+      });
+    }).catch(function (err) { App.toast(err.message || err, 'err'); });
+  }
+
+  App.on('new-shipment', function () { return openShipmentDrawer(); });
+  App.openShipment = openShipmentDrawer;
+
+  App.on('save-shipment', function (el) {
+    var form = document.getElementById('ship-form');
+    if (!form) return;
+    var values = App.formValues(form);
+    // Las líneas del carrito viven en el estado del drawer: se leen del DOM.
+    var items = [];
+    form.querySelectorAll('[data-qty]').forEach(function (input) {
+      var cantidad = parseInt(input.value, 10) || 0;
+      if (cantidad > 0) items.push({ sku: input.getAttribute('data-qty'), cantidad: cantidad });
+    });
+    if (!items.length) { App.toast('Agrega al menos un pedido a la orden', 'warn'); return; }
+    values.items = JSON.stringify(items);
+    el.disabled = true;
+    return App.api('createShipment', values).then(function (res) {
+      App.closeDrawer();
+      App.toast('Envío creado: ' + res.shipment.numero + ' · ' + res.unidades + ' unidades', 'ok');
+      App.render();
+    }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+  /* ---------------------------------------------------------------- */
+  /* Registrar pedido personalizado                                    */
+  /* ---------------------------------------------------------------- */
+
+  function openOrderDrawer(prefill) {
+    if (orderCache.accounts.length) return buildOrderDrawer(prefill);
+    return App.api('accountsList').then(function (list) {
+      orderCache.accounts = list || [];
+    }).catch(function () {}).then(function () {
+      return buildOrderDrawer(prefill);
+    });
+  }
+
+  function buildOrderDrawer(prefill) {
+    var p = prefill || {};
+    var accounts = orderCache.accounts || [];
+    var accountOptions = '<option value="">Cliente nuevo / sin cuenta</option>' +
+      accounts.map(function (a) {
+        return '<option value="' + App.esc(a.id) + '" data-nombre="' + App.esc(a.nombre) +
+          '" data-contacto="' + App.esc(a.contacto || '') + '"' +
+          (p.accountId === a.id ? ' selected' : '') + '>' + App.esc(a.nombre) + '</option>';
+      }).join('');
+    var priorities = orderCache.priorities.length ? orderCache.priorities : ['Normal', 'Alta', 'Urgente'];
+    var states = orderCache.states.length ? orderCache.states : DEFAULT_ORDER_STATES;
+    var priorityOptions = priorities.map(function (v) {
+      return '<option' + (v === (p.prioridad || 'Normal') ? ' selected' : '') + '>' + App.esc(v) + '</option>';
+    }).join('');
+    var stateOptions = states.map(function (v) {
+      return '<option' + (v === (p.estado || 'Recibido') ? ' selected' : '') + '>' + App.esc(v) + '</option>';
+    }).join('');
+    orderDraft.imagen = '';
+
+    App.drawer({
+      title: 'Registrar pedido en inventario',
+      body:
+        '<form id="order-form" class="flex-col" style="gap:16px" onsubmit="return false">' +
+          '<input type="hidden" name="origen" value="' + App.esc(p.origen || 'Manual') + '">' +
+          '<section>' +
+            '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('person') + ' Cliente</div>' +
+            '<div class="flex-col" style="gap:10px">' +
+              '<label class="field"><span>Cuenta existente (opcional)</span><select id="order-account" name="accountId">' +
+                accountOptions + '</select></label>' +
+              '<div class="ship-two">' +
+                '<label class="field"><span>Cliente</span>' +
+                  '<input type="text" name="cuenta" id="order-cuenta" placeholder="Nombre del cliente" value="' + App.esc(p.cuenta || '') + '"></label>' +
+                '<label class="field"><span>Contacto</span>' +
+                  '<input type="text" name="contacto" id="order-contacto" placeholder="Quién hizo el pedido" value="' + App.esc(p.contacto || '') + '"></label>' +
+              '</div>' +
+              '<label class="field"><span>Teléfono (opcional)</span>' +
+                '<input type="text" name="telefono" placeholder="+1 512 …" value="' + App.esc(p.telefono || '') + '"></label>' +
+            '</div>' +
+          '</section>' +
+
+          '<section>' +
+            '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('inventory_2') + ' Qué se va a crear</div>' +
+            '<div class="flex-col" style="gap:10px">' +
+              '<label class="field"><span>Producto</span>' +
+                '<input type="text" name="producto" id="order-producto" placeholder="Ej. Funda vaquera grabada" required value="' + App.esc(p.producto || '') + '"></label>' +
+              '<label class="field"><span>Material</span>' +
+                '<input type="text" name="material" list="order-materials" placeholder="Ej. Cobre, cuero vacuno, nogal…" required value="' + App.esc(p.material || '') + '">' +
+                '<datalist id="order-materials">' + materialsDatalist() + '</datalist></label>' +
+              '<label class="field"><span>Detalle / especificaciones</span>' +
+                '<textarea name="detalle" rows="2" placeholder="Medidas, color, grabado, acabado…"></textarea></label>' +
+              '<div class="ship-two">' +
+                '<label class="field"><span>Cantidad</span>' +
+                  '<input type="number" name="cantidad" min="1" value="' + (p.cantidad || 1) + '"></label>' +
+                '<label class="field"><span>Prioridad</span><select name="prioridad">' + priorityOptions + '</select></label>' +
+              '</div>' +
+              '<div class="ship-two">' +
+                '<label class="field"><span>Precio unitario (USD)</span>' +
+                  '<input type="number" name="precio" min="0" step="0.01" value="' + (p.precio || '') + '"></label>' +
+                '<label class="field"><span>Anticipo (USD)</span>' +
+                  '<input type="number" name="anticipo" min="0" step="0.01" value=""></label>' +
+              '</div>' +
+            '</div>' +
+          '</section>' +
+
+          '<section>' +
+            '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('photo_camera') + ' Boceto o imagen</div>' +
+            '<label class="order-upload">' +
+              '<input type="file" id="order-image" accept="image/*" hidden>' +
+              '<span class="btn btn-ghost btn-sm">' + App.icon('upload') + 'Subir imagen o foto del boceto</span>' +
+            '</label>' +
+            '<div id="order-image-preview" class="order-preview-empty">' +
+              App.icon('image') + ' Sin imagen · puedes registrar el pedido y agregarla después</div>' +
+            '<label class="field" style="margin-top:10px"><span>Notas del boceto</span>' +
+              '<textarea name="boceto" rows="2" placeholder="Qué debe llevar el diseño, iniciales, referencias…">' + App.esc(p.boceto || '') + '</textarea></label>' +
+          '</section>' +
+
+          '<section>' +
+            '<div class="card-title" style="font-size:13px;margin-bottom:8px">' + App.icon('event') + ' Agenda y estado</div>' +
+            '<div class="ship-two">' +
+              '<label class="field"><span>Entrega comprometida</span>' +
+                '<input type="date" name="fecha_compromiso" value="' + App.esc(p.fecha_compromiso || '') + '"></label>' +
+              '<label class="field"><span>Estado inicial</span><select name="estado">' + stateOptions + '</select></label>' +
+            '</div>' +
+            '<label class="field" style="margin-top:10px"><span>Notas internas</span>' +
+              '<textarea name="notas" rows="2" placeholder="Empaque, pago, recordatorios…"></textarea></label>' +
+          '</section>' +
+        '</form>',
+      footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="save-custom-order">' + App.icon('save') + 'Registrar en inventario</button>',
+      onMount: function (root) {
+        var fileInput = root.querySelector('#order-image');
+        var preview = root.querySelector('#order-image-preview');
+        fileInput.addEventListener('change', function () {
+          var file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          preview.className = 'order-preview-loading';
+          preview.innerHTML = App.icon('hourglass_top') + ' Preparando imagen…';
+          compressImage(file).then(function (dataUrl) {
+            orderDraft.imagen = dataUrl;
+            preview.className = '';
+            preview.innerHTML = '<img src="' + dataUrl + '" alt="Boceto del pedido">' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-act="order-image-clear">' +
+                App.icon('close') + 'Quitar</button>';
+          }).catch(function (err) {
+            preview.className = 'order-preview-empty';
+            preview.innerHTML = App.icon('image') + ' ' + App.esc(err.message);
+          });
+        });
+        root.addEventListener('click', function (event) {
+          var clear = event.target.closest ? event.target.closest('[data-act="order-image-clear"]') : null;
+          if (!clear) return;
+          event.preventDefault();
+          orderDraft.imagen = '';
+          fileInput.value = '';
+          preview.className = 'order-preview-empty';
+          preview.innerHTML = App.icon('image') + ' Sin imagen · puedes registrar el pedido y agregarla después';
+        });
+        var accountSelect = root.querySelector('#order-account');
+        function fillAccount() {
+          var opt = accountSelect.options[accountSelect.selectedIndex];
+          if (!opt || !opt.value) return;
+          var cuenta = root.querySelector('#order-cuenta');
+          var contacto = root.querySelector('#order-contacto');
+          if (!cuenta.value) cuenta.value = opt.getAttribute('data-nombre') || '';
+          if (!contacto.value) contacto.value = opt.getAttribute('data-contacto') || '';
+        }
+        accountSelect.addEventListener('change', fillAccount);
+        if (p.accountId) fillAccount();
+      }
+    });
+  }
+
+  App.openCustomOrder = openOrderDrawer;
+
+  App.on('new-custom-order', function () { return openOrderDrawer(); });
+
+  App.on('save-custom-order', function (el) {
+    var form = document.getElementById('order-form');
+    if (!form) return;
+    var values = App.formValues(form);
+    values.imagenData = orderDraft.imagen || '';
+    if (!values.cuenta) { App.toast('Escribe el nombre del cliente', 'warn'); return; }
+    if (!values.producto) { App.toast('Escribe qué producto se va a crear', 'warn'); return; }
+    if (!values.material) { App.toast('Escribe en qué material se va a hacer', 'warn'); return; }
+    el.disabled = true;
+    return App.api('createCustomOrder', values).then(function (res) {
+      App.closeDrawer();
+      orderState.estado = 'activos';
+      if (res.warning) App.toast('Pedido registrado, pero la imagen no se guardó: ' + res.warning, 'warn');
+      else App.toast('Pedido ' + res.order.numero + ' registrado en inventario', 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Ficha del pedido personalizado                                    */
+  /* ---------------------------------------------------------------- */
+
+  App.on('custom-order-open', function (el) {
+    return openCustomOrder(el.getAttribute('data-id'));
+  });
+
+  function openCustomOrder(id) {
+    if (!id) return;
+    return App.api('customOrderDetail', { id: id }).then(function (res) {
+      renderCustomOrder(res.order);
+    }).catch(function (err) { App.toast(err.message, 'err'); });
+  }
+
+  function renderCustomOrder(o) {
+    var states = orderCache.states.length ? orderCache.states : DEFAULT_ORDER_STATES;
+    var priorities = orderCache.priorities.length ? orderCache.priorities : ['Normal', 'Alta', 'Urgente'];
+    var stateOptions = states.map(function (v) {
+      return '<option' + (v === o.estado ? ' selected' : '') + '>' + App.esc(v) + '</option>';
+    }).join('');
+    var priorityOptions = priorities.map(function (v) {
+      return '<option' + (v === o.prioridad ? ' selected' : '') + '>' + App.esc(v) + '</option>';
+    }).join('');
+    var next = nextOrderState(o.estado);
+    var cerrado = o.estado === 'Enviado' || o.estado === 'Cancelado';
+    var prioridadVariant = o.prioridad === 'Urgente' ? 'danger' : o.prioridad === 'Alta' ? 'warn' : 'neutral';
+
+    var image = o.imagen
+      ? '<img class="product-image" src="' + App.esc(o.imagen) + '" alt="Boceto de ' + App.esc(o.producto) + '" loading="lazy">'
+      : '<div class="product-image order-image-empty">' + App.icon('draw') + '<span>Sin boceto</span></div>';
+
+    var entrega = o.fecha_compromiso ? App.dateLong(o.fecha_compromiso) : 'Sin fecha comprometida';
+    var entregaBadge = '';
+    if (o.atrasado) entregaBadge = App.badge('Atrasado', 'danger', 'warning');
+    else if (o.dias_para_entrega !== null && !cerrado) {
+      entregaBadge = App.badge(App.rel(o.fecha_compromiso), o.dias_para_entrega <= 7 ? 'warn' : 'neutral', 'schedule');
+    }
+
+    function line(label, value, strong) {
+      return '<div class="list-row"><span class="muted xs grow">' + label + '</span>' +
+        '<span class="xs' + (strong ? ' strong' : '') + ' right">' + value + '</span></div>';
+    }
+
+    var datos = line('Material', App.esc(o.material || '—'), true) +
+      line('Cliente', App.esc(o.cuenta || '—')) +
+      line('Contacto', App.esc(o.contacto || '—')) +
+      line('Teléfono', App.esc(o.telefono || '—')) +
+      line('Origen', App.esc(o.origen || 'Manual')) +
+      line('Registrado', App.dateLong(o.created_at)) +
+      line('Última actualización', o.updated_at ? App.dateLong(o.updated_at) : '—');
+
+    var dinero = line('Precio unitario', App.money(o.precio)) +
+      line('Total (' + o.cantidad + ')', App.money(o.total)) +
+      line('Anticipo', App.money(o.anticipo)) +
+      line('Saldo', App.money(o.saldo), true);
+
+    App.modal({
+      title: 'Ficha del pedido ' + o.numero,
+      size: 'lg',
+      body:
+        '<div class="product-detail">' +
+          '<div>' + image +
+            '<div class="order-image-actions">' +
+              '<label class="btn btn-ghost btn-sm order-upload">' +
+                App.icon('upload') + (o.imagen ? 'Reemplazar boceto' : 'Agregar boceto') +
+                '<input type="file" id="order-replace-image" accept="image/*" hidden></label>' +
+              (o.imagen
+                ? '<button class="btn btn-ghost btn-sm" data-act="order-remove-image" data-id="' + App.esc(o.id) + '">' +
+                  App.icon('hide_image') + 'Quitar</button>'
+                : '') +
+            '</div>' +
+            '<div class="flex wrap" style="gap:6px;margin-top:10px">' +
+              App.badge(o.estado, orderStateVariant(o.estado)) +
+              App.badge(o.prioridad, prioridadVariant, 'flag') +
+              App.badge(o.material || 'Sin material', o.material ? 'secondary' : 'warn', 'texture') +
+              App.badge(o.cantidad + (o.cantidad === 1 ? ' pieza' : ' piezas'), 'neutral', 'inventory_2') +
+            '</div>' +
+          '</div>' +
+          '<div>' +
+            '<div class="mono xs muted">' + App.esc(o.numero) + ' · ' + App.esc(o.origen || 'Manual') + '</div>' +
+            '<h3 style="font-family:var(--font-display);font-size:23px;margin:2px 0 0">' + App.esc(o.producto) + '</h3>' +
+            '<div class="small" style="margin-top:6px">' + App.icon('texture') + ' Material: <strong>' +
+              App.esc(o.material || 'Sin material definido') + '</strong></div>' +
+            '<div class="xs muted" style="margin-top:8px">' + App.icon('event') + ' Entrega: ' +
+              App.esc(entrega) + ' ' + entregaBadge + '</div>' +
+            '<div class="xs muted" style="margin-top:6px">' + App.icon('person') + ' ' + App.esc(o.cuenta || 'Cliente sin cuenta') +
+              (o.contacto ? ' · ' + App.esc(o.contacto) : '') +
+              (o.telefono ? ' · ' + App.esc(o.telefono) : '') + '</div>' +
+            (o.detalle
+              ? '<p class="small muted" style="line-height:1.55;margin:10px 0 0">' + App.esc(o.detalle) + '</p>'
+              : '') +
+            '<div class="flex between" style="margin:14px 0 5px"><span class="small">Avance de producción</span>' +
+              '<span class="mono small">' + o.progreso + '%</span></div>' +
+            '<div class="progress ' + (o.progreso >= 90 ? 'good' : '') + '">' +
+              '<span style="width:' + o.progreso + '%"></span></div>' +
+            '<div class="card flat" style="padding:12px;margin-top:12px">' +
+              '<div class="xs muted" style="margin-bottom:4px">' + App.icon('payments') + ' Dinero</div>' + dinero +
+            '</div>' +
+            (o.boceto
+              ? '<div class="card flat" style="padding:12px;margin-top:12px">' +
+                '<div class="xs muted" style="margin-bottom:4px">' + App.icon('draw') + ' Boceto</div>' +
+                '<div class="small muted" style="line-height:1.55">' + App.esc(o.boceto) + '</div></div>'
+              : '') +
+            (o.notas
+              ? '<div class="card flat" style="padding:12px;margin-top:12px">' +
+                '<div class="xs muted" style="margin-bottom:4px">' + App.icon('sticky_note_2') + ' Notas internas</div>' +
+                '<div class="small muted" style="line-height:1.55">' + App.esc(o.notas) + '</div></div>'
+              : '') +
+            '<div class="card flat" style="padding:12px;margin-top:12px">' +
+              '<div class="xs muted" style="margin-bottom:4px">' + App.icon('badge') + ' Datos del pedido</div>' + datos +
+            '</div>' +
+            '<div class="card flat" style="padding:14px;margin-top:12px">' +
+              '<div class="card-title" style="font-size:13px;margin-bottom:8px">Actualizar producción</div>' +
+              '<form id="order-update-form" class="flex-col" style="gap:8px" onsubmit="return false">' +
+                '<div class="ship-two">' +
+                  '<label class="field"><span>Estado</span><select name="estado">' + stateOptions + '</select></label>' +
+                  '<label class="field"><span>Prioridad</span><select name="prioridad">' + priorityOptions + '</select></label>' +
+                '</div>' +
+                '<label class="field"><span>Material</span>' +
+                  '<input type="text" name="material" list="order-edit-materials" required value="' + App.esc(o.material || '') + '">' +
+                  '<datalist id="order-edit-materials">' + materialsDatalist() + '</datalist></label>' +
+                '<div class="ship-two">' +
+                  '<label class="field"><span>Entrega comprometida</span>' +
+                    '<input type="date" name="fecha_compromiso" value="' + App.esc(dateInputValue(o.fecha_compromiso)) + '"></label>' +
+                  '<label class="field"><span>Cantidad</span>' +
+                    '<input type="number" name="cantidad" min="1" value="' + o.cantidad + '"></label>' +
+                '</div>' +
+                '<div class="ship-two">' +
+                  '<label class="field"><span>Precio unitario</span>' +
+                    '<input type="number" name="precio" min="0" step="0.01" value="' + o.precio + '"></label>' +
+                  '<label class="field"><span>Anticipo</span>' +
+                    '<input type="number" name="anticipo" min="0" step="0.01" value="' + o.anticipo + '"></label>' +
+                '</div>' +
+                '<label class="field"><span>Notas internas</span>' +
+                  '<textarea name="notas" rows="2">' + App.esc(o.notas) + '</textarea></label>' +
+                '<button type="button" class="btn btn-primary btn-sm" data-act="order-save-changes" data-id="' + App.esc(o.id) + '">' +
+                  App.icon('save') + 'Guardar cambios</button>' +
+              '</form>' +
+            '</div>' +
+          '</div>' +
+        '</div>',
+      footer:
+        '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+        (o.accountId
+          ? '<button class="btn btn-ghost" data-act="order-open-account" data-account="' + App.esc(o.accountId) + '">' +
+            App.icon('domain') + 'Cuenta 360°</button>'
+          : '') +
+        '<button class="btn btn-danger" data-act="order-delete" data-id="' + App.esc(o.id) + '">' +
+          App.icon('delete') + 'Eliminar</button>' +
+        (o.estado === 'Listo' && o.accountId
+          ? '<button class="btn btn-primary" data-act="order-ship" data-id="' + App.esc(o.id) + '">' +
+            App.icon('local_shipping') + 'Generar envío</button>'
+          : (next
+            ? '<button class="btn btn-primary" data-act="order-advance" data-id="' + App.esc(o.id) +
+              '" data-next="' + App.esc(next) + '">' + App.icon('arrow_forward') + 'Pasar a ' + App.esc(next) + '</button>'
+            : '')),
+      onMount: function (root) {
+        var input = root.querySelector('#order-replace-image');
+        if (!input) return;
+        input.addEventListener('change', function () {
+          var file = input.files && input.files[0];
+          if (!file) return;
+          App.toast('Preparando imagen…', 'info');
+          compressImage(file).then(function (dataUrl) {
+            return App.api('updateCustomOrder', { id: o.id, imagenData: dataUrl });
+          }).then(function (res) {
+            App.render();
+            App.toast('Boceto actualizado', 'ok');
+            openCustomOrder(res.order.id);
+          }).catch(function (err) { App.toast(err.message, 'err'); });
+        });
+      }
+    });
+  }
+
+  App.on('order-save-changes', function (el) {
+    var form = document.getElementById('order-update-form');
+    if (!form) return;
+    var values = App.formValues(form);
+    values.id = el.getAttribute('data-id');
+    el.disabled = true;
+    return App.api('updateCustomOrder', values).then(function (res) {
+      App.render();
+      App.toast('Ficha del pedido actualizada', 'ok');
+      openCustomOrder(res.order.id);
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message, 'err');
+    });
+  });
+
+  App.on('order-remove-image', function (el) {
+    var id = el.getAttribute('data-id');
+    return App.api('updateCustomOrder', { id: id, quitarImagen: true }).then(function () {
+      App.render();
+      App.toast('Boceto eliminado', 'ok');
+      openCustomOrder(id);
+    }).catch(function (err) { App.toast(err.message, 'err'); });
+  });
+
+  App.on('order-open-account', function (el) {
+    var accountId = el.getAttribute('data-account');
+    if (!accountId) return;
+    App.closeModal();
+    App.go('account', accountId);
+  });
+
+  App.on('order-delete', function (el) {
+    var id = el.getAttribute('data-id');
+    App.confirm('Eliminar pedido',
+      'Se borrará el pedido y su boceto del inventario. Esta acción no se puede deshacer.',
+      'Eliminar', function () {
+        return App.api('deleteCustomOrder', { id: id }).then(function () {
+          App.render();
+          App.toast('Pedido eliminado', 'ok');
+        });
+      }, true);
+  });
+})();
+</script>

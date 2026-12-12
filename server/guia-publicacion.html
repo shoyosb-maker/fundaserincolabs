@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publicar la app en Meta · Guía de implementación</title>
+<meta name="description" content="Guía genérica para publicar una app de Meta y habilitar la mensajería (Messenger, Instagram, WhatsApp) en un CRM propio.">
+<style>
+  :root{
+    color-scheme: dark;
+    --fondo:#150F11; --tarjeta:#221A1D; --tarjeta2:#1B1417; --borde:#33272B;
+    --texto:#F3ECEE; --suave:#C9BFC3; --tenue:#9C8E93;
+    --a1:#FF8A7A; --a2:#FFC174; --a3:#C6A0FF;
+    --ok:#6EE7A8; --warn:#FFC174; --mal:#FF8A7A;
+    --radio:16px; --max:1080px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; scroll-padding-top:84px}
+  body{
+    margin:0; background:
+      radial-gradient(1100px 520px at 12% -10%, rgba(255,138,122,.16), transparent 60%),
+      radial-gradient(900px 460px at 92% 4%, rgba(198,160,255,.14), transparent 62%),
+      var(--fondo);
+    color:var(--texto);
+    font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--a1)}
+  code,kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.9em;
+    background:#2A2024; border:1px solid var(--borde); border-radius:6px; padding:1px 6px; color:#FFE9DE}
+  pre{margin:0; background:#120C0E; border:1px solid var(--borde); border-radius:12px; padding:16px 18px;
+    overflow:auto; font-size:13.5px; line-height:1.6}
+  pre code{background:none; border:0; padding:0; color:#E8DFE2}
+
+  /* ---------- cabecera ---------- */
+  header.hero{padding:64px 22px 34px; text-align:center; position:relative}
+  .kicker{display:inline-flex; gap:8px; align-items:center; font-size:12px; letter-spacing:.18em;
+    text-transform:uppercase; color:var(--a2); border:1px solid var(--borde); background:rgba(255,193,116,.08);
+    padding:6px 14px; border-radius:999px}
+  h1{font-size:clamp(28px,4.2vw,44px); line-height:1.14; margin:18px auto 10px; max-width:820px; letter-spacing:-.5px}
+  .sub{max-width:720px; margin:0 auto; color:var(--suave)}
+  .hero-acciones{margin-top:26px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+  button, .btn{font:inherit; cursor:pointer; border-radius:12px; border:1px solid var(--borde);
+    background:var(--tarjeta); color:var(--texto); padding:10px 18px; transition:.16s;
+    text-decoration:none; display:inline-flex; align-items:center; gap:8px}
+  button:hover,.btn:hover{border-color:#4A3A3F; transform:translateY(-1px); text-decoration:none}
+  .btn-primario{background:linear-gradient(135deg,var(--a1),var(--a2)); color:#2A1114; border:0; font-weight:650}
+  .btn-fantasma{background:transparent}
+
+  /* ---------- navegación ---------- */
+  nav{position:sticky; top:0; z-index:40; backdrop-filter:blur(14px);
+    background:rgba(21,15,17,.82); border-bottom:1px solid var(--borde)}
+  nav .fila{max-width:var(--max); margin:0 auto; display:flex; gap:6px; padding:10px 18px; overflow-x:auto}
+  nav a{color:var(--suave); text-decoration:none; font-size:14px; white-space:nowrap;
+    padding:7px 12px; border-radius:9px; border:1px solid transparent}
+  nav a:hover{background:var(--tarjeta); color:var(--texto); border-color:var(--borde)}
+
+  main{max-width:var(--max); margin:0 auto; padding:14px 22px 90px}
+  section{padding:44px 0 8px}
+  h2{font-size:clamp(21px,2.6vw,28px); margin:0 0 6px; letter-spacing:-.3px}
+  h3{font-size:17px; margin:26px 0 8px; color:var(--a2)}
+  .lead{color:var(--suave); margin:0 0 20px; max-width:760px}
+  .num{display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; flex:0 0 30px;
+    border-radius:9px; background:linear-gradient(135deg,var(--a1),var(--a2)); color:#2A1114; font-weight:800; font-size:15px}
+
+  /* ---------- tarjetas ---------- */
+  .grid{display:grid; gap:14px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  .card{background:var(--tarjeta); border:1px solid var(--borde); border-radius:var(--radio); padding:18px 20px}
+  .card h4{margin:0 0 6px; font-size:15.5px; display:flex; align-items:center; gap:8px}
+  .card p{margin:0; color:var(--suave); font-size:14.5px}
+  .card.ok{border-color:rgba(110,231,168,.35); background:linear-gradient(180deg,rgba(110,231,168,.07),transparent 70%)}
+  .card.warn{border-color:rgba(255,193,116,.4); background:linear-gradient(180deg,rgba(255,193,116,.08),transparent 70%)}
+  .card.mal{border-color:rgba(255,138,122,.4); background:linear-gradient(180deg,rgba(255,138,122,.08),transparent 70%)}
+  .punto{width:9px; height:9px; border-radius:50%; display:inline-block}
+  .p-ok{background:var(--ok)} .p-warn{background:var(--warn)} .p-mal{background:var(--mal)}
+
+  table{width:100%; border-collapse:collapse; font-size:14.5px; margin:10px 0 4px}
+  th,td{text-align:left; padding:11px 12px; border-bottom:1px solid var(--borde); vertical-align:top}
+  th{color:var(--a2); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.06em}
+  tbody tr:hover{background:rgba(255,255,255,.02)}
+  .tabla-envoltura{overflow-x:auto; border:1px solid var(--borde); border-radius:var(--radio)}
+  .tabla-envoltura table{margin:0} .tabla-envoltura th{background:var(--tarjeta2)}
+  .tabla-envoltura tr:last-child td{border-bottom:0}
+
+  /* ---------- pasos ---------- */
+  .pasos{display:grid; gap:12px}
+  .paso{display:flex; gap:14px; background:var(--tarjeta); border:1px solid var(--borde);
+    border-radius:14px; padding:16px 18px; align-items:flex-start}
+  .paso .cuerpo{flex:1; min-width:0}
+  .paso strong{display:block; margin-bottom:2px}
+  .paso p{margin:0; color:var(--suave); font-size:14.5px}
+
+  /* ---------- diagrama ---------- */
+  .diagrama{background:var(--tarjeta); border:1px solid var(--borde); border-radius:var(--radio); padding:18px; overflow-x:auto}
+  .diagrama svg{display:block; min-width:640px; width:100%; height:auto}
+
+  /* ---------- checklist ---------- */
+  .check{display:flex; gap:11px; align-items:flex-start; padding:11px 14px; border-radius:12px;
+    border:1px solid var(--borde); background:var(--tarjeta2); cursor:pointer; transition:.14s}
+  .check:hover{border-color:#4A3A3F}
+  .check input{appearance:none; width:20px; height:20px; flex:0 0 20px; margin:2px 0 0; border-radius:6px;
+    border:1.6px solid #5A4A4F; background:#150F11; cursor:pointer; position:relative}
+  .check input:checked{background:linear-gradient(135deg,var(--a1),var(--a2)); border-color:transparent}
+  .check input:checked::after{content:""; position:absolute; left:6px; top:2px; width:5px; height:10px;
+    border:solid #2A1114; border-width:0 2.4px 2.4px 0; transform:rotate(45deg)}
+  .check span{font-size:14.5px; color:var(--suave)}
+  .check input:checked + span{color:var(--texto); text-decoration:line-through; text-decoration-color:#6b5c61}
+
+  .progreso{display:flex; align-items:center; gap:12px; margin:16px 0 4px}
+  .barra{flex:1; height:9px; border-radius:999px; background:#2A2024; overflow:hidden}
+  .barra i{display:block; height:100%; width:0; border-radius:999px;
+    background:linear-gradient(90deg,var(--a1),var(--a2)); transition:width .3s}
+  .progreso b{font-size:13px; color:var(--tenue); font-variant-numeric:tabular-nums}
+
+  /* ---------- guion del video ---------- */
+  .guion{position:relative; margin:10px 0 0; padding-left:26px}
+  .guion::before{content:""; position:absolute; left:8px; top:6px; bottom:6px; width:2px;
+    background:linear-gradient(180deg,var(--a1),var(--a3))}
+  .toma{position:relative; margin-bottom:14px; background:var(--tarjeta); border:1px solid var(--borde);
+    border-radius:14px; padding:14px 16px}
+  .toma::before{content:""; position:absolute; left:-24px; top:20px; width:12px; height:12px; border-radius:50%;
+    background:var(--fondo); border:2.4px solid var(--a2)}
+  .toma .t{font-size:12.5px; letter-spacing:.08em; color:var(--a2); font-variant-numeric:tabular-nums}
+  .toma strong{display:block; margin:3px 0 5px}
+  .toma p{margin:0; color:var(--suave); font-size:14.5px}
+  .toma .ver{margin-top:8px; font-size:13.5px; color:var(--tenue)}
+  .toma .ver b{color:var(--ok); font-weight:600}
+
+  /* ---------- bloques de texto copiables ---------- */
+  .copiable{border:1px solid var(--borde); border-radius:12px; overflow:hidden; background:#120C0E}
+  .copiable .accion{position:static; display:flex; justify-content:flex-end; align-items:center;
+    padding:8px 10px; background:#1B1417; border-bottom:1px solid var(--borde)}
+  .copiable pre{border:0; border-radius:0; background:transparent; max-height:420px}
+  .copiar{padding:6px 12px; font-size:12.5px; border-radius:9px}
+  .copiar.hecho{background:rgba(110,231,168,.16); border-color:rgba(110,231,168,.5); color:var(--ok)}
+  .aviso{display:flex; gap:12px; padding:14px 16px; border-radius:14px; font-size:14.5px;
+    border:1px solid rgba(255,193,116,.4); background:rgba(255,193,116,.08); color:#FFE2B4}
+  .aviso.mal{border-color:rgba(255,138,122,.45); background:rgba(255,138,122,.09); color:#FFCCC4}
+  .aviso.ok{border-color:rgba(110,231,168,.4); background:rgba(110,231,168,.08); color:#C6F5DB}
+  .aviso svg{flex:0 0 20px; margin-top:1px}
+
+  /* ---------- personalización ---------- */
+  dialog{border:1px solid var(--borde); border-radius:18px; background:var(--tarjeta); color:var(--texto);
+    padding:0; width:min(560px,94vw); max-height:90vh; overflow:auto}
+  dialog::backdrop{background:rgba(8,5,6,.72); backdrop-filter:blur(3px)}
+  .dlg-cab{display:flex; justify-content:space-between; align-items:center; gap:12px;
+    padding:18px 20px; border-bottom:1px solid var(--borde); position:sticky; top:0; background:var(--tarjeta)}
+  .dlg-cab h3{margin:0; font-size:17px; color:var(--texto)}
+  .dlg-cuerpo{padding:18px 20px}
+  .campo{display:block; margin-bottom:14px}
+  .campo label{display:block; font-size:13px; color:var(--tenue); margin-bottom:5px}
+  .campo small{display:block; color:#7E7176; font-size:12px; margin-top:4px}
+  input[type=text], input[type=email]{width:100%; font:inherit; font-size:14.5px; padding:10px 12px;
+    border-radius:10px; border:1px solid var(--borde); background:#150F11; color:var(--texto)}
+  input:focus{outline:2px solid rgba(255,138,122,.45); outline-offset:1px}
+  .dlg-pie{display:flex; gap:10px; justify-content:flex-end; padding:14px 20px;
+    border-top:1px solid var(--borde); position:sticky; bottom:0; background:var(--tarjeta)}
+
+  .marca-ph{color:var(--a2); background:rgba(255,193,116,.1); border-radius:5px; padding:0 5px;
+    font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.92em}
+  .hecho-ph{color:var(--ok); background:rgba(110,231,168,.12); border-radius:5px; padding:0 5px}
+
+  footer{border-top:1px solid var(--borde); padding:26px 22px 40px; text-align:center; color:var(--tenue); font-size:13.5px}
+  .toast{position:fixed; left:50%; bottom:26px; transform:translate(-50%,20px); opacity:0; pointer-events:none;
+    background:#2A2024; border:1px solid var(--borde); color:var(--texto); padding:11px 18px; border-radius:12px;
+    font-size:14px; transition:.22s; z-index:60}
+  .toast.visible{opacity:1; transform:translate(-50%,0)}
+  @media print{
+    nav,.hero-acciones,footer .no-print{display:none}
+    body{background:#fff; color:#111}
+    .card,.paso,.toma,.tabla-envoltura,.diagrama{break-inside:avoid}
+  }
+  @media (max-width:520px){
+    h1{font-size:26px} .hero{padding-top:40px}
+    th,td{padding:9px 10px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="kicker">Guía de implementación · reutilizable</div>
+  <h1>Publicar la app de Meta y habilitar la mensajería en tu CRM</h1>
+  <p class="sub">Todo lo que hay que hacer, en orden, para pasar de “solo mi equipo puede escribir” a
+  “cualquier cliente me escribe y el mensaje llega al CRM”. Incluye los requisitos, el guion del video
+  de revisión y los textos listos para copiar.</p>
+  <div class="hero-acciones">
+    <a class="btn" id="btnVolverAjustes" href="/#/settings">&larr; Volver a Ajustes del CRM</a>
+    <button class="btn-primario" id="btnPersonalizar">Personalizar con mis datos</button>
+    <a class="btn" href="#video">Ver el guion del video</a>
+    <button class="btn btn-fantasma" onclick="window.print()">Imprimir / PDF</button>
+  </div>
+</header>
+
+<nav>
+  <div class="fila">
+    <a href="#que-es">1 · Qué es la app</a>
+    <a href="#por-que">2 · Por qué publicar</a>
+    <a href="#requisitos">3 · Requisitos</a>
+    <a href="#video">4 · Video de revisión</a>
+    <a href="#textos">5 · Textos para copiar</a>
+    <a href="#reglas">6 · Reglas de uso</a>
+    <a href="#despues">7 · Después de aprobar</a>
+    <a href="#tecnico">8 · Verificación técnica</a>
+    <a href="#whatsapp">9 · WhatsApp Business</a>
+    <a href="#instagram">10 · Instagram</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- ============ 1 ============ -->
+<section id="que-es">
+  <h2><span class="num">1</span> Qué es “la app” (y qué no es)</h2>
+  <p class="lead">El error más común es pensar que Meta revisa el CRM. No: Meta revisa <b>la app</b>,
+  que es solo el contenedor de credenciales. El CRM es el software que consume esas credenciales.</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <h4><span class="punto p-warn"></span> La app de Meta</h4>
+      <p>Se crea en <b>developers.facebook.com</b>. Guarda el App ID, el App Secret, el webhook y los
+      permisos. <b>Es lo único que se somete a revisión y se publica.</b></p>
+    </div>
+    <div class="card">
+      <h4><span class="punto p-ok"></span> El CRM (tu software)</h4>
+      <p>Recibe los mensajes por webhook y los muestra al equipo. <b>No se audita el código</b>: solo se
+      verifica que la app use de verdad el permiso que pide.</p>
+    </div>
+  </div>
+
+  <h3>Cómo viaja un mensaje</h3>
+  <div class="diagrama">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Diagrama: cliente escribe en la página, Meta entrega el evento al webhook del CRM, el equipo responde y el mensaje vuelve al cliente">
+      <defs>
+        <linearGradient id="gA" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#FF8A7A"/><stop offset="100%" stop-color="#FFC174"/>
+        </linearGradient>
+        <marker id="flecha" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#C6A0FF"/>
+        </marker>
+      </defs>
+
+      <rect x="8" y="52" width="176" height="86" rx="14" fill="#221A1D" stroke="#33272B"/>
+      <text x="96" y="86" fill="#F3ECEE" font-size="14" font-weight="600" text-anchor="middle">Cliente</text>
+      <text x="96" y="108" fill="#9C8E93" font-size="12.5" text-anchor="middle">Messenger / IG / WhatsApp</text>
+
+      <rect x="238" y="52" width="176" height="86" rx="14" fill="#221A1D" stroke="#33272B"/>
+      <text x="326" y="86" fill="#F3ECEE" font-size="14" font-weight="600" text-anchor="middle">Meta</text>
+      <text x="326" y="108" fill="#9C8E93" font-size="12.5" text-anchor="middle">plataforma de mensajería</text>
+
+      <rect x="468" y="52" width="196" height="86" rx="14" fill="#221A1D" stroke="url(#gA)" stroke-width="1.6"/>
+      <text x="566" y="86" fill="#F3ECEE" font-size="14" font-weight="600" text-anchor="middle">Webhook del CRM</text>
+      <text x="566" y="108" fill="#9C8E93" font-size="12.5" text-anchor="middle">/api/webhooks/meta</text>
+
+      <rect x="718" y="52" width="174" height="86" rx="14" fill="#221A1D" stroke="#33272B"/>
+      <text x="805" y="86" fill="#F3ECEE" font-size="14" font-weight="600" text-anchor="middle">Equipo</text>
+      <text x="805" y="108" fill="#9C8E93" font-size="12.5" text-anchor="middle">responde en el CRM</text>
+
+      <line x1="184" y1="95" x2="232" y2="95" stroke="#C6A0FF" stroke-width="2" marker-end="url(#flecha)"/>
+      <line x1="414" y1="95" x2="462" y2="95" stroke="#C6A0FF" stroke-width="2" marker-end="url(#flecha)"/>
+      <line x1="664" y1="95" x2="712" y2="95" stroke="#C6A0FF" stroke-width="2" marker-end="url(#flecha)"/>
+
+      <path d="M805,142 C805,172 566,172 566,150" fill="none" stroke="#6EE7A8" stroke-width="2" stroke-dasharray="5 5"/>
+      <text x="686" y="184" fill="#6EE7A8" font-size="12">la respuesta vuelve por Meta al cliente</text>
+    </svg>
+  </div>
+
+  <h3>Datos que hay que tener a mano</h3>
+  <p class="lead">Apunta estos cinco valores antes de empezar. Todos salen del panel de la app y de la
+  página; la guía los usa como referencia.</p>
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th>Dato</th><th>Dónde se obtiene</th><th>Tu valor</th></tr></thead>
+      <tbody>
+        <tr><td><b>App ID</b></td><td>Panel de la app → Configuración → Básica</td><td><span data-k="appId">TU_APP_ID</span></td></tr>
+        <tr><td><b>App Secret</b></td><td>Configuración → Básica → “Clave secreta” → Mostrar</td><td><em>nunca se escribe en documentos</em></td></tr>
+        <tr><td><b>Business ID</b></td><td>Business Suite → Configuración del negocio</td><td><span data-k="businessId">TU_BUSINESS_ID</span></td></tr>
+        <tr><td><b>Page ID</b></td><td>Página → Información de la página (es numérico)</td><td><span data-k="pageId">TU_PAGE_ID</span></td></tr>
+        <tr><td><b>URL del CRM</b></td><td>La dirección pública del sistema</td><td><span data-k="crm">https://tu-crm.com</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="por-que">
+  <h2><span class="num">2</span> Por qué hay que publicar</h2>
+  <p class="lead">Mientras la app está <b>sin publicar</b> (modo desarrollo), Meta solo entrega eventos de
+  personas con un <b>rol</b> en la app. Los clientes reales no llegan, aunque todo diga “conectado”.</p>
+
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th>Estado de la app</th><th>Quién puede escribir a la página</th><th>Los mensajes llegan al CRM</th></tr></thead>
+      <tbody>
+        <tr><td>Sin publicar (modo desarrollo)</td><td>Solo administradores, desarrolladores y evaluadores</td><td><span class="punto p-warn"></span> Solo de esas personas</td></tr>
+        <tr><td>Publicada + acceso avanzado de <code>pages_messaging</code></td><td>Cualquier persona</td><td><span class="punto p-ok"></span> Sí, todos</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="aviso ok" style="margin-top:16px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6EE7A8" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+    <div><b>El webhook no hay que arreglarlo.</b> Si el webhook ya quedó verificado y el token de página es
+    válido, lo único que falta es el permiso. Publicar no cambia nada de la infraestructura.</div>
+  </div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="requisitos">
+  <h2><span class="num">3</span> Requisitos, en orden</h2>
+  <p class="lead">Marca cada casilla a medida que avanzas: el progreso se guarda en tu navegador.</p>
+
+  <div class="progreso"><div class="barra"><i id="barraReq"></i></div><b id="txtReq">0 %</b></div>
+
+  <h3>3.1 · Configuración básica de la app</h3>
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th style="width:28%">Campo</th><th>Qué poner</th></tr></thead>
+      <tbody>
+        <tr><td>URL de la política de privacidad</td><td><code data-k="urlPrivacidad">CRM/api/privacidad</code></td></tr>
+        <tr><td>Eliminación de datos de usuario</td><td><code data-k="urlBorrado">CRM/api/eliminacion-de-datos</code></td></tr>
+        <tr><td>Dominios de la app</td><td>El dominio del CRM, sin <code>https://</code> ni rutas</td></tr>
+        <tr><td>Ícono de la app</td><td>PNG o JPG de <b>1024 × 1024 px</b>, sin transparencias</td></tr>
+        <tr><td>Categoría</td><td>Cualquiera coherente con el uso (por ejemplo “Mensajes” o “Negocios”)</td></tr>
+        <tr><td>Correo de contacto</td><td>Un correo que alguien lea: ahí llegan los avisos de Meta</td></tr>
+        <tr><td>Plataforma</td><td>Nombre, correo y <b>dirección postal real</b> del negocio + país</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid" style="margin-top:12px" id="listaReq">
+    <label class="check"><input type="checkbox" data-req="priv"><span>Pegué la URL de privacidad y la de eliminación de datos, y guardé.</span></label>
+    <label class="check"><input type="checkbox" data-req="dominio"><span>Agregué el dominio del CRM en “Dominios de la app”.</span></label>
+    <label class="check"><input type="checkbox" data-req="icono"><span>Subí el ícono de 1024 × 1024 px.</span></label>
+    <label class="check"><input type="checkbox" data-req="plataforma"><span>Completé la plataforma con la dirección real del negocio.</span></label>
+  </div>
+
+  <h3>3.2 · Verificación de dominio</h3>
+  <div class="grid g2">
+    <div class="card">
+      <h4>Opción A · Meta-etiqueta (la más simple)</h4>
+      <p>Meta entrega una línea así y se pega dentro del <code>&lt;head&gt;</code> de la página principal:</p>
+      <pre style="margin-top:10px"><code>&lt;meta name="facebook-domain-verification" content="xxxxxxxxxxxx" /&gt;</code></pre>
+      <p style="margin-top:10px">Se despliega y se pulsa <b>Verificar</b>.</p>
+    </div>
+    <div class="card">
+      <h4>Opción B · Registro DNS TXT</h4>
+      <p>En el proveedor del dominio se crea un registro <code>TXT</code> con el valor que Meta indique.
+      Suele propagarse en minutos, aunque puede tardar horas.</p>
+    </div>
+  </div>
+
+  <h3>3.3 · Verificación de negocio</h3>
+  <p class="lead">Se hace en <b>Meta Business Suite → Configuración del negocio → Verificación</b>.
+  Es sobre la empresa, no sobre el software. Basta uno de estos documentos:</p>
+  <div class="grid g3">
+    <div class="card"><h4>EIN / número fiscal</h4><p>El nombre debe coincidir con el legal.</p></div>
+    <div class="card"><h4>Registro mercantil</h4><p>Certificado de constitución o cámara de comercio.</p></div>
+    <div class="card"><h4>Recibo de servicios</h4><p>A nombre de la empresa, con dirección visible.</p></div>
+    <div class="card"><h4>Extracto bancario</h4><p>Empresarial, con nombre y dirección.</p></div>
+  </div>
+  <div class="aviso" style="margin-top:14px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFC174" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    <div>Tiempo típico: <b>2 a 5 días hábiles</b>. Si los datos del documento no coinciden letra por letra con
+    los del portafolio, lo rechazan y hay que corregir.</div>
+  </div>
+
+  <h3>3.4 · Revisión del permiso de mensajería</h3>
+  <div class="pasos">
+    <div class="paso"><span class="num">1</span><div class="cuerpo"><strong>Pide el acceso avanzado</strong>
+      <p>Del permiso <code>pages_messaging</code> (Messenger). Envíalo en <b>una sola solicitud</b>: separar permisos alarga todo.</p></div></div>
+    <div class="paso"><span class="num">2</span><div class="cuerpo"><strong>Adjunta el video</strong>
+      <p>El guion completo está en la <a href="#video">sección 4</a>. Es la causa número uno de rechazo.</p></div></div>
+    <div class="paso"><span class="num">3</span><div class="cuerpo"><strong>Explica cómo probarlo</strong>
+      <p>Copia el texto de la <a href="#textos">sección 5</a> y entrega credenciales de prueba con permisos mínimos.</p></div></div>
+    <div class="paso"><span class="num">4</span><div class="cuerpo"><strong>Espera la decisión</strong>
+      <p>Tiempo típico de <b>3 a 7 días hábiles</b>. Límites de Meta: <b>3 envíos en curso</b> y <b>15 envíos por cada 30 días</b>. Un rechazo consume un envío.</p></div></div>
+  </div>
+
+  <h3>3.5 · Publicar</h3>
+  <div class="aviso ok">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6EE7A8" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+    <div>Con el permiso aprobado, en el panel de la app pulsa <b>Publicar</b> y pásala de <i>En desarrollo</i> a
+    <i>En vivo</i>. Es inmediato: no requiere nada más.</div>
+  </div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="video">
+  <h2><span class="num">4</span> El video de la revisión</h2>
+  <p class="lead">El revisor no conoce tu producto. El video tiene que demostrar, sin explicaciones previas,
+  que la app usa el permiso para responder mensajes reales.</p>
+
+  <div class="grid g2">
+    <div class="card ok">
+      <h4>✅ Debe mostrar</h4>
+      <p>1. La página de Facebook real y una persona escribiéndole.<br>
+         2. El mensaje apareciendo en el CRM.<br>
+         3. La respuesta escrita y enviada desde el CRM.<br>
+         4. La respuesta llegando de vuelta al cliente.<br>
+         5. (Opcional) La pantalla de conexión en verde.</p>
+    </div>
+    <div class="card mal">
+      <h4>🚫 No debe mostrar</h4>
+      <p>Datos de otros clientes · contraseñas, tokens o el App Secret · mensajes masivos o promociones ·
+         otras apps, páginas o cuentas · notificaciones personales · cortes o acelerado.</p>
+    </div>
+  </div>
+
+  <h3>Ficha técnica</h3>
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th>Requisito</th><th>Detalle</th></tr></thead>
+      <tbody>
+        <tr><td>Duración</td><td>60 a 90 segundos. Más largo se pierde el revisor.</td></tr>
+        <tr><td>Formato</td><td>MP4 o MOV, 720p o más. Audio opcional, subtítulos en inglés suman.</td></tr>
+        <tr><td>Edición</td><td>Una sola toma continua. Sin cortes ni velocidad alterada.</td></tr>
+        <tr><td>Encuadre</td><td>Pantalla completa con la barra de direcciones visible: el revisor necesita ubicar la app.</td></tr>
+        <tr><td>Cuentas</td><td>Dos: la del equipo (para el CRM) y <b>otra sin rol en la app</b> (para escribir a la página).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Antes de grabar</h3>
+  <div class="grid" id="listaVideo">
+    <label class="check"><input type="checkbox" data-req="v1"><span>Cerré pestañas, notificaciones y mensajes privados.</span></label>
+    <label class="check"><input type="checkbox" data-req="v2"><span>Tengo la página abierta y el CRM con la sesión iniciada en Conversaciones.</span></label>
+    <label class="check"><input type="checkbox" data-req="v3"><span>Resolución 1080p y zoom del navegador al 100 %.</span></label>
+    <label class="check"><input type="checkbox" data-req="v4"><span>Ensayé el recorrido completo una vez.</span></label>
+  </div>
+
+  <h3>Guion paso a paso</h3>
+  <div class="guion">
+    <div class="toma">
+      <div class="t">0:00 – 0:05</div>
+      <strong>Abre la página de Facebook</strong>
+      <p>Muestra el perfil de la página y el botón <b>Enviar mensaje</b>.</p>
+      <div class="ver">Debe verse: <b>nombre de la página y botón de mensaje</b></div>
+    </div>
+    <div class="toma">
+      <div class="t">0:05 – 0:15</div>
+      <strong>Escribe como cliente</strong>
+      <p>Desde la otra cuenta, envía un mensaje real: <i>“Hola, quiero saber el precio de un producto personalizado”</i>.</p>
+      <div class="ver">Debe verse: <b>el mensaje enviado en el chat</b></div>
+    </div>
+    <div class="toma">
+      <div class="t">0:15 – 0:25</div>
+      <strong>Cambia al CRM</strong>
+      <p>Abre <b>Conversaciones</b> y muestra el hilo nuevo con el contador de no leídos.</p>
+      <div class="ver">Debe verse: <b>barra de direcciones del CRM + hilo nuevo</b></div>
+    </div>
+    <div class="toma">
+      <div class="t">0:25 – 0:35</div>
+      <strong>Abre el hilo</strong>
+      <p>Señala el canal (<b>Messenger</b>), el contacto y el texto recibido.</p>
+      <div class="ver">Debe verse: <b>mensaje del cliente dentro del CRM</b></div>
+    </div>
+    <div class="toma">
+      <div class="t">0:35 – 0:50</div>
+      <strong>Responde desde el CRM</strong>
+      <p>Escribe la respuesta y pulsa <b>Enviar</b>. Espera el aviso de envío correcto.</p>
+      <div class="ver">Debe verse: <b>confirmación de envío</b></div>
+    </div>
+    <div class="toma">
+      <div class="t">0:50 – 1:05</div>
+      <strong>Vuelve al cliente</strong>
+      <p>Regresa a la otra cuenta y muestra la respuesta llegando al chat.</p>
+      <div class="ver">Debe verse: <b>la respuesta en Messenger</b></div>
+    </div>
+    <div class="toma">
+      <div class="t">1:05 – 1:20</div>
+      <strong>Muestra la conexión</strong>
+      <p>Entra a Ajustes → Mensajería y pulsa el botón de prueba de conexión real.</p>
+      <div class="ver">Debe verse: <b>checks en verde</b></div>
+    </div>
+    <div class="toma">
+      <div class="t">1:20 – 1:30</div>
+      <strong>Cierra con el flujo completo</strong>
+      <p>Vuelve a Conversaciones y deja ver la conversación con ida y vuelta.</p>
+      <div class="ver">Debe verse: <b>conversación completa</b></div>
+    </div>
+  </div>
+
+  <h3>Errores que provocan rechazo</h3>
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th>Error</th><th>Cómo evitarlo</th></tr></thead>
+      <tbody>
+        <tr><td>El revisor no puede reproducir el flujo</td><td>Graba con una cuenta sin rol, o aclara en el texto que la app aún no está publicada.</td></tr>
+        <tr><td>El video no muestra el mensaje entrando</td><td>Empieza siempre por el lado del cliente.</td></tr>
+        <tr><td>No se ve la URL del producto</td><td>No recortes la barra de direcciones en ningún momento.</td></tr>
+        <tr><td>Aparecen datos de terceros</td><td>Usa un cliente de prueba con nombre ficticio.</td></tr>
+        <tr><td>Solo se ve el panel de Meta</td><td>Al menos el 80 % del video debe ser el flujo real de mensajes.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="textos">
+  <h2><span class="num">5</span> Textos para el formulario</h2>
+  <p class="lead">Se copian tal cual. Usa el botón <b>Copiar</b>: se rellenan solos con tus datos.</p>
+
+  <h3>Justificación del permiso <code>pages_messaging</code></h3>
+  <div class="copiable">
+    <div class="accion"><button class="copiar" data-copiar="tplJustificacion">Copiar</button></div>
+    <pre><code id="tplJustificacion">Our app is the internal customer-service tool of {{empresa}}, a small business that sells
+custom products. We use pages_messaging only to answer people who message our own Facebook
+Page ({{pagina}}). When a customer writes to our Page, Meta sends the event to our webhook at
+{{crm}}/api/webhooks/meta and our support staff replies from our own dashboard.
+
+We never start conversations, never send promotional or bulk messages, and we only reply
+inside the 24-hour customer service window. Messages are stored in our own database for up
+to 24 months; customers can request deletion at {{crm}}/api/eliminacion-de-datos. The
+permission is used only by our own staff, the app is not offered to third parties, and we do
+not sell data.</code></pre>
+  </div>
+
+  <h3>Instrucciones para el revisor <em>(campo “How can we test it”)</em></h3>
+  <div class="copiable">
+    <div class="accion"><button class="copiar" data-copiar="tplPrueba">Copiar</button></div>
+    <pre><code id="tplPrueba">1. Open {{crm}} and log in with the test credentials provided in this form
+   (limited access to the Conversations screen only).
+2. From a different Facebook account, send a message to our Page {{pagina}}
+   (Page ID {{pageId}}).
+3. The message appears in the CRM under "Conversaciones" within seconds.
+4. Reply from the CRM; the reply is delivered to the Messenger thread.
+5. Settings > Messaging > "Test real connection" shows the page, the token and the webhook
+   status in green.</code></pre>
+  </div>
+
+  <h3>Descripción corta del producto</h3>
+  <div class="copiable">
+    <div class="accion"><button class="copiar" data-copiar="tplDesc">Copiar</button></div>
+    <pre><code id="tplDesc">{{empresa}} uses this app as its internal customer-service dashboard. Staff read and
+answer customer messages arriving from the company's own Facebook Page, and keep order notes
+in the same place. The app is not distributed to third parties; it is used only by the company
+staff.</code></pre>
+  </div>
+
+  <div class="aviso" style="margin-top:16px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFC174" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    <div>Nunca escribas en el formulario el App Secret ni tokens. Si Meta los necesita, los genera ella misma.</div>
+  </div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="reglas">
+  <h2><span class="num">6</span> Reglas de uso (para no perder el permiso)</h2>
+  <p class="lead">Aprobado el permiso, estas son las que provocan bloqueos o retiros. Valen para cualquier
+  implementación, no solo para esta.</p>
+  <div class="grid g2">
+    <div class="card mal"><h4>Nunca iniciar la conversación</h4><p>Solo se responde a quien escribió primero. Escribir en frío es la causa número uno de bloqueos.</p></div>
+    <div class="card warn"><h4>Respetar la ventana de 24 h</h4><p>Pasado ese plazo la plataforma solo admite plantillas aprobadas. El CRM ya bloquea el envío libre.</p></div>
+    <div class="card mal"><h4>Sin envíos masivos ni promociones</h4><p>Nada de campañas a personas que no dieron su consentimiento expreso.</p></div>
+    <div class="card warn"><h4>Respetar la baja</h4><p>Si alguien pide no recibir más mensajes: se cierra el hilo y no se vuelve a escribir.</p></div>
+    <div class="card warn"><h4>Automatizaciones reactivas</h4><p>Que respondan a mensajes entrantes, nunca que inicien una conversación.</p></div>
+    <div class="card"><h4>Cuidar las credenciales</h4><p>El App Secret y los tokens no se comparten por correo, chat ni capturas.</p></div>
+    <div class="card"><h4>Política de privacidad viva</h4><p>Debe seguir publicada y coincidir con lo que realmente se hace con los datos.</p></div>
+    <div class="card"><h4>No cambiar la ficha sin motivo</h4><p>Nombre e ícono de la app, una vez publicada, se mantienen estables.</p></div>
+  </div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section id="despues">
+  <h2><span class="num">7</span> Después de la aprobación</h2>
+  <div class="progreso"><div class="barra"><i id="barraPost"></i></div><b id="txtPost">0 %</b></div>
+  <div class="grid" id="listaPost">
+    <label class="check"><input type="checkbox" data-req="d1"><span>Pasé la app a <b>En vivo</b>.</span></label>
+    <label class="check"><input type="checkbox" data-req="d2"><span>Volví a correr la prueba de conexión: sigue en verde.</span></label>
+    <label class="check"><input type="checkbox" data-req="d3"><span>Pedí a alguien <b>sin rol</b> que escriba a la página y confirmé que llega.</span></label>
+    <label class="check"><input type="checkbox" data-req="d4"><span>Revisé que la página tenga suscritos: <code>messages</code>, <code>messaging_postbacks</code>, <code>message_deliveries</code>, <code>message_reads</code>, <code>message_reactions</code>, <code>message_echoes</code>.</span></label>
+    <label class="check"><input type="checkbox" data-req="d5"><span>Roté las credenciales que se compartieron durante la configuración.</span></label>
+    <label class="check"><input type="checkbox" data-req="d6"><span>Cambié la contraseña temporal del administrador del CRM.</span></label>
+  </div>
+</section>
+
+<!-- ============ 8 ============ -->
+<section id="tecnico">
+  <h2><span class="num">8</span> Verificación técnica</h2>
+  <p class="lead">Todo el estado se puede comprobar sin entrar al panel de Meta, usando el <b>App Token</b>
+  (que se forma como <code>APP_ID|APP_SECRET</code>).</p>
+
+  <h3>Webhook suscrito a nivel de app</h3>
+  <div class="copiable">
+    <div class="accion"><button class="copiar" data-copiar="cmdSubs">Copiar</button></div>
+    <pre><code id="cmdSubs">curl "https://graph.facebook.com/v21.0/{{appId}}/subscriptions?access_token={{appId}}|TU_APP_SECRET"</code></pre>
+  </div>
+  <p class="lead" style="font-size:14px">Debe devolver <code>object: page</code> con <code>messages</code> entre los campos y <code>active: true</code>.</p>
+
+  <h3>Datos de la app</h3>
+  <div class="copiable">
+    <div class="accion"><button class="copiar" data-copiar="cmdApp">Copiar</button></div>
+    <pre><code id="cmdApp">curl "https://graph.facebook.com/v21.0/{{appId}}?fields=id,name,privacy_policy_url,terms_of_service_url,category,app_domains&access_token={{appId}}|TU_APP_SECRET"</code></pre>
+  </div>
+  <p class="lead" style="font-size:14px">Si <code>privacy_policy_url</code> o <code>app_domains</code> no aparecen, es que no se guardaron.</p>
+
+  <h3>El token de página</h3>
+  <div class="copiable">
+    <div class="accion"><button class="copiar" data-copiar="cmdDbg">Copiar</button></div>
+    <pre><code id="cmdDbg">curl "https://graph.facebook.com/v21.0/debug_token?input_token=PAGE_TOKEN&access_token={{appId}}|TU_APP_SECRET"</code></pre>
+  </div>
+  <p class="lead" style="font-size:14px">Devuelve <code>app_id</code>, <code>profile_id</code> (la página), <code>scopes</code> y <code>expires_at</code>: así se confirma que el token es de esa app y de esa página.</p>
+
+  <div class="aviso ok" style="margin-top:16px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6EE7A8" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+    <div><b>Atajo:</b> el propio CRM tiene un botón de <b>prueba de conexión real</b> en
+    Ajustes → Mensajería, que valida token, página y webhook por canal y dice exactamente qué corregir.</div>
+  </div>
+</section>
+
+<!-- ============ 9 ============ -->
+<section id="whatsapp">
+  <h2><span class="num">9</span> WhatsApp Business con coexistencia</h2>
+  <p class="lead">La coexistencia permite que el <b>mismo número</b> siga funcionando en la app de
+  WhatsApp Business <b>y</b> conectado a la Cloud API al mismo tiempo, con el historial sincronizado.
+  Es la única ruta que <b>no borra</b> los chats del teléfono.</p>
+
+  <div class="grid g2">
+    <div class="card ok">
+      <h4>✅ Con coexistencia</h4>
+      <p>El equipo responde desde el teléfono como siempre y, al mismo tiempo, el CRM recibe y responde.
+      Los mensajes enviados desde la app aparecen en el CRM como <code>smb_message_echoes</code>.</p>
+    </div>
+    <div class="card mal">
+      <h4>🚫 Sin coexistencia (migración)</h4>
+      <p>Hay que <b>eliminar la cuenta de WhatsApp Business del teléfono</b>. El historial no se importa a
+      la API y el número deja de funcionar en la app: solo se atiende desde el CRM.</p>
+    </div>
+  </div>
+
+  <h3>Requisitos (los pone Meta, no el CRM)</h3>
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th style="width:34%">Requisito</th><th>Detalle</th></tr></thead>
+      <tbody>
+        <tr><td><b>Business verificado</b></td><td>La verificación de negocio debe estar aprobada <b>antes</b> de pedir Tech Provider.</td></tr>
+        <tr><td><b>Ser Tech Provider o Solution Partner</b></td><td>Sin esto, Meta no habilita la coexistencia. Se pide en el panel: WhatsApp → <i>Convertirse en proveedor de tecnología</i>.</td></tr>
+        <tr><td><b>App Review de Tech Provider</b></td><td>Acceso avanzado de <code>whatsapp_business_messaging</code> y <code>whatsapp_business_management</code>. Pide 2 videos: enviar un mensaje y crear una plantilla (sirve grabar la consola del API Setup y WhatsApp Manager).</td></tr>
+        <tr><td><b>App de WhatsApp Business 2.24.17+</b></td><td>Instalada y activa en el número que se va a conectar.</td></tr>
+        <tr><td><b>Webhook operativo</b></td><td>El callback debe aceptar y procesar eventos. El CRM ya lo hace.</td></tr>
+        <tr><td><b>Configuration ID</b></td><td>Se crea en Meta → <i>Inicio de sesión con Facebook para empresas</i> → Configuraciones, con el producto WhatsApp.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Los pasos, en orden</h3>
+  <div class="pasos">
+    <div class="paso"><span class="num">1</span><div class="cuerpo"><strong>Completar el perfil y verificar el negocio</strong>
+      <p>Nombre legal, país y sitio web; después la verificación con documentos. Sin esto no arranca nada.</p></div></div>
+    <div class="paso"><span class="num">2</span><div class="cuerpo"><strong>Pedir Tech Provider</strong>
+      <p>En el panel de la app: WhatsApp → <i>Conviértete en proveedor de tecnología</i> → verificación → <b>App Review</b> con los dos videos.</p></div></div>
+    <div class="paso"><span class="num">3</span><div class="cuerpo"><strong>Crear el Configuration ID</strong>
+      <p>Facebook Login for Business, con el producto de WhatsApp y la opción de <b>app de WhatsApp Business</b>. Se copia en el CRM.</p></div></div>
+    <div class="paso"><span class="num">4</span><div class="cuerpo"><strong>Conectar desde el CRM</strong>
+      <p>Ajustes → Mensajería Meta → tarjeta <b>Conectar WhatsApp Business (coexistencia)</b>. Meta muestra un código en la app del teléfono: se pega en el flujo y se confirma.</p></div></div>
+    <div class="paso"><span class="num">5</span><div class="cuerpo"><strong>Verificar la salud</strong>
+      <p>La prueba de conexión revisa <code>health_status</code>: si Meta marca bloqueos, el detalle dice cuál es y cómo resolverlo.</p></div></div>
+  </div>
+
+  <h3>Antes de conectar</h3>
+  <div class="grid">
+    <label class="check"><input type="checkbox" data-req="w1"><span>El perfil del negocio tiene nombre legal, país y sitio web.</span></label>
+    <label class="check"><input type="checkbox" data-req="w2"><span>La verificación de negocio está aprobada.</span></label>
+    <label class="check"><input type="checkbox" data-req="w3"><span>La app es Tech Provider con los dos permisos en acceso avanzado.</span></label>
+    <label class="check"><input type="checkbox" data-req="w4"><span>Tengo el Configuration ID de Facebook Login for Business.</span></label>
+    <label class="check"><input type="checkbox" data-req="w5"><span>Hay un método de pago válido (solo hace falta para plantillas).</span></label>
+    <label class="check"><input type="checkbox" data-req="w6"><span>La app de WhatsApp Business del número está en 2.24.17 o superior.</span></label>
+  </div>
+
+  <h3>Cambios en la app del teléfono</h3>
+  <p class="lead">Según Meta, después de la coexistencia la app sigue funcionando y además gana
+  <i>editar y revocar mensajes</i>. Hay dos límites que conviene saber:</p>
+  <ul>
+    <li>El número mantiene una capacidad fija de <b>20 mensajes por segundo</b>.</li>
+    <li>Los mensajes enviados desde la app del teléfono <b>no consumen</b> la ventana de 24 h ni se cobran;
+        los enviados por la API sí entran en las reglas y tarifas de la Cloud API.</li>
+  </ul>
+
+  <h3>Costos</h3>
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th>Concepto</th><th>Costo</th></tr></thead>
+      <tbody>
+        <tr><td>Registro como Tech Provider y App Review</td><td><b>$0</b></td></tr>
+        <tr><td>Responder dentro de las 24 h (mensaje <i>service</i>)</td><td>Nivel gratuito mensual · normalmente $0</td></tr>
+        <tr><td>Iniciar conversación con plantilla (marketing/utilidad/autenticación)</td><td>Se cobra <b>por mensaje entregado</b>, según el país del destinatario</td></tr>
+        <tr><td>Mensajes enviados desde la app del teléfono</td><td>$0</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="aviso" style="margin-top:16px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFC174" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    <div><b>Sin coexistencia no hay atajo:</b> agregar el número a la API sin Tech Provider obliga a
+    borrar la cuenta de WhatsApp Business del teléfono, y Meta rechaza el número si sigue activo en la app.</div>
+  </div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="instagram">
+  <h2><span class="num">10</span> Instagram: mensajes directos al CRM</h2>
+  <p class="lead">Para recibir y responder los DM de Instagram el CRM necesita tres cosas: una cuenta
+  <b>profesional</b> de Instagram, esa cuenta <b>vinculada a una página de Facebook</b> y la cuenta
+  <b>suscrita al webhook</b> de la app. Sin la vinculación a la página, Meta no entrega los mensajes.</p>
+
+  <div class="grid g2">
+    <div class="card ok">
+      <h4>✅ Cuenta profesional (Empresa o Creador)</h4>
+      <p>Es la única que puede conectarse a una página y usar la API de mensajería. La conversión es
+      gratuita: Instagram → <i>Configuración</i> → <i>Tipo de cuenta y herramientas</i> →
+      <b>Cambiar a cuenta profesional</b>.</p>
+    </div>
+    <div class="card mal">
+      <h4>🚫 Cuenta personal</h4>
+      <p>Meta rechaza la vinculación. El botón “Continuar” del asistente no avanza y no aparece ningún
+      error claro, así que se pierde tiempo buscando el problema en otro lado.</p>
+    </div>
+  </div>
+
+  <div class="aviso" style="margin-top:16px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFC174" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    <div><b>Una sola cuenta por página.</b> Cada página de Facebook admite <b>una</b> cuenta profesional
+    de Instagram. Si la página ya tiene una, hay que desconectarla antes de poner otra.</div>
+  </div>
+
+  <h3>Los pasos, en orden</h3>
+  <div class="pasos">
+    <div class="paso"><span class="num">1</span><div class="cuerpo"><strong>Convertir la cuenta a profesional</strong>
+      <p>Desde la app de Instagram, en <i>Tipo de cuenta y herramientas</i>. Elige <b>Empresa</b>: la
+      versión de Creador tiene la bandeja de mensajes más limitada.</p></div></div>
+    <div class="paso"><span class="num">2</span><div class="cuerpo"><strong>Vincularla a la página</strong>
+      <p>En Meta Business Suite, con la página seleccionada, clic en <b>Conectar Instagram</b> (aparece
+      junto al nombre de la página). Inicia sesión con la cuenta de Instagram y acepta los permisos
+      de <i>mensajes</i>. Cuando termina, ese enlace pasa a decir <b>Editar perfil de Instagram</b>.</p></div></div>
+    <div class="paso"><span class="num">3</span><div class="cuerpo"><strong>Obtener el ID de la cuenta</strong>
+      <p>El <i>Instagram Business Account ID</i> es un número largo. La forma más segura de verlo es
+      abrir Business Suite → <i>Herramienta de marketing de creadores</i> y leer el parámetro
+      <code>selected_business_ig_user_id</code> de la dirección.</p></div></div>
+    <div class="paso"><span class="num">4</span><div class="cuerpo"><strong>Cargarlo en el CRM</strong>
+      <p>Ajustes → Mensajería Meta → <b>Instagram</b>: pega el <i>Instagram Business Account ID</i> y, como
+      <i>Access Token</i>, el <b>token de la página</b> vinculada (no el de usuario). Debe tener los
+      permisos <code>instagram_basic</code> e <code>instagram_manage_messages</code>.</p></div></div>
+    <div class="paso"><span class="num">5</span><div class="cuerpo"><strong>Suscribir la cuenta al webhook</strong>
+      <p>Se hace una sola vez, contra la API:
+      <code>POST /{ig-id}/subscribed_apps?subscribed_fields=messages</code> con el token de la página.
+      Debe responder <code>{"success":true}</code>. Sin esto los DM no llegan al CRM.</p></div></div>
+    <div class="paso"><span class="num">6</span><div class="cuerpo"><strong>Probar el circuito completo</strong>
+      <p>Desde otra cuenta, envía un DM a la cuenta de la marca. Debe aparecer en <b>Conversaciones</b>
+      con la etiqueta <i>Instagram</i>; responde desde el CRM y confirma que llega al teléfono.</p></div></div>
+  </div>
+
+  <h3>Antes de conectar</h3>
+  <div class="grid">
+    <label class="check"><input type="checkbox" data-req="i1"><span>La cuenta de Instagram es profesional (Empresa o Creador).</span></label>
+    <label class="check"><input type="checkbox" data-req="i2"><span>Está vinculada a la página y la página no tiene otra cuenta conectada.</span></label>
+    <label class="check"><input type="checkbox" data-req="i3"><span>Tengo el Instagram Business Account ID.</span></label>
+    <label class="check"><input type="checkbox" data-req="i4"><span>El token de la página incluye <code>instagram_manage_messages</code>.</span></label>
+    <label class="check"><input type="checkbox" data-req="i5"><span>La cuenta está suscrita a la app (<code>subscribed_apps</code> responde <code>success</code>).</span></label>
+    <label class="check"><input type="checkbox" data-req="i6"><span>El webhook de la app está suscrito al objeto <code>instagram</code> con el campo <code>messages</code>.</span></label>
+  </div>
+
+  <h3>Errores frecuentes</h3>
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th style="width:38%">Síntoma</th><th>Causa y solución</th></tr></thead>
+      <tbody>
+        <tr><td>El asistente de vinculación no avanza al pulsar <b>Continuar</b></td><td>La cuenta de Instagram es personal, o el navegador está bloqueando la ventana emergente del flujo.</td></tr>
+        <tr><td>La página no aparece al listar las páginas de la app</td><td>Falta el permiso <code>pages_read_engagement</code> o el token se generó antes de vincular el Instagram. Genera un token nuevo después de vincular.</td></tr>
+        <tr><td>Error <code>(#100)</code> al leer <code>instagram_business_account</code></td><td>Meta exige <code>pages_read_engagement</code> para leer ese campo desde el nodo de la página. No hace falta para enviar ni recibir mensajes.</td></tr>
+        <tr><td>Los DM no llegan a Conversaciones</td><td>Falta suscribir la cuenta al webhook, o la app está en modo Desarrollo y el remitente no tiene rol en la app.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="aviso" style="margin-top:16px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFC174" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    <div><b>Mientras la app esté en modo Desarrollo</b>, Meta solo entrega los mensajes de las personas
+    que tienen un rol en la app (administrador, desarrollador o probador). Los clientes reales empiezan a
+    llegar cuando la app se publica y pasa la revisión.</div>
+  </div>
+</section>
+
+</main>
+
+<footer>  Guía genérica de implementación · <span id="anio"></span> · Se puede reutilizar con cualquier app de Meta y cualquier CRM.
+  <div class="no-print" style="margin-top:14px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap">
+    <a class="btn" href="/#/settings">&larr; Volver a Ajustes del CRM</a>
+    <button class="btn btn-fantasma" id="btnReset">Borrar mis datos y el progreso</button>
+  </div>
+</footer>
+
+<!-- ---------- diálogo de personalización ---------- -->
+<dialog id="dlg">
+  <form method="dialog">
+    <div class="dlg-cab">
+      <h3>Personalizar la guía</h3>
+      <button class="btn-fantasma" value="cancelar" style="padding:4px 10px; border:0">✕</button>
+    </div>
+    <div class="dlg-cuerpo">
+      <p style="margin:0 0 16px; color:var(--tenue); font-size:14px">Estos datos se guardan solo en tu
+      navegador y rellenan la guía y los textos que se copian. No se envían a ningún servidor.</p>
+      <label class="campo"><label>Empresa o marca</label>
+        <input type="text" id="f_empresa" placeholder="Mi empresa S.A.S.">
+        <small>Aparece en los textos que se envían a Meta.</small>
+      </label>
+      <label class="campo"><label>Nombre de la app</label>
+        <input type="text" id="f_app" placeholder="Mi App CRM">
+      </label>
+      <label class="campo"><label>App ID</label>
+        <input type="text" id="f_appId" placeholder="1234567890123456">
+        <small>Panel de la app → Configuración → Básica.</small>
+      </label>
+      <label class="campo"><label>Business ID</label>
+        <input type="text" id="f_businessId" placeholder="123456789012345">
+        <small>Business Suite → Configuración del negocio.</small>
+      </label>
+      <label class="campo"><label>Nombre de la página</label>
+        <input type="text" id="f_pagina" placeholder="Mi Página">
+      </label>
+      <label class="campo"><label>Page ID</label>
+        <input type="text" id="f_pageId" placeholder="111222333444555">
+        <small>Es numérico. Página → Información de la página.</small>
+      </label>
+      <label class="campo"><label>URL pública del CRM</label>
+        <input type="text" id="f_crm" placeholder="https://mi-crm.com">
+        <small>Sin barra al final. Se usa para armar las URLs de privacidad y webhook.</small>
+      </label>
+      <label class="campo"><label>Correo de contacto</label>
+        <input type="email" id="f_email" placeholder="hola@miempresa.com">
+      </label>
+    </div>
+    <div class="dlg-pie">
+      <button class="btn-fantasma" value="cancelar">Cancelar</button>
+      <button class="btn-primario" value="guardar" id="btnGuardarDlg">Aplicar</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var CLAVE = 'lgcrm.guiaPublicacion.v1';
+  var CAMPOS = ['empresa','app','appId','businessId','pagina','pageId','crm','email'];
+
+  var porDefecto = {
+    empresa: 'tu empresa',
+    app: 'tu app',
+    appId: 'TU_APP_ID',
+    businessId: 'TU_BUSINESS_ID',
+    pagina: 'tu página',
+    pageId: 'TU_PAGE_ID',
+    crm: (location.origin && location.origin !== 'null' ? location.origin : 'https://tu-crm.com'),
+    email: 'tu@correo.com'
+  };
+
+  var datos = {};
+  try {
+    datos = JSON.parse(localStorage.getItem(CLAVE) || '{}') || {};
+  } catch (e) { datos = {}; }
+
+  function valor(k) {
+    var v = datos[k];
+    return (v && String(v).trim()) ? String(v).trim() : porDefecto[k];
+  }
+
+  function conPlaceholders(texto) {
+    return String(texto)
+      .replace(/\{\{empresa\}\}/g, valor('empresa'))
+      .replace(/\{\{app\}\}/g, valor('app'))
+      .replace(/\{\{appId\}\}/g, valor('appId'))
+      .replace(/\{\{businessId\}\}/g, valor('businessId'))
+      .replace(/\{\{pagina\}\}/g, valor('pagina'))
+      .replace(/\{\{pageId\}\}/g, valor('pageId'))
+      .replace(/\{\{crm\}\}/g, valor('crm').replace(/\/+$/, ''))
+      .replace(/\{\{email\}\}/g, valor('email'));
+  }
+
+  // Rellena todos los nodos con data-k y los bloques con placeholders.
+  function pintar() {
+    var nodos = document.querySelectorAll('[data-k]');
+    for (var i = 0; i < nodos.length; i++) {
+      var k = nodos[i].getAttribute('data-k');
+      nodos[i].textContent = valor(k);
+    }
+    var codePriv = document.querySelector('[data-k="urlPrivacidad"]');
+    if (codePriv) codePriv.textContent = valor('crm').replace(/\/+$/, '') + '/api/privacidad';
+    var codeBorr = document.querySelector('[data-k="urlBorrado"]');
+    if (codeBorr) codeBorr.textContent = valor('crm').replace(/\/+$/, '') + '/api/eliminacion-de-datos';
+
+    var bloques = document.querySelectorAll('code[id^="tpl"], code[id^="cmd"]');
+    for (var j = 0; j < bloques.length; j++) {
+      var original = bloques[j].getAttribute('data-original');
+      if (original === null) {
+        original = bloques[j].textContent;
+        bloques[j].setAttribute('data-original', original);
+      }
+      bloques[j].textContent = conPlaceholders(original);
+    }
+  }
+
+  // ---------- avisos ----------
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('visible'); }, 2200);
+  }
+
+  // ---------- copiar ----------
+  function copiarTexto(texto, boton) {
+    function listo() {
+      if (!boton) return;
+      var antes = boton.textContent;
+      boton.textContent = '¡Copiado!';
+      boton.classList.add('hecho');
+      setTimeout(function () { boton.textContent = antes; boton.classList.remove('hecho'); }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(listo).catch(function () { respaldo(texto, listo); });
+    } else {
+      respaldo(texto, listo);
+    }
+  }
+  function respaldo(texto, listo) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = texto;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      listo();
+      toast('Texto copiado');
+    } catch (e) {
+      toast('No se pudo copiar: selecciona el texto y usa Ctrl+C');
+    }
+  }
+
+  document.addEventListener('click', function (ev) {
+    var boton = ev.target.closest ? ev.target.closest('[data-copiar]') : null;
+    if (!boton) return;
+    var id = boton.getAttribute('data-copiar');
+    var nodo = document.getElementById(id);
+    if (!nodo) return;
+    copiarTexto(nodo.textContent, boton);
+  });
+
+  // ---------- checklist con progreso ----------
+  function guardarProgreso() {
+    var cajas = document.querySelectorAll('[data-req]');
+    var estado = {};
+    for (var i = 0; i < cajas.length; i++) estado[cajas[i].getAttribute('data-req')] = cajas[i].checked;
+    datos._progreso = estado;
+    localStorage.setItem(CLAVE, JSON.stringify(datos));
+    pintarProgreso();
+  }
+  function cargarProgreso() {
+    var estado = datos._progreso || {};
+    var cajas = document.querySelectorAll('[data-req]');
+    for (var i = 0; i < cajas.length; i++) {
+      var k = cajas[i].getAttribute('data-req');
+      cajas[i].checked = Boolean(estado[k]);
+    }
+    pintarProgreso();
+  }
+  function calcular(selector, barra, texto) {
+    var cajas = document.querySelectorAll(selector);
+    if (!cajas.length) return;
+    var hechas = 0;
+    for (var i = 0; i < cajas.length; i++) if (cajas[i].checked) hechas++;
+    var pct = Math.round((hechas / cajas.length) * 100);
+    if (barra) barra.style.width = pct + '%';
+    if (texto) texto.textContent = pct + ' % · ' + hechas + '/' + cajas.length;
+  }
+  function pintarProgreso() {
+    calcular('#listaReq [data-req], #listaVideo [data-req]', document.getElementById('barraReq'), document.getElementById('txtReq'));
+    var req = document.querySelectorAll('#listaReq [data-req], #listaVideo [data-req]');
+    if (req.length) calcular('#listaReq [data-req], #listaVideo [data-req]', document.getElementById('barraReq'), document.getElementById('txtReq'));
+    calcular('#listaPost [data-req]', document.getElementById('barraPost'), document.getElementById('txtPost'));
+  }
+
+  document.addEventListener('change', function (ev) {
+    if (ev.target && ev.target.matches && ev.target.matches('[data-req]')) guardarProgreso();
+  });
+
+  // ---------- diálogo ----------
+  var dlg = document.getElementById('dlg');
+  var mapa = {
+    f_empresa: 'empresa', f_app: 'app', f_appId: 'appId', f_businessId: 'businessId',
+    f_pagina: 'pagina', f_pageId: 'pageId', f_crm: 'crm', f_email: 'email'
+  };
+
+  function abrirDlg() {
+    for (var id in mapa) {
+      if (!Object.prototype.hasOwnProperty.call(mapa, id)) continue;
+      var campo = document.getElementById(id);
+      if (!campo) continue;
+      var v = datos[mapa[id]];
+      campo.value = (v === undefined || v === null) ? '' : v;
+    }
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+
+  document.getElementById('btnPersonalizar').addEventListener('click', abrirDlg);
+
+  document.getElementById('btnGuardarDlg').addEventListener('click', function () {
+    for (var id in mapa) {
+      if (!Object.prototype.hasOwnProperty.call(mapa, id)) continue;
+      var campo = document.getElementById(id);
+      if (!campo) continue;
+      var v = String(campo.value || '').trim();
+      if (v) datos[mapa[id]] = v; else delete datos[mapa[id]];
+    }
+    if (datos.crm) datos.crm = String(datos.crm).replace(/\/+$/, '');
+    localStorage.setItem(CLAVE, JSON.stringify(datos));
+    pintar();
+    toast('Datos aplicados');
+  });
+
+  document.getElementById('btnReset').addEventListener('click', function () {
+    localStorage.removeItem(CLAVE);
+    datos = {};
+    pintar();
+    cargarProgreso();
+    toast('Datos y progreso borrados');
+  });
+
+  // ---------- inicio ----------
+  document.getElementById('anio').textContent = new Date().getFullYear();
+  pintar();
+  cargarProgreso();
+
+  // Abre el panel solo si nunca se configuró (primera visita).
+  if (!datos.appId && !datos.crm) {
+    setTimeout(abrirDlg, 650);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,902 @@
+==============================================================================
+LUXE GRIP CRM — ESTADO DEL PROYECTO
+Última actualización: 2026-12-07
+==============================================================================
+
+Este documento registra lo construido, cómo está montado y qué falta.
+Se actualiza a mano; no lo genera ningún proceso automático.
+
+
+------------------------------------------------------------------------------
+1. RESUMEN EN UNA LÍNEA
+------------------------------------------------------------------------------
+
+CRM web propio en https://crmluxegrip.online, servido desde un servidor
+Hetzner con Node.js + SQLite, desplegado automáticamente desde GitHub cada
+2 minutos. El acceso es con usuario y contraseña: un super usuario
+administra el CRM y crea colaboradores con roles y permisos. Los pedidos,
+cotizaciones, envíos, ajustes, diseños y el estado de las pantallas
+comerciales se guardan en el servidor y se comparten entre navegadores.
+Quedan valores de demostración como semilla en algunas pantallas, pero sus
+cambios ya persisten en el servidor.
+
+
+------------------------------------------------------------------------------
+2. ACCESOS Y DATOS CLAVE
+------------------------------------------------------------------------------
+
+  URL del CRM           https://crmluxegrip.online
+  URL alternativa       https://www.crmluxegrip.online
+  Dominio alterno       http://5.222.54.191  (redirige al dominio)
+
+  Dominio               crmluxegrip.online  (comprado en Hostinger)
+  DNS                   Hostinger, nameservers por defecto
+                          A     @     -> 5.222.54.191
+                          CNAME www   -> crmluxegrip.online
+
+  Servidor              Hetzner, 5.222.54.191
+  Hostname              ubuntu-4gb-hel1-2
+  Sistema               Ubuntu 26.04.1 LTS
+  Recursos              4 GB RAM, 75 GB disco, 1 vCPU, Helsinki (hel1)
+  Acceso SSH            ssh root@5.222.54.191  (solo llave id_ed25519)
+                        La contraseña de root NO sirve para SSH, solo para
+                        la consola VNC de Hetzner.
+  Correo de contacto    shoyosb@gmail.com
+
+  Repositorio           https://github.com/shoyosb-maker/crm-luxe-grip
+  Rama de producción    main
+
+
+------------------------------------------------------------------------------
+3. ARQUITECTURA ACTUAL
+------------------------------------------------------------------------------
+
+  Visitante
+     |
+     | HTTPS (HTTP/2, Let's Encrypt)
+     v
+  nginx  (puertos 80 y 443, UFW)
+     |
+     +-- /                    -> /var/www/luxe-grip/index.html  (el CRM)
+     +-- /manual/             -> /var/www/luxe-grip/manual/     (manual usuario)
+     +-- /api/                -> proxy a 127.0.0.1:8787
+     |
+  Node.js 22 (servicio luxe-grip-api, usuario luxegrip)
+     |
+     +-- /var/lib/luxe-grip/crm.db   (SQLite en modo WAL)
+
+  GitHub (main)  --cada 2 min-->  /opt/luxe-grip/repo
+                                    |-> copia index.html al webroot
+                                    |-> copia server/ a /opt/luxe-grip/api
+                                    |-> reinicia luxe-grip-api si cambió
+
+  No hay secretos en el servidor: el repositorio es público y solo se lee.
+
+
+------------------------------------------------------------------------------
+4. LO QUE YA ESTÁ HECHO
+------------------------------------------------------------------------------
+
+4.1 SERVIDOR Y RED
+  [x] Servidor aprovisionado y actualizado (Ubuntu 26.04.1 LTS).
+  [x] nginx instalado y configurado con el sitio luxe-grip.
+  [x] HTTP/2 activo (verificado con ALPN "h2").
+  [x] Compresión gzip activa (index.html pasa de ~2.2 MB a ~850 KB).
+  [x] Subidas: client_max_body_size 24m en location /api/ para archivos de
+      diseño de hasta 12 MB (base64 ~16 MB).
+  [x] Cabeceras de seguridad: X-Content-Type-Options, X-Frame-Options,
+      Referrer-Policy. server_tokens off.
+  [x] Acceso a /.git bloqueado (403).
+  [x] Fallback SPA: cualquier ruta interna devuelve index.html.
+  [x] Firewall UFW activo, solo puertos 22, 80 y 443.
+  [x] fail2ban protegiendo SSH (5 intentos = 1 hora de bloqueo).
+  [x] SSH endurecido: solo llave, sin contraseña, sin login interactivo
+      de root por contraseña, MaxAuthTries 3.
+  [x] Contraseña de root rotada (la anterior quedó expuesta en un chat).
+  [x] Actualizaciones de seguridad automáticas (unattended-upgrades).
+
+4.2 DOMINIO Y CERTIFICADOS
+  [x] DNS en Hostinger apuntando a 5.222.54.191 (raíz y www).
+  [x] Certificado Let's Encrypt para crmluxegrip.online y
+      www.crmluxegrip.online. Vence el 2027-03-06.
+  [x] Renovación automática con certbot.timer (probada con --dry-run).
+  [x] HTTP redirige a HTTPS (301). El acceso por IP también redirige.
+
+4.3 DESPLIEGUE AUTOMÁTICO
+  [x] Repositorio clonado en /opt/luxe-grip/repo.
+  [x] Script /usr/local/bin/luxe-grip-deploy:
+        - git fetch + git reset --hard origin/main
+        - publica index.html y docs/manual-usuario/
+        - si cambió server/, sincroniza la API y reinicia el servicio
+  [x] Timer luxe-grip-deploy.timer cada 2 minutos, con arranque al reiniciar.
+  [x] Probado de extremo a extremo: push -> servidor actualizado en <2 min.
+
+4.4 BACKEND (API)
+  [x] Node.js 22 + SQLite nativo (node:sqlite), sin dependencias npm.
+  [x] Servicio systemd luxe-grip-api, usuario de sistema luxegrip,
+      escucha solo en 127.0.0.1:8787.
+  [x] Endurecido con NoNewPrivileges, ProtectSystem=strict,
+      ReadWritePaths solo a /var/lib/luxe-grip.
+  [x] Base de datos en /var/lib/luxe-grip/crm.db (WAL, foreign_keys ON).
+  [x] Tablas: users, accounts, custom_orders, shipments, shipment_events,
+      quotes, quote_items, settings, order_files, app_state.
+  [x] Carga inicial: 15 cuentas, ajustes del CRM, marca, etapas, flujos
+      y canales.
+  [x] Validación de datos y de imágenes (máx. 3 MB, solo data:image).
+  [x] Archivos de diseño (PNG, JPG, WEBP, SVG, PDF, AI, EPS) guardados en
+      disco en /var/lib/luxe-grip/files, metadatos en order_files.
+      Límite 12 MB por archivo. Descarga y vista previa autenticadas.
+  [x] Login con usuario y contraseña contra la tabla users (scrypt y sal
+      por usuario); cookie firmada HttpOnly, SameSite=Strict y Secure sobre
+      HTTPS; 8 intentos por IP cada 5 min.
+  [x] AUTH_SECRET persistente en el drop-in de systemd; las sesiones
+      sobreviven reinicios y despliegues (probado).
+  [ ] Cambiar la contraseña 123 por una larga antes de usar datos reales:
+      el repositorio es público y la contraseña inicial está documentada.
+  [x] Toda la API y los archivos exigen sesión; /api/health sigue público.
+  [x] Estado compartido de pipeline, chats, catálogo, equipo, bandeja,
+      automatizaciones e integraciones en app_state.
+  [x] Respuestas JSON uniformes: {result} o {error} con código HTTP.
+  [x] Log de cada llamada en journalctl.
+
+4.5 API — MÉTODOS DISPONIBLES
+  POST /api/rpc/<método>
+
+    bootstrap             Marca, ajustes, cuota y conteos iniciales
+    accountsList          Cuentas para pedidos y envíos
+    inventoryData         Pedidos, resumen, materiales y torre de envíos
+    createCustomOrder     Alta de pedido
+    updateCustomOrder     Edición (estado, prioridad, datos, boceto)
+    deleteCustomOrder     Baja de pedido
+    customOrderDetail     Ficha del pedido
+    customOrderOptions    Buscador de pedidos para cotizar
+    quotesData            Lista de cotizaciones + seleccionada
+    quoteDetail           Detalle de una cotización
+    createQuote           Nueva cotización (agregado en esta fase)
+    addQuoteItem          Agregar pedido del inventario a la cotización
+    saveQuote             Descuento, envío, firmante, validez
+    sendQuote             Marca como enviada a firma
+    deleteQuote           Borra la cotización y sus conceptos (no los pedidos)
+    createShipment        Orden de envío; el pedido pasa a "Enviado"
+    shipmentData          Guía, eventos y URL de rastreo
+    analyticsData         Equipo y metas: KPIs, vendedores, zonas y canales
+                          calculados con envíos y pedidos del inventario
+    citySales             Ventas por estado y ciudad para el mapa (misma fuente)
+    timelineData          Cronograma: envíos por ETA y pedidos por fecha
+                          comprometida, con guía, estado y días restantes
+    saveUserQuotas        Metas por vendedor (tabla app_state teamData)
+    settingsData          Ajustes del CRM
+    saveSettings          Guardar ajustes
+    clearData             Borra pedidos, cotizaciones, envíos y archivos
+    uploadOrderFile       Sube un archivo de diseño a un pedido
+    deleteOrderFile       Borra un archivo de diseño
+    statesData            Estado compartido de las pantallas
+    saveState             Guarda una sección de estado
+    createAttachment      Sube un adjunto del chat (audio, imagen o documento)
+    deleteAttachment      Borra un adjunto
+    attachmentsFor        Lista los adjuntos de una conversación
+    aiConfig              Proveedor, claves enmascaradas y herramientas
+    aiSaveConfig          Guarda claves de varios proveedores, reparto y modelos (o borra una)
+    emailConfig           Configuración del correo saliente (clave enmascarada)
+    emailSaveConfig       Guarda remitente, contraseña de aplicación y servidor SMTP
+    emailTest             Correo de prueba para validar las credenciales
+    emailSend             Envía un correo real (con guía PDF opcional)
+    emailDraft            Guarda un correo como borrador para la Bandeja IA
+    emailData             Correos, estadísticas y cuota del correo
+    inboxData             Bandeja IA (tabla emails) con estados y cuota
+    saveDraft/sendDraft   Edita y envía (de verdad) un correo de la bandeja
+    discardDraft          Borra un correo de la bandeja
+    approveAllDrafts      Marca hasta 20 borradores como aprobados
+    processEmailQueue     Envía el lote aprobado respetando el tope diario
+
+  GET  /api/health        Estado y conteos (público)
+  GET  /api/session       ¿Hay sesión activa?
+  POST /api/login         Usuario y contraseña -> cookie de sesión
+  POST /api/logout        Cierra la sesión
+  GET  /api/files/<id>    Archivo de diseño (?inline=1 o ?download=1)
+
+4.6 FRONTEND
+  [x] index.html sigue siendo un solo archivo, sin build.
+  [x] Pantalla de acceso con usuario y contraseña; el resto no se muestra
+      hasta iniciar sesión. Botón de cerrar sesión en la barra lateral.
+      El login es una tarjeta con la escena de la marca (pergamino, escudo
+      y velas) anclada a la derecha, con el video del rancho bajo la lluvia
+      de fondo (bucle directo con transición a negro, ver 9. BITÁCORA,
+      2026-12-08).
+  [x] Adaptador fetch hacia /api/rpc: los métodos con backend real van al
+      servidor; el resto sigue usando los datos de demostración locales.
+  [x] Pipeline, chats, catálogo y cuotas de equipo sincronizan sus cambios
+      con app_state en el servidor. Bandeja, automatizaciones e
+      integraciones siguen con acciones simuladas (no cambian datos).
+  [x] Pipeline ya crea y mueve oportunidades reales (persistidas).
+  [x] Centro de mando: tarjeta "Diseños de pedidos" con los últimos
+      archivos, vista previa y descarga.
+  [x] Voz con Qwen: las notas de voz de WhatsApp se descargan de Meta y se
+      transcriben en segundo plano (Qwen ASR o Whisper) para que el texto
+      aparezca en la conversación, con el audio adjunto para escucharlo. La
+      ruta "Audios y transcripción" decide el proveedor y cae al otro si
+      falla. El agente puede generar un audio con Qwen TTS (enviar_audio) y
+      el chat lo reproduce con su reproductor. 47 herramientas.
+  [x] Varios proveedores de IA con reparto por tarea: DeepSeek, OpenAI,
+      Anthropic, Kimi (Moonshot) y Qwen (Alibaba). En Ajustes se elige qué
+      proveedor atiende conversación general, respuestas rápidas, análisis e
+      imágenes; el agente cae al general si la tarea no tiene clave y avisa
+      cuál respondió (proveedor · modelo · nivel) en el chat.
+  [x] Claves de IA simultáneas: cada proveedor tiene su tarjeta con clave
+      enmascarada, fecha, modelos propios, Probar y Quitar. Se pueden tener
+      DeepSeek, Kimi y Qwen conectados a la vez y cada tarea usa el suyo;
+      un campo vacío nunca borra la clave guardada.
+  [x] Qwen por plan: las claves sk-sp- (Token/Coding Plan) usan su propio
+      servidor y las sk- el de pago por uso. El servidor se deduce de la
+      clave, se puede fijar a mano y Probar lo detecta y lo guarda; la voz
+      toma el mismo servidor y los modelos de audio del plan.
+  [x] Clave de voz aparte (opcional): el chat puede seguir con el plan de
+      suscripción y los audios (ASR/TTS) pagarse con una clave de pago por
+      uso. De esa clave se deducen servidor y modelos de audio; la tarjeta
+      muestra lo que está en uso y permite quitarla.
+  [x] Qwen escucha siempre primero: cualquier audio (chat, adjuntos, notas de
+      voz de WhatsApp) pasa por Qwen ASR antes de responder; Whisper queda
+      solo como respaldo si Qwen falla o no tiene clave. La conversación
+      anota "Transcrito con Qwen ASR".
+  [x] Inventario con cuatro formas de ver la lista (Completa, Tarjetas,
+      Compacta y Lista) para pedidos y para la torre de envíos; la vista
+      elegida se recuerda en el navegador y el buscador y los filtros
+      funcionan en todas. En el teléfono la vista Lista usa filas de dos
+      líneas para no tener scroll horizontal.
+  [x] Centro de mando: tarjeta "Próximas entregas" con una ficha por
+      envío de los próximos 21 días (fecha, cuenta, guía, transportista,
+      estado y "en X días"/Atrasada); la ficha abre la guía PDF. Resume
+      entregas de 7 días, atrasadas y en tránsito.
+  [x] Pantalla "Cronograma" en el menú (entre Pipeline y Cuentas 360):
+      calendario mensual con vistas Entregas / Pedidos / Creación, detalle
+      del día seleccionado con botón Guía o Pedido, y lista de próximas
+      entregas. En móvil los eventos se dibujan como barras de color.
+  [x] Correo saliente real con Gmail (contraseña de aplicación) o SMTP
+      propio: cliente SMTP sin dependencias en server/email.js (TLS 465 y
+      STARTTLS 587, MIME con texto + HTML, adjuntos base64, acentos en
+      quoted-printable). Tarjeta en Ajustes con remitente, nombre,
+      contraseña enmascarada, servidor, puerto y correo de respuesta, más
+      "Enviar prueba".
+  [x] Bandeja IA real: los correos viven en la tabla emails (borrador,
+      aprobado, enviado, simulado, error) con el error de Gmail guardado.
+      "Redactar" abre una ventana con Para/Copia/Asunto/Mensaje, adjuntar
+      la guía PDF de un envío y botones Guardar borrador / Enviar correo.
+  [x] Cuentas 360 → "Enviar correo" prellena el correo del contacto del
+      comité y permite adjuntar la guía de un envío de esa cuenta.
+  [x] Agente IA: nueva herramienta enviar_correo (con adjuntar_guia y
+      envio_id); crear_borrador_correo, enviar_borrador y el resto de la
+      bandeja ya trabajan sobre la tabla real.
+  [x] Correo: la configuración se guarda en la tabla settings (remitente,
+      nombre, usuario, servidor, puerto, responder a y contraseña de
+      aplicación sin espacios). Persiste al recargar y al reiniciar el
+      servidor. Guardar cambios (arriba) y Guardar correo (tarjeta) hacen
+      lo mismo; una contraseña vacía conserva la guardada y "Quitar
+      contraseña" la borra. La tarjeta muestra el estado guardado con
+      fecha y, si la app está sin servidor, avisa que no se puede guardar.
+  [x] El chip de cuota de la barra superior y la cuota de la bandeja
+      cuentan los correos enviados hoy desde la tabla emails.
+  [x] Móvil (320–860 px): cabecera compacta, sin scroll horizontal en
+      ninguna pantalla; "Equipo y metas" pasa a una pila vertical con las
+      metas en rejilla 2x2, el equipo legible y el mapa con controles en
+      cuadrícula. El botón Datos/Mapa alterna entre tarjetas y mapa.
+      Probado de 320 a 1440 px.
+  [x] Inventario: alta de pedido con varios archivos (SVG, PDF, AI, EPS),
+      pestaña Bocetos con miniatura, "Ver" y "Descargar", y ficha con la
+      lista de archivos para ver, descargar o eliminar.
+  [x] Para entrar hace falta el servidor (valida la sesión). Si la API deja
+      de responder con la sesión abierta, la interfaz cae a modo local en
+      vez de romperse, y lo avisa.
+  [x] Indicador de estado abajo: "Servidor conectado · datos compartidos"
+      o "Sin servidor · modo local".
+  [x] Chip de cuota diaria real en la barra superior.
+  [x] Nuevo flujo de cotizaciones: botón "Nueva cotización" en el estado
+      vacío y botón "Nueva" junto a las pestañas.
+  [x] Textos de Ajustes y de Inventario actualizados al modelo de servidor.
+  [x] Inventario arranca vacío (0 pedidos, 0 bocetos, 0 materiales), tal
+      como se pidió; se va llenando con las peticiones reales.
+
+4.7 RESPALDOS
+  [x] Script /usr/local/bin/luxe-grip-backup: copia consistente con
+      "sqlite3 .backup", verifica las tablas y comprime.
+  [x] Timer luxe-grip-backup.timer diario a las 03:30 UTC.
+  [x] Conserva 14 días en /var/backups/luxe-grip/.
+  [x] Probado: genera crm-AAAAMMDD-HHMM.db.gz válido.
+  [x] Respaldo externo con rclone: script luxe-grip-backup-offsite,
+      timer diario a las 04:15 UTC y retención de 30 días en el destino.
+      Se omite sin fallar si no hay rclone o configuración.
+
+4.8 PRUEBAS REALIZADAS
+  [x] 28 pruebas automáticas de la API (todas OK): alta de pedido,
+      agrupación de materiales, edición, buscador, cotización, partidas,
+      descuentos, envío, cambio de estado, ajustes, clearData, método
+      inexistente.
+  [x] Prueba en navegador contra producción: pedido -> cotización ->
+      envío -> guía -> pedido en "Enviado".
+  [x] Persistencia verificada recargando la página.
+  [x] Verificación directa en SQLite del servidor.
+  [x] Datos de prueba borrados: la base quedó limpia.
+
+4.9 REPOSITORIO Y DOCUMENTACIÓN
+  [x] Proyecto organizado en src/, server/, docs/, assets/, blender/,
+      tools/, extras/.
+  [x] README.md reescrito: producción, arquitectura, API, respaldos,
+      comandos, desarrollo local.
+  [x] docs/INSTALAR.txt marcado como guía histórica de Apps Script.
+  [x] .gitattributes para forzar LF en scripts .sh.
+  [x] .gitignore excluye .clasp.json, .clasprc.json, node_modules,
+      docs/preview.html y logs.
+
+  Commits principales de esta fase:
+    82eded0  feat: backend Node + SQLite y frontend conectado por API
+    bbc5d82  chore: respaldo diario, gitattributes y documentación
+    9e86ab8  docs: dominio crmluxegrip.online con HTTPS y HTTP/2
+    a19c113  feat: CRM estático en index.html con persistencia local
+
+
+------------------------------------------------------------------------------
+5. COMANDOS DEL DÍA A DÍA
+------------------------------------------------------------------------------
+
+  Conectarse:
+    ssh root@5.222.54.191
+
+  Despliegue:
+    luxe-grip-deploy                    Forzar sincronización desde GitHub
+    systemctl status luxe-grip-deploy.timer
+    journalctl -u luxe-grip-deploy.service -n 30
+
+  API:
+    systemctl restart luxe-grip-api
+    systemctl status luxe-grip-api
+    journalctl -u luxe-grip-api -n 50
+    curl http://127.0.0.1:8787/api/health
+
+  Web:
+    nginx -t && systemctl reload nginx
+    tail -f /var/log/nginx/luxe-grip.error.log
+
+  Base de datos:
+    sqlite3 /var/lib/luxe-grip/crm.db ".tables"
+    sqlite3 /var/lib/luxe-grip/crm.db "SELECT * FROM custom_orders;"
+    luxe-grip-backup
+    ls -la /var/backups/luxe-grip/
+
+  Certificado:
+    certbot certificates
+    certbot renew --dry-run --no-random-sleep-on-renew
+
+  Restaurar un respaldo:
+    systemctl stop luxe-grip-api
+    gunzip -c /var/backups/luxe-grip/crm-AAAAMMDD-HHMM.db.gz \
+      > /var/lib/luxe-grip/crm.db
+    chown luxegrip:luxegrip /var/lib/luxe-grip/crm.db
+    systemctl start luxe-grip-api
+
+  Desarrollo local (en tu PC):
+    node --experimental-sqlite server/server.js
+    (escucha en 127.0.0.1:8787, base en server/data/crm.db)
+    Entrar con admin / 123 y crear colaboradores en Usuarios.
+    Variables: PORT, HOST, DB_PATH, FILES_DIR, ADMIN_USER,
+    ADMIN_PASSWORD, ADMIN_RESET=1, AUTH_SECRET, AUTH_TTL_HOURS,
+    SERVE_STATIC=1
+
+  Cambiar la contraseña en producción:
+    - Desde el CRM: menú inferior → llave → Cambiar mi contraseña.
+    - Recuperación: en el override de systemd define ADMIN_PASSWORD y
+      ADMIN_RESET=1, reinicia luxe-grip-api y luego quita ADMIN_RESET.
+    /etc/systemd/system/luxe-grip-api.service.d/override.conf
+      [Service]
+      Environment=ADMIN_PASSWORD=...
+      Environment=AUTH_SECRET=...
+    systemctl daemon-reload && systemctl restart luxe-grip-api
+
+  Respaldo externo:
+    apt install -y rclone && rclone config
+    /etc/luxe-grip/offsite.env -> RCLONE_REMOTE=b2:luxe-grip-backups
+    systemctl enable --now luxe-grip-backup-offsite.timer
+    luxe-grip-backup-offsite
+
+
+------------------------------------------------------------------------------
+6. LO QUE FALTA
+------------------------------------------------------------------------------
+
+6.1 PRIORIDAD ALTA (antes de meter datos reales de clientes)
+  [x] LOGIN con usuario y contraseña contra la tabla users. Cookie firmada
+      (HttpOnly, SameSite=Strict, Secure sobre HTTPS). Usuario inicial admin,
+      contraseña inicial 123; se cambia desde la app o con ADMIN_RESET.
+  [x] El usuario mostrado ya sale de la sesión (Administrador), no del
+      "Owner" de demostración.
+  [x] La API y los archivos exigen sesión; /api/health queda público.
+  [~] Rate limiting: el login permite 8 intentos por IP cada 5 minutos.
+      Opcional: limit_req general en nginx para el resto de /api.
+  [x] Usuarios múltiples con roles (sección Usuarios, solo super usuario):
+      alta, edición, baja, activar/desactivar, contraseña temporal, roles
+      predefinidos y permisos por sección y acción. Las escrituras exigen
+      "Crear y editar"; el servidor valida cada método y la IA solo recibe
+      las herramientas permitidas.
+
+6.2 PRIORIDAD MEDIA (completar el CRM)
+  [x] Pipeline: crear y mover oportunidades ya persiste en app_state y se
+      comparte entre navegadores. Falta modelarlas como tabla propia si se
+      necesita reportes más finos.
+  [ ] Cuentas 360°: ficha, contactos y actividades reales.
+  [ ] Bandeja IA y Conversaciones: hoy son demostración; requieren correo
+      y webhooks.
+  [ ] Automatizaciones y triggers: hoy son demostración.
+  [x] Equipo y metas: usuarios reales, roles y cuotas por usuario.
+  [ ] Integraciones: tokens de Meta y USPS guardados en el servidor
+      (ya existe la tabla settings, falta la pantalla real).
+  [ ] Audiencias: exportar CSV real desde cuentas/pedidos.
+
+6.3 PRIORIDAD BAJA / MEJORAS TÉCNICAS
+  [x] Archivos de diseño: los originales (SVG, PDF, AI, EPS, imágenes) se
+      guardan en /var/lib/luxe-grip/files con metadatos en order_files.
+      La miniatura comprimida del boceto sigue como base64 en
+      custom_orders.imagen (máx. 3 MB); es solo la vista rápida.
+  [ ] Guías PDF: hoy se generan en el navegador. Opcional: generarlas en el
+      servidor y guardarlas.
+  [ ] USPS real: la guía y el número de rastreo son simulados. Falta integrar
+      la API de USPS con las credenciales del cliente.
+  [x] Webhooks de Meta: endpoint público /api/webhooks/meta con verify
+      token (GET) y validación de firma HMAC (POST). Los eventos quedan en
+      la tabla webhook_events y se ven en Integraciones. El modo de
+      operación (simulación / real) se cambia en Ajustes y solo activa el
+      procesamiento en vivo; en simulación los eventos se marcan como
+      prueba.
+  [x] Modo simulación / real con datos separados de verdad: lo creado en
+      simulación nace con is_demo = 1; al pasar a real se vacían las
+      secciones de app_state de ejemplo y se ocultan cuentas, pedidos,
+      envíos y cotizaciones de prueba (también los ligados a una cuenta
+      demo). En Ajustes → Datos de prueba se marcan o desmarcan cuentas y
+      sus registros sin borrar nada. Solo aparecen los registros creados
+      en modo real.
+  [x] Centro de mando real (RPC realDashboardData): ingresos del trimestre
+      desde envíos, pipeline ponderado y prioridades desde Pipeline,
+      conversión/ciclo cuando hay cierres, cuentas en riesgo y pronóstico
+      con envíos + oportunidades abiertas. No usa los KPIs de ejemplo.
+  [x] Equipo y metas desde Usuarios (RPC realTeamData y realMemberProfile):
+      el equipo son los usuarios activos (más comerciales externos con
+      ventas/cuota), la cuenta guarda owner_id y el selector Comercial de
+      Cuentas 360 asigna la venta a esa persona. Las ventas son envíos
+      reales, la proyección suma pedidos abiertos, las metas se editan con
+      Cuotas (teamData por usuario), y el directorio/perfil ya no usan
+      datos de demostración. La analítica sigue calculándose en el
+      servidor para que coincida con Inventario.
+  [x] La tarjeta Inteligencia artificial guarda sola (RPC aiSaveConfig):
+      proveedor, clave y modelos, con la clave enmascarada (sk-…xxxx), la
+      fecha de guardado y botón para quitarla. Cada proveedor conserva su
+      propia clave y el resto de ajustes no se toca.
+  [x] Adjuntos en el chat de IA y en Conversaciones: clip, arrastrar y soltar
+      y grabación de audio con el micrófono. Los archivos se guardan en el
+      servidor (tabla attachments + carpeta files) y se sirven por
+      /api/files/<id>. En el chat de IA el agente lee documentos de texto
+      (txt, csv, json, md), recibe imágenes y PDF a los proveedores con
+      visión (OpenAI, Anthropic) y transcribe audios con Whisper cuando hay
+      clave de OpenAI; si el proveedor no puede, lo explica. En
+      Conversaciones el adjunto queda en el mensaje (imagen, reproductor o
+      archivo) y se envía en modo simulación.
+  [x] WhatsApp como canal de trabajo: el webhook ahora guarda los
+      mensajes entrantes en Conversaciones (hilo por teléfono, sin
+      duplicar por wamid, contadores recalculados) y responde 200 a Meta
+      al instante. Si el remitente está en wa_command_phones (Ajustes >
+      Mensajería Meta), el texto se pasa al agente y su respuesta se
+      envía por WhatsApp y queda en el hilo como saliente (estado
+      enviado o error con el motivo). Límite de 30 órdenes por hora y
+      número; los números no autorizados entran como conversación normal.
+  [x] Enviar la guía al cliente desde la conversación: herramienta
+      enviar_guia (RPC sendGuideToChat) que identifica la conversación y
+      el envío (por guía o por la cuenta del chat), genera el PDF de la
+      etiqueta en el servidor (server/guia.js, sin dependencias) y lo
+      adjunta al mensaje. El PDF replica la etiqueta de la app (Equipo y
+      metas > Ver guía): 102 x 152 mm, fondo crema con degradado, doble
+      marco dorado, logo de Luxe Grip a la izquierda y logo del
+      transportista a la derecha (USPS desde server/assets; otro carrier
+      se dibuja como etiqueta con su nombre), origen/destino, numero de
+      guia, Code128-B vectorial, QR del rastreo (server/qr.js,
+      qrcode-generator MIT), datos del envio, firmas y pie. Las imagenes
+      se incrustan con server/png.js (lector PNG propio: RGB + alfa como
+      XObject con SMask). En simulación el mensaje queda
+      simulado pero el PDF queda visible y descargable; en real se sube el
+      PDF a Meta (/media) y se envia como documento de WhatsApp con el
+      numero de guia como pie; si Meta lo rechaza, cae al texto con el
+      enlace de rastreo y el motivo queda anotado (fuera de la ventana de
+      24 h solo valen plantillas, error 131047). Total de
+      herramientas del agente: 46.
+  [x] Aviso de versión nueva: /api/health incluye build (mtime de
+      index.html) y la app lo compara cada 90 s y al volver a la pestaña;
+      si cambió muestra un aviso "Hay una versión nueva del CRM" con botón
+      Recargar, para no quedarse con una pestaña con la interfaz anterior.
+  [x] Un solo botón de micrófono en el chat de IA y en Conversaciones que
+      abre un menú con dos opciones: Dictar (App.attachments.dictate, voz a
+      texto con la Web Speech API del navegador, sin clave ni saldo y sin
+      guardar el audio) o Grabar audio (nota de voz adjunta al mensaje). El
+      menú se cierra al elegir, al pulsar fuera y con Escape; mientras hay
+      una opción activa el mismo botón la detiene y cambia su título.
+      Funciona en Chrome y Edge; sin soporte se avisa y queda la grabación.
+      DeepSeek no escucha audio: para transcribir audios ya subidos hace
+      falta Whisper con clave de OpenAI.
+  [x] Agente de IA con OpenAI, DeepSeek y Anthropic (server/ai.js):
+      selección automática de modelo (rápido/avanzado), bucle de
+      herramientas y botón flotante "IA" con chat en todas las pantallas.
+      Administra todos los módulos con 44 herramientas: pipeline
+      (crear, mover, editar y quitar oportunidades), cuentas 360° (ficha,
+      alta y edición), cotizaciones (crear, líneas, descuentos, envío a
+      firma, estado), pedidos de producción, envíos (crear guía y cambiar
+      estado), catálogo de productos, Bandeja IA (borradores, editar,
+      enviar, descartar), conversaciones (leer, responder, asignar),
+      automatizaciones (crear, activar/pausar, eliminar) y metas del
+      equipo; más resumen del negocio, análisis de ventas y WhatsApp
+      (texto o audio) por Cloud API. Los módulos guardados en app_state
+      se inicializan una vez en el servidor para que los cambios del
+      agente no borren el resto, y la interfaz recarga los datos
+      (App.reloadServerState) cuando el agente modificó algo. Las claves
+      se guardan en la tabla settings del servidor, nunca en el
+      repositorio.
+  [ ] Envío de correos: cola, plantillas y límites diarios.
+  [ ] Exportar/importar datos (CSV/JSON) desde Ajustes.
+  [ ] Bitácora de auditoría (quién cambió qué y cuándo).
+  [x] Respaldos fuera del servidor: script y timer con rclone listos
+      (server/ops/luxe-grip-backup-offsite.*). Falta crear el remoto de
+      rclone y activar el timer en el servidor.
+  [ ] Monitoreo de disponibilidad y alertas (por ejemplo UptimeRobot o
+      healthchecks.io apuntando a /api/health).
+  [ ] Pruebas automatizadas dentro del repositorio (hoy las 28 pruebas se
+      corrieron a mano y no quedaron guardadas). Sugerido: server/test/.
+  [ ] CI en GitHub Actions que corra las pruebas del backend.
+  [ ] Repositorio privado: hoy es público. La base de datos no está ahí,
+      pero el código sí. Decidir si conviene cerrarlo.
+  [ ] Cerrar la copia en GitHub Pages, que quedó desactualizada en modo local.
+  [ ] Despublicar la implementación vieja de Apps Script (/exec), que sigue
+      accesible públicamente.
+  [ ] Contraseña de root: guardarla en un gestor de contraseñas y no en
+      chats ni documentos.
+  [ ] Documentar el procedimiento de recuperación (snapshot de Hetzner).
+
+
+------------------------------------------------------------------------------
+7. LIMITACIONES CONOCIDAS
+------------------------------------------------------------------------------
+
+  - node:sqlite exige el flag --experimental-sqlite en Node 22. Si se
+    actualiza a Node 24 se puede quitar el flag.
+  - Un solo servidor: si cae, el CRM no responde. El respaldo diario permite
+    restaurar, pero no hay alta disponibilidad.
+  - La miniatura del boceto sigue dentro de la base (base64, máx. 3 MB),
+    así que el archivo crece con muchas miniaturas. Los originales ya no.
+  - El frontend mezcla datos reales (inventario, cotizaciones, envíos,
+    ajustes, cuentas) con valores de demostración como semilla (pipeline,
+    inbox, chats, analítica, equipo). Los cambios ya se guardan en el
+    servidor, pero los valores iniciales no son datos reales.
+  - Los roles y permisos ya existen, pero aún no hay auditoría por persona
+    (quién cambió qué) ni historial de inicios de sesión más allá de la
+    última fecha de acceso.
+  - La contraseña inicial es 123. Si el servidor queda expuesto antes de
+    cambiarla, cualquiera puede entrar. Cambiarla es el primer paso.
+  - nginx debe permitir subir archivos: client_max_body_size 20m. Sin eso,
+    las subidas de más de 1 MB fallan con 413.
+
+
+------------------------------------------------------------------------------
+8. CÓMO VERIFICAR QUE TODO SIGUE BIEN
+------------------------------------------------------------------------------
+
+  Desde cualquier equipo:
+
+    curl -s https://crmluxegrip.online/api/health
+    -> {"ok":true,...,"counts":{...}}
+
+    Abrir https://crmluxegrip.online
+    -> debe pedir usuario y contraseña (admin)
+    -> tras entrar, abajo debe decir "Servidor conectado · datos compartidos"
+
+  En el servidor:
+
+    systemctl is-active nginx luxe-grip-api
+    systemctl list-timers 'luxe-grip-*' certbot.timer
+    df -h /
+    ls -la /var/backups/luxe-grip/
+
+
+------------------------------------------------------------------------------
+9. BITÁCORA
+------------------------------------------------------------------------------
+
+  2026-12-05  Se quita el catálogo scrapeado y el inventario queda en cero.
+              Inventario basado en pedidos personalizados con boceto y
+              material.
+  2026-12-05  Proyecto organizado en carpetas y subido a GitHub.
+  2026-12-05  index.html publica el CRM sin Apps Script y con datos locales.
+  2026-12-06  Servidor Hetzner configurado: nginx, HTTPS, firewall,
+              fail2ban, SSH con llave y despliegue automático.
+  2026-12-06  Dominio crmluxegrip.online con DNS en Hostinger, certificado
+              Let's Encrypt para raíz y www.
+  2026-12-06  Backend Node + SQLite en producción. Pedidos, cotizaciones,
+              envíos, cuentas y ajustes ya se guardan en el servidor.
+              Respaldo diario activo. 28 pruebas de API y flujo completo
+              verificados en producción.
+  2026-12-06  Login de super usuario, archivos de diseño en disco con
+              vista previa y descarga, estado compartido de las pantallas
+              comerciales, pipeline real y respaldo externo con rclone.
+              Probado en local: login, pedido con SVG/PDF, vista previa,
+              descarga, persistencia tras borrar localStorage y logout.
+  2026-12-07  Usuarios y permisos: tabla users, contraseñas con scrypt,
+              super usuario + colaboradores, roles (Administrador, Ventas,
+              Operaciones, Solo lectura), permisos por sección y acción,
+              menú filtrado, bloqueo por URL, validación en el servidor y
+              herramientas de IA limitadas por permisos. Cambio de
+              contraseña propio y recuperación con ADMIN_RESET.
+  2026-12-07  Modo real coherente: lo creado en simulación se marca como
+              prueba y se oculta en real; Ajustes → Datos de prueba permite
+              marcar/desmarcar cuentas y sus registros. Centro de mando,
+              Equipo y metas, perfiles, audiencias y buscador global se
+              calculan con datos reales; el equipo sale de Usuarios, las
+              cuentas se asignan a un comercial (owner_id) y las cuotas son
+              por usuario.
+  2026-12-07  Aislamiento real/simulación y ajustes de interfaz:
+              - Inventario pasa a llamarse Pedidos (menú, cabecera, guías).
+              - Cada entorno ve y modifica solo sus registros: pedidos,
+                cotizaciones, envíos y cuentas del otro entorno responden
+                "pertenece al otro entorno" y no se pueden abrir, editar ni
+                borrar; lo creado lleva la bandera del entorno activo.
+              - syncDemoLinks sincroniza la bandera de los registros con la
+                de su cuenta en los dos sentidos.
+              - Equipo y metas: solo el rol Ventas cuenta como vendedor; el
+                super usuario y operaciones quedan en su propia área.
+              - Agente de IA: selector "Datos: preguntar / reales /
+                simulación". Si no se elige, el agente pregunta y no recibe
+                herramientas; el entorno se aplica por conversación
+                (AsyncLocalStorage) sin afectar al resto del CRM.
+              - Ajustes ya no cambia el modo de operación al guardar
+                (se quita el checkbox oculto dry_run y saveSettings lo ignora).
+              Probado en local y en producción.
+  2026-12-07  Correo y apariencia:
+              - Correo: se omite el Message-ID con dominio de buzón público
+                (Gmail/Outlook/Yahoo) para no firmar el mensaje como si
+                viniera de ese proveedor; el nombre visible nunca es un
+                correo (se usa la marca). Corregida la entrega a Gmail.
+              - Tarjetas del CRM con radio 22px, fondo mate translúcido
+                (toque glass) e iconos KPI en tiles de color.
+              - Apariencia por usuario: paletas y colores libres (acento,
+                acento 2 y 3, fondo y tarjetas), tipografía (8 opciones) y
+                radio de tarjetas, guardados en users.tema y aplicados como
+                variables CSS desde bootstrap. Panel con vista previa en el
+                botón Paleta de la barra lateral; disponible para todos.
+              Probado en local (aislamiento por usuario) y en producción.
+  2026-12-07  Fondo animado y tarjetas de vidrio:
+              - server/media/fondo-loop.mp4: video original + reversa sin
+                fotogramas duplicados (ping-pong) 1280x720, sin audio,
+                2.4 MB, con poster.
+              - Fondo fijo detrás de la app con velo según el tema; se
+                pausa al ocultar la pestaña y se desactiva con
+                prefers-reduced-motion.
+              - Tarjetas, barra lateral y topbar translúcidas con
+                backdrop-filter; los colores salen del tema del usuario.
+              - GET /api/media/<archivo> publica esos medios (el despliegue
+                no copia /assets y nginx devuelve index.html en rutas
+                desconocidas). Verificado en producción.
+  2026-12-07  Menu lateral desplegable y fondo vertical para movil:
+              - En escritorio el menu queda como riel de iconos (78 px) y se
+                despliega como panel superpuesto (244 px) con una pestana
+                lateral; se cierra al navegar, con Escape o clic fuera.
+              - server/media/fondo-loop-movil.mp4: mismo bucle ping-pong del
+                video vertical 720x1280 (1.2 MB) con su poster. El front
+                elige horizontal o vertical con matchMedia(max-width: 900px)
+                para que cada dispositivo descargue solo lo que muestra.
+  2026-12-08  Asistente 3D: el soldador abre el chat:
+              - Modelo de Tripo (soldador.glb) abierto en Blender 5.3:
+                armature de 20 huesos ajustado a la pose A, pesos
+                automaticos y correccion de las 22 islas sueltas que
+                quedaban pegadas a los brazos.
+              - Animaciones Idle (4 s), Saludo (1.2 s) y Abierto (3 s) y
+                export a server/media/soldador.glb con decimate a 20.8k
+                triangulos y texturas 1024/512 (1.4 MB).
+              - three.js vendorizado en server/media (three.module.min.js,
+                three.core.min.js, GLTFLoader.js, BufferGeometryUtils.js);
+                se carga solo tras el login, sin CDN.
+              - El boton IA se sustituye por el soldador; el clic reproduce
+                Saludo y abre el chat, que al cerrarse devuelve al Idle.
+                Fallback al boton redondo si no hay WebGL o saveData.
+              - Scripts del proceso en tools/blender.
+  2026-12-08  Rig y animaciones afinados (postura de presentar el chat):
+              - Articulaciones de brazo recolocadas sobre el eje real medido
+                en la malla, roll alineado en cada hueso (codo en un solo
+                eje) y suavizado de pesos de hombro/brazo/antebrazo/mano en
+                3 pasadas: desaparece el pinzamiento al subir el brazo.
+              - Poses autoradas apuntando huesos a direcciones del mundo, con
+                rangos funcionales del hombro y del codo (abduccion 40-50,
+                flexion 15-25, codo 20-45, tronco 10, cabeza 13).
+              - Idle con los brazos junto al cuerpo; Saludo hace anticipo,
+                barrido y termina presentando el chat con el brazo abierto,
+                palma arriba y el cuerpo girado hacia el panel; Abierto
+                mantiene esa postura con micro-movimiento.
+              - GLB reexportado (1.39 MB) con ?v=2 en la URL para invalidar
+                la cache del navegador.
+  2026-12-08  Los correos salen también en modo simulación:
+              - enviarCorreo ya no corta el envío cuando dry_run está activo:
+                siempre intenta el SMTP configurado y deja la fila en
+                enviado o error (nunca en simulado). Aplica a Bandeja IA,
+                cola de aprobados, cotizaciones, Redactar y al agente de IA.
+              - Se rechazan con aviso las direcciones de dominios reservados
+                (*.test, *.invalid, *.example, example.com) para no generar
+                rebotes desde los datos de ejemplo.
+              - Textos de la interfaz y del asistente actualizados: el modo
+                simulación afecta a los datos y a Meta, no al correo.
+              - Probado en local en simulación: el envío falla por SMTP
+                inexistente (antes respondía "simulado") y el dominio
+                reservado se bloquea con mensaje claro.
+  2026-12-08  El soldador se queda pensando con el chat abierto:
+              - Nueva accion Pensando (bucle 4 s): puno bajo el menton, codo
+                arriba, cabeza inclinada y micro-balanceo con respiracion.
+              - Saludo ahora sube el brazo con anticipo y termina apoyando el
+                puno bajo el menton, asi la transicion al bucle es continua.
+              - Se quito la antigua postura de presentar el chat (Abierto).
+                GLB reexportado (1.39 MB) con ?v=3 en la URL.
+  2026-12-08  Pose de brazos cruzados con el puno en el menton (referencia):
+              - Pesos de brazos con 5 pasadas de suavizado al 55%: el codo
+                dobla casi 150 grados sin pinzarse en hombro ni codo.
+              - Pensando: brazos cruzados sobre el pecho, puno derecho en el
+                menton, antebrazo izquierdo horizontal por debajo, cabeza
+                inclinada hacia el puno y micro-balanceo en bucle de 4 s.
+              - Saludo: sube los brazos y cruza hasta la pose final, con lo
+                que la transicion al bucle es continua.
+              - GLB reexportado (1.39 MB) con ?v=5 en la URL.
+  2026-12-08  Nueva pantalla de acceso con video propio y panel de cristal:
+              - server/media/fondo-login.mp4: bucle ping-pong 1280x720 sin
+                audio (2.2 MB) a partir de "pantalla de login crm luxe grip",
+                con poster fondo-login.jpg. Recorte vertical de 720x1280
+                (fondo-login-movil.mp4, 2.0 MB) para pantallas <= 900 px.
+              - El <video> del fondo es unico: App.fondo.usar('login'|'app')
+                cambia la fuente y pone la clase en-login en el body, que
+                oscurece el velo a la izquierda. No se descargan dos videos.
+              - Panel de acceso con backdrop-filter, borde e iluminacion
+                interior, anclado a la izquierda en escritorio y al pie en el
+                telefono; version compacta en horizontal (alto <= 560 px).
+                El logo del panel usa el favicon (window.APP_LOGO).
+              - Con prefers-reduced-motion no se descarga el video: se pinta
+                el poster fijo como fondo. Probado en local en escritorio,
+                iframe de 390x844 y 360x640, 844x390 y sin movimiento.
+  2026-12-08  Panel de acceso movido a la derecha, sin bordes y con tipografia
+              de lujo:
+              - El panel pasa a la derecha (justify-content: flex-end) y el
+                velo oscurece ese lado; el soldador queda libre a la izquierda.
+              - Se quitan borde, anillo y caja del panel: una mascara de cuatro
+                lados (mask-composite: intersect) disuelve el cristal en el
+                video. Los campos quedan como lineas de subrayado y el boton
+                es una pildora dorada.
+              - Marca y titulo en Cormorant Garamond (mayusculas espaciadas)
+                anadida al link de Google Fonts que ya usa la app; el resto
+                sigue con las tipografias del CRM.
+              - En el telefono la mascara se reduce (22/18 px) para que el
+                texto no se vea atenuado. Probado en local en 1440x900,
+                414x896 y 844x390, con error de credenciales y sin movimiento.
+  2026-12-08  El chat abierto usa la pose pensativa de referencia:
+              - tools/blender/4-pensativo-glb.py optimiza "soldador pensativo"
+                (Tripo: 48 438 tris y texturas 4096, sin huesos): decima a
+                20 000 tris, texturas 1024/512 y exporta
+                server/media/soldador-pensativo.glb (1.03 MB). Renderiza tres
+                vistas de control para comprobar la orientacion (mira a -Y).
+              - index.html: el modelo se descarga en segundo plano
+                (requestIdleCallback) y se cambia con un fundido de opacidad
+                cuando el clip Pensando ya asento (750 ms despues del saludo).
+                Un balanceo minimo (seno sobre el grupo) mantiene viva la
+                malla estatica. Al cerrar el chat vuelve al rigueado con Idle.
+              - Con prefers-reduced-motion se va directo a la pose, sin saludo.
+              - El estado se expone en #ai-fab[data-pose] y [data-clip] para
+                poder verificarlo. Probado en local abriendo y cerrando el
+                chat, con y sin movimiento.
+  2026-12-08  La pose pensativa vuelve a un solo modelo (rigueado):
+              - El cambio de malla se notaba raro, asi que se elimino
+                soldador-pensativo.glb del front (y del repo).
+              - 7-silueta-referencia.py mide la referencia en ASCII: puno
+                derecho bajo el menton (0.03,-0.10,0.75) y mano izquierda
+                bajo el codo derecho.
+              - 2-animaciones.py estrena ik_brazo(): IK de dos huesos con
+                las longitudes reales, pista del codo y giro de la mano. La
+                pose Pensando se define con objetivos medidos, y el Saludo
+                gana un paso intermedio (SUBE) para llegar con continuidad.
+              - 5-comparar-pensando.py deja renders lado a lado con la
+                referencia para ajustar los objetivos.
+              - GLB reexportado (1.40 MB) con ?v=6 en la URL.
+                Verificado en local abriendo y cerrando el chat.
+  2026-12-08  Login con el pergamino de la marca (diseño del usuario):
+              - server/media/login-pergamino.jpg y login-escudo.png salen del
+                diseno "Login - Luxe Grip and Cattle Brand": la hoja recortada
+                a 0.78 de aspecto y el escudo con alfa por luminancia.
+              - El panel es una capa aparte (.login-skin) al 88% con
+                backdrop-filter: el video se ve por debajo. Bordes disueltos
+                con mascara de cuatro lados y degradado radial en el escudo.
+              - Tipografia IM Fell English / IM Fell English SC, tinta sobre
+                papel, campos con linea inferior, boton de cuero con doble
+                filete y boton Ver/Ocultar de la contraseña.
+              - El ancho del panel se limita por altura de ventana para que el
+                pergamino no obligue a hacer scroll en pantallas bajas.
+              - Probado en local en 1160x720, 1440x900, 390x844 y con el error
+                de credenciales.
+  2026-12-08  El acceso pasa a ser el diseno original del usuario, opaco:
+              - server/media/login-escena.jpg (829x1248) con la escena gotica,
+                el pergamino, el escudo y las velas. Se muestra como poster
+                vertical centrado (aspect-ratio 829/1248, ancho
+                min(100%, 100dvh*.6643)) con la misma imagen difuminada a los
+                lados, igual que el diseno.
+              - El formulario va en porcentajes del poster con unidades cqw,
+                asi que todo escala junto. Tipografia IM Fell English/SC,
+                linea inferior en los campos, boton de cuero con doble filete
+                y boton Ver/Ocultar.
+              - Canvas con el fuego: parpadeo de las velas, brasas y polvo,
+                con zona protegida sobre el pergamino. Con
+                prefers-reduced-motion se pinta un fotograma fijo.
+              - Sin transparencias y sin video en el acceso: los bucles
+                fondo-login* y los recortes login-pergamino/login-escudo se
+                eliminan del repo (regenerables desde el video original).
+              - Probado en local en 1160x720, 1000x700 y 390x844, con error de
+                credenciales y con el boton Ver.
+  2026-12-08  El acceso se coloca como tarjeta a la derecha de la pantalla:
+              - .lg-login pasa a ser una rejilla con justify-items: end y
+                relleno --lg-pad (clamp 10..40 px), asi la escena queda como
+                tarjeta con esquinas redondeadas y sombra a la derecha.
+              - El ancho se limita por la altura libre:
+                min(100%, (100dvh - 2*--lg-pad)*.6643). En movil ocupa el
+                ancho completo menos el relleno y se centra en vertical.
+              - Detras vuelve el fondo animado de la app (fondo-loop.mp4 y
+                fondo-loop-movil.mp4): App.fondo.login ya no es null y se
+                quita body.en-login .app-bg { display:none }. Durante el
+                acceso el video va a opacidad .8 y .lg-login::after añade un
+                degradado oscuro para que la tarjeta despegue.
+              - Con prefers-reduced-motion el video se oculta y
+                .lg-login::before pinta fondo-poster.jpg como imagen fija.
+              - El formulario, las velas y el canvas no cambian: siguen en
+                porcentajes/cqw de la tarjeta.
+              - Probado en local en 1160x720, 768x1024 y 390x844 (iframe), con
+                error de credenciales y con el boton Ver.
+  2026-12-08  Fondo propio del acceso: el rancho bajo la lluvia:
+              - server/media/fondo-login.mp4 (1280x720, 1.6 MB) y
+                fondo-login-movil.mp4 (720x1280, 1.2 MB) salen de
+                "pantalla de login crm luxe grip.mp4" (1920x1080, 24 fps,
+                10 s, con audio): el ranchero de espaldas en el establo, la
+                lluvia y el ganado al fondo.
+              - El bucle es directo, sin reversa: fade a negro de 0.8 s al
+                final y fade de entrada de 0.8 s al empezar, asi el salto del
+                final al principio no se nota (se comprobo la luminancia:
+                Y=1.2 al inicio, ~35 en el cuerpo, Y=1.7 a 9.95 s).
+              - El recorte vertical toma 608x1080 desde x=160 para dejar al
+                ranchero y el escudo de la chaqueta centrados.
+              - App.fondo.login pasa a usar estos archivos (antes reutilizaba
+                el video de la app) y la version va como ?v=3 porque la cache
+                de medios dura 1 dia.
+              - El fondo del acceso se ve con opacidad 1 y brightness(1.3),
+                con el velo de la app mas suave y un degradado en
+                .lg-login::after que oscurece solo hacia la tarjeta.
+              - Con prefers-reduced-motion el poster fondo-login.jpg queda
+                como imagen fija. Probado en local en 1160x720 y 390x844.
+  2026-12-08  La tarjeta del acceso se integra en la escena:
+              - Esquinas redondeadas (border-radius clamp(22px, 2.8vw, 44px))
+                y sin borde ni sombra exterior: se quita el anillo
+                0 0 0 1px que marcaba el corte de la tarjeta.
+              - Los cuatro lados se disuelven con mask-image de tres capas y
+                mask-composite: intersect (laterales al 6.5 %, verticales al
+                3.2 % y radial al 76 %), con -webkit-mask-* de respaldo.
+              - .lg-stage::after añade una sombra interior
+                (inset 0 0 7cqw 1.6cqw rgba(0,0,0,.8)) para apagar el marco
+                de la ilustracion antes de desaparecer, y overflow: hidden
+                recorta el canvas de las velas en las esquinas.
+              - Sin la mascara el box-shadow exterior no se veia (la mascara
+                lo recorta), asi que se elimino.
+              - Probado en local en 1160x720 y 390x844 (iframe); el crest, las
+                velas y el pergamino quedan intactos.
+  2026-12-08  El acceso deja ver el fondo y el boton pasa a texto:
+              - La ilustracion se mueve a .lg-stage::before con
+                --lg-velo: .78 (opacity), asi el video se adivina a traves
+                del papel y el formulario sigue en otra capa, nitido.
+              - --ink-soft pasa de #5c3d22 a #4a2f16 para mantener la
+                legibilidad del texto pequeno sobre el papel translucido.
+              - .lg-enter deja de ser una caja de cuero: ahora son letras en
+                versalitas con letter-spacing .26em, color #6a4520 y una
+                linea fina (::after) que se alarga al pasar el raton; el
+                hover oscurece a #43280f y el foco conserva el anillo.
+              - El texto de carga cambia de "Verificando..." a "Entrando..."
+                para que quepa con el nuevo espaciado.
+              - Probado en local en 1160x720 y 390x844, con el estado de
+                carga, el error de credenciales y el boton Ver.
+
+==============================================================================
