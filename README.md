@@ -68,7 +68,7 @@ src/                Backend histórico de Google Apps Script (no se usa)
 - Servidor: `89.167.99.218` (Hetzner)
 - Dominio: `fundaserincolabs.com` (DNS en Hostinger)
 
-El despliegue automático está en `.github/workflows/deploy.yml`: cada push a `main` entra por SSH al servidor, actualiza `/opt/fundaserinco` y reinicia el servicio `fundaserinco`. La app corre en `127.0.0.1:8787` detrás de Nginx, con la base en `/var/lib/fundaserinco/crm.db` y HTTPS con Let's Encrypt.
+El servidor revisa el repositorio cada 2 minutos con `fundaserinco-deploy.timer`, actualiza `/opt/fundaserinco` y reinicia `fundaserinco` solo si cambió el commit. Opcionalmente, `.github/workflows/deploy.yml` despliega al instante si se configuran los secrets de Hetzner. La app corre en `127.0.0.1:8787` detrás de Nginx, con la base en `/var/lib/fundaserinco/crm.db` y HTTPS con Let's Encrypt.
 
 Los pasos completos (DNS, primer push, preparación del servidor, secrets de GitHub Actions y HTTPS) están en [deploy/README.md](deploy/README.md).
 

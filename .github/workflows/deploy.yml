@@ -13,7 +13,20 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      - name: Comprobar configuración
+        id: config
+        env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+        run: |
+          if [ -z "$HETZNER_HOST" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Sin secrets de Hetzner: el servidor usará el timer de actualización."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Configurar SSH
+        if: steps.config.outputs.skip == 'false'
         env:
           HETZNER_SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
           HETZNER_HOST_KEY: ${{ secrets.HETZNER_HOST_KEY }}
@@ -24,6 +37,7 @@ jobs:
           printf '%s\n' "$HETZNER_HOST_KEY" >> ~/.ssh/known_hosts
 
       - name: Desplegar en el servidor
+        if: steps.config.outputs.skip == 'false'
         env:
           HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
           HETZNER_USER: ${{ secrets.HETZNER_USER }}

@@ -59,9 +59,11 @@ El script:
 
 La contraseña inicial queda en `/root/fundaserinco-admin.txt`. Cámbiala al entrar al CRM.
 
-## 4. Secrets de GitHub Actions
+## 4. Despliegue automático
 
-En GitHub → Settings → Secrets and variables → Actions → New repository secret:
+El setup instala `fundaserinco-deploy.timer`, que cada 2 minutos hace `git fetch` del repositorio público, actualiza `/opt/fundaserinco` y reinicia el servicio solo si cambió el commit. Con esto, un `git push` a `main` llega al servidor sin configurar nada más.
+
+Para despliegue inmediato por GitHub Actions (opcional), añade en GitHub → Settings → Secrets and variables → Actions:
 
 | Secret | Valor |
 | --- | --- |
@@ -70,7 +72,7 @@ En GitHub → Settings → Secrets and variables → Actions → New repository 
 | `HETZNER_SSH_KEY` | contenido completo de `C:\Users\User1\.ssh\fundaserinco_deploy` |
 | `HETZNER_HOST_KEY` | salida de `ssh-keyscan -H 89.167.99.218` |
 
-El workflow `.github/workflows/deploy.yml` se ejecuta en cada push a `main`: hace `git fetch`, `git reset --hard origin/main` y reinicia el servicio.
+El workflow `.github/workflows/deploy.yml` se ejecuta en cada push a `main`. Si los secrets no existen, se omite y deja trabajar al timer.
 
 ## 5. HTTPS
 

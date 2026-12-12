@@ -1,0 +1,11 @@
+[Unit]
+Description=Revisar cambios de Fundaserinco CRM cada 2 minutos
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=fundaserinco-deploy.service
+
+[Install]
+WantedBy=timers.target

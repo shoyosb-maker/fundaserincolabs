@@ -1,0 +1,11 @@
+[Unit]
+Description=Actualizar Fundaserinco CRM desde GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=fundaserinco
+Group=fundaserinco
+WorkingDirectory=/opt/fundaserinco
+ExecStart=/opt/fundaserinco/deploy/deploy.sh

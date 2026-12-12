@@ -93,10 +93,13 @@ EOF
 chmod 440 /etc/sudoers.d/fundaserinco
 visudo -cf /etc/sudoers.d/fundaserinco >/dev/null
 
-# Servicio systemd
+# Servicio systemd y actualización automática desde GitHub
 install -m 644 "$APP_DIR/deploy/fundaserinco.service" /etc/systemd/system/fundaserinco.service
+install -m 644 "$APP_DIR/deploy/fundaserinco-deploy.service" /etc/systemd/system/fundaserinco-deploy.service
+install -m 644 "$APP_DIR/deploy/fundaserinco-deploy.timer" /etc/systemd/system/fundaserinco-deploy.timer
 systemctl daemon-reload
 systemctl enable --now fundaserinco
+systemctl enable --now fundaserinco-deploy.timer
 
 # Nginx
 install -m 644 "$APP_DIR/deploy/nginx-fundaserinco.conf" /etc/nginx/sites-available/fundaserinco
