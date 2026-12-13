@@ -2754,8 +2754,8 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 /* Tarjeta */
 .lg-card {
   position: relative; z-index: 2; overflow: hidden; border-radius: 16px;
-  background: linear-gradient(180deg, rgba(18,31,60,.88) 0%, rgba(9,17,36,.92) 100%);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  background: linear-gradient(180deg, rgba(18,31,60,.46) 0%, rgba(9,17,36,.62) 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(118%); backdrop-filter: blur(16px) saturate(118%);
   border: 1px solid rgba(201,164,92,.2);
   box-shadow: 0 50px 90px -24px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.02) inset, 0 1px 0 rgba(255,236,190,.14) inset;
   transform-style: preserve-3d;
@@ -2809,13 +2809,13 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 @keyframes lg-gem { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .6; scale: .82; } }
 @keyframes lg-gem-in { from { opacity: 0; transform: scale(0); } }
 
-.lg-brand { position: relative; z-index: 1; padding: 92px 24px 26px; text-align: center; background: linear-gradient(180deg, rgba(3,8,20,.38), rgba(3,8,20,.08)); }
+.lg-brand { position: relative; z-index: 1; padding: 92px 24px 26px; text-align: center; background: linear-gradient(180deg, rgba(3,8,20,.22), rgba(3,8,20,.02)); }
 .lg-brand h1 {
   margin: 0; font-family: var(--lg-serif); font-size: 2.6rem; font-weight: 600; letter-spacing: .03em; line-height: 1;
   background: linear-gradient(180deg, #f8ecc8 0%, #d8b66f 55%, #b8904a 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.lg-body { position: relative; z-index: 1; padding: 34px 40px 40px; text-align: center; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 45%); }
+.lg-body { position: relative; z-index: 1; padding: 34px 40px 40px; text-align: center; background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0) 45%); }
 .lg-body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(201,164,92,.75) 15%, rgba(201,164,92,.75) 85%, transparent); }
 .lg-body::after { content: ""; position: absolute; top: -5px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; transform: rotate(45deg); background: var(--lg-champagne); box-shadow: 0 0 10px rgba(236,217,168,.8); }
 .lg-body h2 { margin: 0; font-family: var(--lg-serif); font-size: 2rem; font-weight: 500; letter-spacing: .02em; color: var(--lg-champagne); }
@@ -2825,7 +2825,11 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 .lg-divider i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: var(--lg-gold); transform: translate(-50%,-50%) rotate(45deg); }
 .lg-sub { margin: 0 0 28px; color: var(--lg-muted); font-size: .98rem; }
 
-.lg-form { text-align: left; }
+.lg-form {
+  text-align: left; padding: 16px 16px 18px; border-radius: 14px;
+  background: rgba(3,8,20,.74); border: 1px solid rgba(201,164,92,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px rgba(0,0,0,.18);
+}
 .lg-form label { display: block; margin: 0 0 8px 2px; font-size: .95rem; font-weight: 600; letter-spacing: .01em; color: #e3cf9f; }
 .lg-field { position: relative; margin-bottom: 22px; border-radius: 10px; background: rgba(4,9,22,.55); border: 1px solid rgba(147,166,198,.22); box-shadow: inset 0 2px 6px rgba(0,0,0,.35); transition: border-color .3s, box-shadow .3s; }
 .lg-field:hover { border-color: rgba(201,164,92,.4); }
@@ -2881,11 +2885,17 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 .lg-sound .lg-sound-waves { opacity: .35; transition: opacity .2s; }
 .lg-sound[aria-pressed="true"] .lg-sound-waves { opacity: 1; }
 
+@media (min-width: 901px) {
+  .lg-stage { place-items: start end; padding-top: clamp(118px, 16vh, 160px); padding-right: clamp(36px, 6.5vw, 128px); padding-bottom: 12px; }
+  .lg-video { object-position: 44% 50%; }
+  .lg-sound { left: clamp(18px, 3vw, 42px); right: auto; }
+}
 @media (max-width: 480px) {
   .lg-stage { padding-top: 140px; }
   .lg-body { padding: 22px 24px 32px; }
   .lg-brand h1 { font-size: 2.2rem; }
   .lg-orb-wrap { top: -100px; width: 170px; height: 170px; }
+  .lg-form { padding: 14px 12px 16px; }
   .lg-sound { right: 12px; bottom: 12px; padding: 8px 10px; }
   .lg-sound-label { display: none; }
 }
