@@ -2426,7 +2426,7 @@ tr.picked { background: rgba(var(--primary-rgb), .07); }
 }
 
 /* ---------------------------------------------------------------- */
-/* Agente de IA: el soldador 3D abre el chat                                */
+/* Agente de IA: el ingeniero 3D abre el chat                               */
 /* ---------------------------------------------------------------- */
 .ai-hero {
   position: fixed; right: 4px; bottom: 6px; z-index: 60;
@@ -2583,7 +2583,7 @@ body.visor-active .ai-hero-restore { display: none; }
 @keyframes aiSpin { to { transform: rotate(360deg); } }
 
 @media (max-width: 860px) {
-  /* El soldador queda por encima de la barra inferior y no se corta con el borde. */
+  /* El ingeniero queda por encima de la barra inferior y no se corta con el borde. */
   .ai-hero {
     width: 107px; height: 136px;
     right: 4px; bottom: calc(84px + env(safe-area-inset-bottom, 0px) + var(--browser-bottom-inset, 0px));
@@ -20806,7 +20806,7 @@ var qrcode = function() {
 })();
 </script>
 <script type="module">
-/* Lanzador 3D del asistente: el soldador abre los brazos y abre el chat. */
+/* Lanzador 3D del asistente: el ingeniero abre los brazos y abre el chat. */
 (function () {
   var hero = document.getElementById('ai-fab');
   var canvas = document.getElementById('ai-hero-canvas');
@@ -20858,7 +20858,7 @@ var qrcode = function() {
       THREE = await import('three');
       GLTFLoader = (await import('/api/media/GLTFLoader.js')).GLTFLoader;
     } catch (e) {
-      console.warn('[soldador] no se pudo cargar three.js', e);
+      console.warn('[ingeniero] no se pudo cargar three.js', e);
       sin3d();
       return;
     }
@@ -20946,8 +20946,9 @@ var qrcode = function() {
     function cambiar(nombre, opc) {
       opc = opc || {};
       var sig = acciones[nombre];
-      if (!sig || (sig === actual && !opc.forzar)) return sig;
+      if (!sig) return sig;
       hero.setAttribute('data-clip', nombre);
+      if (sig === actual && !opc.forzar) return sig;
       var unaVez = opc.loop === false;
       sig.reset();
       sig.setLoop(unaVez ? THREE.LoopOnce : THREE.LoopRepeat, unaVez ? 1 : Infinity);
@@ -20996,16 +20997,19 @@ var qrcode = function() {
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
     try {
-      var gltf = await new GLTFLoader().loadAsync('/api/media/soldador.glb?v=6');
+      var gltf = await new GLTFLoader().loadAsync('/api/media/ingeniero.glb?v=1');
       afinarModelo(gltf.scene);
       grupo.add(gltf.scene);
       mixer = new THREE.AnimationMixer(gltf.scene);
       gltf.animations.forEach(function (clip) { acciones[clip.name] = mixer.clipAction(clip); });
+      // El modelo del ingeniero usa "Saludar"/"Idle"; el visor espera "Saludo"/"Pensando".
+      if (acciones.Saludar && !acciones.Saludo) acciones.Saludo = acciones.Saludar;
+      if (!acciones.Pensando && acciones.Idle) acciones.Pensando = acciones.Idle;
       if (acciones.Idle) { acciones.Idle.play(); actual = acciones.Idle; }
       if (ultimo) abrirChat();
       hero.classList.add('ready');
     } catch (e) {
-      console.warn('[soldador] no se pudo cargar el modelo', e);
+      console.warn('[ingeniero] no se pudo cargar el modelo', e);
       sin3d();
       return;
     }
