@@ -4,7 +4,7 @@
 <link rel="icon" href="assets/brand/favicon.ico" sizes="any">
 <link rel="icon" id="app-icon" type="image/png" sizes="128x128" href="assets/brand/logo-simbolo-128.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/logo-simbolo-180.png">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;700&family=Sora:wght@400;600;700&family=Manrope:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;700&family=Sora:wght@400;600;700&family=Manrope:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..24,300..700,0..1,0&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": { "three": "/api/media/three.module.min.js" } }
@@ -2686,209 +2686,194 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 }
 @media (max-width: 720px) { .perm-grid { grid-template-columns: 1fr; } }
 
-/* Pantalla de acceso: el pergamino de la marca sobre el video del rancho. */
-.lg-login {
-  --ink: #2a170a;
-  --ink-soft: #4a2f16;
-  --wax: #7a1f12;
-  --escena: none;
-  --lg-pad: clamp(10px, 2.4vw, 40px);
-  position: fixed; inset: 0; z-index: 60;
-  display: grid; place-items: center; justify-items: end;
-  padding: var(--lg-pad);
-  overflow: hidden;
-  background: transparent;
-  color: var(--ink);
-  font-family: 'IM Fell English', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-}
-/* Oscurecido del fondo para que la tarjeta despegue. */
-.lg-login::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .12) 42%, rgba(0, 0, 0, .52) 78%, rgba(0, 0, 0, .7) 100%),
-    radial-gradient(130% 110% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .55) 100%);
-}
-/* El fondo animado se ve con más nitidez durante el acceso. */
-body.en-login .app-bg-video { opacity: 1; filter: saturate(120%) contrast(105%) brightness(1.3); }
-body.en-login .app-bg-veil {
-  background: linear-gradient(180deg, rgba(var(--bg-rgb), .18), rgba(var(--bg-rgb), .42));
-}
-@media (max-width: 900px) {
-  .lg-login {
-    justify-items: center;
-    padding:
-      max(var(--lg-pad), env(safe-area-inset-top, 0px))
-      max(var(--lg-pad), env(safe-area-inset-right, 0px))
-      max(var(--lg-pad), env(safe-area-inset-bottom, 0px))
-      max(var(--lg-pad), env(safe-area-inset-left, 0px));
-  }
-  .lg-login::after {
-    background:
-      radial-gradient(130% 110% at 50% 50%, rgba(0, 0, 0, 0) 48%, rgba(0, 0, 0, .52) 100%),
-      linear-gradient(180deg, rgba(0, 0, 0, .06), rgba(0, 0, 0, .2));
-  }
-  body.en-login .app-bg-veil {
-    background: linear-gradient(180deg, rgba(var(--bg-rgb), .14), rgba(var(--bg-rgb), .32));
-  }
-  .lg-login .lg-stage {
-    width: min(100%, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--lg-pad) * 2) * .6643));
-  }
-}
-.lg-stage {
-  --lg-radius: clamp(22px, 2.8vw, 44px);
-  --lg-velo: .78;
-  position: relative; z-index: 1;
-  aspect-ratio: 829 / 1248;
-  width: min(100%, calc((100dvh - var(--lg-pad) * 2) * .6643));
-  container-type: inline-size;
-  background: transparent;
-  border-radius: var(--lg-radius);
-  overflow: hidden;
-  /* Los bordes se disuelven en el video: la tarjeta no termina en un corte recto. */
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0, #000 6.5%, #000 93.5%, transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 3.2%, #000 96.8%, transparent 100%),
-    radial-gradient(132% 116% at 50% 50%, #000 76%, transparent 100%);
-  mask-image:
-    linear-gradient(to right, transparent 0, #000 6.5%, #000 93.5%, transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 3.2%, #000 96.8%, transparent 100%),
-    radial-gradient(132% 116% at 50% 50%, #000 76%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-/* La ilustración va en su propia capa para poder dejarla algo translúcida
-   sin tocar el texto del formulario. */
-.lg-stage::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: var(--escena) center / 100% 100% no-repeat;
-  opacity: var(--lg-velo);
-}
-/* Sombra interior: los bordes de la tarjeta se apagan antes de disolverse. */
-.lg-stage::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  border-radius: inherit;
-  box-shadow: inset 0 0 7cqw 1.6cqw rgba(0, 0, 0, .8);
-}
-.lg-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.lg-form {
-  position: absolute; left: 26%; width: 48%; top: 31%; height: 42%;
-  display: flex; flex-direction: column; justify-content: center;
-  opacity: 0; transform: translateY(1.2cqw);
-  transition: opacity 1.4s ease .9s, transform 1.4s ease .9s;
-}
-.lg-login.ready .lg-form { opacity: 1; transform: none; }
-.lg-form h1 {
-  margin: 0 0 1cqw; text-align: center; font-weight: 400;
-  font-size: max(26px, 7.2cqw); line-height: 1.05; letter-spacing: .01em;
-  font-family: 'IM Fell English SC', 'IM Fell English', Georgia, serif;
-}
-.lg-lead {
-  margin: 0 0 5cqw; text-align: center; font-style: italic;
-  font-size: max(14px, 3.3cqw); color: var(--ink-soft);
-}
-.lg-field { position: relative; margin-bottom: 4.2cqw; }
-.lg-field label {
-  display: block; font-size: max(13px, 3.2cqw); color: var(--ink-soft);
-  margin-bottom: .4cqw; font-style: italic;
-}
-.lg-field input {
-  width: 100%; background: transparent; border: 0; border-bottom: 1.5px solid rgba(60, 35, 15, .65);
-  padding: 1.2cqw 0; font: inherit; font-size: max(17px, 4.2cqw); color: var(--ink);
-  border-radius: 0; outline: none; transition: border-color .25s, box-shadow .25s;
-}
-.lg-field input:focus-visible { border-bottom-color: var(--wax); box-shadow: 0 1.5px 0 0 var(--wax); }
-.lg-field input.lg-has-toggle { padding-right: 13cqw; }
-.lg-toggle {
-  position: absolute; right: 0; bottom: 1.4cqw; background: none; border: 0; cursor: pointer;
-  font: inherit; font-style: italic; font-size: max(13px, 3.2cqw); color: var(--wax);
-  padding: .5cqw 0 .5cqw 2cqw;
-}
-.lg-toggle:focus-visible { outline: 2px solid var(--wax); outline-offset: 2px; }
-.lg-msg {
-  min-height: 1.4em; margin: -1.4cqw 0 1.6cqw; text-align: center;
-  font-size: max(13px, 3.2cqw); color: var(--wax); font-style: italic;
-}
-/* Entrar como texto: sin caja, sólo unas letras espaciadas sobre el papel. */
-.lg-enter {
-  align-self: center; position: relative; margin-top: .8cqw; padding: 1.4cqw .6cqw;
-  background: none; border: 0; border-radius: 0; cursor: pointer;
-  font: inherit; font-size: max(15px, 3.6cqw); letter-spacing: .26em; text-transform: uppercase;
-  color: #6a4520;
-  transition: color .3s, letter-spacing .3s;
-}
-.lg-enter::after {
-  content: ''; position: absolute; left: 50%; bottom: .4cqw; width: 44%; height: 1px;
-  background: currentColor; opacity: .35;
-  transform: translateX(-50%) scaleX(.55);
-  transition: transform .35s ease, opacity .35s ease;
-}
-.lg-enter:hover { color: #43280f; letter-spacing: .3em; }
-.lg-enter:hover::after { transform: translateX(-50%) scaleX(1); opacity: .65; }
-.lg-enter:focus-visible { outline: 2px solid var(--wax); outline-offset: 5px; }
-.lg-enter[disabled] { opacity: .55; cursor: progress; letter-spacing: .2em; }
+/* Acceso Fundaserinco: escena astral con burbuja de marca y tarjeta de cristal. */
+@property --lg-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 
-/* Acceso Fundaserinco: tarjeta limpia y estática, sin fondo animado. */
 .lg-login {
-  --ink: #EEF4FF; --ink-soft: #A9B8D4; --wax: #7FB8FF;
-  justify-items: center;
-  font-family: 'Instrument Sans', system-ui, sans-serif;
+  --lg-navy-950: #050a16;
+  --lg-navy-900: #09122a;
+  --lg-gold: #c9a45c;
+  --lg-champagne: #ecd9a8;
+  --lg-muted: #93a6c6;
+  --lg-text: #e9eef8;
+  --lg-serif: "Cormorant Garamond", "Times New Roman", serif;
+  position: fixed; inset: 0; z-index: 60;
+  overflow-x: hidden; overflow-y: auto;
+  color: var(--lg-text);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: radial-gradient(ellipse at 50% 35%, #101f42 0%, var(--lg-navy-900) 50%, var(--lg-navy-950) 100%);
+}
+.lg-login *, .lg-login *::before, .lg-login *::after { box-sizing: border-box; }
+
+/* Fondo: estrellas y círculos astrales */
+.lg-space { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.lg-space::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 25%, rgba(3,6,14,.75) 100%); }
+.lg-stars { position: absolute; inset: 0; opacity: .6; }
+.lg-star { position: absolute; border-radius: 50%; background: #fff; animation: lg-twinkle var(--lg-d, 5s) ease-in-out infinite; animation-delay: var(--lg-delay, 0s); }
+@keyframes lg-twinkle { 0%, 100% { opacity: .1; } 50% { opacity: .7; } }
+.lg-astro { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .28; filter: blur(.4px); }
+.lg-orbit-a, .lg-orbit-b { transform-origin: 500px 500px; }
+.lg-orbit-a { animation: lg-spin 160s linear infinite; }
+.lg-orbit-b { animation: lg-spin 200s linear infinite reverse; }
+@keyframes lg-spin { to { transform: rotate(360deg); } }
+
+/* Escena */
+.lg-stage { position: relative; z-index: 1; min-height: 100%; display: grid; place-items: center; padding: 150px 20px 48px; perspective: 1400px; }
+.lg-shell { position: relative; width: min(430px, 100%); }
+
+/* Burbuja que levita */
+.lg-orb-wrap { position: absolute; left: 50%; top: -112px; width: 190px; height: 190px; transform: translateX(-50%); z-index: 3; pointer-events: none; }
+.lg-orb { position: relative; width: 100%; height: 100%; animation: lg-levitate 6s ease-in-out infinite; }
+@keyframes lg-levitate {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-14px) rotate(1.2deg); }
+}
+.lg-bubble {
+  position: absolute; z-index: 1; inset: 22px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
   background:
-    radial-gradient(1100px 760px at 12% 8%, rgba(36, 86, 214, .30), transparent 62%),
-    radial-gradient(900px 700px at 92% 94%, rgba(255, 181, 152, .12), transparent 58%),
-    #0B0E15;
+    radial-gradient(circle at 30% 22%, rgba(255,255,255,.5), rgba(255,255,255,0) 32%),
+    radial-gradient(circle at 70% 80%, rgba(110,180,255,.25), rgba(110,180,255,0) 45%),
+    radial-gradient(circle, rgba(150,200,255,.08), rgba(90,140,220,.2) 100%);
+  border: 1px solid rgba(190,220,255,.4);
+  box-shadow: inset 0 0 28px rgba(160,205,255,.3), inset -8px -12px 26px rgba(80,130,220,.22), 0 0 36px rgba(95,168,255,.28);
 }
-.lg-login::after { background: none; }
-.lg-stage {
-  aspect-ratio: auto;
-  width: min(100%, 420px);
-  border-radius: 22px;
-  background: rgba(21, 26, 36, .94);
-  border: 1px solid rgba(145, 205, 255, .16);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
-  -webkit-mask-image: none; mask-image: none;
-  overflow: visible;
+.lg-bubble::before { content: ""; position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55), rgba(255,255,255,.18) 60%, transparent 72%); }
+.lg-bubble-logo { position: relative; z-index: 1; width: 72%; height: 72%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0,30,80,.35)); animation: lg-logo-float 6s ease-in-out infinite; }
+@keyframes lg-logo-float { 50% { transform: translateY(3px) scale(1.02); } }
+.lg-glint { position: absolute; top: 8%; left: 14%; width: 38%; height: 20%; border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); transform: rotate(-24deg); filter: blur(1px); }
+.lg-ring { position: absolute; left: -22%; top: 21%; width: 144%; height: auto; overflow: visible; transform: rotate(-9deg); filter: drop-shadow(0 0 6px rgba(236,200,125,.7)); animation: lg-ring-pulse 6s ease-in-out infinite; pointer-events: none; }
+.lg-ring.back { z-index: 0; opacity: .8; }
+.lg-ring.front { z-index: 2; }
+.lg-dust { animation: lg-twinkle 3s ease-in-out infinite; }
+@keyframes lg-ring-pulse { 50% { opacity: .7; } }
+.lg-orb-shadow { position: absolute; left: 50%; bottom: -10px; width: 90px; height: 14px; margin-left: -45px; background: radial-gradient(ellipse, rgba(95,168,255,.3), transparent 70%); filter: blur(6px); animation: lg-shadow-scale 6s ease-in-out infinite; }
+@keyframes lg-shadow-scale { 50% { transform: scale(.7); opacity: .5; } }
+
+/* Tarjeta */
+.lg-card {
+  position: relative; z-index: 2; overflow: hidden; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(18,31,60,.88) 0%, rgba(9,17,36,.92) 100%);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(201,164,92,.2);
+  box-shadow: 0 50px 90px -24px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.02) inset, 0 1px 0 rgba(255,236,190,.14) inset;
+  transform-style: preserve-3d;
+  transition: transform .3s ease-out, box-shadow .4s;
+  animation: lg-card-in 1s cubic-bezier(.2,.8,.2,1) backwards;
 }
-.lg-stage::before { background: none; opacity: 0; }
-.lg-stage::after { box-shadow: none; }
-.lg-fx { display: none; }
-.lg-form {
-  position: static; width: auto; height: auto; top: auto; left: auto;
-  padding: clamp(22px, 6vw, 34px);
-  opacity: 1; transform: none; transition: none;
+@keyframes lg-card-in { from { opacity: 0; transform: translateY(24px); } }
+.lg-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--lg-angle), transparent 0 62%, rgba(236,217,168,.15) 74%, rgba(250,233,185,.95) 88%, transparent 94%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: lg-border-run 9s linear infinite;
 }
-.lg-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
-.lg-monogram {
-  width: 42px; height: 42px; border-radius: 12px; display: block;
-  padding: 4px; object-fit: contain;
-  background: #0F131C; border: 1px solid rgba(145, 205, 255, .28);
+@keyframes lg-border-run { to { --lg-angle: 360deg; } }
+.lg-card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s;
+  background: radial-gradient(420px circle at var(--lg-mx, 50%) var(--lg-my, 0%), rgba(236,217,168,.07), transparent 60%);
 }
-.lg-brand-name { font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 17px; font-weight: 600; color: #EEF4FF; }
-.lg-form h1 {
-  margin: 0 0 4px; text-align: left; font-weight: 600;
-  font-size: 24px; line-height: 1.2; letter-spacing: 0;
-  font-family: 'Space Grotesk', system-ui, sans-serif; color: #EEF4FF;
+.lg-card:hover::before { opacity: 1; }
+.lg-card:hover { box-shadow: 0 56px 100px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.02) inset, 0 1px 0 rgba(255,236,190,.2) inset, 0 0 50px rgba(201,164,92,.08); }
+
+.lg-frame { position: absolute; inset: 12px; border: 1px solid rgba(201,164,92,.28); border-radius: 4px; pointer-events: none; }
+.lg-const { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .32; pointer-events: none; }
+.lg-pool { position: absolute; top: 58px; left: 50%; width: 190px; height: 30px; margin-left: -95px; background: radial-gradient(ellipse, rgba(236,200,130,.38), rgba(95,168,255,.12) 50%, transparent 70%); filter: blur(8px); pointer-events: none; animation: lg-shadow-scale 6s ease-in-out infinite; }
+
+/* Esquinas ornamentales */
+.lg-corner { position: absolute; width: 64px; height: 64px; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 3px rgba(236,217,168,.5)); }
+.lg-corner.tl { top: 12px; left: 12px; --lg-i: 0; }
+.lg-corner.tr { top: 12px; right: 12px; --lg-i: 1; transform: scaleX(-1); }
+.lg-corner.br { bottom: 12px; right: 12px; --lg-i: 2; transform: scale(-1, -1); }
+.lg-corner.bl { bottom: 12px; left: 12px; --lg-i: 3; transform: scaleY(-1); }
+.lg-corner::before, .lg-corner::after {
+  content: ""; position: absolute; top: 0; left: 0;
+  background: linear-gradient(90deg, #f1dfae, rgba(201,164,92,.55) 55%, transparent);
+  transition: width .6s cubic-bezier(.2,.8,.2,1), height .6s cubic-bezier(.2,.8,.2,1);
 }
-.lg-lead { margin: 0 0 22px; text-align: left; font-style: normal; font-size: 13.5px; color: #A9B8D4; }
-.lg-field { margin-bottom: 14px; }
-.lg-field label { font-style: normal; font-size: 12.5px; color: #A9B8D4; margin-bottom: 6px; }
-.lg-field input {
-  border: 1px solid #263044; border-radius: 10px; background: #0F131C;
-  padding: 11px 12px; font-size: 15px; color: #EEF4FF; transition: border-color .2s, box-shadow .2s;
+.lg-corner::before { height: 1px; width: 44px; animation: lg-draw-h 1.1s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(.5s + var(--lg-i) * .15s); }
+.lg-corner::after { width: 1px; height: 44px; background: linear-gradient(180deg, #f1dfae, rgba(201,164,92,.55) 55%, transparent); animation: lg-draw-v 1.1s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(.5s + var(--lg-i) * .15s); }
+.lg-card:hover .lg-corner::before { width: 64px; }
+.lg-card:hover .lg-corner::after { height: 64px; }
+@keyframes lg-draw-h { from { width: 0; } }
+@keyframes lg-draw-v { from { height: 0; } }
+.lg-corner i {
+  position: absolute; top: -7px; left: -7px; width: 15px; height: 15px;
+  background: radial-gradient(circle, #fff6d8, var(--lg-champagne) 60%);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: lg-gem 4.5s ease-in-out infinite, lg-gem-in .6s ease both;
+  animation-delay: calc(var(--lg-i) * .6s), calc(.4s + var(--lg-i) * .15s);
 }
-.lg-field input:focus-visible { border-color: #2456D6; box-shadow: 0 0 0 3px rgba(36, 86, 214, .28); }
-.lg-field input.lg-has-toggle { padding-right: 64px; }
-.lg-toggle { right: 12px; bottom: 11px; font-style: normal; font-size: 12.5px; color: #7FB8FF; padding: 4px; }
-.lg-msg { margin: 0 0 12px; text-align: left; font-style: normal; font-size: 12.5px; color: #FFB598; }
+@keyframes lg-gem { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .6; scale: .82; } }
+@keyframes lg-gem-in { from { opacity: 0; transform: scale(0); } }
+
+.lg-brand { position: relative; z-index: 1; padding: 92px 24px 26px; text-align: center; background: linear-gradient(180deg, rgba(3,8,20,.38), rgba(3,8,20,.08)); }
+.lg-brand h1 {
+  margin: 0; font-family: var(--lg-serif); font-size: 2.6rem; font-weight: 600; letter-spacing: .03em; line-height: 1;
+  background: linear-gradient(180deg, #f8ecc8 0%, #d8b66f 55%, #b8904a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lg-body { position: relative; z-index: 1; padding: 34px 40px 40px; text-align: center; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 45%); }
+.lg-body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(201,164,92,.75) 15%, rgba(201,164,92,.75) 85%, transparent); }
+.lg-body::after { content: ""; position: absolute; top: -5px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; transform: rotate(45deg); background: var(--lg-champagne); box-shadow: 0 0 10px rgba(236,217,168,.8); }
+.lg-body h2 { margin: 0; font-family: var(--lg-serif); font-size: 2rem; font-weight: 500; letter-spacing: .02em; color: var(--lg-champagne); }
+.lg-divider { position: relative; height: 12px; margin: 8px auto 12px; width: 250px; }
+.lg-divider::before, .lg-divider::after { content: ""; position: absolute; top: 50%; height: 1px; width: 42%; background: linear-gradient(90deg, transparent, rgba(201,164,92,.7)); }
+.lg-divider::before { left: 0; } .lg-divider::after { right: 0; transform: scaleX(-1); }
+.lg-divider i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: var(--lg-gold); transform: translate(-50%,-50%) rotate(45deg); }
+.lg-sub { margin: 0 0 28px; color: var(--lg-muted); font-size: .98rem; }
+
+.lg-form { text-align: left; }
+.lg-form label { display: block; margin: 0 0 8px 2px; font-size: .95rem; font-weight: 600; letter-spacing: .01em; color: #e3cf9f; }
+.lg-field { position: relative; margin-bottom: 22px; border-radius: 10px; background: rgba(4,9,22,.55); border: 1px solid rgba(147,166,198,.22); box-shadow: inset 0 2px 6px rgba(0,0,0,.35); transition: border-color .3s, box-shadow .3s; }
+.lg-field:hover { border-color: rgba(201,164,92,.4); }
+.lg-field:focus-within { border-color: rgba(214,178,106,.9); box-shadow: inset 0 2px 6px rgba(0,0,0,.35), 0 0 0 3px rgba(201,164,92,.12), 0 0 22px rgba(201,164,92,.18); }
+.lg-field::before { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(201,164,92,.18); border-radius: 7px; pointer-events: none; }
+.lg-field::after { content: ""; position: absolute; left: 8%; right: 8%; top: -1px; bottom: -1px; border-top: 1px solid rgba(236,217,168,.6); border-bottom: 1px solid rgba(236,217,168,.35); -webkit-mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); pointer-events: none; }
+.lg-field input { width: 100%; height: 52px; padding: 0 104px 0 52px; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; font-size: 1rem; }
+.lg-field input:-webkit-autofill { -webkit-text-fill-color: #fff; transition: background-color 9999s; }
+.lg-field input.lg-has-toggle { padding-right: 112px; }
+.lg-ico { position: absolute; left: 16px; top: 50%; width: 22px; height: 22px; margin-top: -11px; fill: none; stroke: rgba(222,200,150,.85); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.lg-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #dfe8f7; font: inherit; font-size: .95rem; cursor: pointer; transition: background .2s, color .2s; }
+.lg-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.lg-toggle .lg-slash { opacity: 0; transition: opacity .2s; }
+.lg-toggle.on .lg-slash { opacity: 1; }
+.lg-toggle:hover { background: rgba(143,188,240,.12); color: #bcd9f7; }
+.lg-toggle:focus-visible, .lg-forgot:focus-visible, .lg-enter:focus-visible { outline: 2px solid var(--lg-champagne); outline-offset: 3px; }
+
+.lg-msg { display: block; margin: -8px 0 14px; padding: 10px 12px; border-radius: 8px; font-size: .88rem; color: #dbe6f7; background: rgba(95,168,255,.08); border: 1px solid rgba(147,166,198,.28); }
+.lg-msg:empty { display: none; }
+.lg-msg.lg-error { color: #ffd6d6; background: rgba(220,70,70,.12); border-color: rgba(255,120,120,.35); }
+.lg-card.lg-shake { animation: lg-shake .45s; }
+@keyframes lg-shake { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } }
+
 .lg-enter {
-  align-self: stretch; margin-top: 4px; padding: 12px 14px;
-  background: #2456D6; color: #fff; border-radius: 10px;
-  font-size: 14px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600;
+  position: relative; width: 100%; height: 54px; margin-top: 6px; border-radius: 10px; cursor: pointer; overflow: hidden;
+  border: 1px solid rgba(214,178,106,.75);
+  background: radial-gradient(ellipse at 50% 0%, rgba(120,170,255,.45), transparent 65%), linear-gradient(180deg, #2a5aab 0%, #14336a 100%);
+  color: #f1e3bd; font: inherit; font-weight: 700; font-size: 1.05rem; letter-spacing: .16em; outline: 1px solid rgba(214,178,106,.4); outline-offset: -4px; text-shadow: 0 1px 6px rgba(0,0,0,.4);
+  box-shadow: 0 10px 24px -6px rgba(20,70,160,.55), inset 0 1px 0 rgba(255,255,255,.22);
+  transition: transform .25s, box-shadow .3s, filter .3s;
 }
-.lg-enter::after { content: none; }
-.lg-enter:hover { background: #3568E8; color: #fff; letter-spacing: .1em; }
-.lg-enter:focus-visible { outline: 2px solid #7FB8FF; outline-offset: 3px; }
-.lg-forgot { color: #A9B8D4 !important; }
-@media (prefers-reduced-motion: reduce) { .lg-form { transition: none; } }
+.lg-enter::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,240,200,.3), transparent); transform: skewX(-20deg); }
+.lg-enter:hover { transform: translateY(-1px); filter: brightness(1.1); box-shadow: 0 14px 30px -6px rgba(40,110,220,.6), 0 0 20px rgba(201,164,92,.22), inset 0 1px 0 rgba(255,255,255,.28); }
+.lg-enter:hover::after { left: 130%; transition: left .9s ease; }
+.lg-enter:active { transform: translateY(0) scale(.99); }
+.lg-enter.loading { pointer-events: none; filter: brightness(.9); }
+.lg-enter.loading span { opacity: 0; }
+.lg-enter.loading::before { content: ""; position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: lg-spin .8s linear infinite; }
+.lg-forgot { display: block; width: fit-content; margin: 24px auto 0; padding: 0; background: none; border: 0; color: var(--lg-muted); font: inherit; font-size: .92rem; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(147,166,198,.4); cursor: pointer; transition: color .25s, text-decoration-color .25s; }
+.lg-forgot:hover { color: var(--lg-champagne); text-decoration-color: var(--lg-gold); }
+
+@media (max-width: 480px) {
+  .lg-stage { padding-top: 140px; }
+  .lg-body { padding: 22px 24px 32px; }
+  .lg-brand h1 { font-size: 2.2rem; }
+  .lg-orb-wrap { top: -100px; width: 170px; height: 170px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-login *, .lg-login *::before, .lg-login *::after { animation: none !important; transition: none !important; }
+}
 </style>
 </head><body>
 <div class="app-bg" aria-hidden="true">
@@ -5606,148 +5591,6 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     });
   };
 
-  // Fuego del acceso: velas, brasas y polvo dorado alrededor del pergamino.
-  function velasLogin(host) {
-    if (!host) return;
-    var stage = document.getElementById('lg-stage');
-    var cv = document.getElementById('lg-fx');
-    if (!stage || !cv || !cv.getContext) return;
-    var ctx = cv.getContext('2d');
-    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var W = 0, H = 0;
-    // posiciones (0-1) medidas sobre la imagen de la escena
-    var velas = [{ x: .130, y: .553, ph: 0.0 }, { x: .867, y: .551, ph: 2.1 }, { x: .923, y: .621, ph: 4.3 }];
-    var logo = { x: .500, y: .115 };
-    // zona protegida: sobre el pergamino no se dibuja nada
-    var perg = { x0: .205, y0: .222, x1: .815, y1: .782 };
-
-    function medir() {
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = stage.clientWidth;
-      H = stage.clientHeight;
-      cv.width = Math.max(1, Math.round(W * dpr));
-      cv.height = Math.max(1, Math.round(H * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    medir();
-    if (window.ResizeObserver) new ResizeObserver(medir).observe(stage);
-    else window.addEventListener('resize', medir);
-
-    function rnd(a, b) { return a + Math.random() * (b - a); }
-    var brasas = [];
-    var polvo = [];
-    function nuevaBrasa(c) {
-      brasas.push({
-        x: c.x + rnd(-.006, .006), y: c.y - .012, vx: rnd(-.012, .012), vy: rnd(-.075, -.03),
-        life: 0, max: rnd(2.2, 4.5), r: rnd(.9, 2.1), w: rnd(0, 6.28)
-      });
-    }
-    for (var i = 0; i < 46; i++) {
-      var px, py;
-      do { px = Math.random(); py = Math.random(); }
-      while (px > perg.x0 - .02 && px < perg.x1 + .02 && py > perg.y0 - .02 && py < perg.y1 + .02);
-      polvo.push({ x: px, y: py, vx: rnd(-.004, .004), vy: rnd(-.012, -.003), r: rnd(.6, 1.5), a: rnd(.15, .5), w: rnd(0, 6.28) });
-    }
-    function parpadeo(t, ph) {
-      return .72 + .14 * Math.sin(t * 7.3 + ph) + .08 * Math.sin(t * 13.1 + ph * 1.7) +
-        .06 * Math.sin(t * 23 + ph * .6) + (Math.random() - .5) * .06;
-    }
-
-    var ultimo = performance.now();
-    var t0 = ultimo;
-    var reloj = [0, 0, 0];
-
-    function frame(now) {
-      if (!host.isConnected) return;
-      var dt = Math.min(.05, (now - ultimo) / 1000);
-      ultimo = now;
-      var t = (now - t0) / 1000;
-      var encendido = reduce ? 1 : Math.min(1, Math.max(0, (t - .15) / 1.4));
-      ctx.clearRect(0, 0, W, H);
-      ctx.globalCompositeOperation = 'lighter';
-
-      var brillo = ctx.createRadialGradient(logo.x * W, logo.y * H, 0, logo.x * W, logo.y * H, W * .16);
-      var intLogo = (.05 + .035 * Math.sin(t * .9)) * encendido;
-      brillo.addColorStop(0, 'rgba(255,200,110,' + intLogo + ')');
-      brillo.addColorStop(1, 'rgba(255,200,110,0)');
-      ctx.fillStyle = brillo;
-      ctx.fillRect(logo.x * W - W * .16, logo.y * H - W * .16, W * .32, W * .32);
-
-      velas.forEach(function (c, k) {
-        var f = reduce ? .75 : parpadeo(t, c.ph);
-        var cx = c.x * W, cy = c.y * H;
-        var int_ = f * encendido;
-        var R = W * (.17 + .02 * f);
-        var halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-        halo.addColorStop(0, 'rgba(255,170,70,' + (.28 * int_) + ')');
-        halo.addColorStop(.35, 'rgba(255,120,35,' + (.10 * int_) + ')');
-        halo.addColorStop(1, 'rgba(255,100,20,0)');
-        ctx.fillStyle = halo;
-        ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
-
-        var mece = reduce ? 0 : Math.sin(t * 5 + c.ph) * W * .0016 + Math.sin(t * 11 + c.ph) * W * .0009;
-        var fw = W * .0085;
-        var fh = W * (.019 + .004 * f);
-        ctx.save();
-        ctx.translate(cx + mece, cy + W * .003);
-        ctx.scale(1, fh / fw);
-        var llama = ctx.createRadialGradient(0, 0, 0, 0, 0, fw * 1.8);
-        llama.addColorStop(0, 'rgba(255,235,170,' + (.55 * int_) + ')');
-        llama.addColorStop(.5, 'rgba(255,160,60,' + (.28 * int_) + ')');
-        llama.addColorStop(1, 'rgba(255,120,30,0)');
-        ctx.fillStyle = llama;
-        ctx.beginPath();
-        ctx.arc(0, 0, fw * 1.8, 0, 6.283);
-        ctx.fill();
-        ctx.restore();
-
-        if (!reduce && encendido > .6) {
-          reloj[k] += dt;
-          if (reloj[k] > rnd(.35, .9)) { reloj[k] = 0; nuevaBrasa(c); }
-        }
-      });
-
-      for (var b = brasas.length - 1; b >= 0; b--) {
-        var e = brasas[b];
-        e.life += dt;
-        if (e.life > e.max) { brasas.splice(b, 1); continue; }
-        e.x += (e.vx + Math.sin(t * 2 + e.w) * .006) * dt;
-        e.y += e.vy * dt;
-        var k2 = e.life / e.max;
-        var alfa = (1 - k2) * (k2 < .1 ? k2 * 10 : 1);
-        ctx.fillStyle = 'rgba(255,' + (150 + 80 * (1 - k2) | 0) + ',70,' + (.85 * alfa) + ')';
-        ctx.beginPath();
-        ctx.arc(e.x * W, e.y * H, e.r * (1 - k2 * .5) * W / 500, 0, 6.283);
-        ctx.fill();
-      }
-
-      polvo.forEach(function (m) {
-        m.x += (m.vx + Math.sin(t * .6 + m.w) * .003) * dt;
-        m.y += m.vy * dt;
-        if (m.y < -.02) m.y = 1.02;
-        if (m.x < -.02) m.x = 1.02;
-        if (m.x > 1.02) m.x = -.02;
-        var tw = .55 + .45 * Math.sin(t * 1.4 + m.w);
-        ctx.fillStyle = 'rgba(235,190,110,' + (m.a * tw * encendido) + ')';
-        ctx.beginPath();
-        ctx.arc(m.x * W, m.y * H, m.r * W / 600, 0, 6.283);
-        ctx.fill();
-      });
-
-      // se borra todo lo que haya caído sobre el pergamino
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = '#000';
-      ctx.fillRect(perg.x0 * W, perg.y0 * H, (perg.x1 - perg.x0) * W, (perg.y1 - perg.y0) * H);
-      ctx.globalCompositeOperation = 'source-over';
-
-      if (!reduce) requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-    if (reduce) setTimeout(function () { frame(performance.now() + 2000); }, 50);
-    // el formulario aparece cuando las velas ya están encendidas
-    requestAnimationFrame(function () { host.classList.add('ready'); });
-  }
-
   App.showLogin = function (message) {
     var root = document.getElementById('app');
     var pill = document.getElementById('lgcrm-local-pill');
@@ -5755,39 +5598,164 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     if (App.fondo) App.fondo.usar('login');
     root.innerHTML =
       '<div class="lg-login" id="lg-login">' +
-        '<div class="lg-stage" id="lg-stage">' +
-          '<canvas class="lg-fx" id="lg-fx" aria-hidden="true"></canvas>' +
-          '<form class="lg-form" id="login-form" autocomplete="on">' +
-            '<div class="lg-brand"><img class="lg-monogram" src="assets/brand/logo-simbolo-128.png" alt="Fundaserinco"><span class="lg-brand-name">Fundaserinco</span></div>' +
-            '<h1>Ingresar</h1>' +
-            '<p class="lg-lead">Acceso de colaboradores al CRM.</p>' +
-            '<div class="lg-field">' +
-              '<label for="lg-user">Usuario</label>' +
-              '<input id="lg-user" name="usuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>' +
-            '</div>' +
-            '<div class="lg-field">' +
-              '<label for="lg-pass">Contrase&ntilde;a</label>' +
-              '<input id="lg-pass" name="password" type="password" class="lg-has-toggle" autocomplete="current-password" required>' +
-              '<button type="button" class="lg-toggle" id="lg-toggle" aria-label="Mostrar contrase&ntilde;a" aria-pressed="false">Ver</button>' +
-            '</div>' +
-            '<p class="lg-msg" id="login-error" role="status" aria-live="polite">' + (message ? esc(message) : '') + '</p>' +
-            '<button class="lg-enter" id="lg-enter" type="submit">Entrar</button>' +
-            '<button type="button" class="lg-forgot" id="lg-forgot" style="margin-top:12px;background:none;border:0;color:inherit;opacity:.75;text-decoration:underline;cursor:pointer;font-size:13px">¿Olvidaste tu contraseña?</button>' +
-          '</form>' +
+        '<div class="lg-space" aria-hidden="true">' +
+          '<div class="lg-stars" id="lg-stars"></div>' +
+          '<svg class="lg-astro" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">' +
+            '<g fill="none" stroke="rgba(214,178,110,.28)" stroke-width="1">' +
+              '<circle cx="500" cy="500" r="470"/>' +
+              '<circle cx="500" cy="500" r="380" stroke="rgba(120,160,220,.25)"/>' +
+              '<circle cx="500" cy="500" r="300" stroke-dasharray="3 7"/>' +
+              '<line x1="500" y1="0" x2="500" y2="1000" stroke="rgba(120,160,220,.18)"/>' +
+              '<line x1="0" y1="500" x2="1000" y2="500" stroke="rgba(120,160,220,.18)"/>' +
+            '</g>' +
+            '<g class="lg-orbit-a" fill="none" stroke-linecap="round">' +
+              '<ellipse cx="500" cy="500" rx="460" ry="150" transform="rotate(-28 500 500)" stroke="rgba(236,190,110,.75)" stroke-width="2"/>' +
+              '<circle cx="76" cy="640" r="7" fill="#d9ad62"/>' +
+            '</g>' +
+            '<g class="lg-orbit-b" fill="none" stroke-linecap="round">' +
+              '<ellipse cx="500" cy="500" rx="470" ry="190" transform="rotate(24 500 500)" stroke="rgba(110,170,255,.55)" stroke-width="2"/>' +
+              '<circle cx="940" cy="430" r="6" fill="#6fb0ff"/>' +
+            '</g>' +
+          '</svg>' +
         '</div>' +
+        '<main class="lg-stage">' +
+          '<div class="lg-shell">' +
+            '<div class="lg-orb-wrap" aria-hidden="true">' +
+              '<div class="lg-orb-shadow"></div>' +
+              '<div class="lg-orb">' +
+                '<svg class="lg-ring back" viewBox="0 0 400 160">' +
+                  '<defs><linearGradient id="lg-gold" x1="0" y1="0" x2="1" y2="0">' +
+                    '<stop offset="0" stop-color="#f3d089" stop-opacity="0"/>' +
+                    '<stop offset=".5" stop-color="#f6dc9a"/>' +
+                    '<stop offset="1" stop-color="#f3d089" stop-opacity=".12"/>' +
+                  '</linearGradient></defs>' +
+                  '<path d="M12 80A188 44 0 0 1 388 80" fill="none" stroke="url(#lg-gold)" stroke-width="1.6"/>' +
+                '</svg>' +
+                '<div class="lg-bubble">' +
+                  '<img class="lg-bubble-logo" src="assets/brand/logo-simbolo-180.png" alt="">' +
+                  '<span class="lg-glint"></span>' +
+                '</div>' +
+                '<svg class="lg-ring front" viewBox="0 0 400 160">' +
+                  '<path d="M12 80A188 44 0 0 0 388 80" fill="none" stroke="url(#lg-gold)" stroke-width="2.4"/>' +
+                  '<g fill="#f8e3a8">' +
+                    '<circle class="lg-dust" cx="377" cy="95" r="1.6"/>' +
+                    '<circle class="lg-dust" cx="321" cy="114" r="2.2" style="animation-delay:.6s"/>' +
+                    '<circle class="lg-dust" cx="233" cy="123" r="1.6" style="animation-delay:1.2s"/>' +
+                    '<circle class="lg-dust" cx="136" cy="121" r="2.4" style="animation-delay:1.8s"/>' +
+                    '<circle class="lg-dust" cx="56" cy="108" r="1.6" style="animation-delay:2.4s"/>' +
+                    '<circle class="lg-dust" cx="95" cy="132" r="1.2" style="animation-delay:.9s"/>' +
+                    '<circle class="lg-dust" cx="285" cy="132" r="1.2" style="animation-delay:1.5s"/>' +
+                  '</g>' +
+                '</svg>' +
+              '</div>' +
+            '</div>' +
+            '<section class="lg-card" id="lg-card">' +
+              '<span class="lg-frame"></span>' +
+              '<span class="lg-corner tl"><i></i></span><span class="lg-corner tr"><i></i></span>' +
+              '<span class="lg-corner bl"><i></i></span><span class="lg-corner br"><i></i></span>' +
+              '<svg class="lg-const" viewBox="0 0 430 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+                '<g fill="none" stroke="#9db4d6" stroke-width=".8">' +
+                  '<polyline points="70,185 95,170 120,178 115,205 88,210 70,185"/>' +
+                  '<polyline points="120,178 142,160"/>' +
+                  '<polyline points="300,150 330,135 352,160 345,195"/>' +
+                  '<polyline points="330,135 345,110"/>' +
+                  '<polyline points="322,280 345,292 360,310 340,322"/>' +
+                '</g>' +
+                '<g fill="#cfe0f7">' +
+                  '<circle cx="70" cy="185" r="1.8"/><circle cx="95" cy="170" r="1.4"/><circle cx="120" cy="178" r="1.8"/>' +
+                  '<circle cx="115" cy="205" r="1.4"/><circle cx="88" cy="210" r="1.6"/><circle cx="142" cy="160" r="1.4"/>' +
+                  '<circle cx="300" cy="150" r="1.6"/><circle cx="330" cy="135" r="1.8"/><circle cx="352" cy="160" r="1.4"/>' +
+                  '<circle cx="345" cy="195" r="1.8"/><circle cx="345" cy="110" r="1.4"/>' +
+                  '<circle cx="322" cy="280" r="1.6"/><circle cx="345" cy="292" r="1.4"/><circle cx="360" cy="310" r="1.8"/><circle cx="340" cy="322" r="1.4"/>' +
+                '</g>' +
+              '</svg>' +
+              '<span class="lg-pool"></span>' +
+              '<header class="lg-brand"><h1>Fundaserinco</h1></header>' +
+              '<div class="lg-body">' +
+                '<h2>Ingresar</h2>' +
+                '<div class="lg-divider"><i></i></div>' +
+                '<p class="lg-sub">Acceso de colaboradores al CRM.</p>' +
+                '<form class="lg-form" id="login-form" autocomplete="on" novalidate>' +
+                  '<label for="lg-user">Usuario</label>' +
+                  '<div class="lg-field">' +
+                    '<svg class="lg-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>' +
+                    '<input id="lg-user" name="usuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>' +
+                  '</div>' +
+                  '<label for="lg-pass">Contrase&ntilde;a</label>' +
+                  '<div class="lg-field">' +
+                    '<svg class="lg-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5L20 3M16 7l3 3M13.5 9.5l2.5 2.5"/></svg>' +
+                    '<input id="lg-pass" name="password" type="password" class="lg-has-toggle" autocomplete="current-password" required>' +
+                    '<button type="button" class="lg-toggle" id="lg-toggle" aria-label="Mostrar contrase&ntilde;a" aria-pressed="false">' +
+                      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-slash" d="M4 4l16 16"/></svg>' +
+                      '<span>Ver</span>' +
+                    '</button>' +
+                  '</div>' +
+                  '<p class="lg-msg' + (message ? ' lg-error' : '') + '" id="login-error" role="status" aria-live="polite">' + (message ? esc(message) : '') + '</p>' +
+                  '<button type="submit" class="lg-enter" id="lg-enter"><span>Entrar</span></button>' +
+                  '<button type="button" class="lg-forgot" id="lg-forgot">¿Olvidaste tu contraseña?</button>' +
+                '</form>' +
+              '</div>' +
+            '</section>' +
+          '</div>' +
+        '</main>' +
       '</div>';
+
+    var card = document.getElementById('lg-card');
+    var errorBox = document.getElementById('login-error');
+
+    function setLoginMessage(text, kind) {
+      if (!errorBox) return;
+      errorBox.textContent = text || '';
+      errorBox.classList.toggle('lg-error', kind === 'error');
+    }
+
+    // Estrellas del fondo: se generan al abrir el acceso.
+    (function crearEstrellasLogin() {
+      var box = document.getElementById('lg-stars');
+      if (!box) return;
+      for (var i = 0; i < 45; i++) {
+        var star = document.createElement('span');
+        var size = Math.random() * 2 + 0.6;
+        star.className = 'lg-star';
+        star.style.left = (Math.random() * 100) + '%';
+        star.style.top = (Math.random() * 100) + '%';
+        star.style.width = size + 'px';
+        star.style.height = size + 'px';
+        star.style.setProperty('--lg-d', (3 + Math.random() * 4) + 's');
+        star.style.setProperty('--lg-delay', (Math.random() * 4) + 's');
+        box.appendChild(star);
+      }
+    })();
+
+    // Inclinación 3D de la tarjeta con la luz siguiendo al cursor.
+    (function inclinarTarjetaLogin() {
+      if (!card || !window.matchMedia) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!window.matchMedia('(pointer: fine)').matches) return;
+      var MAX = 3;
+      card.addEventListener('pointermove', function (event) {
+        var rect = card.getBoundingClientRect();
+        var x = (event.clientX - rect.left) / rect.width;
+        var y = (event.clientY - rect.top) / rect.height;
+        card.style.setProperty('--lg-mx', (x * 100) + '%');
+        card.style.setProperty('--lg-my', (y * 100) + '%');
+        card.style.transform = 'rotateX(' + ((0.5 - y) * MAX) + 'deg) rotateY(' + ((x - 0.5) * MAX) + 'deg)';
+      });
+      card.addEventListener('pointerleave', function () { card.style.transform = ''; });
+    })();
 
     var toggle = document.getElementById('lg-toggle');
     var passInput = document.getElementById('lg-pass');
+    var toggleLabel = toggle.querySelector('span');
     toggle.addEventListener('click', function () {
       var mostrar = passInput.type === 'password';
       passInput.type = mostrar ? 'text' : 'password';
-      toggle.textContent = mostrar ? 'Ocultar' : 'Ver';
+      if (toggleLabel) toggleLabel.textContent = mostrar ? 'Ocultar' : 'Ver';
+      toggle.classList.toggle('on', mostrar);
       toggle.setAttribute('aria-pressed', String(mostrar));
       toggle.setAttribute('aria-label', mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      passInput.focus();
     });
-
-    document.getElementById('lg-login').classList.add('ready');
 
     function lgRpc(name, payload) {
       return fetch('/api/rpc/' + encodeURIComponent(name), {
@@ -5806,33 +5774,46 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     var forgot = document.getElementById('lg-forgot');
     if (forgot) {
       forgot.addEventListener('click', function () {
-        var error = document.getElementById('login-error');
         var usuario = window.prompt('Escribe tu usuario y te enviaremos un código al correo registrado:', document.getElementById('lg-user').value || '');
         if (!usuario) return;
         lgRpc('requestPasswordReset', { usuario: usuario }).then(function () {
-          if (error) error.textContent = 'Si el correo está registrado, recibirás un código válido por 30 minutos.';
+          setLoginMessage('Si el correo está registrado, recibirás un código válido por 30 minutos.');
           var codigo = window.prompt('Pega el código recibido por correo:');
           if (!codigo) return;
           var nueva = window.prompt('Escribe tu nueva contraseña (mínimo 6 caracteres):');
           if (!nueva) return;
           return lgRpc('resetPassword', { token: codigo, password: nueva }).then(function () {
-            if (error) error.textContent = 'Contraseña actualizada. Ya puedes iniciar sesión.';
+            setLoginMessage('Contraseña actualizada. Ya puedes iniciar sesión.');
           });
         }).catch(function (err) {
-          if (error) error.textContent = err.message || 'No se pudo recuperar la contraseña';
+          setLoginMessage(err.message || 'No se pudo recuperar la contraseña', 'error');
         });
       });
     }
 
     var form = document.getElementById('login-form');
+    form.addEventListener('input', function () { setLoginMessage(''); });
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       var values = App.formValues(form);
       var button = form.querySelector('button[type="submit"]');
-      var error = document.getElementById('login-error');
+      var label = button.querySelector('span');
+      values.usuario = String(values.usuario || '').trim();
+      if (!values.usuario || !values.password) {
+        setLoginMessage('Escribe tu usuario y tu contraseña para continuar.', 'error');
+        if (card) {
+          card.classList.remove('lg-shake');
+          void card.offsetWidth;
+          card.classList.add('lg-shake');
+        }
+        var focusEl = form.querySelector(values.usuario ? 'input[name="password"]' : 'input[name="usuario"]');
+        if (focusEl) focusEl.focus();
+        return;
+      }
       button.disabled = true;
-      button.textContent = 'Entrando…';
-      error.textContent = '';
+      button.classList.add('loading');
+      if (label) label.textContent = 'Entrando…';
+      setLoginMessage('');
       fetch('/api/login', {
         method: 'POST',
         credentials: 'same-origin',
@@ -5847,8 +5828,14 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         App.startApp();
       }).catch(function (err) {
         button.disabled = false;
-        button.textContent = 'Entrar';
-        error.textContent = err.message || 'No se pudo iniciar sesión';
+        button.classList.remove('loading');
+        if (label) label.textContent = 'Entrar';
+        setLoginMessage(err.message || 'No se pudo iniciar sesión', 'error');
+        if (card) {
+          card.classList.remove('lg-shake');
+          void card.offsetWidth;
+          card.classList.add('lg-shake');
+        }
         var pass = form.querySelector('input[name="password"]');
         if (pass) { pass.value = ''; pass.focus(); }
       });

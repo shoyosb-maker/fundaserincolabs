@@ -6,7 +6,7 @@ CRM comercial de **Fundaserinco** (soluciones integrales de ingeniería y tecnol
 
 - Todas las funcionalidades del CRM original están presentes: Centro de mando, Pipeline, Cronograma, Cuentas 360°, Cotizaciones, Pedidos, Bodega, Informes, Importar, IA, Bandeja IA, Conversaciones, Automatizaciones, Equipo y metas, Integraciones, Usuarios y Ajustes.
 - Marca Fundaserinco aplicada: logos oficiales en `assets/brand/` (símbolo, logo completo y favicons) y paleta azul/coral. El símbolo se usa en la barra lateral, el acceso y la guía de envío; el favicon en la pestaña del navegador.
-- **Sin fondo animado** en el CRM ni en el acceso: se usa un fondo neutro. El video y las imágenes de marca anteriores no se copiaron.
+- **Sin video de fondo** en el CRM: el centro de mando usa un fondo neutro. El acceso estrena una escena astral animada (estrellas y órbitas) con la burbuja del logo y la tarjeta de cristal; incluye inclinación 3D, mostrar/ocultar contraseña y aviso de error con vibración.
 - El logo completo (`assets/brand/logo-fundaserinco.png`) queda disponible para piezas externas como correos, documentos y redes.
 - Base de datos limpia: solo el super usuario inicial y los ajustes de marca (sin cuentas, pedidos ni envíos demo).
 - El mapa de **Equipo y metas** ya es de Colombia: 32 departamentos + Bogotá D.C., con `server/media/mapa-colombia.glb` y un GeoJSON de departamentos, clics, fichas y colores por ventas.
@@ -79,7 +79,7 @@ Los pasos completos (DNS, primer push, preparación del servidor, secrets de Git
 
 ## Pendiente para las siguientes fases
 
-1. Fondos animados del CRM y del acceso.
+1. Fondos animados del CRM (el acceso ya tiene su escena astral).
 2. Adaptación del modelo de negocio: transportistas locales de Colombia, moneda COP y datos de ejemplo colombianos.
 3. Revisar textos de ayuda y el manual de usuario con la operación real.
 
