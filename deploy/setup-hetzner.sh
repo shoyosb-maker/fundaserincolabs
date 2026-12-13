@@ -30,12 +30,24 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl git nginx ufw sudo openssl sqlite3
+apt-get install -y ca-certificates curl git nginx ufw sudo openssl sqlite3 xz-utils
 
-# Node 24 (node:sqlite lo necesita estable)
+# Node 24 (node:sqlite lo necesita estable). Se usa el binario oficial para
+# no depender de que NodeSource soporte la versión exacta de Ubuntu.
+NODE_VERSION="${NODE_VERSION:-24.15.0}"
 if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -lt 24 ]; then
-  curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
-  apt-get install -y nodejs
+  case "$(uname -m)" in
+    aarch64|arm64) NODE_ARCH="arm64" ;;
+    *) NODE_ARCH="x64" ;;
+  esac
+  NODE_DIR="/usr/local/lib/nodejs/node-v${NODE_VERSION}-linux-${NODE_ARCH}"
+  curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz" -o /tmp/node.tar.xz
+  mkdir -p /usr/local/lib/nodejs
+  tar -xJf /tmp/node.tar.xz -C /usr/local/lib/nodejs
+  ln -sf "${NODE_DIR}/bin/node" /usr/local/bin/node
+  ln -sf "${NODE_DIR}/bin/npm" /usr/local/bin/npm
+  ln -sf "${NODE_DIR}/bin/npx" /usr/local/bin/npx
+  rm -f /tmp/node.tar.xz
 fi
 node --version
 
