@@ -2740,21 +2740,19 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 @keyframes lg-twinkle { 0%, 100% { opacity: .1; } 50% { opacity: .7; } }
 @keyframes lg-spin { to { transform: rotate(360deg); } }
 
-/* Casa de la finca e ingeniero recortados sobre el video */
+/* Casa de la finca e ingeniero recortados sobre el video (assets de decoración) */
 .lg-deco { position: absolute; z-index: 3; pointer-events: none; background-repeat: no-repeat; background-size: contain; }
 .lg-deco-casa {
-  left: 0; bottom: 0; width: 64%; height: 46%;
-  background-image: url("/api/media/casa-finca.webp?v=1"); background-position: left bottom;
-  filter: drop-shadow(0 22px 36px rgba(0,0,0,.55));
-  -webkit-mask-image: linear-gradient(to right, #000 56%, rgba(0,0,0,.5) 79%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 56%, rgba(0,0,0,.5) 79%, transparent 100%);
+  left: 0; bottom: 0;
+  width: clamp(120px, 24%, 280px); aspect-ratio: 760 / 463;
+  background-image: url("/api/media/casa-finca.webp?v=2"); background-position: left bottom;
+  filter: drop-shadow(0 12px 20px rgba(0,0,0,.45));
 }
 .lg-deco-ingeniero {
-  left: 0; top: 0; width: 44%; height: 68%;
-  background-image: url("/api/media/ingeniero-liana.webp?v=1"); background-position: left top;
-  filter: drop-shadow(0 20px 32px rgba(0,0,0,.45));
-  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+  left: 0; top: 0;
+  height: clamp(140px, 30%, 280px); aspect-ratio: 455 / 700;
+  background-image: url("/api/media/ingeniero-liana.webp?v=2"); background-position: left top;
+  filter: drop-shadow(0 12px 20px rgba(0,0,0,.4));
 }
 
 /* Escena */
@@ -2912,7 +2910,7 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 .lg-forgot:hover { color: var(--lg-cyan); text-decoration-color: var(--lg-cyan); }
 
 .lg-sound {
-  position: absolute; left: clamp(14px, 2.4vw, 32px); bottom: clamp(14px, 2.4vw, 32px); z-index: 5;
+  position: absolute; right: clamp(14px, 2.4vw, 32px); bottom: clamp(14px, 2.4vw, 32px); z-index: 5;
   display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px;
   border: 1px solid rgba(78,168,222,.4); background: rgba(15,23,42,.72);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
@@ -2936,8 +2934,8 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
     mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.55) calc(var(--lg-fade) * .5), #000 var(--lg-fade));
   }
   .lg-flora-2 { left: auto; right: calc(50% - 46px); bottom: -26px; width: 210px; height: 220px; }
-  .lg-deco-casa { width: 56%; height: 74%; }
-  .lg-deco-ingeniero { width: 30%; height: 96%; }
+  .lg-deco-casa { width: clamp(92px, 26%, 150px); }
+  .lg-deco-ingeniero { height: clamp(92px, 54%, 132px); }
   .lg-stage { padding: 86px 16px 16px; }
   .lg-orb-wrap { top: -92px; width: 164px; height: 164px; }
   .lg-brand { padding: 72px 20px 16px; }
