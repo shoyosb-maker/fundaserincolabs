@@ -2699,6 +2699,7 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
   --lg-muted: #A9C7E8;
   --lg-text: #FAF8FF;
   --lg-font: "Plus Jakarta Sans", "Outfit", "Montserrat", system-ui, sans-serif;
+  --lg-bleed: clamp(72px, 10vw, 200px);
   position: fixed; inset: 0; z-index: 60;
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(404px, 34vw, 496px);
   overflow: hidden;
@@ -2709,21 +2710,31 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 .lg-login *, .lg-login *::before, .lg-login *::after { box-sizing: border-box; }
 
 /* Dos secciones: video a la izquierda dentro de su contenedor, acceso a la derecha */
-.lg-media { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #000; }
+.lg-media { position: relative; min-width: 0; min-height: 0; overflow: visible; background: #000; }
 .lg-panel {
   position: relative; min-width: 0; min-height: 0; display: grid; place-items: center;
   padding: 0; overflow-x: hidden; overflow-y: auto;
-  border-left: 1px solid rgba(78,168,222,.16);
-  background-color: #050a16;
-  background-image: url("/api/media/login-panel-fondo.jpg?v=1");
-  background-position: center center;
-  background-size: cover;
-  background-repeat: no-repeat;
+  background: none;
+}
+/* Desvanecimiento del borde: la foto emerge sobre el video en vez de cortar en seco */
+.lg-panel::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: #050a16 url("/api/media/login-panel-fondo.jpg?v=1") center center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.45) calc(var(--lg-bleed) * .45), #000 var(--lg-bleed));
+  mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.45) calc(var(--lg-bleed) * .45), #000 var(--lg-bleed));
+}
+.lg-panel::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: var(--lg-bleed); z-index: 0; pointer-events: none;
+  background: linear-gradient(to right, rgba(5,10,22,.4), rgba(5,10,22,.12) 55%, rgba(5,10,22,0));
+  -webkit-backdrop-filter: blur(10px) saturate(108%);
+  backdrop-filter: blur(10px) saturate(108%);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(var(--lg-bleed) * .55), transparent var(--lg-bleed));
+  mask-image: linear-gradient(to right, #000 0, #000 calc(var(--lg-bleed) * .55), transparent var(--lg-bleed));
 }
 
 /* Fondo: video de innovación limpio con estrellas sutiles */
-.lg-space { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.lg-video { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; opacity: 1; filter: saturate(105%) contrast(102%); }
+.lg-space { position: absolute; inset: 0; z-index: 0; overflow: visible; pointer-events: none; }
+.lg-video { position: absolute; inset: 0; z-index: 0; width: calc(100% + var(--lg-bleed)); height: 100%; object-fit: cover; object-position: 50% 50%; opacity: 1; filter: saturate(105%) contrast(102%); }
 .lg-stars { position: absolute; inset: 0; z-index: 2; opacity: .35; }
 .lg-star { position: absolute; border-radius: 50%; background: #fff; animation: lg-twinkle var(--lg-d, 5s) ease-in-out infinite; animation-delay: var(--lg-delay, 0s); }
 @keyframes lg-twinkle { 0%, 100% { opacity: .1; } 50% { opacity: .7; } }
@@ -2902,7 +2913,18 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 }
 @media (max-width: 900px) {
   .lg-login { grid-template-columns: 1fr; grid-template-rows: clamp(170px, 26vh, 300px) minmax(0, 1fr); }
-  .lg-panel { border-left: 0; border-top: 1px solid rgba(78,168,222,.16); }
+  .lg-video { width: 100%; height: calc(100% + var(--lg-bleed)); }
+  .lg-panel::before {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.45) calc(var(--lg-bleed) * .45), #000 var(--lg-bleed));
+    mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.45) calc(var(--lg-bleed) * .45), #000 var(--lg-bleed));
+  }
+  .lg-panel::after {
+    inset: 0 0 auto 0; width: auto; height: var(--lg-bleed);
+    background: linear-gradient(to bottom, rgba(5,10,22,.4), rgba(5,10,22,.12) 55%, rgba(5,10,22,0));
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(var(--lg-bleed) * .55), transparent var(--lg-bleed));
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(var(--lg-bleed) * .55), transparent var(--lg-bleed));
+  }
+  .lg-panel { border-left: 0; }
   .lg-stage { padding: 86px 16px 16px; }
   .lg-orb-wrap { top: -92px; width: 164px; height: 164px; }
   .lg-brand { padding: 72px 20px 16px; }
@@ -2991,7 +3013,7 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .lg-login *, .lg-login *::before, .lg-login *::after { animation: none !important; transition: none !important; }
   .lg-video { display: none; }
-  .lg-space { background: #050a16 url('/api/media/login-innovacion-poster.jpg?v=3') center / cover no-repeat; }
+  .lg-login, .lg-media { background: #050a16 url('/api/media/login-innovacion-poster.jpg?v=3') center / cover no-repeat; }
   .lg-sound { display: none; }
 }
 </style>
