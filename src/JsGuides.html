@@ -268,7 +268,7 @@
     analytics: {
       title: 'Equipo y metas',
       icon: 'leaderboard',
-      intro: 'El mapa 3D de ventas de Estados Unidos, las metas del equipo y el perfil de cada persona.',
+      intro: 'El mapa 3D de ventas de Colombia, las metas del equipo y el perfil de cada persona.',
       blocks: [
         { type: 'terms', title: 'Cómo mover el mapa (como en Blender)', items: [
           ['Clic + arrastrar', 'Mueve el mapa.'],
@@ -329,7 +329,7 @@
           'Revisa la vista previa y pulsa <b>Descargar CSV</b> para Ads Manager o Google Ads.',
           'Si lo quieres revisar en Excel, pulsa <b>Descargar Excel</b>: baja un .xlsx del formato seleccionado con cada dato en su celda (no depende de la coma o el punto y coma de tu Excel).'
         ] },
-        { type: 'note', text: 'El archivo ya va normalizado (email en minúsculas, teléfono con código de país, ZIP de 5 dígitos). La casilla SHA-256 solo se usa si vas a subirlo por API.' },
+        { type: 'note', text: 'El archivo ya va normalizado (email en minúsculas, teléfono con código de país, código postal de 6 dígitos). La casilla SHA-256 solo se usa si vas a subirlo por API.' },
         { type: 'note', text: 'Los webhooks trabajan en modo simulación hasta que se cargan las claves reales.' }
       ],
       quick: [{ route: 'settings', label: 'Ir a Ajustes' }, { route: 'inventory', label: 'Ver guías de envío' }]
@@ -345,7 +345,7 @@
           ['Acceso', 'Correos autorizados (separados por coma). Vacío = solo el propietario.'],
           ['Modo seguro', 'Si “Simular envíos” está marcado, ningún correo sale de verdad.'],
           ['Envío y cuotas', 'Tope diario (80), lote por ejecución (20), etiqueta de Gmail y meta trimestral.'],
-          ['Integraciones', 'USPS API Key, Meta App ID, Meta Verify Token y ZIP por defecto.'],
+          ['Integraciones', 'USPS API Key, Meta App ID, Meta Verify Token y Código postal por defecto.'],
           ['Remitente de las guías', 'Datos que se imprimen en la etiqueta 4×6: nombre, dirección, ciudad-ZIP, teléfono y correo.'],
           ['Procesos automáticos', 'Activa o desactiva la cola de correos (5 min) y la sincronización de respuestas (15 min).'],
           ['Datos', 'Abrir hoja, regenerar icono, recargar demo y vaciar.']

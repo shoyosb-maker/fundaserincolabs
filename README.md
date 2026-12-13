@@ -9,7 +9,8 @@ CRM comercial de **Fundaserinco** (soluciones integrales de ingeniería y tecnol
 - **Sin fondo animado** en el CRM ni en el acceso: se usa un fondo neutro. El video y las imágenes de marca anteriores no se copiaron.
 - **Sin logo definitivo**: hay un espacio reservado (monograma `FS`) para el logo que se elija.
 - Base de datos limpia: solo el super usuario inicial y los ajustes de marca (sin cuentas, pedidos ni envíos demo).
-- Los datos de logística siguen el modelo original (USPS, USD, estados de EE. UU.). La adaptación al negocio de Fundaserinco (servicios/proyectos, COP, ciudades de Colombia, guías locales) queda para la siguiente fase.
+- El mapa de **Equipo y metas** ya es de Colombia: 32 departamentos + Bogotá D.C., con `server/media/mapa-colombia.glb` y un GeoJSON de departamentos, clics, fichas y colores por ventas.
+- Las cuentas, direcciones y envíos nuevos usan **departamentos de Colombia**, código postal de 6 dígitos y país `Colombia`. Quedan pendientes los transportistas locales y el cambio de moneda a COP.
 
 ## Arranque local (Windows)
 
@@ -61,6 +62,8 @@ src/                Backend histórico de Google Apps Script (no se usa)
 - `constructor fundaserinco rig.blend`: escena editable en Blender 5.3.
 - `assets/logo fundaserinco*.png`: logo recortado con fondo transparente y versión con borde blanco.
 - Scripts y detalles en [tools/blender/constructor/README.md](tools/blender/constructor/README.md).
+- `server/media/ingeniero.glb`: el mismo constructor, usado como asistente 3D del CRM.
+- `server/media/mapa-colombia.glb`: mapa 3D de Colombia para **Equipo y metas**. La capa de departamentos clicables y el heatmap están en [src/ColombiaMap.html](src/ColombiaMap.html) (también embebida en `index.html`).
 
 ## Despliegue
 
@@ -76,7 +79,7 @@ Los pasos completos (DNS, primer push, preparación del servidor, secrets de Git
 
 1. Logo definitivo y favicon de Fundaserinco.
 2. Fondos animados del CRM y del acceso.
-3. Adaptación del modelo de negocio: servicios/proyectos, moneda COP, direcciones y guías de Colombia.
+3. Adaptación del modelo de negocio: transportistas locales de Colombia, moneda COP y datos de ejemplo colombianos.
 4. Revisar textos de ayuda y el manual de usuario con la operación real.
 
 > Los archivos de `docs/` y `src/` provienen del proyecto Luxe Grip y se conservan solo como referencia técnica.

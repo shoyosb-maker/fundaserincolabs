@@ -30,3 +30,4 @@ deploy/.env
 
 # Respaldos automáticos de Blender
 *.blend1
+/mapa colombia.glb

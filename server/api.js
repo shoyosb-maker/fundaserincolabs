@@ -969,7 +969,7 @@ function createAccount(payload, session) {
   const nombre = String(p.nombre || p.cuenta || '').trim();
   if (nombre.length < 2) throw new Error('Escribe el nombre de la cuenta');
 
-  const zip = String(p.zip || '').replace(/[^0-9]/g, '').slice(0, 5);
+  const zip = String(p.zip || '').replace(/[^0-9]/g, '').slice(0, 6);
   const id = `CTE-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 90 + 10)}`;
   const owner = resolveOwner(p.ownerId, session);
   const demo = envFlag();
@@ -982,7 +982,7 @@ function createAccount(payload, session) {
     .run(
       id, nombre,
       text(p.industria, 80), text(p.tamano, 40), text(p.direccion, 160),
-      text(p.ciudad, 80), text(p.estado, 10).toUpperCase(), zip,
+      text(p.ciudad, 80), text(p.estado, 40), zip,
       text(p.contacto, 120), text(p.telefono, 40),
       Math.min(100, Math.max(0, num(p.salud) || 60)),
       text(p.riesgo, 40) || 'Medio', owner.nombre, owner.id, nowIso(), demo,
@@ -991,9 +991,9 @@ function createAccount(payload, session) {
 
   if (text(p.direccion, 160) || text(p.ciudad, 80)) {
     db.prepare(`INSERT INTO account_addresses (id, account_id, tipo, etiqueta, linea1, ciudad, estado, zip, pais, predeterminada, created_at)
-      VALUES (?, ?, 'envio', 'Principal', ?, ?, ?, ?, 'Estados Unidos', 1, ?)`)
+      VALUES (?, ?, 'envio', 'Principal', ?, ?, ?, ?, 'Colombia', 1, ?)`)
       .run('ADR-' + Date.now().toString(36).toUpperCase(), id, text(p.direccion, 160),
-        text(p.ciudad, 80), text(p.estado, 10).toUpperCase(), zip, nowIso());
+        text(p.ciudad, 80), text(p.estado, 40), zip, nowIso());
   }
 
   ops.logAudit(session && session.user, 'crear', 'cuenta', id, nombre);
@@ -1013,7 +1013,7 @@ function createAccount(payload, session) {
       tamano: text(p.tamano, 40),
       direccion: text(p.direccion, 160),
       ciudad: text(p.ciudad, 80),
-      estado: text(p.estado, 10).toUpperCase(),
+      estado: text(p.estado, 40),
       zip,
       contacto: text(p.contacto, 120),
       telefono: text(p.telefono, 40),
@@ -1052,12 +1052,12 @@ function saveAccountAddress(payload, session) {
     db.prepare(`UPDATE account_addresses SET tipo = ?, etiqueta = ?, linea1 = ?, linea2 = ?, ciudad = ?,
                 estado = ?, zip = ?, pais = ?, predeterminada = ? WHERE id = ?`).run(
       tipo, text(p.etiqueta, 80), linea1, text(p.linea2, 200), text(p.ciudad, 120),
-      text(p.estado, 10).toUpperCase(), text(p.zip, 12), text(p.pais, 80) || 'Estados Unidos', predet, id);
+      text(p.estado, 40), text(p.zip, 12), text(p.pais, 80) || 'Colombia', predet, id);
   } else {
     db.prepare(`INSERT INTO account_addresses (id, account_id, tipo, etiqueta, linea1, linea2, ciudad, estado, zip, pais, predeterminada, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       id, account.id, tipo, text(p.etiqueta, 80), linea1, text(p.linea2, 200), text(p.ciudad, 120),
-      text(p.estado, 10).toUpperCase(), text(p.zip, 12), text(p.pais, 80) || 'Estados Unidos', predet, nowIso());
+      text(p.estado, 40), text(p.zip, 12), text(p.pais, 80) || 'Colombia', predet, nowIso());
   }
   ops.logAudit(session && session.user, exists ? 'editar' : 'crear', 'direccion', account.id, `${tipo} · ${linea1}`);
   return { ok: true, id, addresses: addressesFor(account.id) };
@@ -1711,7 +1711,7 @@ function createShipment(payload, session) {
 
   const direccion = text(p.direccion, 300);
   const ciudad = text(p.ciudad, 120);
-  const estadoGeo = text(p.estadoGeo, 4).toUpperCase();
+  const estadoGeo = text(p.estadoGeo, 40).toUpperCase();
   const zip = text(p.zip, 12);
   if (!direccion) throw new Error('Escribe la dirección de entrega');
   if (!ciudad || !estadoGeo || !zip) throw new Error('Completa ciudad, estado y ZIP');
@@ -1829,7 +1829,7 @@ function shipmentData(payload) {
         telefono: '',
         linea1: s.direccion,
         ciudad: s.destino,
-        pais: 'Estados Unidos'
+        pais: 'Colombia'
       },
       origen: {
         nombre: (bodega && bodega.nombre) || settings.ship_from_name,
@@ -6473,8 +6473,8 @@ const ACCOUNT_FIELDS = {
   tamano: (v) => text(v, 40),
   direccion: (v) => text(v, 160),
   ciudad: (v) => text(v, 80),
-  estado: (v) => text(v, 10).toUpperCase(),
-  zip: (v) => String(v || '').replace(/[^0-9]/g, '').slice(0, 5),
+  estado: (v) => text(v, 40),
+  zip: (v) => String(v || '').replace(/[^0-9]/g, '').slice(0, 6),
   contacto: (v) => text(v, 120),
   telefono: (v) => text(v, 40),
   salud: (v) => Math.min(100, Math.max(0, num(v))),
@@ -6835,7 +6835,7 @@ function guideForShipment(row) {
       linea1: s.direccion,
       ciudad: s.destino,
       telefono: '',
-      pais: 'Estados Unidos'
+      pais: 'Colombia'
     },
     origen: {
       nombre: cfg.ship_from_name,
@@ -8030,7 +8030,7 @@ function importAccountRow(row, session) {
   const taxId = text(row.tax_id, 40);
   const email = text(row.email, 160);
   const ciudad = text(row.city, 120);
-  const estado = text(row.state, 4).toUpperCase();
+  const estado = text(row.state, 40).toUpperCase();
   const zip = text(row.zip, 12);
   const direccion = text(row.address_line, 300);
   const existente = taxId
@@ -8052,7 +8052,7 @@ function importAccountRow(row, session) {
     taxId, email, tipo, text(row.notes, 500));
   if (direccion) {
     db.prepare(`INSERT INTO account_addresses (id, account_id, tipo, etiqueta, linea1, ciudad, estado, zip, pais, predeterminada, created_at)
-      VALUES (?, ?, 'envio', 'Principal', ?, ?, ?, ?, 'Estados Unidos', 1, ?)`)
+      VALUES (?, ?, 'envio', 'Principal', ?, ?, ?, ?, 'Colombia', 1, ?)`)
       .run(id + '-A1', id, direccion, ciudad, estado, zip, nowIso());
   }
   return { creado: true, id };
@@ -8062,7 +8062,7 @@ function importShipmentRow(row, session) {
   const nombre = text(row.client_name, 200);
   const email = text(row.email, 160);
   const ciudad = text(row.city, 120);
-  const estado = text(row.state, 4).toUpperCase();
+  const estado = text(row.state, 40).toUpperCase();
   const zip = text(row.zip, 12);
   let account = db.prepare('SELECT * FROM accounts WHERE lower(nombre) = lower(?) AND is_demo = ?').get(nombre, envFlag());
   if (!account) {

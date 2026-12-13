@@ -288,7 +288,7 @@
           <tr><td>Bandeja IA <span class="pill">6</span></td><td>Borradores de correo listos para revisar y enviar. El número son los pendientes.</td></tr>
           <tr><td>Conversaciones <span class="pill">4</span></td><td>Chats de Messenger, Instagram y WhatsApp con los mensajes sin leer en el contador.</td></tr>
           <tr><td>Automatizaciones</td><td>Secuencias que trabajan solas (disparador → decisión → acción).</td></tr>
-          <tr><td>Equipo y metas</td><td>Mapa 3D de ventas por estado y ciudad, metas y perfiles del equipo.</td></tr>
+          <tr><td>Equipo y metas</td><td>Mapa 3D de ventas por departamento y ciudad, metas y perfiles del equipo.</td></tr>
           <tr><td>Integraciones</td><td>Estado de Meta, USPS, Gmail y Sheets.</td></tr>
           <tr><td>Usuarios</td><td>Crea colaboradores, asígnales un rol y ajusta a qué secciones entran. Solo lo ve el super usuario.</td></tr>
           <tr><td>Ajustes</td><td>Marca, accesos, cuotas, claves, remitente de guías y datos.</td></tr>
@@ -986,7 +986,7 @@
       <div class="note"><b>Todos los envíos pasan por la Bandeja IA</b> Aunque elijas auto-enviar, el correo respeta el modo seguro y la cuota diaria. Nada sale sin control.</div>
 
       <h2 class="sec" id="equipo"><span class="n">16.</span> Equipo y metas</h2>
-      <p class="lead">El mapa 3D de ventas de Estados Unidos, las metas del equipo y el perfil de cada persona.</p>
+      <p class="lead">El mapa 3D de ventas de Colombia, las metas del equipo y el perfil de cada persona.</p>
       <figure>
         <a href="img/analytics.png" target="_blank" rel="noopener" title="Abrir la imagen a tamaño completo"><img src="img/analytics.png" alt="Vista de equipo y metas con mapa 3D"></a>
         <figcaption>Vista a pantalla completa: el mapa al centro y cuatro paneles flotantes con los datos del negocio.</figcaption>
@@ -1173,7 +1173,7 @@
       </table>
 
       <div class="note"><b>CSV o Excel</b> El <b>CSV</b> usa comas porque es el formato que piden Meta y Google. Si al abrirlo en Excel todo aparece en una sola columna, usa <b>Descargar Excel</b>: genera un <code>.xlsx</code> real con las columnas del formato que tengas seleccionado (Meta Ads, Google Ads o CRM completo), cada campo en su celda y sin importar la configuración regional de Excel.</div>
-      <div class="note"><b>El archivo ya viene normalizado</b> Email en minúsculas, teléfono con código de país y sin símbolos (<code>15125550142</code>), ZIP de 5 dígitos y estado de dos letras. Con eso Meta y Google hacen la coincidencia sin ajustes manuales.</div>
+      <div class="note"><b>El archivo ya viene normalizado</b> Email en minúsculas, teléfono con código de país y sin símbolos (<code>15125550142</code>), código postal de 6 dígitos y estado de dos letras. Con eso Meta y Google hacen la coincidencia sin ajustes manuales.</div>
       <div class="note"><b>Cifrar con SHA-256</b> La casilla convierte email, teléfono, nombre, ciudad, estado y ZIP en un hash de 64 caracteres. Úsala solo si vas a subir el archivo por API o si la plataforma te pide el archivo ya cifrado; al cargarlo a mano en Ads Manager, déjala apagada.</div>
       <div class="warn"><b>Antes de subir</b> Usa solo contactos que aceptaron recibir comunicaciones y no incluyas datos sensibles: Meta y Google pueden rechazar la lista. Con menos de 100 contactos la coincidencia es baja; se recomiendan listas de 1,000 o más.</div>
       <div class="note"><b>Estado actual</b> Los webhooks funcionan en modo simulación. Al cargar las claves reales el sistema validará firma y ZIP+4 antes de procesar cualquier evento.</div>
@@ -1282,7 +1282,7 @@
       <ul>
         <li><b>USPS API Key</b> — para rastreo real de guías.</li>
         <li><b>Meta App ID</b> y <b>Meta Verify Token</b> — identifican la app y validan el webhook de Meta.</li>
-        <li><b>ZIP por defecto</b> — se usa cuando una cuenta no tiene ZIP.</li>
+        <li><b>Código postal por defecto</b> — se usa cuando una cuenta no tiene ZIP.</li>
       </ul>
 
       <h3>Mensajería Meta</h3>
