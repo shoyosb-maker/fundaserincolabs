@@ -2700,8 +2700,9 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
   --lg-text: #FAF8FF;
   --lg-font: "Plus Jakarta Sans", "Outfit", "Montserrat", system-ui, sans-serif;
   --lg-bleed: clamp(72px, 10vw, 200px);
+  --lg-panel-w: clamp(404px, 34vw, 496px);
   position: fixed; inset: 0; z-index: 60;
-  display: grid; grid-template-columns: minmax(0, 1fr) clamp(404px, 34vw, 496px);
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--lg-panel-w);
   overflow: hidden;
   color: var(--lg-text);
   font-family: var(--lg-font);
@@ -2713,24 +2714,24 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 .lg-media { position: relative; min-width: 0; min-height: 0; overflow: visible; background: #000; }
 .lg-panel {
   position: relative; min-width: 0; min-height: 0; display: grid; place-items: center;
-  padding: 0; overflow-x: hidden; overflow-y: auto;
-  background: none;
+  padding: 0; overflow: visible; background: none;
 }
 /* Desvanecimiento del borde: la foto emerge sobre el video en vez de cortar en seco */
 .lg-panel::before {
   content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background: #050a16 url("/api/media/login-panel-fondo.jpg?v=1") center center / cover no-repeat;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.45) calc(var(--lg-bleed) * .45), #000 var(--lg-bleed));
-  mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.45) calc(var(--lg-bleed) * .45), #000 var(--lg-bleed));
+  -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.5) calc(var(--lg-bleed) * .55), #000 var(--lg-bleed));
+  mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.5) calc(var(--lg-bleed) * .55), #000 var(--lg-bleed));
 }
-.lg-panel::after {
-  content: ""; position: absolute; inset: 0 auto 0 0; width: var(--lg-bleed); z-index: 0; pointer-events: none;
-  background: linear-gradient(to right, rgba(5,10,22,.4), rgba(5,10,22,.12) 55%, rgba(5,10,22,0));
-  -webkit-backdrop-filter: blur(10px) saturate(108%);
-  backdrop-filter: blur(10px) saturate(108%);
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(var(--lg-bleed) * .55), transparent var(--lg-bleed));
-  mask-image: linear-gradient(to right, #000 0, #000 calc(var(--lg-bleed) * .55), transparent var(--lg-bleed));
+
+/* Ramas y plantas de café recortadas: se apoyan sobre la unión para integrarla */
+.lg-flora {
+  position: absolute; z-index: 1; pointer-events: none; background-repeat: no-repeat; background-size: contain; background-position: center;
+  filter: drop-shadow(0 16px 28px rgba(0,0,0,.55)) drop-shadow(0 2px 6px rgba(0,0,0,.4));
 }
+.lg-flora-1 { background-image: url("/api/media/cafe-rama-a.png?v=1"); left: auto; right: calc(var(--lg-panel-w) - 42px); top: 3%; width: 250px; height: 250px; transform: rotate(-7deg); }
+.lg-flora-2 { background-image: url("/api/media/cafe-rama-b.png?v=1"); left: auto; right: calc(var(--lg-panel-w) - 22px); bottom: 26%; width: 262px; height: 246px; transform: rotate(9deg) scaleX(-1); }
+.lg-flora-3 { background-image: url("/api/media/cafe-planta-b.png?v=1"); left: auto; right: calc(var(--lg-panel-w) - 14px); bottom: -34px; width: 258px; height: 270px; }
 
 /* Fondo: video de innovación limpio con estrellas sutiles */
 .lg-space { position: absolute; inset: 0; z-index: 0; overflow: visible; pointer-events: none; }
@@ -2741,7 +2742,7 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 @keyframes lg-spin { to { transform: rotate(360deg); } }
 
 /* Escena */
-.lg-stage { position: relative; z-index: 1; width: 100%; display: grid; place-items: center; padding: 118px clamp(14px, 2.1vw, 30px) 34px; }
+.lg-stage { position: relative; z-index: 1; width: 100%; max-height: 100%; overflow-x: hidden; overflow-y: auto; display: grid; place-items: center; padding: 118px clamp(14px, 2.1vw, 30px) 34px; }
 .lg-shell { position: relative; width: min(430px, 100%); }
 
 /* Burbuja que levita */
@@ -2915,16 +2916,12 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
   .lg-login { grid-template-columns: 1fr; grid-template-rows: clamp(170px, 26vh, 300px) minmax(0, 1fr); }
   .lg-video { width: 100%; height: calc(100% + var(--lg-bleed)); }
   .lg-panel::before {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.45) calc(var(--lg-bleed) * .45), #000 var(--lg-bleed));
-    mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.45) calc(var(--lg-bleed) * .45), #000 var(--lg-bleed));
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.5) calc(var(--lg-bleed) * .55), #000 var(--lg-bleed));
+    mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.5) calc(var(--lg-bleed) * .55), #000 var(--lg-bleed));
   }
-  .lg-panel::after {
-    inset: 0 0 auto 0; width: auto; height: var(--lg-bleed);
-    background: linear-gradient(to bottom, rgba(5,10,22,.4), rgba(5,10,22,.12) 55%, rgba(5,10,22,0));
-    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(var(--lg-bleed) * .55), transparent var(--lg-bleed));
-    mask-image: linear-gradient(to bottom, #000 0, #000 calc(var(--lg-bleed) * .55), transparent var(--lg-bleed));
-  }
-  .lg-panel { border-left: 0; }
+  .lg-flora-1 { left: auto; right: 12%; top: -60px; width: 122px; height: 122px; transform: rotate(8deg); }
+  .lg-flora-2 { left: -44px; bottom: auto; top: -54px; width: 124px; height: 117px; transform: rotate(-10deg) scaleX(-1); }
+  .lg-flora-3 { display: none; }
   .lg-stage { padding: 86px 16px 16px; }
   .lg-orb-wrap { top: -92px; width: 164px; height: 164px; }
   .lg-brand { padding: 72px 20px 16px; }
@@ -5754,6 +5751,9 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           '</button>' +
         '</section>' +
         '<section class="lg-panel">' +
+        '<span class="lg-flora lg-flora-1" aria-hidden="true"></span>' +
+        '<span class="lg-flora lg-flora-2" aria-hidden="true"></span>' +
+        '<span class="lg-flora lg-flora-3" aria-hidden="true"></span>' +
         '<main class="lg-stage">' +
           '<div class="lg-shell">' +
             '<div class="lg-orb-wrap" aria-hidden="true">' +
