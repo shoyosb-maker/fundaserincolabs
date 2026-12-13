@@ -5,9 +5,9 @@ CRM comercial de **Fundaserinco** (soluciones integrales de ingeniería y tecnol
 ## Estado de esta copia
 
 - Todas las funcionalidades del CRM original están presentes: Centro de mando, Pipeline, Cronograma, Cuentas 360°, Cotizaciones, Pedidos, Bodega, Informes, Importar, IA, Bandeja IA, Conversaciones, Automatizaciones, Equipo y metas, Integraciones, Usuarios y Ajustes.
-- Marca, monograma `FS`, favicon provisional y paleta azul/coral de Fundaserinco aplicados.
+- Marca Fundaserinco aplicada: logos oficiales en `assets/brand/` (símbolo, logo completo y favicons) y paleta azul/coral. El símbolo se usa en la barra lateral, el acceso y la guía de envío; el favicon en la pestaña del navegador.
 - **Sin fondo animado** en el CRM ni en el acceso: se usa un fondo neutro. El video y las imágenes de marca anteriores no se copiaron.
-- **Sin logo definitivo**: hay un espacio reservado (monograma `FS`) para el logo que se elija.
+- El logo completo (`assets/brand/logo-fundaserinco.png`) queda disponible para piezas externas como correos, documentos y redes.
 - Base de datos limpia: solo el super usuario inicial y los ajustes de marca (sin cuentas, pedidos ni envíos demo).
 - El mapa de **Equipo y metas** ya es de Colombia: 32 departamentos + Bogotá D.C., con `server/media/mapa-colombia.glb` y un GeoJSON de departamentos, clics, fichas y colores por ventas.
 - Las cuentas, direcciones y envíos nuevos usan **departamentos de Colombia**, código postal de 6 dígitos y país `Colombia`. Quedan pendientes los transportistas locales y el cambio de moneda a COP.
@@ -46,6 +46,7 @@ Abre <http://127.0.0.1:8787>. La app arranca en **modo real sin datos de ejemplo
 
 ```
 index.html          Aplicación completa (HTML + CSS + JS en un solo archivo)
+assets/brand/       Logos y favicons oficiales de Fundaserinco
 server/             API Node + SQLite, sin dependencias externas
   server.js         HTTP, sesión, estáticos y ruteo /api/rpc
   api.js            Métodos del CRM (pedidos, cotizaciones, envíos, IA, etc.)
@@ -60,6 +61,7 @@ src/                Backend histórico de Google Apps Script (no se usa)
 
 - `constructor fundaserinco animado.glb`: personaje con esqueleto de 30 huesos (incluye dedos), clips `Idle`, `Caminar` y `Saludar`, y el logo de Fundaserinco en la espalda del chaleco y en el bolsillo delantero (4,7 MB, listo para three.js).
 - `constructor fundaserinco rig.blend`: escena editable en Blender 5.3.
+- `assets/brand/`: símbolo (512, 180 y 128 px), logo completo y `favicon.ico` oficiales.
 - `assets/logo fundaserinco*.png`: logo recortado con fondo transparente y versión con borde blanco.
 - Scripts y detalles en [tools/blender/constructor/README.md](tools/blender/constructor/README.md).
 - `server/media/ingeniero.glb`: el mismo constructor, usado como asistente 3D del CRM.
@@ -77,9 +79,8 @@ Los pasos completos (DNS, primer push, preparación del servidor, secrets de Git
 
 ## Pendiente para las siguientes fases
 
-1. Logo definitivo y favicon de Fundaserinco.
-2. Fondos animados del CRM y del acceso.
-3. Adaptación del modelo de negocio: transportistas locales de Colombia, moneda COP y datos de ejemplo colombianos.
-4. Revisar textos de ayuda y el manual de usuario con la operación real.
+1. Fondos animados del CRM y del acceso.
+2. Adaptación del modelo de negocio: transportistas locales de Colombia, moneda COP y datos de ejemplo colombianos.
+3. Revisar textos de ayuda y el manual de usuario con la operación real.
 
 > Los archivos de `docs/` y `src/` provienen del proyecto Luxe Grip y se conservan solo como referencia técnica.

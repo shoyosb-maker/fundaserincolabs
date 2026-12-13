@@ -18,7 +18,7 @@ const png = require('./png');
 
 /** Logos de la etiqueta (uno a cada lado de la cabecera). */
 const LOGOS = {
-  crest: path.join(__dirname, 'assets', 'logo-fundaserinco.png'),
+  crest: path.join(__dirname, 'assets', 'logo-simbolo.png'),
   usps: path.join(__dirname, 'assets', 'logo-usps.png')
 };
 
