@@ -65,7 +65,7 @@ src/                Backend histórico de Google Apps Script (no se usa)
 - `assets/logo fundaserinco*.png`: logo recortado con fondo transparente y versión con borde blanco.
 - Scripts y detalles en [tools/blender/constructor/README.md](tools/blender/constructor/README.md).
 - `server/media/ingeniero.glb`: el mismo constructor, usado como asistente 3D del CRM.
-- `server/media/login-innovacion.mp4` y su póster: fondo del acceso, montaje 720p de 40 s con cuatro escenas de innovación y música original.
+- `server/media/login-innovacion.mp4` y su póster: fondo del acceso, montaje 720p de 40 s con cuatro escenas de innovación y música original. En móvil se sirve `login-innovacion-mobile.mp4` (540p) para reducir datos.
 - `server/media/mapa-colombia.glb`: mapa 3D de Colombia para **Equipo y metas**. La capa de departamentos clicables y el heatmap están en [src/ColombiaMap.html](src/ColombiaMap.html) (también embebida en `index.html`).
 
 ## Despliegue
