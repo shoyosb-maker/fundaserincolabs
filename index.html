@@ -2705,13 +2705,15 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 }
 .lg-login *, .lg-login *::before, .lg-login *::after { box-sizing: border-box; }
 
-/* Fondo: estrellas y círculos astrales */
+/* Fondo: video de innovación + estrellas y círculos astrales */
 .lg-space { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.lg-space::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 25%, rgba(3,6,14,.75) 100%); }
-.lg-stars { position: absolute; inset: 0; opacity: .6; }
+.lg-space::after { content: ""; position: absolute; inset: 0; z-index: 3; background: radial-gradient(ellipse at 50% 50%, transparent 25%, rgba(3,6,14,.75) 100%); }
+.lg-video { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 58% 50%; opacity: .58; filter: saturate(118%) contrast(106%) brightness(.9); }
+.lg-video-veil { position: absolute; inset: 0; z-index: 1; background: radial-gradient(ellipse at 50% 42%, rgba(5,10,22,.06) 0%, rgba(5,10,22,.4) 62%, rgba(5,10,22,.82) 100%), linear-gradient(180deg, rgba(5,10,22,.4), rgba(5,10,22,.66)); }
+.lg-stars { position: absolute; inset: 0; z-index: 2; opacity: .6; }
 .lg-star { position: absolute; border-radius: 50%; background: #fff; animation: lg-twinkle var(--lg-d, 5s) ease-in-out infinite; animation-delay: var(--lg-delay, 0s); }
 @keyframes lg-twinkle { 0%, 100% { opacity: .1; } 50% { opacity: .7; } }
-.lg-astro { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .28; filter: blur(.4px); }
+.lg-astro { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; opacity: .28; filter: blur(.4px); }
 .lg-orbit-a, .lg-orbit-b { transform-origin: 500px 500px; }
 .lg-orbit-a { animation: lg-spin 160s linear infinite; }
 .lg-orbit-b { animation: lg-spin 200s linear infinite reverse; }
@@ -2865,14 +2867,33 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 .lg-forgot { display: block; width: fit-content; margin: 24px auto 0; padding: 0; background: none; border: 0; color: var(--lg-muted); font: inherit; font-size: .92rem; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(147,166,198,.4); cursor: pointer; transition: color .25s, text-decoration-color .25s; }
 .lg-forgot:hover { color: var(--lg-champagne); text-decoration-color: var(--lg-gold); }
 
+.lg-sound {
+  position: absolute; right: clamp(14px, 2.4vw, 32px); bottom: clamp(14px, 2.4vw, 32px); z-index: 5;
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px;
+  border: 1px solid rgba(201,164,92,.35); background: rgba(6,12,26,.72);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: #e3cf9f; font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+  cursor: pointer; transition: background .2s, border-color .2s, color .2s;
+}
+.lg-sound:hover { background: rgba(10,18,38,.9); border-color: rgba(236,217,168,.6); color: #f8ecc8; }
+.lg-sound:focus-visible { outline: 2px solid var(--lg-champagne); outline-offset: 3px; }
+.lg-sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lg-sound .lg-sound-waves { opacity: .35; transition: opacity .2s; }
+.lg-sound[aria-pressed="true"] .lg-sound-waves { opacity: 1; }
+
 @media (max-width: 480px) {
   .lg-stage { padding-top: 140px; }
   .lg-body { padding: 22px 24px 32px; }
   .lg-brand h1 { font-size: 2.2rem; }
   .lg-orb-wrap { top: -100px; width: 170px; height: 170px; }
+  .lg-sound { right: 12px; bottom: 12px; padding: 8px 10px; }
+  .lg-sound-label { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lg-login *, .lg-login *::before, .lg-login *::after { animation: none !important; transition: none !important; }
+  .lg-video { display: none; }
+  .lg-space { background: #050a16 url('/api/media/login-innovacion-poster.jpg?v=2') center / cover no-repeat; }
+  .lg-sound { display: none; }
 }
 </style>
 </head><body>
@@ -5599,6 +5620,10 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     root.innerHTML =
       '<div class="lg-login" id="lg-login">' +
         '<div class="lg-space" aria-hidden="true">' +
+          '<video class="lg-video" id="lg-video" autoplay muted loop playsinline preload="auto" poster="/api/media/login-innovacion-poster.jpg?v=2" tabindex="-1">' +
+            '<source src="/api/media/login-innovacion.mp4?v=2" type="video/mp4">' +
+          '</video>' +
+          '<div class="lg-video-veil"></div>' +
           '<div class="lg-stars" id="lg-stars"></div>' +
           '<svg class="lg-astro" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">' +
             '<g fill="none" stroke="rgba(214,178,110,.28)" stroke-width="1">' +
@@ -5698,6 +5723,13 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
             '</section>' +
           '</div>' +
         '</main>' +
+        '<button type="button" class="lg-sound" id="lg-sound" aria-pressed="false" aria-label="Activar música">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+            '<path d="M4 9v6h4l5 5V4L8 9H4z"/>' +
+            '<path class="lg-sound-waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' +
+          '</svg>' +
+          '<span class="lg-sound-label">Sonido</span>' +
+        '</button>' +
       '</div>';
 
     var card = document.getElementById('lg-card');
@@ -5743,6 +5775,42 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       });
       card.addEventListener('pointerleave', function () { card.style.transform = ''; });
     })();
+
+    // Video de innovación: silencioso al cargar y con sonido opcional.
+    var loginVideo = document.getElementById('lg-video');
+    var sound = document.getElementById('lg-sound');
+    if (loginVideo) {
+      loginVideo.muted = true;
+      var reproducirVideo = function () {
+        var p = loginVideo.play();
+        if (p && p.catch) p.catch(function () {});
+      };
+      reproducirVideo();
+      loginVideo.addEventListener('canplay', reproducirVideo);
+      document.addEventListener('pointerdown', reproducirVideo, { once: true });
+      document.addEventListener('keydown', reproducirVideo, { once: true });
+      loginVideo.addEventListener('error', function () { if (sound) sound.style.display = 'none'; });
+      if (sound) {
+        var soundLabel = sound.querySelector('.lg-sound-label');
+        sound.addEventListener('click', function () {
+          var activar = loginVideo.muted;
+          loginVideo.muted = !activar;
+          if (activar) {
+            try { loginVideo.volume = 0.5; } catch (e) {}
+            var playSonido = loginVideo.play();
+            if (playSonido && playSonido.catch) playSonido.catch(function () {
+              loginVideo.muted = true;
+              sound.setAttribute('aria-pressed', 'false');
+              sound.setAttribute('aria-label', 'Activar música');
+              if (soundLabel) soundLabel.textContent = 'Sonido';
+            });
+          }
+          sound.setAttribute('aria-pressed', activar ? 'true' : 'false');
+          sound.setAttribute('aria-label', activar ? 'Silenciar música' : 'Activar música');
+          if (soundLabel) soundLabel.textContent = activar ? 'Silenciar' : 'Sonido';
+        });
+      }
+    }
 
     var toggle = document.getElementById('lg-toggle');
     var passInput = document.getElementById('lg-pass');
