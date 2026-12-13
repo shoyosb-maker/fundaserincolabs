@@ -2897,7 +2897,7 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .lg-login *, .lg-login *::before, .lg-login *::after { animation: none !important; transition: none !important; }
   .lg-video { display: none; }
-  .lg-space { background: #050a16 url('/api/media/login-innovacion-poster.jpg?v=2') center / cover no-repeat; }
+  .lg-space { background: #050a16 url('/api/media/login-innovacion-poster.jpg?v=3') center / cover no-repeat; }
   .lg-sound { display: none; }
 }
 </style>
@@ -5625,10 +5625,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     root.innerHTML =
       '<div class="lg-login" id="lg-login">' +
         '<div class="lg-space" aria-hidden="true">' +
-          '<video class="lg-video" id="lg-video" autoplay muted loop playsinline preload="auto" poster="/api/media/login-innovacion-poster.jpg?v=2" tabindex="-1">' +
-            '<source media="(max-width: 600px)" src="/api/media/login-innovacion-mobile.mp4?v=2" type="video/mp4">' +
-            '<source src="/api/media/login-innovacion.mp4?v=2" type="video/mp4">' +
-          '</video>' +
+          '<video class="lg-video" id="lg-video" autoplay muted loop playsinline preload="auto" poster="/api/media/login-innovacion-poster.jpg?v=3" tabindex="-1"></video>' +
           '<div class="lg-stars" id="lg-stars"></div>' +
         '</div>' +
         '<main class="lg-stage">' +
@@ -5764,40 +5761,104 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       card.addEventListener('pointerleave', function () { card.style.transform = ''; });
     })();
 
-    // Video de innovación: silencioso al cargar y con sonido opcional.
+    // Video de innovación: calidad adaptativa según hardware y red, con sonido opcional.
     var loginVideo = document.getElementById('lg-video');
     var sound = document.getElementById('lg-sound');
-    if (loginVideo) {
-      loginVideo.muted = true;
-      var reproducirVideo = function () {
-        var p = loginVideo.play();
-        if (p && p.catch) p.catch(function () {});
-      };
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var CALIDADES_LOGIN = {
+      '1080p60': '/api/media/login-innovacion-1080p60.mp4?v=3',
+      '720p60': '/api/media/login-innovacion-720p60.mp4?v=3',
+      '360p': '/api/media/login-innovacion-360p.mp4?v=3'
+    };
+    var ORDEN_CALIDAD = ['1080p60', '720p60', '360p'];
+    var calidadLogin = '';
+
+    function elegirCalidadLogin() {
+      var conexion = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
+      var tipoRed = String(conexion.effectiveType || '');
+      var mbps = Number(conexion.downlink) || 0;
+      var ahorro = Boolean(conexion.saveData);
+      var movil = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+        Boolean(navigator.userAgentData && navigator.userAgentData.mobile);
+      var nucleos = Number(navigator.hardwareConcurrency) || 4;
+      var memoria = Number(navigator.deviceMemory) || (movil ? 4 : 8);
+      var ancho = Number(window.innerWidth) || 0;
+      var redLenta = ahorro || tipoRed === 'slow-2g' || tipoRed === '2g' || tipoRed === '3g' || (mbps > 0 && mbps < 1.5);
+      var equipoBasico = nucleos <= 2 || memoria <= 2;
+      if (redLenta || equipoBasico) return '360p';
+      var redRapida = tipoRed === '4g' ? (mbps === 0 || mbps >= 5) : (tipoRed === '' && mbps === 0);
+      var equipoAlto = !movil && nucleos >= 8 && memoria >= 8 && ancho >= 1100 && !ahorro && redRapida;
+      return equipoAlto ? '1080p60' : '720p60';
+    }
+
+    var reproducirVideo = function () {
+      if (!loginVideo || !loginVideo.isConnected) return;
+      var p = loginVideo.play();
+      if (p && p.catch) p.catch(function () {});
+    };
+
+    function aplicarCalidadLogin(calidad, posicion) {
+      var src = CALIDADES_LOGIN[calidad];
+      if (!loginVideo || !src) return;
+      calidadLogin = calidad;
+      loginVideo.setAttribute('data-calidad', calidad);
+      window.LOGIN_VIDEO_QUALITY = calidad;
+      if (posicion > 0) {
+        loginVideo.addEventListener('loadedmetadata', function reanudar() {
+          loginVideo.removeEventListener('loadedmetadata', reanudar);
+          try { loginVideo.currentTime = posicion % (loginVideo.duration || 40); } catch (e) {}
+        });
+      }
+      loginVideo.src = src;
+      loginVideo.load();
       reproducirVideo();
+    }
+
+    if (loginVideo && !reduceMotion) {
+      loginVideo.muted = true;
       loginVideo.addEventListener('canplay', reproducirVideo);
       document.addEventListener('pointerdown', reproducirVideo, { once: true });
       document.addEventListener('keydown', reproducirVideo, { once: true });
-      loginVideo.addEventListener('error', function () { if (sound) sound.style.display = 'none'; });
-      if (sound) {
-        var soundLabel = sound.querySelector('.lg-sound-label');
-        sound.addEventListener('click', function () {
-          var activar = loginVideo.muted;
-          loginVideo.muted = !activar;
-          if (activar) {
-            try { loginVideo.volume = 0.5; } catch (e) {}
-            var playSonido = loginVideo.play();
-            if (playSonido && playSonido.catch) playSonido.catch(function () {
-              loginVideo.muted = true;
-              sound.setAttribute('aria-pressed', 'false');
-              sound.setAttribute('aria-label', 'Activar música');
-              if (soundLabel) soundLabel.textContent = 'Sonido';
-            });
+      loginVideo.addEventListener('error', function () {
+        if (!loginVideo.isConnected) return;
+        var i = ORDEN_CALIDAD.indexOf(calidadLogin);
+        if (i >= 0 && i < ORDEN_CALIDAD.length - 1) {
+          aplicarCalidadLogin(ORDEN_CALIDAD[i + 1], loginVideo.currentTime || 0);
+        } else if (sound) {
+          sound.style.display = 'none';
+        }
+      });
+      aplicarCalidadLogin(elegirCalidadLogin(), 0);
+      if (navigator.connection && navigator.connection.addEventListener) {
+        navigator.connection.addEventListener('change', function () {
+          if (!loginVideo.isConnected || !calidadLogin) return;
+          var nueva = elegirCalidadLogin();
+          if (ORDEN_CALIDAD.indexOf(nueva) > ORDEN_CALIDAD.indexOf(calidadLogin)) {
+            aplicarCalidadLogin(nueva, loginVideo.currentTime || 0);
           }
-          sound.setAttribute('aria-pressed', activar ? 'true' : 'false');
-          sound.setAttribute('aria-label', activar ? 'Silenciar música' : 'Activar música');
-          if (soundLabel) soundLabel.textContent = activar ? 'Silenciar' : 'Sonido';
         });
       }
+    }
+
+    if (sound && loginVideo && !reduceMotion) {
+      var soundLabel = sound.querySelector('.lg-sound-label');
+      sound.addEventListener('click', function () {
+        var activar = loginVideo.muted;
+        loginVideo.muted = !activar;
+        if (activar) {
+          try { loginVideo.volume = 0.5; } catch (e) {}
+          var playSonido = loginVideo.play();
+          if (playSonido && playSonido.catch) playSonido.catch(function () {
+            loginVideo.muted = true;
+            sound.setAttribute('aria-pressed', 'false');
+            sound.setAttribute('aria-label', 'Activar música');
+            if (soundLabel) soundLabel.textContent = 'Sonido';
+          });
+        }
+        sound.setAttribute('aria-pressed', activar ? 'true' : 'false');
+        sound.setAttribute('aria-label', activar ? 'Silenciar música' : 'Activar música');
+        if (soundLabel) soundLabel.textContent = activar ? 'Silenciar' : 'Sonido';
+      });
     }
 
     var toggle = document.getElementById('lg-toggle');
