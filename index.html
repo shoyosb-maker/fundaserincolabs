@@ -2700,15 +2700,24 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
   --lg-text: #FAF8FF;
   --lg-font: "Plus Jakarta Sans", "Outfit", "Montserrat", system-ui, sans-serif;
   position: fixed; inset: 0; z-index: 60;
-  overflow-x: hidden; overflow-y: auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(404px, 34vw, 496px);
+  overflow: hidden;
   color: var(--lg-text);
   font-family: var(--lg-font);
-  background: radial-gradient(ellipse at 50% 35%, #10243d 0%, var(--lg-slate) 55%, var(--lg-navy-950) 100%);
+  background: #000;
 }
 .lg-login *, .lg-login *::before, .lg-login *::after { box-sizing: border-box; }
 
+/* Dos secciones: video a la izquierda dentro de su contenedor, acceso a la derecha */
+.lg-media { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #000; }
+.lg-panel {
+  position: relative; min-width: 0; min-height: 0; display: grid; place-items: center;
+  padding: 0; background: #000; overflow-x: hidden; overflow-y: auto;
+  border-left: 1px solid rgba(78,168,222,.16);
+}
+
 /* Fondo: video de innovación limpio con estrellas sutiles */
-.lg-space { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.lg-space { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .lg-video { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; opacity: 1; filter: saturate(105%) contrast(102%); }
 .lg-stars { position: absolute; inset: 0; z-index: 2; opacity: .35; }
 .lg-star { position: absolute; border-radius: 50%; background: #fff; animation: lg-twinkle var(--lg-d, 5s) ease-in-out infinite; animation-delay: var(--lg-delay, 0s); }
@@ -2716,7 +2725,7 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 @keyframes lg-spin { to { transform: rotate(360deg); } }
 
 /* Escena */
-.lg-stage { position: relative; z-index: 1; min-height: 100%; display: grid; place-items: center; padding: 150px 20px 48px; }
+.lg-stage { position: relative; z-index: 1; width: 100%; display: grid; place-items: center; padding: 118px clamp(14px, 2.1vw, 30px) 34px; }
 .lg-shell { position: relative; width: min(430px, 100%); }
 
 /* Burbuja que levita */
@@ -2870,7 +2879,7 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 .lg-forgot:hover { color: var(--lg-cyan); text-decoration-color: var(--lg-cyan); }
 
 .lg-sound {
-  position: absolute; right: clamp(14px, 2.4vw, 32px); bottom: clamp(14px, 2.4vw, 32px); z-index: 5;
+  position: absolute; left: clamp(14px, 2.4vw, 32px); bottom: clamp(14px, 2.4vw, 32px); z-index: 5;
   display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px;
   border: 1px solid rgba(78,168,222,.4); background: rgba(15,23,42,.72);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
@@ -2884,24 +2893,95 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 .lg-sound[aria-pressed="true"] .lg-sound-waves { opacity: 1; }
 
 @media (min-width: 901px) {
-  .lg-stage { place-items: start end; padding-top: clamp(118px, 16vh, 160px); padding-right: clamp(36px, 6.5vw, 128px); padding-bottom: 0; }
   .lg-video { object-position: 44% 50%; }
-  .lg-sound { left: clamp(18px, 3vw, 42px); right: auto; }
 }
 @media (max-width: 900px) {
-  .lg-stage { padding-top: 132px; }
+  .lg-login { grid-template-columns: 1fr; grid-template-rows: clamp(170px, 26vh, 300px) minmax(0, 1fr); }
+  .lg-panel { border-left: 0; border-top: 1px solid rgba(78,168,222,.16); }
+  .lg-stage { padding: 86px 16px 16px; }
+  .lg-orb-wrap { top: -92px; width: 164px; height: 164px; }
+  .lg-brand { padding: 72px 20px 16px; }
+  .lg-brand h1 { font-size: 1.9rem; }
+  .lg-body { padding: 16px 22px 20px; }
+  .lg-body h2 { font-size: 1.5rem; }
+  .lg-sub { margin-bottom: 17px; font-size: .86rem; }
+  .lg-form { padding: 12px 14px 14px; }
+  .lg-field { margin-bottom: 15px; }
+  .lg-field input { height: 45px; }
+  .lg-forgot { margin-top: 14px; }
+  .lg-sound { top: 12px; right: 12px; bottom: auto; left: auto; }
 }
-@media (max-height: 740px) {
-  .lg-stage { align-items: start; }
+@media (max-height: 820px) and (min-width: 901px) {
+  .lg-stage { padding: 100px 24px 26px; }
+  .lg-orb-wrap { top: -96px; width: 172px; height: 172px; }
+  .lg-brand { padding: 78px 24px 20px; }
+  .lg-body { padding: 20px 30px 24px; }
+  .lg-sub { margin-bottom: 22px; }
+  .lg-field { margin-bottom: 18px; }
+  .lg-field input { height: 49px; }
+  .lg-forgot { margin-top: 16px; }
+}
+@media (max-height: 700px) {
+  .lg-stage { padding: 92px 16px 20px; }
+  .lg-orb-wrap { top: -84px; width: 150px; height: 150px; }
+  .lg-bubble { inset: 18px; }
+  .lg-brand { padding: 68px 20px 16px; }
+  .lg-brand h1 { font-size: 1.9rem; }
+  .lg-body { padding: 16px 22px 20px; }
+  .lg-body h2 { font-size: 1.5rem; }
+  .lg-sub { margin-bottom: 18px; font-size: .84rem; }
+  .lg-form { padding: 12px 14px 14px; }
+  .lg-field { margin-bottom: 15px; }
+  .lg-field input { height: 46px; }
+  .lg-forgot { margin-top: 14px; }
 }
 @media (max-width: 480px) {
-  .lg-stage { padding-top: 132px; padding-bottom: 24px; }
-  .lg-body { padding: 22px 24px 32px; }
-  .lg-brand h1 { font-size: 2.2rem; }
-  .lg-orb-wrap { top: -100px; width: 170px; height: 170px; }
-  .lg-form { padding: 14px 12px 16px; }
-  .lg-sound { top: 12px; right: 12px; bottom: auto; padding: 8px 10px; }
+  .lg-brand h1 { font-size: 1.8rem; }
+  .lg-form { padding: 12px 12px 14px; }
+  .lg-field input { padding-right: 96px; }
+  .lg-field input.lg-has-toggle { padding-right: 100px; }
+  .lg-toggle { right: 6px; padding: 8px; }
+  .lg-toggle span { display: none; }
+  .lg-sound { padding: 8px 10px; }
   .lg-sound-label { display: none; }
+}
+@media (max-width: 480px) and (max-height: 800px) {
+  .lg-login { grid-template-rows: clamp(150px, 22vh, 260px) minmax(0, 1fr); }
+  .lg-stage { padding: 76px 14px 12px; }
+  .lg-orb-wrap { top: -82px; width: 148px; height: 148px; }
+  .lg-bubble { inset: 18px; }
+  .lg-brand { padding: 62px 18px 12px; }
+  .lg-brand h1 { font-size: 1.7rem; }
+  .lg-body { padding: 12px 18px 14px; }
+  .lg-body h2 { font-size: 1.3rem; }
+  .lg-divider { margin: 6px auto 8px; }
+  .lg-sub { margin-bottom: 12px; font-size: .8rem; }
+  .lg-form { padding: 10px 11px 12px; }
+  .lg-form label { margin-bottom: 6px; font-size: .75rem; }
+  .lg-field { margin-bottom: 12px; }
+  .lg-field input { height: 42px; font-size: .875rem; }
+  .lg-enter { margin-top: 4px; padding: 10px; }
+  .lg-forgot { margin-top: 12px; }
+}
+@media (max-width: 480px) and (max-height: 760px) {
+  .lg-login { grid-template-rows: clamp(130px, 20vh, 240px) minmax(0, 1fr); }
+  .lg-stage { padding: 66px 14px 6px; }
+  .lg-brand { padding: 54px 16px 8px; }
+  .lg-body { padding: 10px 16px 8px; }
+  .lg-sub { margin-bottom: 10px; }
+  .lg-forgot { margin-top: 10px; }
+}
+@media (max-width: 480px) and (max-height: 620px) {
+  .lg-login { grid-template-rows: clamp(110px, 18vh, 200px) minmax(0, 1fr); }
+  .lg-stage { padding: 56px 12px 6px; }
+  .lg-brand { padding: 44px 14px 6px; }
+  .lg-brand h1 { font-size: 1.55rem; }
+  .lg-body { padding: 8px 14px 8px; }
+  .lg-body h2 { font-size: 1.2rem; }
+  .lg-sub { margin-bottom: 8px; font-size: .78rem; }
+  .lg-field { margin-bottom: 10px; }
+  .lg-field input { height: 40px; }
+  .lg-forgot { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lg-login *, .lg-login *::before, .lg-login *::after { animation: none !important; transition: none !important; }
@@ -5633,10 +5713,20 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     if (App.fondo) App.fondo.usar('login');
     root.innerHTML =
       '<div class="lg-login" id="lg-login">' +
-        '<div class="lg-space" aria-hidden="true">' +
-          '<video class="lg-video" id="lg-video" autoplay muted loop playsinline preload="auto" poster="/api/media/login-innovacion-poster.jpg?v=3" tabindex="-1"></video>' +
-          '<div class="lg-stars" id="lg-stars"></div>' +
-        '</div>' +
+        '<section class="lg-media">' +
+          '<div class="lg-space" aria-hidden="true">' +
+            '<video class="lg-video" id="lg-video" autoplay muted loop playsinline preload="auto" poster="/api/media/login-innovacion-poster.jpg?v=3" tabindex="-1"></video>' +
+            '<div class="lg-stars" id="lg-stars"></div>' +
+          '</div>' +
+          '<button type="button" class="lg-sound" id="lg-sound" aria-pressed="false" aria-label="Activar música">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+              '<path d="M4 9v6h4l5 5V4L8 9H4z"/>' +
+              '<path class="lg-sound-waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' +
+            '</svg>' +
+            '<span class="lg-sound-label">Sonido</span>' +
+          '</button>' +
+        '</section>' +
+        '<section class="lg-panel">' +
         '<main class="lg-stage">' +
           '<div class="lg-shell">' +
             '<div class="lg-orb-wrap" aria-hidden="true">' +
@@ -5717,13 +5807,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
             '</section>' +
           '</div>' +
         '</main>' +
-        '<button type="button" class="lg-sound" id="lg-sound" aria-pressed="false" aria-label="Activar música">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-            '<path d="M4 9v6h4l5 5V4L8 9H4z"/>' +
-            '<path class="lg-sound-waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' +
-          '</svg>' +
-          '<span class="lg-sound-label">Sonido</span>' +
-        '</button>' +
+        '</section>' +
       '</div>';
 
     var card = document.getElementById('lg-card');
