@@ -1,5 +1,9 @@
-# Soldador 3D (asistente IA)
+# Soldador 3D (modelo de referencia)
 
+> **El CRM ya usa el ingeniero:** el asistente 3D carga `server/media/ingeniero.glb`,
+> exportado desde el constructor Fundaserinco. Este documento queda como referencia
+> del pipeline del soldador original.
+>
 > **Constructor Fundaserinco:** el personaje `constructor fundaserinco.glb` también
 > quedó con topología limpia, esqueleto de 30 huesos (con dedos), animaciones
 > (`Idle`, `Caminar`, `Saludar`) y el logo de Fundaserinco en la espalda del chaleco
@@ -10,7 +14,7 @@
 
 El soldador que abre el chat es un modelo de Tripo (`soldador.glb`) al que se le hizo
 **topología corregida, esqueleto y animaciones** en Blender 5.3 con estos scripts.
-El resultado que usa la web es `server/media/soldador.glb` (~1.4 MB, 20 huesos y 3 clips).
+El resultado del soldador quedó en `server/media/soldador.glb` (~1.4 MB, 20 huesos y 3 clips) como referencia; la web ya no lo carga.
 
 ## 1. Rig (`1-rig.py`)
 

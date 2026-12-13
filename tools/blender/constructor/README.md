@@ -122,9 +122,12 @@ Rutas configurables con `CONSTRUCTOR_GLB`, `CONSTRUCTOR_WORK`, `CONSTRUCTOR_ANIM
 
 El GLB se cargó con `GLTFLoader` de three.js en un visor local (`.work/viewer/index.html`): **30 huesos**, 3 clips (`Caminar` 1,33 s, `Idle` 4,00 s, `Saludar` 2,21 s), los dos logos visibles y las animaciones moviendo el esqueleto sin errores. El cuerpo se exporta con `doubleSided: true` para que las conchas superpuestas no muestren costuras oscuras.
 
+## Integración web
+
+El CRM carga `server/media/ingeniero.glb` como asistente 3D; usa los clips `Idle` y `Saludar` (el clip `Caminar` queda disponible para futuras pantallas).
+
 ## Pendiente opcional
 
 - Retopología manual en quads de cuerpo/ropa si se necesita deformación extrema o esculpido.
 - Segunda falange en los dedos si se remalla la mano (la malla actual abre huecos al hacer un puño cerrado).
 - IK de pies para pisar exactamente el suelo y clips nuevos (correr, agacharse, cargar).
-- Integrarlo a la web (reemplazar o acompañar al soldador del asistente) cuando se decida.
