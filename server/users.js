@@ -754,7 +754,7 @@ const METHOD_RULES = {
   libraryData: ['library'],
   saveLibraryItem: ['library', 'edit'],
   deleteLibraryItem: ['library'],
-  updateAccountOwner: ['account', 'edit'],
+  updateAccountOwner: ['account', 'assign'],
 
   realDashboardData: ['dashboard'],
   realTeamData: ['analytics'],

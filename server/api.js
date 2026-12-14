@@ -1694,7 +1694,10 @@ function createAccount(payload, session) {
 
   const zip = String(p.zip || '').replace(/[^0-9]/g, '').slice(0, 6);
   const id = `CTE-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 90 + 10)}`;
-  const owner = resolveOwner(p.ownerId, session);
+  // Solo quien reparte cartera puede asignar el cliente a otra persona; el
+  // resto queda como responsable del cliente que acaba de crear.
+  const puedeAsignar = users.canAccess(session && session.user, ['assign']);
+  const owner = puedeAsignar ? resolveOwner(p.ownerId, session) : resolveOwner('', session);
   const demo = envFlag();
   const email = text(p.email || p.correo, 160);
   const tipo = String(p.tipo || 'empresa').toLowerCase() === 'persona' ? 'persona' : 'empresa';

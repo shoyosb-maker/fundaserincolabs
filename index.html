@@ -5705,7 +5705,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     clients: {
       title: 'Clientes',
       icon: 'groups',
-      intro: 'El repositorio de clientes: aquí vive toda la base, separada entre los ya trabajados y los que están en frío, y desde aquí se reparte la cartera entre los comerciales.',
+      intro: 'El repositorio de clientes: aquí vive toda la base, separada entre los ya trabajados y los que están en frío. La cartera la reparte el gerente comercial; cada comercial trabaja la suya.',
       blocks: [
         { type: 'terms', title: 'Los cuatro indicadores', items: [
           ['Clientes en base', 'Total de clientes del entorno activo y cuántos comerciales hay en el equipo.'],
@@ -5726,6 +5726,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'Al escribir una descripción el cliente pasa solo a <b>Ya trabajado</b>.',
           'La misma descripción aparece en <b>Cuentas 360°</b>, en la tarjeta <b>Gestión comercial</b>.'
         ] },
+        { type: 'note', text: 'Solo el gerente comercial (permiso <i>Asignar clientes y ver toda la cartera</i>) reparte la cartera: el comercial ve únicamente sus clientes y no puede asignarse ni reasignarse clientes. Si un comercial crea un cliente, ese cliente queda a su cargo hasta que el gerente lo mueva.' },
         { type: 'steps', title: 'Repartir cartera arrastrando clientes', items: [
           'Pulsa <b>Tablero</b> arriba a la derecha de la tabla: aparece una columna por comercial y una columna <b>Sin asignar</b>.',
           'Arrastra una tarjeta de cliente y suéltala en la columna del comercial que la va a atender.',
@@ -10026,9 +10027,12 @@ window.CITY_TOWERS_MODEL = null;
           '<label class="field"><span>¿Qué se ha hablado con el cliente? (opcional)</span>' +
             '<textarea name="notas" rows="3" maxlength="4000" ' +
               'placeholder="Si escribes algo, el cliente queda como Ya trabajado."></textarea></label>' +
-          '<div class="field"><span>Comerciales asignados</span>' + teamCheckboxes(team, []) + '</div>' +
-          '<div class="banner info">' + App.icon('info') +
-            '<span>El cliente entra al repositorio y queda en la cartera de los comerciales que marques.</span></div>' +
+          (App.can('assign')
+            ? '<div class="field"><span>Comerciales asignados</span>' + teamCheckboxes(team, []) + '</div>' +
+              '<div class="banner info">' + App.icon('info') +
+                '<span>El cliente entra al repositorio y queda en la cartera de los comerciales que marques.</span></div>'
+            : '<div class="banner info">' + App.icon('info') +
+                '<span>El cliente queda a tu cargo. La cartera la reparte el gerente comercial.</span></div>') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
         '<button class="btn btn-primary" data-act="repo-new-save">' + App.icon('person_add') + 'Crear cliente</button>'
@@ -10067,7 +10071,7 @@ window.CITY_TOWERS_MODEL = null;
             '<h2>Clientes</h2>' +
             '<p>' + (puede
               ? 'Reparte la cartera arrastrando clientes a la columna de cada comercial, separa los ya trabajados de los que están en frío y ajusta la gestión de cada uno.'
-              : 'Estos son los clientes que tienes asignados.') + '</p>' +
+              : 'Estos son los clientes que tienes asignados. La cartera la reparte el gerente comercial.') + '</p>' +
           '</div>' +
           '<div class="spacer"></div>' +
           '<div class="page-actions">' +
@@ -10285,8 +10289,7 @@ window.CITY_TOWERS_MODEL = null;
     if (!String(values.nombre || '').trim()) { App.toast('Escribe el nombre del cliente', 'warn'); return; }
     var ids = checkedUsers(form);
     el.disabled = true;
-    return App.api('createAccount', {
-      nombre: values.nombre,
+    return App.api('createAccount', {      nombre: values.nombre,
       tipo: values.tipo,
       taxId: values.taxId,
       contacto: values.contacto,
@@ -10297,7 +10300,7 @@ window.CITY_TOWERS_MODEL = null;
       industria: values.industria,
       gestion: values.gestion,
       notas: values.notas,
-      ownerId: ids[0] || ''
+      ownerId: App.can('assign') ? (ids[0] || '') : ''
     }).then(function (res) {
       var id = res && res.account ? res.account.id : '';
       var extras = ids.slice(1);
@@ -10464,14 +10467,14 @@ window.CITY_TOWERS_MODEL = null;
           '<div class="card kpi"><div class="kicker">' + App.icon('payments') + 'ARR contratado</div>' +
             '<div class="kpi-value">' + App.money(st.arr) + '</div>' +
             '<div class="kpi-foot">' +
-              (App.can('edit')
+              (App.can('assign')
                 ? '<span>Comercial</span><select style="width:auto;max-width:150px" data-act="assign-owner" data-id="' + App.esc(a.id) + '">' +
                     '<option value="">Sin asignar</option>' +
                     owners.map(function (u) {
                       return '<option value="' + App.esc(u.id) + '"' + (u.id === a.ownerId ? ' selected' : '') + '>' + App.esc(u.nombre) + '</option>';
                     }).join('') +
                   '</select>'
-                : '<span>Responsable: ' + App.esc(a.owner || '—') + '</span>') +
+                : '<span>Comercial: ' + App.esc(a.owner || 'Sin asignar') + '</span>') +
             '</div></div>' +
           '<div class="card kpi"><div class="kicker">' + App.icon('auto_awesome') + 'Probabilidad de cierre IA</div>' +
             '<div class="kpi-value">' + st.probability + '%</div>' +
