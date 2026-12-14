@@ -1298,7 +1298,7 @@ input[type=range] { width: 100%; accent-color: var(--primary); }
 
 /* Ficha de estado superpuesta */
 .state-sheet {
-  position: absolute; right: 16px; top: 72px; bottom: 16px; width: 392px; z-index: 12;
+  position: absolute; right: 16px; top: 72px; bottom: 16px; width: 392px; z-index: 70;
   display: flex; flex-direction: column; overflow: hidden;
   background: linear-gradient(180deg, rgba(24, 28, 36, .82), rgba(12, 15, 21, .9));
   -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
@@ -1308,6 +1308,8 @@ input[type=range] { width: 100%; accent-color: var(--primary); }
   transition: opacity .2s ease, transform .34s cubic-bezier(.32, .72, 0, 1);
 }
 .state-sheet.on { opacity: 1; transform: none; }
+/* Con la ficha del departamento abierta, el muñeco de la IA no debe tapar sus botones */
+body.state-open .ai-hero { display: none; }
 /* La ficha del estado se puede plegar para ver el mapa completo */
 .state-sheet.collapsed .ss-stats,
 .state-sheet.collapsed .ss-tabs,
@@ -7195,6 +7197,7 @@ window.CITY_TOWERS_MODEL = null;
   var DRACO_URL = 'https://cdn.jsdelivr.net/npm/three@0.140.0/examples/js/loaders/DRACOLoader.js';
   var DRACO_DECODER = 'https://www.gstatic.com/draco/v1/decoders/';
   var MODEL_DEPTH = 0.0352; // profundidad del GLB de Colombia
+  var MAP_Y = -0.5;         // el grupo del mapa se centra en el eje Y del mundo
   var current = null;
 
   // Marco del mapa de Colombia: se ajusta a los límites del GLB.
@@ -7460,7 +7463,7 @@ window.CITY_TOWERS_MODEL = null;
     updateCamera();
 
     var map = new THREE.Group();
-    map.position.y = -0.5;
+    map.position.y = MAP_Y;
     scene.add(map);
 
     var plateW = 1.12;
@@ -8130,6 +8133,24 @@ window.CITY_TOWERS_MODEL = null;
     }
 
     function stateBox(code) {
+      // Preferimos la caja real de la pieza en el mundo: asi el encuadre sirve
+      // igual para las siluetas del GeoJSON y para el puzzle del GLB, que viven
+      // en espacios distintos y con el grupo del mapa desplazado en Y.
+      var list = pickMeshes || stateMeshes || [];
+      for (var i = 0; i < list.length; i++) {
+        var mesh = list[i];
+        if (!mesh || !mesh.userData || mesh.userData.code !== code) continue;
+        mesh.updateWorldMatrix(true, true);
+        var world = new THREE.Box3().setFromObject(mesh);
+        if (world.isEmpty()) continue;
+        var size = new THREE.Vector3();
+        var center = new THREE.Vector3();
+        world.getSize(size);
+        world.getCenter(center);
+        if (size.x > 0 && size.y > 0) {
+          return { x: center.x, y: center.y, w: size.x, h: size.y };
+        }
+      }
       var polys = shapes[code] || [];
       var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       polys.forEach(function (rings) {
@@ -8143,7 +8164,7 @@ window.CITY_TOWERS_MODEL = null;
         });
       });
       if (!isFinite(minX)) return null;
-      return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
+      return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 + MAP_Y, w: maxX - minX, h: maxY - minY };
     }
 
     function fitDistance(box) {
@@ -8152,37 +8173,53 @@ window.CITY_TOWERS_MODEL = null;
       return Math.max(1.05, span / 0.38);
     }
 
-    // Caja de un elemento segun el layout, sin transformaciones (las animaciones
-    // de entrada de los paneles moverian la medida).
-    function layoutRect(el) {
-      var base = container.getBoundingClientRect();
-      var parent = el.offsetParent || container.parentNode || container;
-      var pr = parent.getBoundingClientRect();
-      return {
-        l: pr.left - base.left + el.offsetLeft - (parent.scrollLeft || 0),
-        t: pr.top - base.top + el.offsetTop - (parent.scrollTop || 0),
-        w: el.offsetWidth,
-        h: el.offsetHeight
-      };
-    }
-
     // Espacio libre del visor una vez descontados los paneles flotantes.
+    // Las columnas laterales (paneles y ficha del estado) recortan a izquierda
+    // y derecha; la barra superior y la leyenda, arriba y abajo.
     function freeRect() {
+      var base = container.getBoundingClientRect();
       var w = container.clientWidth || 1000;
       var h = container.clientHeight || 700;
-      var left = 10, right = w - 10, top = 10, bottom = h - 10;
-      var els = document.querySelectorAll('.visor-panel, .visor-toolbar, .visor-legend, .state-sheet');
-      for (var i = 0; i < els.length; i++) {
-        var box = layoutRect(els[i]);
-        if (box.w < 12 || box.h < 12) continue;
-        var l = box.l, rr = box.l + box.w, tt = box.t, bb = box.t + box.h;
-        if (rr < w * 0.5) left = Math.max(left, rr + 12);
-        else if (l > w * 0.5) right = Math.min(right, l - 12);
-        else if (bb < h * 0.45) top = Math.max(top, bb + 10);
-        else if (tt > h * 0.5) bottom = Math.min(bottom, tt - 10);
+      var left = 8, right = w - 8, top = 8, bottom = h - 8;
+
+      var columns = document.querySelectorAll('.visor-panel, .state-sheet');
+      for (var i = 0; i < columns.length; i++) {
+        var el = columns[i];
+        var b = el.getBoundingClientRect();
+        if (b.width < 40 || b.height < 40) continue;
+        var l = b.left - base.left;
+        var t = b.top - base.top;
+        var spansW = b.width > w * 0.6;
+        var spansH = b.height > h * 0.6;
+        if (spansW) {
+          // Banda horizontal (la ficha se vuelve hoja inferior en movil).
+          if (t + b.height / 2 < h / 2) top = Math.max(top, t + b.height + 12);
+          else bottom = Math.min(bottom, t - 12);
+        } else if (spansH) {
+          if (l + b.width / 2 < w / 2) left = Math.max(left, l + b.width + 16);
+          else right = Math.min(right, l - 16);
+        } else if (l + b.width / 2 < w / 2) {
+          left = Math.max(left, l + b.width + 16);
+          if (t + b.height / 2 >= h / 2) bottom = Math.min(bottom, t - 12);
+        } else {
+          right = Math.min(right, l - 16);
+          if (t + b.height / 2 >= h / 2) bottom = Math.min(bottom, t - 12);
+        }
       }
-      if (right - left < 160) { left = 10; right = w - 10; }
-      if (bottom - top < 160) { top = 10; bottom = h - 10; }
+
+      var bar = document.querySelector('.visor-toolbar');
+      if (bar) {
+        var bb = bar.getBoundingClientRect();
+        if (bb.height > 12) top = Math.max(top, bb.bottom - base.top + 12);
+      }
+      var legend = document.querySelector('.visor-legend');
+      if (legend) {
+        var lb = legend.getBoundingClientRect();
+        if (lb.height > 12) bottom = Math.min(bottom, lb.top - base.top - 12);
+      }
+
+      if (right - left < 200) { left = 8; right = w - 8; }
+      if (bottom - top < 200) { top = 8; bottom = h - 8; }
       return { x: left, y: top, w: right - left, h: bottom - top };
     }
 
@@ -8196,8 +8233,12 @@ window.CITY_TOWERS_MODEL = null;
       var tilt = 0.48;
       var dist = 1.0;
       var tanMax = Math.tan((38 * Math.PI / 180) / 2);
-      var tanV = (box.h * Math.cos(tilt) * h) / (2 * dist * free.h * 0.92);
-      var tanH = (box.w * h) / (2 * dist * free.w * 0.92);
+      // El relieve en perspectiva suma altura aparente: se incluye para que la
+      // pieza no quede recortada contra los bordes del area libre.
+      var relief = Math.min(box.w, box.h) * 0.4;
+      var projectedH = box.h * Math.cos(tilt) + relief * Math.sin(tilt);
+      var tanV = (projectedH * h) / (2 * dist * free.h * 0.62);
+      var tanH = (box.w * h) / (2 * dist * free.w * 0.78);
       var tanNeed = Math.max(tanV, tanH);
       var fov;
       if (tanNeed >= tanMax) {
@@ -8220,6 +8261,9 @@ window.CITY_TOWERS_MODEL = null;
 
     function applyFocusMaterials() {
       var meshes = modelRoot ? pickMeshes : stateMeshes;
+      // El puzzle decorativo del GLB se oculta al abrir un departamento: si no,
+      // la pieza enfocada queda montada sobre el mapa completo y se ve sucia.
+      if (baseModel && !modelRoot) baseModel.visible = !focused;
       meshes.forEach(function (mesh) {
         var isFocus = !focused || mesh.userData.code === focused;
         mesh.visible = isFocus;
@@ -8475,6 +8519,7 @@ window.CITY_TOWERS_MODEL = null;
     function closeSheet() {
       if (sheetEl && sheetEl.parentNode) sheetEl.parentNode.removeChild(sheetEl);
       sheetEl = null;
+      document.body.classList.remove('state-open');
     }
 
     function showStatePanel(code) {
@@ -8484,6 +8529,7 @@ window.CITY_TOWERS_MODEL = null;
       sheetEl.className = 'state-sheet';
       sheetEl.innerHTML = statePanelHtml(code);
       host.appendChild(sheetEl);
+      document.body.classList.add('state-open');
       requestAnimationFrame(function () { if (sheetEl) sheetEl.classList.add('on'); });
       var closeBtn = sheetEl.querySelector('.ss-close');
       if (closeBtn) closeBtn.addEventListener('click', exitState);
@@ -8545,7 +8591,7 @@ window.CITY_TOWERS_MODEL = null;
         userAdjusted = true;
         animateViewTo({
           tx: city.labelX !== undefined ? city.labelX : city.x,
-          ty: city.labelY !== undefined ? city.labelY : city.y,
+          ty: (city.labelY !== undefined ? city.labelY : city.y) + MAP_Y,
           distance: Math.max(0.22, view.distance * 0.55),
           tilt: 0.6,
           fov: view.fov
@@ -8968,7 +9014,7 @@ window.CITY_TOWERS_MODEL = null;
         anchor = { x: (bb.min.x + bb.max.x) / 2, y: (bb.min.y + bb.max.y) / 2 };
       }
       view.tx = anchor.x;
-      view.ty = anchor.y;
+      view.ty = anchor.y + MAP_Y;
       userAdjusted = true;
       view.distance = Math.max(0.18, view.distance * 0.72);
       updateCamera();
