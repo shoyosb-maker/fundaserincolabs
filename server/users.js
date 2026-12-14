@@ -578,6 +578,7 @@ const METHOD_RULES = {
   assignableUsers: { any: ['account', 'analytics', 'clients'] },
   clientsRepo: ['clients'],
   clientAssign: ['clients', 'assign'],
+  clientGestion: ['clients', 'edit'],
   clientsHistory: ['clients'],
   updateAccountOwner: ['account', 'edit'],
 

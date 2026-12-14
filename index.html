@@ -2321,6 +2321,19 @@ table.data th.repo-check input, table.data td.repo-check input { width: auto; ac
 .owner-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .owner-chips .badge { font-size: 10.5px; }
 .repo-client { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.repo-tabs { margin-bottom: 12px; }
+.repo-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.repo-tabs .repo-tab-n {
+  font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, .12); font-variant-numeric: tabular-nums;
+}
+.repo-gestion { display: flex; flex-direction: column; gap: 4px; max-width: 240px; }
+.repo-nota {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; white-space: pre-wrap; line-height: 1.4;
+}
+.repo-gestion-notas { min-height: 132px; resize: vertical; line-height: 1.55; }
+.repo-gestion-texto { white-space: pre-wrap; line-height: 1.6; }
 .repo-assign-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
 .repo-assign-opt {
   display: flex; align-items: center; gap: 10px; padding: 9px 11px;
@@ -2342,6 +2355,8 @@ table.data th.repo-check input, table.data td.repo-check input { width: auto; ac
   .repo-bulk select { min-width: 0; width: 100%; }
   .repo-bulk strong { flex: 1 1 100%; }
   .repo-bulk .btn { flex: 1 1 auto; justify-content: center; }
+  .repo-tabs { flex-wrap: wrap; }
+  .repo-tabs button { flex: 1 1 auto; justify-content: center; }
 }
 .must-change {
   /* Por debajo de la barra superior (30): así el panel de avisos, que vive
@@ -3322,7 +3337,7 @@ var SERVER_METHODS = {
   bootstrap: 1, settingsData: 1, saveSettings: 1, accountsList: 1,
   realDashboardData: 1, realTeamData: 1, realMemberProfile: 1, realAudienceData: 1, realGlobalSearch: 1,
   assignableUsers: 1, updateAccountOwner: 1, demoData: 1, setAccountsDemo: 1,
-  clientsRepo: 1, clientAssign: 1, clientsHistory: 1,
+  clientsRepo: 1, clientAssign: 1, clientGestion: 1, clientsHistory: 1,
   quotesData: 1, quoteDetail: 1, createQuote: 1, addQuoteItem: 1, saveQuote: 1, sendQuote: 1, quoteDraft: 1, deleteQuote: 1,
   analyticsData: 1, citySales: 1, saveUserQuotas: 1,
   clearData: 1,
@@ -5344,13 +5359,26 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     clients: {
       title: 'Clientes',
       icon: 'groups',
-      intro: 'El repositorio de clientes: aquí vive toda la base y desde aquí se reparte la cartera entre los comerciales.',
+      intro: 'El repositorio de clientes: aquí vive toda la base, separada entre los ya trabajados y los que están en frío, y desde aquí se reparte la cartera entre los comerciales.',
       blocks: [
         { type: 'terms', title: 'Los cuatro indicadores', items: [
-          ['Clientes en base', 'Total de clientes del entorno activo. Debajo se indica si ves la base completa o solo tu cartera.'],
-          ['Asignados', 'Clientes que ya tienen al menos un comercial a cargo.'],
-          ['Sin asignar', 'Clientes disponibles para repartir.'],
-          ['Comerciales', 'Comerciales activos y quién lleva más cartera hoy.']
+          ['Clientes en base', 'Total de clientes del entorno activo y cuántos comerciales hay en el equipo.'],
+          ['Ya trabajados', 'Clientes con gestión registrada: ya se les habló o se les hizo seguimiento.'],
+          ['En frío', 'Clientes sin contacto todavía.'],
+          ['Sin asignar', 'Clientes que aún no tienen comercial a cargo.']
+        ] },
+        { type: 'steps', title: 'Separar trabajados y clientes en frío', items: [
+          'Sobre la tabla usa las pestañas <b>Todos</b>, <b>Ya trabajados</b> y <b>En frío</b>. Cada una muestra su conteo.',
+          'En la columna <b>Gestión</b> ves el estado del cliente y, si ya se trabajó, un resumen de lo hablado.',
+          'Para cambiar el estado de uno, pulsa el botón <b>Gestión</b> de su fila y elige En frío o Ya trabajado.',
+          'Para cambiar varios a la vez, márcalos con la casilla y usa <b>Ya trabajado</b> o <b>En frío</b> en la barra de acciones.'
+        ] },
+        { type: 'steps', title: 'Registrar qué se ha hablado con el cliente', items: [
+          'Pulsa <b>Gestión</b> en la fila del cliente.',
+          'Escribe en <b>¿Qué se ha hablado con el cliente?</b>: llamadas, necesidades, acuerdos y próximos pasos.',
+          'Pulsa <b>Guardar gestión</b>: si había una descripción anterior se reemplaza y queda con fecha y autor.',
+          'Al escribir una descripción el cliente pasa solo a <b>Ya trabajado</b>.',
+          'La misma descripción aparece en <b>Cuentas 360°</b>, en la tarjeta <b>Gestión comercial</b>.'
         ] },
         { type: 'steps', title: 'Asignar cartera en bloque', items: [
           'Marca la casilla de uno o varios clientes: aparece la barra de acciones sobre la tabla.',
@@ -5386,6 +5414,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       intro: 'La ficha completa de un cliente: qué ha pasado, quién decide, qué se le cotizó y qué conviene hacer ahora.',
       blocks: [
         { type: 'steps', title: 'Antes de llamar a un cliente', items: [
+          'Lee la tarjeta <b>Gestión comercial</b>: dice si el cliente está en frío o ya trabajado y qué se habló la última vez.',
           'Abre la pestaña <b>Contactos</b> y ubica al decisor y su postura (A favor / En revisión).',
           'Lee la <b>línea de tiempo</b>: lo último que pasó y por qué canal.',
           'Revisa el <b>Copiloto estratégico IA</b>: resume la cuenta y sugiere el siguiente movimiento.',
@@ -9055,7 +9084,8 @@ window.CITY_TOWERS_MODEL = null;
   'use strict';
 
   /* Repositorio de clientes: base completa y cartera de cada comercial. */
-  var REPO = { data: null, q: '', filtro: 'todos', comercial: '', sel: [], pendientes: [] };
+  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', comercial: '', sel: [], pendientes: [] };
+  var GESTION_ORIGEN = { id: '', estado: 'frio', notas: '' };
 
   function repo() {
     return REPO.data || { clientes: [], equipo: [], stats: {}, puedeAsignar: false, soloMiCartera: false };
@@ -9072,6 +9102,8 @@ window.CITY_TOWERS_MODEL = null;
   }
 
   function matches(c) {
+    if (REPO.tab === 'trabajados' && c.gestion !== 'trabajado') return false;
+    if (REPO.tab === 'frios' && c.gestion === 'trabajado') return false;
     if (REPO.filtro === 'sin' && !c.sinAsignar) return false;
     if (REPO.filtro === 'asignados' && c.sinAsignar) return false;
     if (REPO.comercial) {
@@ -9080,7 +9112,7 @@ window.CITY_TOWERS_MODEL = null;
     }
     var q = String(REPO.q || '').trim().toLowerCase();
     if (!q) return true;
-    var blob = [c.nombre, c.contacto, c.ciudad, c.estado, c.email, c.telefono, c.industria,
+    var blob = [c.nombre, c.contacto, c.ciudad, c.estado, c.email, c.telefono, c.industria, c.notas,
       c.owners.map(function (o) { return o.nombre; }).join(' ')].join(' ').toLowerCase();
     return blob.indexOf(q) >= 0;
   }
@@ -9097,21 +9129,35 @@ window.CITY_TOWERS_MODEL = null;
     }).join('') + '</div>';
   }
 
+  function gestionBadge(c) {
+    return c.gestion === 'trabajado'
+      ? App.badge('Ya trabajado', 'success', 'handshake')
+      : App.badge('En frío', 'neutral', 'ac_unit');
+  }
+
+  function gestionCell(c) {
+    var nota = String(c.notas || '').trim();
+    if (c.gestion !== 'trabajado' || !nota) return gestionBadge(c);
+    return '<div class="repo-gestion">' + gestionBadge(c) +
+      '<span class="xs muted repo-nota" title="' + App.esc(nota) + '">' + App.esc(nota) + '</span></div>';
+  }
+
   function rowsHtml() {
     var puede = repo().puedeAsignar;
+    var editable = App.can('edit');
     var list = visibles();
     if (!list.length) {
       if (!(repo().clientes || []).length) {
-        return '<tr><td colspan="8"><div class="empty">' + App.icon('groups') +
+        return '<tr><td colspan="9"><div class="empty">' + App.icon('groups') +
           '<div>Todavía no hay clientes en ' + (repo().soloMiCartera ? 'tu cartera' : 'la base') + '</div>' +
           '<div class="xs muted" style="margin-top:6px">' +
-            (App.can('edit') ? 'Crea el primero con <b>Nuevo cliente</b>.'
+            (editable ? 'Crea el primero con <b>Nuevo cliente</b>.'
               : 'El gerente comercial se encarga de asignarte cartera.') +
           '</div></div></td></tr>';
       }
-      return '<tr><td colspan="8"><div class="empty">' + App.icon('groups') +
+      return '<tr><td colspan="9"><div class="empty">' + App.icon('groups') +
         '<div>No hay clientes con ese filtro</div>' +
-        '<div class="xs muted" style="margin-top:6px">Prueba con otro comercial o limpia la búsqueda.</div></div></td></tr>';
+        '<div class="xs muted" style="margin-top:6px">Prueba con otra sección, otro comercial o limpia la búsqueda.</div></div></td></tr>';
     }
     return list.map(function (c) {
       var picked = REPO.sel.indexOf(c.id) >= 0;
@@ -9130,7 +9176,10 @@ window.CITY_TOWERS_MODEL = null;
         '<td>' + ownerChips(c) + '</td>' +
         '<td class="mono small">' + App.money(c.arr, true) + '</td>' +
         '<td>' + App.badge(c.salud + '/100', salud, 'monitor_heart') + '</td>' +
+        '<td>' + gestionCell(c) + '</td>' +
         '<td><div class="flex" style="gap:2px;justify-content:flex-end">' +
+          (editable ? '<button class="btn btn-ghost btn-icon" data-act="repo-gestion" data-id="' + App.esc(c.id) +
+            '" title="Gestión y seguimiento">' + App.icon('edit_note') + '</button>' : '') +
           (puede ? '<button class="btn btn-ghost btn-icon" data-act="repo-assign" data-id="' + App.esc(c.id) +
             '" title="Asignar comerciales">' + App.icon('switch_account') + '</button>' : '') +
           '<button class="btn btn-ghost btn-icon" data-act="repo-history" data-id="' + App.esc(c.id) +
@@ -9152,10 +9201,25 @@ window.CITY_TOWERS_MODEL = null;
     var s = d.stats || {};
     var equipo = (d.equipo || []).length;
     var top = (s.porComercial || [])[0];
-    return repoStat('groups', 'Clientes en base', s.total || 0, d.soloMiCartera ? 'tu cartera' : 'base completa') +
-      repoStat('switch_account', 'Asignados', s.asignados || 0, 'con comercial a cargo') +
-      repoStat('person_off', 'Sin asignar', s.sinAsignar || 0, 'disponibles para repartir') +
-      repoStat('leaderboard', 'Comerciales', equipo, top ? top.nombre + ' · ' + top.clientes + ' clientes' : 'sin cartera aún');
+    return repoStat('groups', 'Clientes en base', s.total || 0,
+        equipo ? equipo + (equipo === 1 ? ' comercial' : ' comerciales') + (top ? ' · ' + top.nombre : '') :
+          (d.soloMiCartera ? 'tu cartera' : 'base completa')) +
+      repoStat('handshake', 'Ya trabajados', s.trabajados || 0, 'con gestión registrada') +
+      repoStat('ac_unit', 'En frío', s.frios || 0, 'sin contacto todavía') +
+      repoStat('person_off', 'Sin asignar', s.sinAsignar || 0, 'disponibles para repartir');
+  }
+
+  function paintTabs() {
+    var host = document.getElementById('repo-tabs');
+    if (!host) return;
+    var s = repo().stats || {};
+    var counts = { todos: s.total || 0, trabajados: s.trabajados || 0, frios: s.frios || 0 };
+    host.querySelectorAll('[data-tab]').forEach(function (btn) {
+      var key = btn.getAttribute('data-tab');
+      btn.classList.toggle('on', key === REPO.tab);
+      var n = btn.querySelector('.repo-tab-n');
+      if (n) n.textContent = counts[key] || 0;
+    });
   }
 
   function paint() {
@@ -9164,6 +9228,7 @@ window.CITY_TOWERS_MODEL = null;
     tbody.innerHTML = rowsHtml();
     var stats = document.getElementById('repo-stats');
     if (stats) stats.innerHTML = statsHtml();
+    paintTabs();
     var list = visibles();
     var count = document.getElementById('repo-count');
     if (count) {
@@ -9206,6 +9271,61 @@ window.CITY_TOWERS_MODEL = null;
       if (input.checked) out.push(input.value);
     });
     return out;
+  }
+
+  function findClient(id) {
+    var list = repo().clientes || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function openGestion(accountId) {
+    var cliente = findClient(accountId);
+    var preparar = cliente ? Promise.resolve(cliente) : refresh().then(function () { return findClient(accountId); });
+    return preparar.then(function (c) {
+      if (!c) { App.toast('No encontramos ese cliente en tu cartera', 'err'); return; }
+      var trabajado = c.gestion === 'trabajado';
+      GESTION_ORIGEN = { id: c.id, estado: trabajado ? 'trabajado' : 'frio', notas: String(c.notas || '') };
+      App.drawer({
+        title: 'Gestión · ' + c.nombre,
+        body:
+          '<div class="flex-col" style="gap:14px">' +
+            '<div class="banner info">' + App.icon('info') +
+              '<span>Marca si el cliente ya se trabajó y deja la descripción de lo que se ha hablado. ' +
+              'Al guardar una descripción el cliente pasa a <b>Ya trabajado</b>.</span></div>' +
+            '<div class="field"><span>Estado del cliente</span>' +
+              '<div class="chip-toggle" id="repo-gestion-estado" data-estado="' + (trabajado ? 'trabajado' : 'frio') + '">' +
+                '<button type="button" class="' + (trabajado ? '' : 'on') + '" data-gestion="frio">' +
+                  App.icon('ac_unit') + 'En frío</button>' +
+                '<button type="button" class="' + (trabajado ? 'on' : '') + '" data-gestion="trabajado">' +
+                  App.icon('handshake') + 'Ya trabajado</button>' +
+              '</div></div>' +
+            '<label class="field"><span>¿Qué se ha hablado con el cliente?</span>' +
+              '<textarea id="repo-gestion-notas" class="repo-gestion-notas" rows="7" maxlength="4000" ' +
+                'placeholder="Ej. Llamada del 12 de marzo: pidió propuesta de energía solar para la sede de Pereira, ' +
+                'quedó en revisar el presupuesto con gerencia.">' + App.esc(c.notas || '') + '</textarea></label>' +
+            (c.notasAt
+              ? '<div class="xs muted">Última actualización: ' +
+                App.esc(App.dateShort(c.notasAt) + ' ' + App.timeShort(c.notasAt)) +
+                (c.notasPor ? ' · ' + App.esc(c.notasPor) : '') + '</div>'
+              : '<div class="xs muted">Sin actualizaciones previas.</div>') +
+          '</div>',
+        footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+          '<button class="btn btn-primary" data-act="repo-gestion-save" data-id="' + App.esc(c.id) + '">' +
+            App.icon('save') + 'Guardar gestión</button>',
+        onMount: function (root) {
+          var box = root.querySelector('#repo-gestion-estado');
+          if (!box) return;
+          box.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('[data-gestion]') : null;
+            if (!btn) return;
+            box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === btn); });
+          });
+        }
+      });
+    });
   }
 
   function openAssign(ids) {
@@ -9319,6 +9439,12 @@ window.CITY_TOWERS_MODEL = null;
               window.coDepartmentOptions('') + '</select></label>' +
             '<label class="field"><span>Sector</span><input name="industria" placeholder="Café, ganadería…"></label>' +
           '</div>' +
+          '<label class="field"><span>Estado del cliente</span><select name="gestion">' +
+            '<option value="frio">En frío (sin contactar)</option>' +
+            '<option value="trabajado">Ya trabajado</option></select></label>' +
+          '<label class="field"><span>¿Qué se ha hablado con el cliente? (opcional)</span>' +
+            '<textarea name="notas" rows="3" maxlength="4000" ' +
+              'placeholder="Si escribes algo, el cliente queda como Ya trabajado."></textarea></label>' +
           '<div class="field"><span>Comerciales asignados</span>' + teamCheckboxes(team, []) + '</div>' +
           '<div class="banner info">' + App.icon('info') +
             '<span>El cliente entra al repositorio y queda en la cartera de los comerciales que marques.</span></div>' +
@@ -9338,10 +9464,13 @@ window.CITY_TOWERS_MODEL = null;
   Views.clients = function () {
     REPO.q = '';
     REPO.filtro = 'todos';
+    REPO.tab = 'todos';
     REPO.comercial = '';
     REPO.sel = [];
     return refresh().then(function (d) {
       var puede = d.puedeAsignar;
+      var editable = App.can('edit');
+      var s = d.stats || {};
       var teamOptions = (d.equipo || []).map(function (u) {
         return { value: u.id, label: u.nombre || u.id };
       });
@@ -9355,22 +9484,30 @@ window.CITY_TOWERS_MODEL = null;
             '</div>' +
             '<h2>Clientes</h2>' +
             '<p>' + (puede
-              ? 'Toda la base de clientes en un solo lugar: selecciona y asigna cartera a los comerciales.'
+              ? 'Toda la base de clientes en un solo lugar: separa los ya trabajados de los que están en frío y asigna cartera.'
               : 'Estos son los clientes que tienes asignados.') + '</p>' +
           '</div>' +
           '<div class="spacer"></div>' +
           '<div class="page-actions">' +
             '<button class="btn btn-ghost" data-act="repo-activity">' + App.icon('history') + 'Actividad de cartera</button>' +
-            (App.can('edit')
+            (editable
               ? '<button class="btn btn-primary" data-act="repo-new">' + App.icon('person_add') + 'Nuevo cliente</button>'
               : '') +
           '</div>' +
         '</div>' +
         '<div class="grid grid-4" id="repo-stats" style="margin-bottom:16px">' + statsHtml() + '</div>' +
         '<div class="card">' +
+          '<div class="chip-toggle repo-tabs" id="repo-tabs">' +
+            '<button type="button" class="' + (REPO.tab === 'todos' ? 'on' : '') + '" data-act="repo-tab" data-tab="todos">' +
+              App.icon('groups') + 'Todos <span class="repo-tab-n">' + (s.total || 0) + '</span></button>' +
+            '<button type="button" class="' + (REPO.tab === 'trabajados' ? 'on' : '') + '" data-act="repo-tab" data-tab="trabajados">' +
+              App.icon('handshake') + 'Ya trabajados <span class="repo-tab-n">' + (s.trabajados || 0) + '</span></button>' +
+            '<button type="button" class="' + (REPO.tab === 'frios' ? 'on' : '') + '" data-act="repo-tab" data-tab="frios">' +
+              App.icon('ac_unit') + 'En frío <span class="repo-tab-n">' + (s.frios || 0) + '</span></button>' +
+          '</div>' +
           '<div class="repo-toolbar">' +
             '<label class="repo-search">' + App.icon('search') +
-              '<input type="search" id="repo-q" placeholder="Buscar cliente, contacto, ciudad o comercial" value="">' +
+              '<input type="search" id="repo-q" placeholder="Buscar cliente, contacto, ciudad o descripción" value="">' +
             '</label>' +
             '<select data-act="repo-filter">' + selectOptions([
               { value: 'todos', label: 'Todos los clientes' },
@@ -9393,12 +9530,18 @@ window.CITY_TOWERS_MODEL = null;
                 '<button class="btn btn-ghost btn-sm" data-act="repo-unassign-sel">' +
                   App.icon('person_remove') + 'Quitar cartera</button>'
               : '') +
+            (editable
+              ? '<button class="btn btn-ghost btn-sm" data-act="repo-gestion-sel" data-gestion="trabajado">' +
+                  App.icon('handshake') + 'Ya trabajado</button>' +
+                '<button class="btn btn-ghost btn-sm" data-act="repo-gestion-sel" data-gestion="frio">' +
+                  App.icon('ac_unit') + 'En frío</button>'
+              : '') +
             '<button class="btn btn-ghost btn-sm" data-act="repo-clear-sel">' + App.icon('close') + 'Limpiar</button>' +
           '</div>' +
           '<div class="table-wrap"><table class="data"><thead><tr>' +
             '<th class="repo-check"><input type="checkbox" id="repo-all" data-act="repo-all" aria-label="Seleccionar todos"></th>' +
             '<th>Cliente</th><th>Contacto</th><th>Ubicación</th><th>Cartera</th>' +
-            '<th>ARR</th><th>Salud</th><th class="right">Acciones</th>' +
+            '<th>ARR</th><th>Salud</th><th>Gestión</th><th class="right">Acciones</th>' +
           '</tr></thead><tbody id="repo-rows">' + rowsHtml() + '</tbody></table></div>' +
         '</div>';
     });
@@ -9434,13 +9577,69 @@ window.CITY_TOWERS_MODEL = null;
   });
 
   App.on('repo-filter', function (el) { REPO.filtro = el.value; paint(); });
+  App.on('repo-tab', function (el) { REPO.tab = el.getAttribute('data-tab') || 'todos'; paint(); });
   App.on('repo-comercial', function (el) { REPO.comercial = el.value; paint(); });
   App.on('repo-clear-sel', function () { REPO.sel = []; paint(); });
   App.on('repo-open', function (el) { App.go('account', el.getAttribute('data-id')); });
   App.on('repo-assign', function (el) { openAssign([el.getAttribute('data-id')]); });
+  App.on('repo-gestion', function (el) { return openGestion(el.getAttribute('data-id')); });
   App.on('repo-history', function (el) { return openHistory(el.getAttribute('data-id')); });
   App.on('repo-activity', function () { return openActivity(); });
   App.on('repo-new', function () { openNewClient(); });
+
+  function trasGuardarGestion() {
+    var hash = String(location.hash || '');
+    if (hash.indexOf('#/clients') === 0 || !hash) return refresh().then(paint);
+    return App.render();
+  }
+
+  App.on('repo-gestion-save', function (el) {
+    var drawer = document.querySelector('#drawer-root .drawer');
+    var caja = drawer ? drawer.querySelector('#repo-gestion-estado') : null;
+    var activo = caja ? caja.querySelector('button.on') : null;
+    var estado = activo ? activo.getAttribute('data-gestion') : GESTION_ORIGEN.estado;
+    var campo = drawer ? drawer.querySelector('#repo-gestion-notas') : null;
+    var notas = campo ? campo.value : '';
+    var id = el.getAttribute('data-id');
+
+    // Solo se envía lo que cambió: así escribir la descripción marca el cliente
+    // como trabajado sin que el estado inicial lo pise.
+    var payload = { accountId: id };
+    if (estado !== GESTION_ORIGEN.estado) payload.gestion = estado;
+    if (notas !== GESTION_ORIGEN.notas) payload.notas = notas;
+    if (!payload.gestion && payload.notas === undefined) {
+      App.toast('No hay cambios: escribe la descripción o cambia el estado', 'warn');
+      return;
+    }
+
+    el.disabled = true;
+    return App.api('clientGestion', payload)
+      .then(function () {
+        App.closeDrawer();
+        return refresh().then(function () {
+          var c = findClient(id);
+          App.toast(c && c.gestion === 'trabajado'
+            ? 'Cliente marcado como ya trabajado'
+            : 'Cliente marcado en frío', 'ok');
+          return trasGuardarGestion();
+        });
+      })
+      .catch(function (err) { el.disabled = false; App.toast(err.message || 'No se pudo guardar la gestión', 'err'); });
+  });
+
+  App.on('repo-gestion-sel', function (el) {
+    var estado = el.getAttribute('data-gestion') === 'trabajado' ? 'trabajado' : 'frio';
+    if (!REPO.sel.length) { App.toast('Selecciona al menos un cliente', 'warn'); return; }
+    el.disabled = true;
+    return App.api('clientGestion', { accountIds: REPO.sel.slice(), gestion: estado })
+      .then(function (res) {
+        App.toast(res.actualizados + (res.actualizados === 1 ? ' cliente actualizado' : ' clientes actualizados') +
+          ' · ' + (estado === 'trabajado' ? 'ya trabajados' : 'en frío'), 'ok');
+        REPO.sel = [];
+        return refresh().then(paint);
+      })
+      .catch(function (err) { el.disabled = false; App.toast(err.message || 'No se pudo actualizar', 'err'); });
+  });
 
   App.on('repo-assign-sel', function (el) {
     var select = document.getElementById('repo-bulk-comercial');
@@ -9501,6 +9700,8 @@ window.CITY_TOWERS_MODEL = null;
       ciudad: values.ciudad,
       estado: values.estado,
       industria: values.industria,
+      gestion: values.gestion,
+      notas: values.notas,
       ownerId: ids[0] || ''
     }).then(function (res) {
       var id = res && res.account ? res.account.id : '';
@@ -9610,6 +9811,28 @@ window.CITY_TOWERS_MODEL = null;
           '<button class="btn btn-ghost btn-sm" data-act="addr-save">' + App.icon('add') + 'Agregar</button></form>' : '') +
         '</div>';
 
+      var gestionCard = '<div class="card" style="margin-bottom:16px">' +
+          '<div class="card-head" style="margin-bottom:8px">' +
+            '<div class="small strong">' + App.icon('edit_note') + ' Gestión comercial</div>' +
+            (a.gestion === 'trabajado'
+              ? App.badge('Ya trabajado', 'success', 'handshake')
+              : App.badge('En frío', 'neutral', 'ac_unit')) +
+          '</div>' +
+        (String(a.notas || '').trim()
+          ? '<p class="small repo-gestion-texto" style="margin:0">' + App.esc(a.notas) + '</p>' +
+            (a.notasAt
+              ? '<div class="xs muted" style="margin-top:8px">Actualizado ' +
+                App.esc(App.dateShort(a.notasAt) + ' ' + App.timeShort(a.notasAt)) +
+                (a.notasPor ? ' · ' + App.esc(a.notasPor) : '') + '</div>'
+              : '')
+          : '<div class="xs muted">Todavía no hay descripción de lo hablado con este cliente.</div>') +
+        (App.can('edit')
+          ? '<div class="flex" style="justify-content:flex-end;margin-top:10px">' +
+            '<button class="btn btn-ghost btn-sm" data-act="repo-gestion" data-id="' + App.esc(a.id) + '">' +
+              App.icon('edit') + (String(a.notas || '').trim() ? 'Editar gestión' : 'Registrar gestión') + '</button></div>'
+          : '') +
+        '</div>';
+
       return '' +
         '<div class="page-head">' +
           '<div>' +
@@ -9638,6 +9861,7 @@ window.CITY_TOWERS_MODEL = null;
         '</div>' +
 
         addrCard +
+        gestionCard +
 
         '<div class="grid grid-4" style="margin-bottom:16px">' +
           '<div class="card kpi"><div class="kicker">' + App.icon('payments') + 'ARR contratado</div>' +

@@ -699,7 +699,10 @@ function accountDetail(payload, session) {
       taxId: row.tax_id || '',
       tipo: row.tipo || 'empresa',
       tags: row.tags || '',
-      notas: row.notas || ''
+      notas: row.notas || '',
+      notasAt: row.notas_at || '',
+      notasPor: row.notas_por || '',
+      gestion: row.gestion === 'trabajado' ? 'trabajado' : 'frio'
     },
     direcciones: addressesFor(row.id),
     stats: {
@@ -744,7 +747,8 @@ function accountsList(payload, session) {
       taxId: a.tax_id || '',
       tipo: a.tipo || 'empresa',
       tags: a.tags || '',
-      notas: a.notas || ''
+      notas: a.notas || '',
+      gestion: a.gestion === 'trabajado' ? 'trabajado' : 'frio'
     }));
 }
 
@@ -871,8 +875,10 @@ function setPortfolio(accountId, members, actor) {
 function portfolioStats(clientes) {
   const porComercial = {};
   let asignados = 0;
+  let trabajados = 0;
   for (const c of clientes) {
     if (c.owners.length) asignados += 1;
+    if (c.gestion === 'trabajado') trabajados += 1;
     for (const o of c.owners) {
       const key = String(o.id || o.nombre || '');
       if (!key) continue;
@@ -884,6 +890,8 @@ function portfolioStats(clientes) {
     total: clientes.length,
     asignados,
     sinAsignar: clientes.length - asignados,
+    trabajados,
+    frios: clientes.length - trabajados,
     porComercial: Object.keys(porComercial).map((k) => porComercial[k]).sort((a, b) => b.clientes - a.clientes)
   };
 }
@@ -918,6 +926,9 @@ function clientsRepo(payload, session) {
       arr: Number(a.arr) || 0,
       riesgo: a.riesgo || '',
       notas: a.notas || '',
+      notasAt: a.notas_at || '',
+      notasPor: a.notas_por || '',
+      gestion: a.gestion === 'trabajado' ? 'trabajado' : 'frio',
       tags: a.tags || '',
       created_at: a.created_at || '',
       owners,
@@ -996,6 +1007,62 @@ function clientAssign(payload, session) {
     `${asignados} asignados · ${retirados} retirados`);
 
   return { ok: true, accion, asignados, retirados, sinCambios, clientes: accountIds.length, comerciales: userIds.length };
+}
+
+/** Estados de gestión comercial de un cliente. */
+const GESTION_ESTADOS = new Set(['frio', 'trabajado']);
+
+/**
+ * Marca el cliente como "en frío" o "ya trabajado" y guarda la descripción de
+ * lo que se ha hablado con él. Escribir la descripción lo pasa a trabajado,
+ * salvo que se indique explícitamente el estado.
+ */
+function clientGestion(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const ids = [...new Set(
+    (Array.isArray(p.accountIds) ? p.accountIds : (p.accountId ? [p.accountId] : []))
+      .map((v) => String(v || '')).filter(Boolean)
+  )];
+  if (!ids.length) throw new Error('Falta el cliente al que le vas a cambiar la gestión');
+
+  const tocaNotas = p.notas !== undefined && p.notas !== null;
+  const gestionPedida = String(p.gestion || '').trim().toLowerCase();
+  if (gestionPedida && !GESTION_ESTADOS.has(gestionPedida)) throw new Error('Estado de gestión no válido');
+  if (!tocaNotas && !gestionPedida) throw new Error('Escribe el estado o la descripción de la gestión');
+
+  const notas = tocaNotas ? String(p.notas || '').trim().slice(0, 4000) : null;
+  const quien = String((actor && (actor.nombre || actor.usuario)) || '');
+  const visibles = new Set(visibleAccountRows(session).map((a) => String(a.id)));
+  const actualizados = [];
+
+  db.exec('BEGIN');
+  try {
+    for (const id of ids) {
+      if (!visibles.has(id)) throw new Error('Ese cliente no está en tu cartera');
+      const row = db.prepare('SELECT id, gestion FROM accounts WHERE id = ?').get(id);
+      if (!row) throw new Error('Cliente no encontrado');
+      let gestion = gestionPedida || (row.gestion === 'trabajado' ? 'trabajado' : 'frio');
+      if (tocaNotas && !gestionPedida && notas) gestion = 'trabajado';
+      db.prepare('UPDATE accounts SET gestion = ? WHERE id = ?').run(gestion, id);
+      if (tocaNotas) {
+        db.prepare('UPDATE accounts SET notas = ?, notas_at = ?, notas_por = ? WHERE id = ?')
+          .run(notas, nowIso(), quien, id);
+      }
+      actualizados.push({ id, gestion, notas: tocaNotas ? notas : undefined });
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  ops.logAudit(actor, 'gestion', 'cartera',
+    ids.length === 1 ? ids[0] : `${ids.length} clientes`,
+    tocaNotas ? 'descripción de gestión actualizada' :
+      (gestionPedida === 'trabajado' ? 'marcado como ya trabajado' : 'marcado en frío'));
+
+  return { ok: true, actualizados: actualizados.length, clientes: actualizados };
 }
 
 /** Historial de la cartera: por cliente o los últimos movimientos del equipo. */
@@ -1102,10 +1169,14 @@ function createAccount(payload, session) {
   const demo = envFlag();
   const email = text(p.email || p.correo, 160);
   const tipo = String(p.tipo || 'empresa').toLowerCase() === 'persona' ? 'persona' : 'empresa';
+  const gestion = String(p.gestion || 'frio').toLowerCase() === 'trabajado' ? 'trabajado' : 'frio';
+  const notas = text(p.notas, 4000);
+  const autor = String((session && session.user && (session.user.nombre || session.user.usuario)) || '');
   db.prepare(`INSERT INTO accounts
       (id, nombre, industria, tamano, direccion, ciudad, estado, zip, contacto, telefono,
-       salud, arr, riesgo, owner, owner_id, created_at, is_demo, tax_id, email, tipo, tags, notas)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+       salud, arr, riesgo, owner, owner_id, created_at, is_demo, tax_id, email, tipo, tags, notas,
+       gestion, notas_at, notas_por)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(
       id, nombre,
       text(p.industria, 80), text(p.tamano, 40), text(p.direccion, 160),
@@ -1113,7 +1184,8 @@ function createAccount(payload, session) {
       text(p.contacto, 120), text(p.telefono, 40),
       Math.min(100, Math.max(0, num(p.salud) || 60)),
       text(p.riesgo, 40) || 'Medio', owner.nombre, owner.id, nowIso(), demo,
-      text(p.taxId || p.tax_id, 40), email, tipo, text(p.tags, 200), text(p.notas, 500)
+      text(p.taxId || p.tax_id, 40), email, tipo, text(p.tags, 200), notas,
+      gestion, notas ? nowIso() : '', notas ? autor : ''
     );
 
   if (text(p.direccion, 160) || text(p.ciudad, 80)) {
@@ -1152,7 +1224,9 @@ function createAccount(payload, session) {
       arr: 0,
       riesgo: text(p.riesgo, 40) || 'Medio',
       owner: owner.nombre,
-      ownerId: owner.id
+      ownerId: owner.id,
+      gestion,
+      notas
     }
   };
 }
@@ -7075,6 +7149,7 @@ module.exports = {
   updateAccountOwner,
   clientsRepo,
   clientAssign,
+  clientGestion,
   clientsHistory,
   realDashboardData,
   realTeamData,
