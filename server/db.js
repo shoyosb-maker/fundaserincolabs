@@ -211,6 +211,7 @@ ensureColumn('accounts', 'email', "email TEXT NOT NULL DEFAULT ''");
 ensureColumn('accounts', 'tipo', "tipo TEXT NOT NULL DEFAULT 'empresa'");
 ensureColumn('accounts', 'tags', "tags TEXT NOT NULL DEFAULT ''");
 ensureColumn('accounts', 'notas', "notas TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'pass_temporal', "pass_temporal TEXT NOT NULL DEFAULT ''");
 ensureColumn('accounts', 'gestion', "gestion TEXT NOT NULL DEFAULT 'frio'");
 ensureColumn('accounts', 'notas_at', "notas_at TEXT NOT NULL DEFAULT ''");
 ensureColumn('accounts', 'notas_por', "notas_por TEXT NOT NULL DEFAULT ''");

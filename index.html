@@ -2424,6 +2424,26 @@ body.notif-abierto .must-change { opacity: 0; pointer-events: none; }
 }
 @media (max-width: 720px) { .perm-grid { grid-template-columns: 1fr; } }
 
+/* Cambio obligatorio de la contraseña provisional. */
+body.pass-force-open { overflow: hidden; }
+.pass-force {
+  position: fixed; inset: 0; z-index: 520; display: grid; place-items: center; padding: 18px;
+  background: rgba(5, 8, 14, .88); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+}
+.pass-force-card {
+  width: min(440px, 100%); padding: 22px; border-radius: 20px;
+  background: var(--surface); border: 1px solid var(--outline-variant);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .62);
+}
+.pass-force-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+.pass-force-head .ms { font-size: 26px; color: var(--primary); }
+.pass-force-head h3 { margin: 0 0 3px; font-family: var(--font-display); font-size: 17px; }
+.pass-reveal {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius);
+  background: var(--high); border: 1px dashed rgba(var(--primary-rgb), .45);
+}
+.pass-reveal code { flex: 1 1 auto; font-family: var(--font-mono); font-size: 15px; letter-spacing: .04em; color: var(--on-surface); word-break: break-all; }
+
 /* Acceso Fundaserinco: escena astral con burbuja de marca y tarjeta de cristal. */
 @property --lg-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 
@@ -3406,6 +3426,7 @@ var SERVER_METHODS = {
   emailData: 1, emailConfig: 1, emailSaveConfig: 1, emailTest: 1, emailSend: 1, emailDraft: 1,
   inboxData: 1, saveDraft: 1, sendDraft: 1, discardDraft: 1, approveAllDrafts: 1, processEmailQueue: 1,
   usersData: 1, createUser: 1, updateUser: 1, deleteUser: 1, resetUserPassword: 1, changePassword: 1,
+  provisionalPassword: 1,
   saveRole: 1, resetRole: 1,
   userTheme: 1, saveUserTheme: 1, saveUserAvatar: 1
 };
@@ -3662,6 +3683,64 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     document.getElementById('modal-root').innerHTML = '';
     document.body.style.overflow = '';
   };
+
+  /* La contraseña provisional obliga a elegir una propia antes de usar el CRM. */
+  App.forzarCambioContrasena = function () {
+    var user = state.boot && state.boot.user;
+    if (!user || !user.pass_provisional) return false;
+    if (document.getElementById('pass-force')) return true;
+    var wrap = document.createElement('div');
+    wrap.id = 'pass-force';
+    wrap.className = 'pass-force';
+    wrap.innerHTML =
+      '<div class="pass-force-card">' +
+        '<div class="pass-force-head">' + icon('key') +
+          '<div><h3>Elige tu contraseña</h3>' +
+          '<p class="xs muted" style="margin:0">Entraste con una contraseña provisional. ' +
+            'Por seguridad, define una propia para continuar.</p></div>' +
+        '</div>' +
+        '<form id="pass-force-form" class="flex-col" style="gap:12px">' +
+          '<label class="field"><span>Contraseña provisional (la que te dieron)</span>' +
+            '<input name="actual" type="password" autocomplete="current-password" required></label>' +
+          '<label class="field"><span>Contraseña nueva</span>' +
+            '<input name="nueva" type="password" minlength="6" autocomplete="new-password" required placeholder="Mínimo 6 caracteres"></label>' +
+          '<label class="field"><span>Repite la contraseña nueva</span>' +
+            '<input name="repetir" type="password" minlength="6" autocomplete="new-password" required></label>' +
+          '<div class="xs muted">Solo tú vas a conocer esta contraseña; el administrador ya no podrá verla.</div>' +
+          '<button type="button" class="btn btn-primary" data-act="pass-force-save">' +
+            icon('lock_reset') + 'Guardar y entrar</button>' +
+        '</form>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.body.classList.add('pass-force-open');
+    var first = wrap.querySelector('input[name="actual"]');
+    if (first) setTimeout(function () { first.focus(); }, 120);
+    return true;
+  };
+
+  App.on('pass-force-save', function (el) {
+    var form = document.getElementById('pass-force-form');
+    if (!form) return;
+    var v = App.formValues(form);
+    if (String(v.nueva || '').length < 6) { App.toast('La contraseña nueva debe tener al menos 6 caracteres', 'warn'); return; }
+    if (v.nueva !== v.repetir) { App.toast('Las dos contraseñas nuevas no coinciden', 'warn'); return; }
+    el.disabled = true;
+    return App.api('changePassword', { currentPassword: v.actual, password: v.nueva }).then(function () {
+      if (state.boot && state.boot.user) {
+        state.boot.user.debe_cambiar = false;
+        state.boot.user.pass_provisional = false;
+      }
+      var wrap = document.getElementById('pass-force');
+      if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      document.body.classList.remove('pass-force-open');
+      App.toast('Contraseña actualizada', 'ok');
+      App.renderShell();
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo cambiar la contraseña', 'err', 7000);
+    });
+  });
 
   App.drawer = function (opts) {
     var root = document.getElementById('drawer-root');
@@ -4959,6 +5038,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       if (App.fondo) App.fondo.usar('app');
       App.renderShell();
       App.render();
+      App.forzarCambioContrasena();
       App.notifStart();
     }).catch(function (err) {
       if (String((err && err.message) || '').indexOf('Sesión expirada') === 0) return;
@@ -5694,9 +5774,17 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         { type: 'steps', title: 'Crear un colaborador', items: [
           'Pulsa <b>Nuevo usuario</b> (arriba a la derecha).',
           'Escribe el <b>usuario</b> (sin espacios, por ejemplo <code>maria.lopez</code>), el nombre completo y una contraseña inicial de al menos 6 caracteres.',
+          'Deja marcada la casilla <b>Pedir que cambie la contraseña al entrar</b>: esa clave queda como <b>provisional</b> y la persona define la suya en el primer ingreso.',
           'Elige un <b>rol</b>: Gerente comercial, Ventas, Operaciones, Solo lectura o Administrador. El rol carga sus permisos automáticamente.',
           'Si necesitas algo distinto solo para esa persona, ajusta las casillas de <b>secciones</b> y <b>acciones sensibles</b>.',
-          'Guarda. La persona ya puede iniciar sesión con el usuario y la contraseña que le des.'
+          'Guarda: el CRM te muestra el usuario y la contraseña provisional para que se los pases a la persona.'
+        ] },
+        { type: 'steps', title: 'Contraseñas provisionales y recuperación', items: [
+          'Al entrar por primera vez, el CRM no deja avanzar hasta que la persona escriba su contraseña propia. Nadie más la conoce después de ese paso.',
+          'Mientras no la cambie verás la etiqueta <b>Clave provisional</b> en su fila. Pulsa el icono del ojo para verla de nuevo y compartirla.',
+          'Si alguien olvida su contraseña, pulsa el icono de la llave (<b>Restablecer contraseña</b>): puedes generar una provisional nueva y el CRM te la muestra para entregarla.',
+          'En cuanto la persona guarda su propia contraseña, la provisional se borra del servidor y ya no se puede consultar.',
+          'Cada persona también puede cambiar su contraseña cuando quiera desde su menú de usuario.'
         ] },
         { type: 'terms', title: 'Qué controla cada permiso', items: [
           ['Secciones', 'Cada pantalla del menú: Centro de mando, Pipeline, Clientes, Cotizaciones, etc. Sin permiso, la sección desaparece del menú.'],
@@ -13953,9 +14041,12 @@ window.CITY_TOWERS_MODEL = null;
           '<input name="nombre" value="' + App.esc(current.nombre || '') + '" placeholder="María López" required></label>' +
       '</div>' +
       (user ? '' :
-        '<label class="field"><span>Contraseña inicial</span>' +
-          '<input name="password" type="password" autocomplete="new-password" minlength="6" required ' +
-          'placeholder="Mínimo 6 caracteres"></label>') +
+        '<label class="field"><span>Contraseña inicial (provisional)</span>' +
+          '<input name="password" type="text" autocomplete="new-password" minlength="6" required ' +
+          'placeholder="Mínimo 6 caracteres"></label>' +
+        '<label class="perm-check" style="background:transparent">' +
+          '<input type="checkbox" name="debe_cambiar" checked>' +
+          '<span>Pedir que cambie la contraseña al entrar <span class="xs muted">(la actual queda como provisional)</span></span></label>') +
       '<div class="grid grid-2" style="gap:12px;align-items:end">' +
         '<label class="field"><span>Rol</span>' +
           '<select name="rol"' + (isSelf ? ' disabled title="No puedes cambiar tu propio rol"' : '') +
@@ -14041,9 +14132,14 @@ window.CITY_TOWERS_MODEL = null;
               : (secciones === 1 ? '1 sección' : secciones + ' secciones') + ' · ' +
                 (acciones === 1 ? '1 acción' : acciones + ' acciones')) + '</div>' +
             '<div class="role-chips">' + chips + '</div></td>' +
-          '<td>' + (u.activo ? App.badge('Activo', 'success', 'check_circle') : App.badge('Inactivo', 'danger', 'block')) + '</td>' +
+          '<td>' + (u.activo ? App.badge('Activo', 'success', 'check_circle') : App.badge('Inactivo', 'danger', 'block')) +
+            (u.temporal ? '<div style="margin-top:4px">' + App.badge('Clave provisional', 'warn', 'key') + '</div>' : '') + '</td>' +
           '<td class="xs muted">' + (u.ultimo_acceso ? App.esc(App.dateShort(u.ultimo_acceso) + ' ' + App.timeShort(u.ultimo_acceso)) : 'Nunca') + '</td>' +
           '<td><div class="flex" style="gap:2px;justify-content:flex-end">' +
+            (u.temporal
+              ? '<button class="btn btn-ghost btn-icon" data-act="user-show-pass" data-id="' + App.esc(u.id) +
+                '" title="Ver contraseña provisional">' + App.icon('visibility') + '</button>'
+              : '') +
             '<button class="btn btn-ghost btn-icon" data-act="user-edit" data-id="' + App.esc(u.id) + '" title="Editar">' + App.icon('edit') + '</button>' +
             '<button class="btn btn-ghost btn-icon" data-act="user-reset-pass" data-id="' + App.esc(u.id) + '" title="Restablecer contraseña">' + App.icon('key') + '</button>' +
             (isSelf ? '' :
@@ -14174,6 +14270,68 @@ window.CITY_TOWERS_MODEL = null;
 
   App.on('user-new', function () { openUserModal(null); });
 
+  function mostrarCredenciales(datos) {
+    var d = datos || {};
+    var role = userRole(d.rol);
+    App.modal({
+      title: 'Credenciales de ' + (d.nombre || d.usuario),
+      size: 'sm',
+      body:
+        '<div class="flex-col" style="gap:12px">' +
+          '<div class="banner info">' + App.icon('info') +
+            '<div class="xs">Comparte estos datos con la persona. Al entrar, el CRM le pedirá cambiar la contraseña antes de usar nada.' +
+            (d.provisional ? ' Mientras no la cambie, puedes verla otra vez desde <b>Usuarios</b>.' : '') + '</div></div>' +
+          '<div class="list-row"><span class="muted small grow">Usuario</span><span class="mono small strong">' + App.esc(d.usuario || '') + '</span></div>' +
+          '<div class="list-row"><span class="muted small grow">Contraseña provisional</span>' +
+            '<span class="mono small strong">' + App.esc(d.password || '') + '</span></div>' +
+          (role ? '<div class="list-row"><span class="muted small grow">Rol</span><span class="small">' + App.esc(role.label) + '</span></div>' : '') +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="copy-pass" data-pass="' +
+            App.esc((d.usuario || '') + ' / ' + (d.password || '')) + '">' + App.icon('content_copy') + 'Copiar usuario y contraseña</button>' +
+        '</div>',
+      footer: '<button class="btn btn-primary" data-act="close-modal">Listo</button>'
+    });
+  }
+
+  App.on('copy-pass', function (el) {
+    var texto = el.getAttribute('data-pass') || '';
+    if (!texto) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(function () {
+        App.toast('Copiado al portapapeles', 'ok');
+      }, function () { App.toast('No se pudo copiar; selecciónalo a mano', 'warn'); });
+    } else {
+      App.toast('No se pudo copiar; selecciónalo a mano', 'warn');
+    }
+  });
+
+  App.on('user-show-pass', function (el) {
+    var id = el.getAttribute('data-id');
+    el.disabled = true;
+    return App.api('provisionalPassword', { id: id }).then(function (res) {
+      el.disabled = false;
+      var user = findUser(id);
+      App.modal({
+        title: 'Contraseña provisional · ' + (res.nombre || res.usuario),
+        size: 'sm',
+        body:
+          '<div class="flex-col" style="gap:12px">' +
+            '<div class="banner info">' + App.icon('key') +
+              '<div class="xs">Es la contraseña que le asignaste y todavía no la ha cambiado. En cuanto ' +
+              App.esc(user && user.nombre ? user.nombre : res.nombre || res.usuario) +
+              ' elija la suya, dejará de existir y solo esa persona la conocerá.</div></div>' +
+            '<div class="pass-reveal"><code>' + App.esc(res.password) + '</code>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-act="copy-pass" data-pass="' + App.esc(res.password) + '">' +
+                App.icon('content_copy') + 'Copiar</button></div>' +
+            '<div class="xs muted">Usuario: <b>' + App.esc(res.usuario) + '</b></div>' +
+          '</div>',
+        footer: '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>'
+      });
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No hay contraseña provisional', 'warn');
+    });
+  });
+
   App.on('user-edit', function (el) {
     var user = findUser(el.getAttribute('data-id'));
     if (!user) return App.toast('Usuario no encontrado', 'err');
@@ -14254,6 +14412,7 @@ window.CITY_TOWERS_MODEL = null;
     var form = document.getElementById('user-form');
     var values = App.formValues(form);
     var id = el.getAttribute('data-id');
+    var provisional = values.debe_cambiar === undefined ? !id : Boolean(values.debe_cambiar);
     var payload = {
       usuario: values.usuario,
       nombre: values.nombre,
@@ -14261,14 +14420,24 @@ window.CITY_TOWERS_MODEL = null;
       activo: Boolean(values.activo),
       permisos: permissionsFromForm(form, values)
     };
-    if (!id) payload.password = values.password;
+    if (!id) {
+      payload.password = values.password;
+      payload.debe_cambiar = provisional;
+    }
     el.disabled = true;
     var call = id
       ? App.api('updateUser', Object.assign({ id: id }, payload))
       : App.api('createUser', payload);
     return call.then(function () {
       App.closeModal();
-      App.toast(id ? 'Usuario actualizado' : 'Usuario creado', 'ok');
+      if (!id) {
+        mostrarCredenciales({
+          usuario: values.usuario, nombre: values.nombre, password: values.password,
+          rol: values.rol, provisional: provisional
+        });
+      } else {
+        App.toast('Usuario actualizado', 'ok');
+      }
       App.render();
     }).catch(function (err) {
       el.disabled = false;
@@ -14284,9 +14453,12 @@ window.CITY_TOWERS_MODEL = null;
       size: 'sm',
       body: '<form id="reset-pass-form" class="flex-col" style="gap:12px">' +
         '<div class="banner info">' + App.icon('info') +
-          '<div class="xs">Asigna una contraseña temporal. Al entrar, el CRM le pedirá cambiarla.</div></div>' +
-        '<label class="field"><span>Nueva contraseña temporal</span>' +
-          '<input type="password" name="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo 6 caracteres"></label>' +
+          '<div class="xs">Asigna una contraseña provisional. Al entrar, el CRM le exigirá cambiarla antes de usar el CRM, ' +
+          'y desde ese momento solo esa persona la conocerá.</div></div>' +
+        '<label class="field"><span>Contraseña provisional</span>' +
+          '<input type="text" name="password" autocomplete="off" minlength="6" required placeholder="Mínimo 6 caracteres"></label>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="user-gen-pass">' +
+          App.icon('casino') + 'Generar una segura</button>' +
       '</form>',
       footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
         '<button class="btn btn-primary" data-act="user-reset-save" data-id="' + App.esc(user.id) + '">' +
@@ -14295,14 +14467,41 @@ window.CITY_TOWERS_MODEL = null;
     return undefined;
   });
 
+  App.on('user-gen-pass', function () {
+    var form = document.getElementById('reset-pass-form');
+    var input = form ? form.querySelector('input[name="password"]') : null;
+    if (!input) return;
+    var abc = 'abcdefghijkmnopqrstuvwxyz';
+    var ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    var num = '23456789';
+    function pick(set, n) {
+      var out = '';
+      var bytes = new Uint32Array(n);
+      (window.crypto || window.msCrypto).getRandomValues(bytes);
+      for (var i = 0; i < n; i++) out += set[bytes[i] % set.length];
+      return out;
+    }
+    var pass = pick(ABC, 2) + pick(abc, 2) + '-' + pick(num, 4) + '-' + pick(abc, 2) + pick(ABC, 1);
+    input.value = pass;
+    input.focus();
+    input.select();
+  });
+
   App.on('user-reset-save', function (el) {
     var form = document.getElementById('reset-pass-form');
     var values = App.formValues(form);
+    var user = findUser(el.getAttribute('data-id'));
     el.disabled = true;
     return App.api('resetUserPassword', { id: el.getAttribute('data-id'), password: values.password })
       .then(function () {
         App.closeModal();
-        App.toast('Contraseña restablecida', 'ok');
+        mostrarCredenciales({
+          usuario: user ? user.usuario : '',
+          nombre: user ? (user.nombre || user.usuario) : '',
+          password: values.password,
+          rol: user ? user.rol : '',
+          provisional: true
+        });
         App.render();
       }).catch(function (err) {
         el.disabled = false;
@@ -14575,7 +14774,10 @@ window.CITY_TOWERS_MODEL = null;
     el.disabled = true;
     return App.api('changePassword', { currentPassword: values.currentPassword, password: values.password })
       .then(function () {
-        if (App.state.boot && App.state.boot.user) App.state.boot.user.debe_cambiar = false;
+        if (App.state.boot && App.state.boot.user) {
+          App.state.boot.user.debe_cambiar = false;
+          App.state.boot.user.pass_provisional = false;
+        }
         App.closeModal();
         App.toast('Contraseña actualizada', 'ok');
         App.renderShell();

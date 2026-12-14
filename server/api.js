@@ -636,6 +636,7 @@ function bootstrap(payload, session) {
       super: Boolean(publicUser.super),
       permisos: publicUser.permisos || {},
       debe_cambiar: Boolean(publicUser.debe_cambiar),
+      pass_provisional: Boolean(publicUser.temporal),
       tema: publicUser.tema || {},
       avatar: publicUser.avatar || 'LG'
     },
@@ -6683,6 +6684,10 @@ function resetRole(payload, session) {
   return users.resetRole(payload || {}, session && session.user);
 }
 
+function provisionalPassword(payload) {
+  return users.provisionalPassword(payload || {});
+}
+
 function changePassword(payload, session) {
   return users.changePassword(payload || {}, session && session.user);
 }
@@ -7219,6 +7224,7 @@ module.exports = {
   resetUserPassword,
   saveRole,
   resetRole,
+  provisionalPassword,
   changePassword,
   saveUserAvatar,
   userTheme,

@@ -4,10 +4,68 @@
  * Usuarios del CRM: super usuario y colaboradores.
  * Las contraseñas se guardan con scrypt (sal aleatoria por usuario) y los
  * permisos como un objeto JSON de claves conocidas.
+ *
+ * Cuando el super usuario asigna una contraseña provisional, se guarda
+ * cifrada con AES-256-GCM (clave en el servidor) para poder mostrársela
+ * hasta que la persona elija la suya; en ese momento se borra.
  */
 
 const crypto = require('node:crypto');
-const { db } = require('./db');
+const fs = require('node:fs');
+const path = require('node:path');
+const { db, DB_PATH } = require('./db');
+
+/* ------------------------------------------------------------------ */
+/* Contraseñas provisionales (cifrado reversible, solo el super usuario) */
+/* ------------------------------------------------------------------ */
+
+let CLAVE_TEMPORALES = null;
+
+function claveTemporales() {
+  if (CLAVE_TEMPORALES) return CLAVE_TEMPORALES;
+  const archivo = path.join(path.dirname(DB_PATH), '.passkey');
+  try {
+    const guardada = fs.readFileSync(archivo);
+    if (guardada.length === 32) {
+      CLAVE_TEMPORALES = guardada;
+      return CLAVE_TEMPORALES;
+    }
+  } catch (err) {
+    /* Primera vez: se genera abajo. */
+  }
+  const clave = crypto.randomBytes(32);
+  try {
+    fs.writeFileSync(archivo, clave, { mode: 0o600 });
+  } catch (err) {
+    console.error('Aviso: no se pudo guardar la clave de contraseñas provisionales: ' + err.message);
+  }
+  CLAVE_TEMPORALES = clave;
+  return CLAVE_TEMPORALES;
+}
+
+/** Cifra la contraseña provisional para poder mostrarla mientras esté pendiente. */
+function cifrarProvisional(texto) {
+  try {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', claveTemporales(), iv);
+    const datos = Buffer.concat([cipher.update(String(texto), 'utf8'), cipher.final()]);
+    return [iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), datos.toString('base64url')].join('.');
+  } catch (err) {
+    return '';
+  }
+}
+
+function descifrarProvisional(valor) {
+  try {
+    const [iv, tag, datos] = String(valor || '').split('.');
+    if (!iv || !tag || !datos) return '';
+    const decipher = crypto.createDecipheriv('aes-256-gcm', claveTemporales(), Buffer.from(iv, 'base64url'));
+    decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+    return Buffer.concat([decipher.update(Buffer.from(datos, 'base64url')), decipher.final()]).toString('utf8');
+  } catch (err) {
+    return '';
+  }
+}
 
 /* Catálogo de permisos: secciones visibles y acciones sensibles. */
 const SECTIONS = [
@@ -297,6 +355,7 @@ function toPublic(row) {
     activo: Boolean(row.activo),
     permisos: superUser ? permissionsObject(ALL_KEYS) : parsePermissions(row.permisos),
     debe_cambiar: Boolean(row.debe_cambiar),
+    temporal: Boolean(row.pass_temporal && row.debe_cambiar),
     tema: parseTheme(row.tema),
     creado: row.creado || '',
     actualizado: row.actualizado || '',
@@ -434,17 +493,20 @@ function createUser(payload) {
   const password = assertPassword(p.password);
   const rol = ROLE_BY_KEY.has(String(p.rol)) ? String(p.rol) : 'lectura';
   const permisos = p.permisos === undefined ? permissionsObject(rolePermissions(rol)) : parsePermissions(p.permisos);
+  // Por defecto la contraseña que pone el super usuario es provisional.
+  const debeCambiar = !(p.debe_cambiar === false || String(p.debe_cambiar) === 'false');
 
   if (rowByUsername(usuario)) throw new Error('Ya existe ese usuario');
 
   const now = new Date().toISOString();
   const id = 'USR-' + Date.now().toString(36).toUpperCase() + crypto.randomInt(10, 99);
   db.prepare(`INSERT INTO users (id, usuario, nombre, email, rol, password_hash, activo, permisos,
-                                 debe_cambiar, creado, actualizado, ultimo_acceso)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')`)
+                                 debe_cambiar, creado, actualizado, ultimo_acceso, pass_temporal)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`)
     .run(id, usuario, nombre, String(p.email || '').trim().slice(0, 160), rol, hashPassword(password),
       p.activo === false || String(p.activo) === 'false' ? 0 : 1,
-      JSON.stringify(permisos), p.debe_cambiar ? 1 : 0, now, now);
+      JSON.stringify(permisos), debeCambiar ? 1 : 0, now, now,
+      debeCambiar ? cifrarProvisional(password) : '');
 
   return { ok: true, user: toPublic(rowById(id)) };
 }
@@ -560,8 +622,8 @@ function resetUserPassword(payload) {
   const row = rowById(p.id);
   if (!row) throw new Error('Usuario no encontrado');
   const password = assertPassword(p.password);
-  db.prepare('UPDATE users SET password_hash = ?, debe_cambiar = 1, actualizado = ? WHERE id = ?')
-    .run(hashPassword(password), new Date().toISOString(), row.id);
+  db.prepare('UPDATE users SET password_hash = ?, debe_cambiar = 1, pass_temporal = ?, actualizado = ? WHERE id = ?')
+    .run(hashPassword(password), cifrarProvisional(password), new Date().toISOString(), row.id);
   return { ok: true, user: toPublic(rowById(row.id)) };
 }
 
@@ -573,9 +635,28 @@ function changePassword(payload, actor) {
     throw new Error('La contraseña actual no es correcta');
   }
   const password = assertPassword(p.password || p.nueva);
-  db.prepare('UPDATE users SET password_hash = ?, debe_cambiar = 0, actualizado = ? WHERE id = ?')
+  if (String(password) === String(p.currentPassword || p.actual || '')) {
+    throw new Error('La contraseña nueva debe ser distinta a la actual');
+  }
+  db.prepare('UPDATE users SET password_hash = ?, debe_cambiar = 0, pass_temporal = \'\', actualizado = ? WHERE id = ?')
     .run(hashPassword(password), new Date().toISOString(), row.id);
   return { ok: true, user: toPublic(rowById(row.id)) };
+}
+
+/**
+ * Contraseña provisional pendiente de una persona (solo super usuario).
+ * Deja de existir en cuanto la persona elige su propia contraseña.
+ */
+function provisionalPassword(payload) {
+  const p = payload || {};
+  const row = rowById(p.id || p.userId);
+  if (!row) throw new Error('Usuario no encontrado');
+  if (!row.debe_cambiar || !row.pass_temporal) {
+    throw new Error('Ese usuario ya tiene su propia contraseña: no hay provisional que mostrar');
+  }
+  const password = descifrarProvisional(row.pass_temporal);
+  if (!password) throw new Error('No se pudo leer la contraseña provisional');
+  return { ok: true, usuario: row.usuario, nombre: row.nombre, password };
 }
 
 /* ------------------------------------------------------------------ */
@@ -704,7 +785,8 @@ const METHOD_RULES = {
 
 /* Solo el super usuario; se valida aparte en server.js. */
 const SUPER_METHODS = new Set([
-  'usersData', 'createUser', 'updateUser', 'deleteUser', 'resetUserPassword', 'saveRole', 'resetRole'
+  'usersData', 'createUser', 'updateUser', 'deleteUser', 'resetUserPassword', 'saveRole', 'resetRole',
+  'provisionalPassword'
 ]);
 
 /* Secciones de app_state y el permiso que exigen para leer o escribir. */
@@ -810,6 +892,7 @@ module.exports = {
   resetUserPassword,
   saveRole,
   resetRole,
+  provisionalPassword,
   changePassword,
   canAccess,
   canStateKey,
