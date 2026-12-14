@@ -13104,8 +13104,17 @@ var qrcode = function() {
     var puede = repo().puedeAsignar;
     var list = visibles();
     if (!list.length) {
+      if (!(repo().clientes || []).length) {
+        return '<tr><td colspan="8"><div class="empty">' + App.icon('groups') +
+          '<div>Todavía no hay clientes en ' + (repo().soloMiCartera ? 'tu cartera' : 'la base') + '</div>' +
+          '<div class="xs muted" style="margin-top:6px">' +
+            (App.can('edit') ? 'Crea el primero con <b>Nuevo cliente</b>.'
+              : 'El gerente comercial se encarga de asignarte cartera.') +
+          '</div></div></td></tr>';
+      }
       return '<tr><td colspan="8"><div class="empty">' + App.icon('groups') +
-        '<div>No hay clientes con ese filtro</div></div></td></tr>';
+        '<div>No hay clientes con ese filtro</div>' +
+        '<div class="xs muted" style="margin-top:6px">Prueba con otro comercial o limpia la búsqueda.</div></div></td></tr>';
     }
     return list.map(function (c) {
       var picked = REPO.sel.indexOf(c.id) >= 0;
