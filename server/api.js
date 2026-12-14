@@ -73,6 +73,13 @@ function text(value, max) {
   return max && s.length > max ? s.slice(0, max) : s;
 }
 
+/** Error de validación: la API responde 400 con el mensaje tal cual. */
+function errorValidacion(mensaje) {
+  const err = new Error(mensaje);
+  err.status = 400;
+  throw err;
+}
+
 function dateOnly(value) {
   const s = String(value || '').trim();
   if (!s) return '';
@@ -1118,13 +1125,6 @@ const MEETING_TIPOS = new Set(['reunion', 'llamada', 'visita', 'demo', 'seguimie
 const MEETING_PROVEEDORES = new Set(['meet', 'teams', 'zoom', 'telefono', 'presencial', 'otro']);
 const MEETING_ESTADOS = new Set(['programada', 'realizada', 'cancelada']);
 
-/** Error de validación de la agenda (400 en la API, no 500). */
-function errorAgenda(mensaje) {
-  const err = new Error(mensaje);
-  err.status = 400;
-  throw err;
-}
-
 /** Fecha local `YYYY-MM-DD` real (descarta 2026-02-31 y similares). */
 function fechaISOValida(valor) {
   const f = String(valor || '').trim();
@@ -1277,20 +1277,20 @@ function saveMeeting(payload, session) {
   const previa = idPedido
     ? db.prepare('SELECT * FROM meetings WHERE id = ? AND is_demo = ?').get(idPedido, envFlag())
     : null;
-  if (idPedido && !previa) errorAgenda('Reunión no encontrada');
+  if (idPedido && !previa) errorValidacion('Reunión no encontrada');
 
   const titulo = String(p.titulo || '').trim().slice(0, 140);
-  if (titulo.length < 3) errorAgenda('Escribe sobre qué va a ser la reunión');
+  if (titulo.length < 3) errorValidacion('Escribe sobre qué va a ser la reunión');
   const fecha = fechaISOValida(p.fecha);
-  if (!fecha) errorAgenda('Elige una fecha válida para la reunión');
+  if (!fecha) errorValidacion('Elige una fecha válida para la reunión');
   const hora = horaValida(p.hora);
-  if (!hora) errorAgenda('Elige la hora en la que empieza la reunión');
+  if (!hora) errorValidacion('Elige la hora en la que empieza la reunión');
   const duracion = Math.min(600, Math.max(5, num(p.duracion) || 30));
   const tipo = MEETING_TIPOS.has(String(p.tipo)) ? String(p.tipo) : 'reunion';
   const proveedor = MEETING_PROVEEDORES.has(String(p.proveedor)) ? String(p.proveedor) : '';
   const enlace = String(p.enlace || '').trim().slice(0, 500);
   if (enlace && !/^https?:\/\/\S+$/i.test(enlace)) {
-    errorAgenda('El enlace de la reunión debe empezar por http:// o https://');
+    errorValidacion('El enlace de la reunión debe empezar por http:// o https://');
   }
   const descripcion = String(p.descripcion || '').trim().slice(0, 4000);
   const asistentes = normalizarAsistentes(p.asistentes);
@@ -1300,9 +1300,9 @@ function saveMeeting(payload, session) {
   let cuenta = '';
   if (accountId) {
     const visibles = new Set(visibleAccountRows(session).map((a) => String(a.id)));
-    if (!visibles.has(accountId)) errorAgenda('Ese cliente no está en tu cartera');
+    if (!visibles.has(accountId)) errorValidacion('Ese cliente no está en tu cartera');
     const acc = db.prepare('SELECT nombre FROM accounts WHERE id = ?').get(accountId);
-    if (!acc) errorAgenda('Cliente no encontrado');
+    if (!acc) errorValidacion('Cliente no encontrado');
     cuenta = acc.nombre || '';
   }
 
@@ -1334,7 +1334,7 @@ function saveMeeting(payload, session) {
 function deleteMeeting(payload, session) {
   const p = payload || {};
   const row = db.prepare('SELECT * FROM meetings WHERE id = ? AND is_demo = ?').get(String(p.id || ''), envFlag());
-  if (!row) errorAgenda('Reunión no encontrada');
+  if (!row) errorValidacion('Reunión no encontrada');
   db.prepare('DELETE FROM meetings WHERE id = ?').run(row.id);
   ops.logAudit(session && session.user, 'eliminar', 'reunion', row.id, `${row.fecha} ${row.hora} · ${row.titulo}`);
   return { ok: true, id: row.id };
@@ -1344,9 +1344,9 @@ function deleteMeeting(payload, session) {
 function accountMeetings(payload, session) {
   const p = payload || {};
   const accountId = String(p.accountId || p.id || '');
-  if (!accountId) errorAgenda('Falta el cliente');
+  if (!accountId) errorValidacion('Falta el cliente');
   const visible = visibleAccountRows(session).some((a) => String(a.id) === accountId);
-  if (!visible) errorAgenda('Ese cliente no está en tu cartera');
+  if (!visible) errorValidacion('Ese cliente no está en tu cartera');
   const hoy = hoyLocalISO();
   const reuniones = db.prepare('SELECT * FROM meetings WHERE account_id = ? AND is_demo = ? ORDER BY fecha DESC, hora DESC')
     .all(accountId, envFlag())
@@ -1360,6 +1360,253 @@ function accountMeetings(payload, session) {
     total: reuniones.length,
     ultima: reuniones.filter((m) => m.fecha < hoy || m.estado === 'realizada')[0] || null
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Proyectos realizados y material de apoyo                            */
+/* ------------------------------------------------------------------ */
+
+const LIBRARY_CATEGORIAS = [
+  'Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
+  'Procesos internos', 'Plantillas', 'Capacitación', 'Otro'
+];
+const LIBRARY_TIPOS = new Set(['guia', 'documento', 'video', 'enlace', 'plantilla']);
+
+/** Etiquetas y servicios: lista separada por comas, punto y coma o líneas. */
+function listaEtiquetas(valor) {
+  return String(valor || '')
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+}
+
+function projectPublic(row) {
+  return {
+    id: row.id,
+    titulo: row.titulo,
+    cliente: row.cliente || '',
+    cuentaId: row.account_id || '',
+    sector: row.sector || '',
+    ciudad: row.ciudad || '',
+    departamento: row.departamento || '',
+    fecha: row.fecha || '',
+    resumen: row.resumen || '',
+    resultados: String(row.resultados || '').split('\n').map((s) => s.trim()).filter(Boolean),
+    servicios: listaEtiquetas(row.servicios),
+    valor: Number(row.valor) || 0,
+    enlace: row.enlace || '',
+    destacado: Boolean(row.destacado),
+    creadoPor: row.creado_por || '',
+    creadoPorId: row.creado_por_id || '',
+    creado: row.creado || '',
+    actualizado: row.actualizado || ''
+  };
+}
+
+function libraryPublic(row) {
+  return {
+    id: row.id,
+    titulo: row.titulo,
+    categoria: row.categoria || 'Otro',
+    tipo: row.tipo || 'guia',
+    resumen: row.resumen || '',
+    contenido: row.contenido || '',
+    enlace: row.enlace || '',
+    etiquetas: listaEtiquetas(row.etiquetas),
+    fijado: Boolean(row.fijado),
+    creadoPor: row.creado_por || '',
+    creadoPorId: row.creado_por_id || '',
+    creado: row.creado || '',
+    actualizado: row.actualizado || ''
+  };
+}
+
+/** Solo quien creó el registro o quien tiene permiso de borrar puede eliminarlo. */
+function puedeEliminar(actor, row, seccion) {
+  if (!actor) return false;
+  if (actor.super) return true;
+  if (String(row.creado_por_id || '') === String(actor.id || '')) return true;
+  return users.canAccess(actor, [seccion, 'delete']);
+}
+
+/** Cartera de proyectos realizados (portafolio compartido con todo el equipo). */
+function projectsData(payload, session) {
+  const actor = session && session.user;
+  const filas = db.prepare('SELECT * FROM projects' + realOnly() +
+    ' ORDER BY destacado DESC, fecha DESC, titulo COLLATE NOCASE').all();
+  const proyectos = filas.map(projectPublic);
+  const sectores = [...new Set(proyectos.map((p) => p.sector).filter(Boolean))].sort();
+  return {
+    ok: true,
+    proyectos,
+    sectores,
+    stats: {
+      total: proyectos.length,
+      sectores: sectores.length,
+      destacados: proyectos.filter((p) => p.destacado).length,
+      valor: proyectos.reduce((suma, p) => suma + (Number(p.valor) || 0), 0)
+    },
+    clientes: visibleAccountRows(session).map((a) => ({ id: a.id, nombre: a.nombre, ciudad: a.ciudad || '', estado: a.estado || '' })),
+    yo: String((actor && actor.id) || ''),
+    puedeEditar: users.canAccess(actor, ['projects', 'edit']),
+    puedeBorrar: users.canAccess(actor, ['projects', 'delete'])
+  };
+}
+
+function saveProject(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const idPedido = String(p.id || '').trim();
+  const previa = idPedido
+    ? db.prepare('SELECT * FROM projects WHERE id = ? AND is_demo = ?').get(idPedido, envFlag())
+    : null;
+  if (idPedido && !previa) errorValidacion('Proyecto no encontrado');
+
+  const titulo = text(p.titulo, 140);
+  if (titulo.length < 3) errorValidacion('Escribe el nombre del proyecto');
+  const resumen = text(p.resumen, 2000);
+  if (resumen.length < 10) errorValidacion('Escribe un resumen de lo que se hizo en el proyecto');
+
+  const accountId = String(p.accountId || '').trim();
+  let cliente = text(p.cliente, 140);
+  let ciudad = text(p.ciudad, 80);
+  let departamento = text(p.departamento, 60);
+  if (accountId) {
+    const visibles = new Set(visibleAccountRows(session).map((a) => String(a.id)));
+    if (!visibles.has(accountId)) errorValidacion('Ese cliente no está en tu cartera');
+    const acc = db.prepare('SELECT nombre, ciudad, estado FROM accounts WHERE id = ?').get(accountId);
+    if (acc) {
+      cliente = acc.nombre || cliente;
+      ciudad = ciudad || acc.ciudad || '';
+      departamento = departamento || acc.estado || '';
+    }
+  }
+
+  const fecha = p.fecha === '' || p.fecha === undefined ? (previa ? previa.fecha : '') : fechaISOValida(p.fecha);
+  if (p.fecha && !fecha) errorValidacion('Elige una fecha válida para el proyecto');
+  const enlace = text(p.enlace, 500);
+  if (enlace && !/^https?:\/\/\S+$/i.test(enlace)) {
+    errorValidacion('El enlace del proyecto debe empezar por http:// o https://');
+  }
+  const valor = Math.max(0, Math.min(999999999, Math.round(num(p.valor))));
+  const destacado = !(p.destacado === false || String(p.destacado) === 'false');
+
+  const now = nowIso();
+  const id = previa ? previa.id : 'PRY-' + Date.now().toString(36).toUpperCase() +
+    Math.random().toString(36).slice(2, 6).toUpperCase();
+  const valores = [
+    titulo, cliente, accountId, text(p.sector, 80), ciudad, departamento, fecha, resumen,
+    text(p.resultados, 4000), listaEtiquetas(p.servicios).join(', '), valor, enlace, destacado ? 1 : 0
+  ];
+  if (previa) {
+    db.prepare(`UPDATE projects SET titulo = ?, cliente = ?, account_id = ?, sector = ?, ciudad = ?,
+                  departamento = ?, fecha = ?, resumen = ?, resultados = ?, servicios = ?, valor = ?,
+                  enlace = ?, destacado = ?, actualizado = ? WHERE id = ?`)
+      .run(...valores, now, previa.id);
+  } else {
+    db.prepare(`INSERT INTO projects (id, titulo, cliente, account_id, sector, ciudad, departamento,
+                  fecha, resumen, resultados, servicios, valor, enlace, destacado, creado_por_id,
+                  creado_por, creado, actualizado, is_demo)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, ...valores, String((actor && actor.id) || ''),
+        String((actor && (actor.nombre || actor.usuario)) || ''), now, now, envFlag());
+  }
+  ops.logAudit(actor, previa ? 'editar' : 'crear', 'proyecto', id, titulo);
+  return { ok: true, id, proyecto: projectPublic(db.prepare('SELECT * FROM projects WHERE id = ?').get(id)) };
+}
+
+function deleteProject(payload, session) {
+  const actor = session && session.user;
+  const row = db.prepare('SELECT * FROM projects WHERE id = ? AND is_demo = ?')
+    .get(String((payload && payload.id) || ''), envFlag());
+  if (!row) errorValidacion('Proyecto no encontrado');
+  if (!puedeEliminar(actor, row, 'projects')) {
+    const err = new Error('Solo quien creó el proyecto o un administrador puede eliminarlo');
+    err.status = 403;
+    throw err;
+  }
+  db.prepare('DELETE FROM projects WHERE id = ?').run(row.id);
+  ops.logAudit(actor, 'eliminar', 'proyecto', row.id, row.titulo);
+  return { ok: true, id: row.id };
+}
+
+/** Material de apoyo: guías y documentos que consulta el equipo comercial. */
+function libraryData(payload, session) {
+  const actor = session && session.user;
+  const items = db.prepare('SELECT * FROM library_items' + realOnly() +
+    ' ORDER BY fijado DESC, categoria COLLATE NOCASE, titulo COLLATE NOCASE').all().map(libraryPublic);
+  const categorias = [...new Set(items.map((i) => i.categoria).filter(Boolean))].sort();
+  return {
+    ok: true,
+    items,
+    categorias,
+    stats: {
+      total: items.length,
+      categorias: categorias.length,
+      fijados: items.filter((i) => i.fijado).length,
+      documentos: items.filter((i) => i.contenido).length
+    },
+    yo: String((actor && actor.id) || ''),
+    puedeEditar: users.canAccess(actor, ['library', 'edit']),
+    puedeBorrar: users.canAccess(actor, ['library', 'delete'])
+  };
+}
+
+function saveLibraryItem(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const idPedido = String(p.id || '').trim();
+  const previo = idPedido
+    ? db.prepare('SELECT * FROM library_items WHERE id = ? AND is_demo = ?').get(idPedido, envFlag())
+    : null;
+  if (idPedido && !previo) errorValidacion('Material no encontrado');
+
+  const titulo = text(p.titulo, 140);
+  if (titulo.length < 3) errorValidacion('Escribe el título del material');
+  const categoria = LIBRARY_CATEGORIAS.indexOf(String(p.categoria || '')) >= 0 ? String(p.categoria) : 'Otro';
+  const tipo = LIBRARY_TIPOS.has(String(p.tipo)) ? String(p.tipo) : 'guia';
+  const contenido = text(p.contenido, 20000);
+  const enlace = text(p.enlace, 500);
+  if (enlace && !/^https?:\/\/\S+$/i.test(enlace)) {
+    errorValidacion('El enlace debe empezar por http:// o https://');
+  }
+  if (!contenido && !enlace) errorValidacion('Escribe el contenido o agrega un enlace para consultarlo');
+  const resumen = text(p.resumen, 300);
+  const fijado = !(p.fijado === false || String(p.fijado) === 'false');
+
+  const now = nowIso();
+  const id = previo ? previo.id : 'MAT-' + Date.now().toString(36).toUpperCase() +
+    Math.random().toString(36).slice(2, 6).toUpperCase();
+  const valores = [titulo, categoria, tipo, resumen, contenido, enlace, listaEtiquetas(p.etiquetas).join(', '), fijado ? 1 : 0];
+  if (previo) {
+    db.prepare(`UPDATE library_items SET titulo = ?, categoria = ?, tipo = ?, resumen = ?, contenido = ?,
+                  enlace = ?, etiquetas = ?, fijado = ?, actualizado = ? WHERE id = ?`)
+      .run(...valores, now, previo.id);
+  } else {
+    db.prepare(`INSERT INTO library_items (id, titulo, categoria, tipo, resumen, contenido, enlace,
+                  etiquetas, fijado, creado_por_id, creado_por, creado, actualizado, is_demo)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, ...valores, String((actor && actor.id) || ''),
+        String((actor && (actor.nombre || actor.usuario)) || ''), now, now, envFlag());
+  }
+  ops.logAudit(actor, previo ? 'editar' : 'crear', 'material', id, titulo);
+  return { ok: true, id, item: libraryPublic(db.prepare('SELECT * FROM library_items WHERE id = ?').get(id)) };
+}
+
+function deleteLibraryItem(payload, session) {
+  const actor = session && session.user;
+  const row = db.prepare('SELECT * FROM library_items WHERE id = ? AND is_demo = ?')
+    .get(String((payload && payload.id) || ''), envFlag());
+  if (!row) errorValidacion('Material no encontrado');
+  if (!puedeEliminar(actor, row, 'library')) {
+    const err = new Error('Solo quien creó el material o un administrador puede eliminarlo');
+    err.status = 403;
+    throw err;
+  }
+  db.prepare('DELETE FROM library_items WHERE id = ?').run(row.id);
+  ops.logAudit(actor, 'eliminar', 'material', row.id, row.titulo);
+  return { ok: true, id: row.id };
 }
 
 /* ------------------------------------------------------------------ */
@@ -7431,6 +7678,12 @@ module.exports = {
   saveMeeting,
   deleteMeeting,
   accountMeetings,
+  projectsData,
+  saveProject,
+  deleteProject,
+  libraryData,
+  saveLibraryItem,
+  deleteLibraryItem,
   realDashboardData,
   realTeamData,
   realMemberProfile,

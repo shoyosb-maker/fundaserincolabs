@@ -403,6 +403,48 @@ CREATE TABLE IF NOT EXISTS meetings (
 );
 CREATE INDEX IF NOT EXISTS idx_meetings_fecha ON meetings(fecha);
 CREATE INDEX IF NOT EXISTS idx_meetings_account ON meetings(account_id);
+
+-- Proyectos realizados: casos de éxito que el equipo comercial muestra a los clientes.
+CREATE TABLE IF NOT EXISTS projects (
+  id            TEXT PRIMARY KEY,
+  titulo        TEXT NOT NULL,
+  cliente       TEXT NOT NULL DEFAULT '',
+  account_id    TEXT NOT NULL DEFAULT '',
+  sector        TEXT NOT NULL DEFAULT '',
+  ciudad        TEXT NOT NULL DEFAULT '',
+  departamento  TEXT NOT NULL DEFAULT '',
+  fecha         TEXT NOT NULL DEFAULT '',
+  resumen       TEXT NOT NULL DEFAULT '',
+  resultados    TEXT NOT NULL DEFAULT '',
+  servicios     TEXT NOT NULL DEFAULT '',
+  valor         INTEGER NOT NULL DEFAULT 0,
+  enlace        TEXT NOT NULL DEFAULT '',
+  destacado     INTEGER NOT NULL DEFAULT 0,
+  creado_por_id TEXT NOT NULL DEFAULT '',
+  creado_por    TEXT NOT NULL DEFAULT '',
+  creado        TEXT NOT NULL,
+  actualizado   TEXT NOT NULL,
+  is_demo       INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_projects_fecha ON projects(fecha);
+
+-- Material de apoyo: guías, documentos y enlaces para los comerciales.
+CREATE TABLE IF NOT EXISTS library_items (
+  id            TEXT PRIMARY KEY,
+  titulo        TEXT NOT NULL,
+  categoria     TEXT NOT NULL DEFAULT 'Guía de ventas',
+  tipo          TEXT NOT NULL DEFAULT 'guia',
+  resumen       TEXT NOT NULL DEFAULT '',
+  contenido     TEXT NOT NULL DEFAULT '',
+  enlace        TEXT NOT NULL DEFAULT '',
+  etiquetas     TEXT NOT NULL DEFAULT '',
+  fijado        INTEGER NOT NULL DEFAULT 0,
+  creado_por_id TEXT NOT NULL DEFAULT '',
+  creado_por    TEXT NOT NULL DEFAULT '',
+  creado        TEXT NOT NULL,
+  actualizado   TEXT NOT NULL,
+  is_demo       INTEGER NOT NULL DEFAULT 0
+);
 `);
 
 /**

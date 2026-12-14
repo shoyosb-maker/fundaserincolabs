@@ -2518,6 +2518,56 @@ body.pass-force-open { overflow: hidden; }
   .ag-dow { font-size: 9.5px; }
 }
 
+/* Proyectos realizados: portafolio de casos. */
+.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.pj-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px;
+  border: 1px solid var(--outline-variant); background: rgba(255, 255, 255, .02);
+  cursor: pointer; transition: border-color .15s, transform .15s, background .15s;
+}
+.pj-card:hover { border-color: rgba(var(--primary-rgb), .5); background: rgba(var(--primary-rgb), .05); transform: translateY(-1px); }
+.pj-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pj-sector { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--primary); }
+.pj-card h3 { margin: 0; font-family: var(--font-display); font-size: 15px; line-height: 1.3; }
+.pj-client { font-size: 11.5px; color: var(--on-surface-variant); }
+.pj-resumen {
+  margin: 0; font-size: 12px; line-height: 1.55; color: var(--on-surface-variant);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pj-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.pj-tag {
+  font-size: 10px; padding: 1px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, .07); color: var(--on-surface-variant);
+}
+.pj-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin-top: auto; padding-top: 4px; font-size: 11px; color: var(--on-surface-variant);
+}
+.pj-star { color: #ffce6b; font-size: 15px; }
+
+/* Material de apoyo: guías y documentos. */
+.lb-row {
+  display: flex; gap: 11px; align-items: flex-start; padding: 11px; border-radius: 12px;
+  border: 1px solid var(--outline-variant); background: rgba(255, 255, 255, .02); cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.lb-row:hover { border-color: rgba(var(--primary-rgb), .5); background: rgba(var(--primary-rgb), .05); }
+.lb-ico {
+  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: rgba(var(--primary-rgb), .12); color: var(--primary); flex: 0 0 auto;
+}
+.lb-ico .ms { font-size: 18px; }
+.lb-body { min-width: 0; }
+.lb-doc { font-size: 13px; line-height: 1.65; color: var(--on-surface); }
+.lb-doc .lb-h { margin: 14px 0 6px; font-family: var(--font-display); font-size: 13.5px; color: var(--on-surface); }
+.lb-doc .lb-h:first-child { margin-top: 0; }
+.lb-doc .lb-p { margin: 0 0 8px; white-space: pre-wrap; }
+.lb-doc .lb-li { display: flex; gap: 7px; margin: 0 0 5px; align-items: flex-start; }
+.lb-doc .lb-li .ms { font-size: 15px; color: var(--primary); flex: 0 0 auto; margin-top: 1px; }
+.lb-doc .lb-num { color: var(--primary); font-weight: 600; min-width: 15px; }
+.lb-doc a { color: var(--primary); text-decoration: underline; word-break: break-all; }
+@media (max-width: 760px) { .pj-grid { grid-template-columns: 1fr; } }
+
 /* Acceso Fundaserinco: escena astral con burbuja de marca y tarjeta de cristal. */
 @property --lg-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 
@@ -3479,6 +3529,8 @@ var SERVER_METHODS = {
   assignableUsers: 1, updateAccountOwner: 1, demoData: 1, setAccountsDemo: 1,
   clientsRepo: 1, clientAssign: 1, clientGestion: 1, clientsHistory: 1,
   agendaData: 1, saveMeeting: 1, deleteMeeting: 1, accountMeetings: 1,
+  projectsData: 1, saveProject: 1, deleteProject: 1,
+  libraryData: 1, saveLibraryItem: 1, deleteLibraryItem: 1,
   quotesData: 1, quoteDetail: 1, createQuote: 1, addQuoteItem: 1, saveQuote: 1, sendQuote: 1, quoteDraft: 1, deleteQuote: 1,
   analyticsData: 1, citySales: 1, saveUserQuotas: 1,
   clearData: 1,
@@ -4159,6 +4211,8 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     clients:     { title: 'Clientes', sub: 'Repositorio de clientes y cartera de comerciales' },
     account:     { title: 'Cuentas 360°', sub: 'Vista 360° del cliente' },
     agenda:      { title: 'Agenda', sub: 'Reuniones con clientes, calendario y videollamadas' },
+    projects:    { title: 'Proyectos realizados', sub: 'Portafolio de casos de éxito para mostrar a los clientes' },
+    library:     { title: 'Material de apoyo', sub: 'Guías y documentos para el equipo comercial' },
     inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
     chats:       { title: 'Conversaciones', sub: 'Messenger, Instagram y WhatsApp' },
     automations: { title: 'Automatizaciones', sub: 'Automatizaciones y secuencias IA' },
@@ -4178,6 +4232,8 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     { id: 'clients', label: 'Clientes', icon: 'groups' },
     { id: 'account', label: 'Cuentas 360°', icon: 'domain' },
     { id: 'agenda', label: 'Agenda', icon: 'calendar_month' },
+    { id: 'projects', label: 'Proyectos realizados', icon: 'workspaces' },
+    { id: 'library', label: 'Material de apoyo', icon: 'library_books' },
     { id: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
     { id: 'reports', label: 'Informes', icon: 'summarize' },
     { id: 'imports', label: 'Importar', icon: 'upload_file' },
@@ -5497,6 +5553,52 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
   /* ---------------------------------------------------------------- */
 
   var GUIDES = {
+
+    projects: {
+      title: 'Proyectos realizados',
+      icon: 'workspaces',
+      intro: 'Es el portafolio de lo que la empresa ya entregó: casos reales con cliente, sector y resultados, listos para mostrar en una reunión.',
+      blocks: [
+        { type: 'steps', title: 'Registrar un proyecto', items: [
+          'Pulsa <b>Nuevo proyecto</b> (arriba a la derecha).',
+          'Escribe el <b>nombre del proyecto</b> y elige el <b>cliente del CRM</b> si está en la base; si no, escribe el nombre a mano.',
+          'Completa <b>sector</b>, <b>fecha</b>, <b>ciudad</b> y <b>departamento</b>: sirven para filtrar por tipo de cliente y por zona.',
+          'Cuenta <b>qué se hizo</b> y agrega los <b>resultados</b> uno por línea (por ejemplo <i>+38% en ventas</i>).',
+          'Suma los <b>servicios entregados</b>, el valor del proyecto y un enlace al caso. Marca <b>Destacar en el portafolio</b> si quieres que aparezca primero.'
+        ] },
+        { type: 'list', title: 'Cómo se usa en una venta', items: [
+          'Busca por cliente, sector o servicio para encontrar el caso parecido al que estás trabajando.',
+          'Abre el proyecto y pulsa <b>Copiar ficha</b>: queda el texto con cliente, resultados y enlace para pegarlo en WhatsApp o en un correo.',
+          '<b>Copiar portafolio</b> copia todos los proyectos filtrados de una vez, ideal para mandar la experiencia al cliente.',
+          'El buscador y el filtro de sector se combinan con <b>Solo destacados</b> para armar una selección corta.'
+        ] },
+        { type: 'note', text: 'Los proyectos los ve todo el equipo con permiso de la sección. Solo quien lo creó, o un administrador con permiso de borrar, puede eliminar un proyecto.' }
+      ],
+      quick: [{ route: 'clients', label: 'Ir a Clientes' }, { route: 'library', label: 'Ver material de apoyo' }]
+    },
+
+    library: {
+      title: 'Material de apoyo',
+      icon: 'library_books',
+      intro: 'Aquí vive el material que necesita el equipo comercial: guías de venta, precios, manejo de objeciones, procesos y plantillas.',
+      blocks: [
+        { type: 'steps', title: 'Publicar material', items: [
+          'Pulsa <b>Nuevo material</b>.',
+          'Dale un <b>título</b> claro y elige la <b>categoría</b> (Guía de ventas, Producto, Precios, Objeciones, Procesos, Plantillas, Capacitación u Otro) y el <b>tipo</b>.',
+          'Escribe el <b>contenido</b> directamente en el CRM: con <code>##</code> creas títulos, con <code>-</code> viñetas y con <code>**texto**</code> negritas.',
+          'Si el material vive en otro sitio, pega el <b>enlace</b> (video, carpeta, documento).',
+          'Agrega <b>etiquetas</b> para encontrarlo rápido y marca <b>Fijar arriba</b> si es de consulta diaria.'
+        ] },
+        { type: 'terms', title: 'Cómo se consulta', items: [
+          ['Buscador', 'Encuentra por título, resumen, etiqueta o cualquier palabra del contenido.'],
+          ['Categorías', 'Agrupan el material por tema; el filtro se combina con el buscador.'],
+          ['Fijados', 'Los materiales fijados aparecen siempre al principio de la lista.'],
+          ['Lectura', 'Al abrir un material se ve completo y el botón Copiar deja el texto listo para compartir.']
+        ] },
+        { type: 'tip', text: 'Todo el equipo comercial puede consultar el material; cada persona puede crear guías y solo quien la creó (o un administrador) puede borrarla.' }
+      ],
+      quick: [{ route: 'projects', label: 'Ver proyectos' }, { route: 'agenda', label: 'Ir a la agenda' }]
+    },
 
     agenda: {
       title: 'Agenda de reuniones',
@@ -11340,6 +11442,682 @@ window.CITY_TOWERS_MODEL = null;
     } else {
       App.toast('No se pudo copiar la invitación', 'warn');
     }
+    return undefined;
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Proyectos realizados                                              */
+  /* ---------------------------------------------------------------- */
+
+  var PROY = { datos: null, q: '', sector: '', soloDestacados: false };
+
+  /* Listas de <option> propias de este bloque. */
+  function opcionesSelect(lista, actual) {
+    return lista.map(function (o) {
+      return '<option value="' + App.esc(o.value) + '"' + (o.value === actual ? ' selected' : '') + '>' +
+        App.esc(o.label) + '</option>';
+    }).join('');
+  }
+
+  function pjAnio(fecha) { return fecha ? String(fecha).slice(0, 4) : ''; }
+
+  function pjPorId(id) {
+    return ((PROY.datos && PROY.datos.proyectos) || []).filter(function (p) { return p.id === id; })[0] || null;
+  }
+
+  function pjLista() {
+    var lista = (PROY.datos && PROY.datos.proyectos) || [];
+    var q = String(PROY.q || '').toLowerCase();
+    return lista.filter(function (p) {
+      if (PROY.sector && p.sector !== PROY.sector) return false;
+      if (PROY.soloDestacados && !p.destacado) return false;
+      if (!q) return true;
+      var texto = [p.titulo, p.cliente, p.sector, p.ciudad, p.departamento, p.resumen,
+        (p.servicios || []).join(' '), (p.resultados || []).join(' ')].join(' ').toLowerCase();
+      return texto.indexOf(q) >= 0;
+    });
+  }
+
+  function pjCard(p) {
+    var lugar = [p.ciudad, p.departamento].filter(Boolean).join(', ');
+    return '<article class="pj-card" data-act="pj-open" data-id="' + App.esc(p.id) + '">' +
+      '<div class="pj-top">' +
+        '<span class="pj-sector">' + App.esc(p.sector || 'Proyecto') + '</span>' +
+        '<span class="flex" style="gap:6px;align-items:center">' +
+          (p.destacado ? '<span class="ms pj-star" title="Destacado">star</span>' : '') +
+          (p.fecha ? App.badge(pjAnio(p.fecha), 'neutral') : '') +
+        '</span>' +
+      '</div>' +
+      '<h3>' + App.esc(p.titulo) + '</h3>' +
+      '<div class="pj-client">' + App.esc([p.cliente, lugar].filter(Boolean).join(' · ') || 'Sin cliente') + '</div>' +
+      '<p class="pj-resumen">' + App.esc(p.resumen) + '</p>' +
+      ((p.servicios || []).length
+        ? '<div class="pj-tags">' + p.servicios.slice(0, 4).map(function (s) {
+          return '<span class="pj-tag">' + App.esc(s) + '</span>';
+        }).join('') + (p.servicios.length > 4 ? '<span class="pj-tag">+' + (p.servicios.length - 4) + '</span>' : '') + '</div>'
+        : '') +
+      '<div class="pj-foot">' +
+        '<span class="mono">' + (p.valor ? App.money(p.valor, true) : '') + '</span>' +
+        '<span>' + (p.resultados || []).length + ((p.resultados || []).length === 1 ? ' resultado' : ' resultados') + '</span>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function pjPintar() {
+    var caja = document.getElementById('pj-grid');
+    if (!caja) return;
+    var lista = pjLista();
+    caja.innerHTML = lista.length
+      ? lista.map(pjCard).join('')
+      : '<div class="empty" style="grid-column:1/-1">' + App.icon('search_off') +
+        '<div style="margin-top:6px">' + (PROY.q || PROY.sector || PROY.soloDestacados
+          ? 'No hay proyectos que coincidan con el filtro.'
+          : 'Todavía no hay proyectos registrados.') + '</div></div>';
+    var cuenta = document.getElementById('pj-count');
+    if (cuenta) cuenta.textContent = lista.length + ' de ' + ((PROY.datos && PROY.datos.proyectos.length) || 0);
+  }
+
+  function pjHtml() {
+    var d = PROY.datos || {};
+    var s = d.stats || {};
+    var sectores = d.sectores || [];
+    return '' +
+      '<div class="page-head">' +
+        '<div>' +
+          '<div class="flex" style="gap:8px;margin-bottom:6px">' +
+            App.badge('Portafolio', 'secondary', 'workspaces') +
+            App.badge('Casos de éxito', 'neutral', 'verified') +
+          '</div>' +
+          '<h2>Proyectos realizados</h2>' +
+          '<p>Los trabajos que ya se entregaron: qué se hizo, para quién y con qué resultados. Sirve para mostrarlos a los clientes.</p>' +
+        '</div>' +
+        '<div class="spacer"></div>' +
+        '<div class="page-actions">' +
+          '<button class="btn btn-ghost" data-act="pj-copy-all">' + App.icon('content_copy') + 'Copiar portafolio</button>' +
+          (d.puedeEditar
+            ? '<button class="btn btn-primary" data-act="pj-new">' + App.icon('add') + 'Nuevo proyecto</button>'
+            : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="grid grid-4" style="margin-bottom:16px">' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('workspaces') + ' Proyectos</div>' +
+          '<div class="kpi-value">' + Number(s.total || 0) + '</div><div class="kpi-foot"><span>en el portafolio</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('category') + ' Sectores</div>' +
+          '<div class="kpi-value">' + Number(s.sectores || 0) + '</div><div class="kpi-foot"><span>tipos de cliente atendidos</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('star') + ' Destacados</div>' +
+          '<div class="kpi-value">' + Number(s.destacados || 0) + '</div><div class="kpi-foot"><span>para abrir conversaciones</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('payments') + ' Valor entregado</div>' +
+          '<div class="kpi-value">' + App.money(Number(s.valor || 0), true) + '</div><div class="kpi-foot"><span>suma de los proyectos</span></div></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="repo-toolbar">' +
+          '<label class="repo-search">' + App.icon('search') +
+            '<input type="search" id="pj-q" placeholder="Buscar proyecto, cliente, sector o servicio" value="' + App.esc(PROY.q) + '">' +
+          '</label>' +
+          '<select id="pj-sector">' + opcionesSelect(
+            [{ value: '', label: 'Todos los sectores' }].concat(sectores.map(function (x) { return { value: x, label: x }; })),
+            PROY.sector) + '</select>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="pj-destacados">' +
+            App.icon(PROY.soloDestacados ? 'check_box' : 'check_box_outline_blank') + 'Solo destacados</button>' +
+          '<span class="xs muted" id="pj-count"></span>' +
+        '</div>' +
+        '<div class="pj-grid" id="pj-grid" style="margin-top:12px"></div>' +
+      '</div>';
+  }
+
+  Views.projects = function () {
+    return App.api('projectsData').then(function (d) {
+      PROY.datos = d;
+      return pjHtml();
+    });
+  };
+
+  App.after.projects = function () {
+    pjPintar();
+    var q = document.getElementById('pj-q');
+    if (q) {
+      q.addEventListener('input', function () {
+        PROY.q = q.value;
+        pjPintar();
+      });
+    }
+    var sel = document.getElementById('pj-sector');
+    if (sel) {
+      sel.addEventListener('change', function () {
+        PROY.sector = sel.value;
+        pjPintar();
+      });
+    }
+  };
+
+  App.on('pj-destacados', function () {
+    PROY.soloDestacados = !PROY.soloDestacados;
+    App.render();
+    return undefined;
+  });
+
+  function pjTexto(p) {
+    var lugar = [p.ciudad, p.departamento].filter(Boolean).join(', ');
+    return [
+      p.titulo,
+      [p.cliente, lugar].filter(Boolean).join(' · ') + (p.fecha ? ' · ' + pjAnio(p.fecha) : ''),
+      p.sector ? 'Sector: ' + p.sector : '',
+      p.valor ? 'Valor del proyecto: ' + App.money(p.valor) : '',
+      'Qué se hizo: ' + p.resumen,
+      (p.resultados || []).length ? 'Resultados:\n' + p.resultados.map(function (r) { return '• ' + r; }).join('\n') : '',
+      (p.servicios || []).length ? 'Servicios: ' + p.servicios.join(', ') : '',
+      p.enlace ? 'Enlace: ' + p.enlace : ''
+    ].filter(Boolean).join('\n');
+  }
+
+  function pjDetalle(p) {
+    var d = PROY.datos || {};
+    var puedeBorrar = d.puedeBorrar || String(p.creadoPorId) === String(d.yo || '');
+    var lugar = [p.ciudad, p.departamento].filter(Boolean).join(', ');
+    App.modal({
+      title: p.titulo,
+      size: 'md',
+      body: '<div class="flex-col" style="gap:12px">' +
+        '<div class="flex" style="gap:6px;flex-wrap:wrap">' +
+          App.badge(p.sector || 'Proyecto', 'secondary', 'workspaces') +
+          (p.destacado ? App.badge('Destacado', 'success', 'star') : '') +
+          (p.fecha ? App.badge(pjAnio(p.fecha), 'neutral', 'event') : '') +
+        '</div>' +
+        '<div class="list-row"><span class="muted small grow">' + App.icon('domain') + ' Cliente</span>' +
+          '<span class="small strong" style="text-align:right">' + App.esc([p.cliente, lugar].filter(Boolean).join(' · ') || '—') + '</span></div>' +
+        (p.valor
+          ? '<div class="list-row"><span class="muted small grow">' + App.icon('payments') + ' Valor del proyecto</span>' +
+            '<span class="mono small strong">' + App.money(p.valor) + '</span></div>'
+          : '') +
+        '<div><div class="gd-kicker" style="margin-bottom:4px">Qué se hizo</div>' +
+          '<p class="small" style="margin:0;line-height:1.65;white-space:pre-wrap">' + App.esc(p.resumen) + '</p></div>' +
+        ((p.resultados || []).length
+          ? '<div><div class="gd-kicker" style="margin-bottom:6px">Resultados</div>' +
+            p.resultados.map(function (r) {
+              return '<div class="lb-li">' + App.icon('check_circle') + '<span class="small">' + App.esc(r) + '</span></div>';
+            }).join('') + '</div>'
+          : '') +
+        ((p.servicios || []).length
+          ? '<div class="pj-tags">' + p.servicios.map(function (x) {
+            return '<span class="pj-tag">' + App.esc(x) + '</span>';
+          }).join('') + '</div>'
+          : '') +
+        (p.enlace
+          ? '<a class="btn btn-ghost btn-sm" href="' + App.esc(p.enlace) + '" target="_blank" rel="noopener">' +
+            App.icon('open_in_new') + 'Ver caso completo</a>'
+          : '') +
+        '<div class="xs muted">Registrado por ' + App.esc(p.creadoPor || '—') + '</div>' +
+        '<div><button class="btn btn-ghost btn-sm" data-act="pj-copy" data-id="' + App.esc(p.id) + '">' +
+          App.icon('content_copy') + 'Copiar ficha</button></div>' +
+      '</div>',
+      footer: (d.puedeEditar
+        ? (puedeBorrar ? '<button class="btn btn-danger" data-act="pj-del" data-id="' + App.esc(p.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
+          '<button class="btn btn-ghost" data-act="pj-editar" data-id="' + App.esc(p.id) + '">' + App.icon('edit') + 'Editar</button>'
+        : '') +
+        '<button class="btn btn-primary" data-act="close-modal">Cerrar</button>'
+    });
+  }
+
+  function pjFormulario(p) {
+    var d = PROY.datos || {};
+    var pr = p || {};
+    var clientes = d.clientes || [];
+    return '<form id="pj-form" class="flex-col" style="gap:12px">' +
+      '<label class="field"><span>Nombre del proyecto</span>' +
+        '<input name="titulo" maxlength="140" required value="' + App.esc(pr.titulo || '') +
+        '" placeholder="Ej. Digitalización del proceso comercial"></label>' +
+      '<div class="ag-form-grid">' +
+        '<label class="field"><span>Cliente del CRM (opcional)</span><select name="accountId" data-act="pj-cliente">' +
+          opcionesSelect([{ value: '', label: 'Escribir el cliente a mano' }].concat(clientes.map(function (c) {
+            return { value: c.id, label: c.nombre };
+          })), pr.cuentaId || '') + '</select></label>' +
+        '<label class="field"><span>Cliente (como se muestra)</span>' +
+          '<input name="cliente" maxlength="140" value="' + App.esc(pr.cliente || '') + '" placeholder="Nombre del cliente"></label>' +
+        '<label class="field"><span>Sector</span>' +
+          '<input name="sector" maxlength="80" value="' + App.esc(pr.sector || '') + '" placeholder="Caficultor, Distribución, Retail…"></label>' +
+        '<label class="field"><span>Fecha (año del proyecto)</span>' +
+          '<input type="date" name="fecha" value="' + App.esc(pr.fecha || '') + '"></label>' +
+        '<label class="field"><span>Ciudad</span>' +
+          '<input name="ciudad" maxlength="80" value="' + App.esc(pr.ciudad || '') + '"></label>' +
+        '<label class="field"><span>Departamento</span><select name="departamento">' +
+          '<option value="">Sin departamento</option>' + window.coDepartmentOptions(pr.departamento || '') + '</select></label>' +
+        '<label class="field"><span>Valor del proyecto (COP)</span>' +
+          '<input type="number" name="valor" min="0" step="1000" value="' + (Number(pr.valor) || 0) + '"></label>' +
+        '<label class="field"><span>Enlace del caso o del sitio</span>' +
+          '<input name="enlace" type="url" maxlength="500" value="' + App.esc(pr.enlace || '') + '" placeholder="https://…"></label>' +
+      '</div>' +
+      '<label class="field"><span>Qué se hizo</span>' +
+        '<textarea name="resumen" rows="3" required placeholder="Problema del cliente, solución entregada y alcance">' + App.esc(pr.resumen || '') + '</textarea></label>' +
+      '<label class="field"><span>Resultados (uno por línea)</span>' +
+        '<textarea name="resultados" rows="3" placeholder="+38% en ventas del primer semestre\n2 semanas de implementación">' + App.esc((pr.resultados || []).join('\n')) + '</textarea></label>' +
+      '<label class="field"><span>Servicios entregados (separados por coma)</span>' +
+        '<input name="servicios" maxlength="300" value="' + App.esc((pr.servicios || []).join(', ')) + '" placeholder="CRM, Automatizaciones, Capacitación"></label>' +
+      '<label class="perm-check" style="background:transparent"><input type="checkbox" name="destacado"' +
+        (pr.destacado !== false ? ' checked' : '') + '><span>Destacar en el portafolio</span></label>' +
+    '</form>';
+  }
+
+  function pjAbrirFormulario(p) {
+    var editar = Boolean(p && p.id);
+    App.modal({
+      title: editar ? 'Editar proyecto' : 'Nuevo proyecto',
+      size: 'lg',
+      body: pjFormulario(p),
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="pj-save" data-id="' + App.esc(editar ? p.id : '') + '">' +
+        App.icon('save') + (editar ? 'Guardar cambios' : 'Guardar proyecto') + '</button>'
+    });
+  }
+
+  App.on('pj-new', function () { pjAbrirFormulario(null); return undefined; });
+
+  App.on('pj-open', function (el) {
+    var p = pjPorId(el.getAttribute('data-id'));
+    if (p) pjDetalle(p);
+    return undefined;
+  });
+
+  App.on('pj-editar', function (el) {
+    var p = pjPorId(el.getAttribute('data-id'));
+    if (p) pjAbrirFormulario(p);
+    return undefined;
+  });
+
+  App.on('pj-cliente', function (el) {
+    var form = document.getElementById('pj-form');
+    var d = PROY.datos || {};
+    var c = (d.clientes || []).filter(function (x) { return x.id === el.value; })[0];
+    if (!form || !c) return;
+    var nombre = form.querySelector('[name="cliente"]');
+    var ciudad = form.querySelector('[name="ciudad"]');
+    var depto = form.querySelector('[name="departamento"]');
+    if (nombre && !nombre.value) nombre.value = c.nombre || '';
+    if (ciudad) ciudad.value = c.ciudad || '';
+    if (depto) depto.value = window.coDepartmentName(c.estado || '') || depto.value;
+  });
+
+  App.on('pj-save', function (el) {
+    var form = document.getElementById('pj-form');
+    if (!form) return undefined;
+    var v = App.formValues(form);
+    var id = el.getAttribute('data-id') || '';
+    el.disabled = true;
+    return App.api('saveProject', {
+      id: id || undefined,
+      titulo: v.titulo,
+      accountId: v.accountId,
+      cliente: v.cliente,
+      sector: v.sector,
+      fecha: v.fecha,
+      ciudad: v.ciudad,
+      departamento: v.departamento,
+      valor: v.valor,
+      enlace: v.enlace,
+      resumen: v.resumen,
+      resultados: v.resultados,
+      servicios: v.servicios,
+      destacado: v.destacado
+    }).then(function () {
+      App.closeModal();
+      App.toast(id ? 'Proyecto actualizado' : 'Proyecto guardado', 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo guardar el proyecto', 'err', 7000);
+    });
+  });
+
+  App.on('pj-del', function (el) {
+    var id = el.getAttribute('data-id');
+    App.confirm('Eliminar proyecto', 'El proyecto se quita del portafolio para todo el equipo.', 'Eliminar', function () {
+      return App.api('deleteProject', { id: id }).then(function () {
+        App.toast('Proyecto eliminado', 'ok');
+        App.render();
+      }).catch(function (err) {
+        App.toast(err.message || 'No se pudo eliminar', 'err', 6000);
+      });
+    }, true);
+    return undefined;
+  });
+
+  App.on('pj-copy', function (el) {
+    var p = pjPorId(el.getAttribute('data-id'));
+    if (!p) return undefined;
+    copiarTexto(pjTexto(p), 'Ficha del proyecto copiada');
+    return undefined;
+  });
+
+  App.on('pj-copy-all', function () {
+    var lista = pjLista();
+    if (!lista.length) { App.toast('No hay proyectos para copiar', 'warn'); return undefined; }
+    var texto = 'PORTAFOLIO DE PROYECTOS REALIZADOS\n\n' + lista.map(function (p, i) {
+      return (i + 1) + '. ' + pjTexto(p);
+    }).join('\n\n');
+    copiarTexto(texto, 'Portafolio copiado (' + lista.length + ' proyectos)');
+    return undefined;
+  });
+
+  /** Copia al portapapeles con aviso uniforme. */
+  function copiarTexto(texto, mensaje) {
+    if (!texto) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(function () {
+        App.toast(mensaje, 'ok');
+      }, function () { App.toast('No se pudo copiar; selecciónalo a mano', 'warn'); });
+    } else {
+      App.toast('No se pudo copiar; selecciónalo a mano', 'warn');
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Material de apoyo                                                 */
+  /* ---------------------------------------------------------------- */
+
+  var LIB = { datos: null, q: '', categoria: '' };
+  var LB_TIPOS = {
+    guia: { label: 'Guía', icon: 'menu_book' },
+    documento: { label: 'Documento', icon: 'description' },
+    video: { label: 'Video', icon: 'play_circle' },
+    enlace: { label: 'Enlace', icon: 'link' },
+    plantilla: { label: 'Plantilla', icon: 'table_chart' }
+  };
+  var LB_CATEGORIAS = ['Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
+    'Procesos internos', 'Plantillas', 'Capacitación', 'Otro'];
+
+  function lbPorId(id) {
+    return ((LIB.datos && LIB.datos.items) || []).filter(function (i) { return i.id === id; })[0] || null;
+  }
+
+  function lbLista() {
+    var items = (LIB.datos && LIB.datos.items) || [];
+    var q = String(LIB.q || '').toLowerCase();
+    return items.filter(function (it) {
+      if (LIB.categoria && it.categoria !== LIB.categoria) return false;
+      if (!q) return true;
+      var texto = [it.titulo, it.categoria, it.resumen, it.contenido, it.enlace, (it.etiquetas || []).join(' ')]
+        .join(' ').toLowerCase();
+      return texto.indexOf(q) >= 0;
+    });
+  }
+
+  /** Contenido con formato sencillo: títulos, viñetas, negritas y enlaces. */
+  function lbTexto(contenido) {
+    var lineas = String(contenido || '').split(/\r?\n/);
+    var salida = [];
+    function enLinea(t) {
+      var s = App.esc(t);
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      s = s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+      return s;
+    }
+    for (var i = 0; i < lineas.length; i++) {
+      var t = lineas[i].trim();
+      if (!t) { salida.push('<div style="height:7px"></div>'); continue; }
+      if (/^#{1,4}\s+/.test(t)) {
+        salida.push('<h4 class="lb-h">' + enLinea(t.replace(/^#+\s*/, '')) + '</h4>');
+        continue;
+      }
+      if (/^[-*•]\s+/.test(t)) {
+        salida.push('<div class="lb-li">' + App.icon('chevron_right') +
+          '<span>' + enLinea(t.replace(/^[-*•]\s+/, '')) + '</span></div>');
+        continue;
+      }
+      var num = /^(\d{1,2})[.)]\s+(.*)$/.exec(t);
+      if (num) {
+        salida.push('<div class="lb-li"><span class="lb-num">' + num[1] + '.</span>' +
+          '<span>' + enLinea(num[2]) + '</span></div>');
+        continue;
+      }
+      salida.push('<p class="lb-p">' + enLinea(t) + '</p>');
+    }
+    return salida.join('');
+  }
+
+  function lbRow(it) {
+    var tipo = LB_TIPOS[it.tipo] || LB_TIPOS.guia;
+    return '<div class="lb-row" data-act="lb-open" data-id="' + App.esc(it.id) + '">' +
+      '<span class="lb-ico">' + App.icon(tipo.icon) + '</span>' +
+      '<div class="lb-body grow">' +
+        '<div class="flex" style="gap:6px;align-items:center;flex-wrap:wrap">' +
+          '<span class="small strong">' + App.esc(it.titulo) + '</span>' +
+          (it.fijado ? '<span class="ms" style="font-size:14px;color:#ffce6b" title="Fijado">push_pin</span>' : '') +
+        '</div>' +
+        (it.resumen ? '<div class="xs muted" style="margin-top:2px">' + App.esc(it.resumen) + '</div>' : '') +
+        '<div class="flex" style="gap:5px;flex-wrap:wrap;margin-top:6px">' +
+          App.badge(it.categoria, 'secondary') + App.badge(tipo.label, 'neutral', tipo.icon) +
+          (it.enlace && !it.contenido ? App.badge('Con enlace', 'neutral', 'link') : '') +
+        '</div>' +
+      '</div>' +
+      '<span class="btn btn-ghost btn-sm">' + App.icon('menu_book') + 'Abrir</span>' +
+    '</div>';
+  }
+
+  function lbPintar() {
+    var caja = document.getElementById('lb-list');
+    if (!caja) return;
+    var lista = lbLista();
+    caja.innerHTML = lista.length
+      ? lista.map(lbRow).join('')
+      : '<div class="empty">' + App.icon('search_off') + '<div style="margin-top:6px">' +
+        (LIB.q || LIB.categoria ? 'No hay material que coincida con la búsqueda.' : 'Todavía no hay material de apoyo.') +
+        '</div></div>';
+    var cuenta = document.getElementById('lb-count');
+    if (cuenta) cuenta.textContent = lista.length + ' de ' + ((LIB.datos && LIB.datos.items.length) || 0);
+  }
+
+  function lbHtml() {
+    var d = LIB.datos || {};
+    var s = d.stats || {};
+    var categorias = d.categorias || [];
+    return '' +
+      '<div class="page-head">' +
+        '<div>' +
+          '<div class="flex" style="gap:8px;margin-bottom:6px">' +
+            App.badge('Material de apoyo', 'secondary', 'library_books') +
+            App.badge('Equipo comercial', 'neutral', 'groups') +
+          '</div>' +
+          '<h2>Material de apoyo</h2>' +
+          '<p>Guías, documentos, plantillas y enlaces para que el equipo comercial consulte cómo vender, cotizar y resolver dudas.</p>' +
+        '</div>' +
+        '<div class="spacer"></div>' +
+        '<div class="page-actions">' +
+          (d.puedeEditar
+            ? '<button class="btn btn-primary" data-act="lb-new">' + App.icon('add') + 'Nuevo material</button>'
+            : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="grid grid-4" style="margin-bottom:16px">' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('library_books') + ' Material</div>' +
+          '<div class="kpi-value">' + Number(s.total || 0) + '</div><div class="kpi-foot"><span>recursos disponibles</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('category') + ' Categorías</div>' +
+          '<div class="kpi-value">' + Number(s.categorias || 0) + '</div><div class="kpi-foot"><span>temas organizados</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('push_pin') + ' Fijados</div>' +
+          '<div class="kpi-value">' + Number(s.fijados || 0) + '</div><div class="kpi-foot"><span>siempre arriba</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('description') + ' Documentos</div>' +
+          '<div class="kpi-value">' + Number(s.documentos || 0) + '</div><div class="kpi-foot"><span>con contenido propio</span></div></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="repo-toolbar">' +
+          '<label class="repo-search">' + App.icon('search') +
+            '<input type="search" id="lb-q" placeholder="Buscar guía, documento o etiqueta" value="' + App.esc(LIB.q) + '">' +
+          '</label>' +
+          '<select id="lb-cat">' + opcionesSelect(
+            [{ value: '', label: 'Todas las categorías' }].concat(categorias.map(function (c) { return { value: c, label: c }; })),
+            LIB.categoria) + '</select>' +
+          '<span class="xs muted" id="lb-count"></span>' +
+        '</div>' +
+        '<div class="flex-col" id="lb-list" style="gap:8px;margin-top:12px"></div>' +
+      '</div>';
+  }
+
+  Views.library = function () {
+    return App.api('libraryData').then(function (d) {
+      LIB.datos = d;
+      return lbHtml();
+    });
+  };
+
+  App.after.library = function () {
+    lbPintar();
+    var q = document.getElementById('lb-q');
+    if (q) {
+      q.addEventListener('input', function () {
+        LIB.q = q.value;
+        lbPintar();
+      });
+    }
+    var sel = document.getElementById('lb-cat');
+    if (sel) {
+      sel.addEventListener('change', function () {
+        LIB.categoria = sel.value;
+        lbPintar();
+      });
+    }
+  };
+
+  function lbDetalle(it) {
+    var d = LIB.datos || {};
+    var tipo = LB_TIPOS[it.tipo] || LB_TIPOS.guia;
+    var puedeBorrar = d.puedeBorrar || String(it.creadoPorId) === String(d.yo || '');
+    App.modal({
+      title: it.titulo,
+      size: 'lg',
+      body: '<div class="flex-col" style="gap:12px">' +
+        '<div class="flex" style="gap:6px;flex-wrap:wrap">' +
+          App.badge(it.categoria, 'secondary') + App.badge(tipo.label, 'neutral', tipo.icon) +
+          (it.fijado ? App.badge('Fijado', 'success', 'push_pin') : '') +
+        '</div>' +
+        (it.resumen ? '<p class="small" style="margin:0;color:var(--on-surface-variant)">' + App.esc(it.resumen) + '</p>' : '') +
+        (it.contenido
+          ? '<div class="lb-doc">' + lbTexto(it.contenido) + '</div>'
+          : '<div class="banner info">' + App.icon('link') + '<div class="xs">Este material se consulta en un enlace externo.</div></div>') +
+        (it.enlace
+          ? '<a class="btn btn-primary btn-sm" style="align-self:flex-start" href="' + App.esc(it.enlace) +
+            '" target="_blank" rel="noopener">' + App.icon('open_in_new') + 'Abrir enlace</a>'
+          : '') +
+        ((it.etiquetas || []).length
+          ? '<div class="pj-tags">' + it.etiquetas.map(function (t) {
+            return '<span class="pj-tag">#' + App.esc(t) + '</span>';
+          }).join('') + '</div>'
+          : '') +
+        '<div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+          '<span class="xs muted grow">Agregado por ' + App.esc(it.creadoPor || '—') + '</span>' +
+          '<button class="btn btn-ghost btn-sm" data-act="lb-copy" data-id="' + App.esc(it.id) + '">' +
+            App.icon('content_copy') + 'Copiar</button>' +
+        '</div>' +
+      '</div>',
+      footer: (d.puedeEditar
+        ? (puedeBorrar ? '<button class="btn btn-danger" data-act="lb-del" data-id="' + App.esc(it.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
+          '<button class="btn btn-ghost" data-act="lb-editar" data-id="' + App.esc(it.id) + '">' + App.icon('edit') + 'Editar</button>'
+        : '') +
+        '<button class="btn btn-primary" data-act="close-modal">Cerrar</button>'
+    });
+  }
+
+  function lbFormulario(it) {
+    var m = it || {};
+    return '<form id="lb-form" class="flex-col" style="gap:12px">' +
+      '<label class="field"><span>Título</span>' +
+        '<input name="titulo" maxlength="140" required value="' + App.esc(m.titulo || '') +
+        '" placeholder="Ej. Guía para manejar objeciones de precio"></label>' +
+      '<div class="ag-form-grid">' +
+        '<label class="field"><span>Categoría</span><select name="categoria">' +
+          LB_CATEGORIAS.map(function (c) {
+            return '<option value="' + App.esc(c) + '"' + ((m.categoria || 'Guía de ventas') === c ? ' selected' : '') + '>' +
+              App.esc(c) + '</option>';
+          }).join('') + '</select></label>' +
+        '<label class="field"><span>Tipo</span><select name="tipo">' +
+          Object.keys(LB_TIPOS).map(function (k) {
+            return '<option value="' + k + '"' + ((m.tipo || 'guia') === k ? ' selected' : '') + '>' +
+              LB_TIPOS[k].label + '</option>';
+          }).join('') + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>Resumen (una línea)</span>' +
+        '<input name="resumen" maxlength="300" value="' + App.esc(m.resumen || '') +
+        '" placeholder="Para qué sirve este material"></label>' +
+      '<label class="field"><span>Contenido</span>' +
+        '<textarea name="contenido" rows="10" placeholder="Escribe la guía. Puedes usar ## para títulos, - para viñetas y **texto** para negritas.">' +
+        App.esc(m.contenido || '') + '</textarea></label>' +
+      '<label class="field"><span>Enlace (opcional)</span>' +
+        '<input name="enlace" type="url" maxlength="500" value="' + App.esc(m.enlace || '') + '" placeholder="https://…"></label>' +
+      '<label class="field"><span>Etiquetas (separadas por coma)</span>' +
+        '<input name="etiquetas" maxlength="300" value="' + App.esc((m.etiquetas || []).join(', ')) + '" placeholder="precio, objeciones, cierre"></label>' +
+      '<label class="perm-check" style="background:transparent"><input type="checkbox" name="fijado"' +
+        (m.fijado !== false ? ' checked' : '') + '><span>Fijar arriba en el material</span></label>' +
+    '</form>';
+  }
+
+  function lbAbrirFormulario(it) {
+    var editar = Boolean(it && it.id);
+    App.modal({
+      title: editar ? 'Editar material' : 'Nuevo material de apoyo',
+      size: 'lg',
+      body: lbFormulario(it),
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="lb-save" data-id="' + App.esc(editar ? it.id : '') + '">' +
+        App.icon('save') + (editar ? 'Guardar cambios' : 'Guardar material') + '</button>'
+    });
+  }
+
+  App.on('lb-new', function () { lbAbrirFormulario(null); return undefined; });
+
+  App.on('lb-open', function (el) {
+    var it = lbPorId(el.getAttribute('data-id'));
+    if (it) lbDetalle(it);
+    return undefined;
+  });
+
+  App.on('lb-editar', function (el) {
+    var it = lbPorId(el.getAttribute('data-id'));
+    if (it) lbAbrirFormulario(it);
+    return undefined;
+  });
+
+  App.on('lb-save', function (el) {
+    var form = document.getElementById('lb-form');
+    if (!form) return undefined;
+    var v = App.formValues(form);
+    var id = el.getAttribute('data-id') || '';
+    el.disabled = true;
+    return App.api('saveLibraryItem', {
+      id: id || undefined,
+      titulo: v.titulo,
+      categoria: v.categoria,
+      tipo: v.tipo,
+      resumen: v.resumen,
+      contenido: v.contenido,
+      enlace: v.enlace,
+      etiquetas: v.etiquetas,
+      fijado: v.fijado
+    }).then(function () {
+      App.closeModal();
+      App.toast(id ? 'Material actualizado' : 'Material guardado', 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo guardar el material', 'err', 7000);
+    });
+  });
+
+  App.on('lb-del', function (el) {
+    var id = el.getAttribute('data-id');
+    App.confirm('Eliminar material', 'El material dejará de estar disponible para el equipo comercial.', 'Eliminar', function () {
+      return App.api('deleteLibraryItem', { id: id }).then(function () {
+        App.toast('Material eliminado', 'ok');
+        App.render();
+      }).catch(function (err) {
+        App.toast(err.message || 'No se pudo eliminar', 'err', 6000);
+      });
+    }, true);
+    return undefined;
+  });
+
+  App.on('lb-copy', function (el) {
+    var it = lbPorId(el.getAttribute('data-id'));
+    if (!it) return undefined;
+    var texto = [it.titulo, it.categoria, it.resumen, it.contenido, it.enlace ? 'Enlace: ' + it.enlace : '']
+      .filter(Boolean).join('\n\n');
+    copiarTexto(texto, 'Material copiado');
     return undefined;
   });
 

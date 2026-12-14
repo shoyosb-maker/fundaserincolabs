@@ -74,6 +74,8 @@ const SECTIONS = [
   { key: 'clients', label: 'Clientes', icon: 'groups' },
   { key: 'account', label: 'Cuentas 360°', icon: 'domain' },
   { key: 'agenda', label: 'Agenda', icon: 'calendar_month' },
+  { key: 'projects', label: 'Proyectos realizados', icon: 'workspaces' },
+  { key: 'library', label: 'Material de apoyo', icon: 'library_books' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
   { key: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread' },
   { key: 'chats', label: 'Conversaciones', icon: 'forum' },
@@ -149,28 +151,30 @@ const ROLES = [
     key: 'gerente',
     label: 'Gerente comercial',
     description: 'Administra toda la base de clientes: reparte cartera, ve todos los clientes, informes e importación.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'quotes', 'chats', 'inbox',
-      'analytics', 'reports', 'imports', 'automations', 'ia', 'edit', 'assign', 'ai', 'email']
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'projects', 'library',
+      'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
+      'edit', 'assign', 'ai', 'email']
   },
   {
     key: 'ventas',
     label: 'Ventas',
-    description: 'Pipeline, clientes, cuentas, agenda, cotizaciones, conversaciones y correo.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'quotes', 'chats', 'inbox',
-      'analytics', 'reports', 'ia', 'edit', 'ai', 'email']
+    description: 'Pipeline, clientes, cuentas, agenda, proyectos y material, cotizaciones y correo.',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'projects', 'library',
+      'quotes', 'chats', 'inbox', 'analytics', 'reports', 'ia', 'edit', 'ai', 'email']
   },
   {
     key: 'operaciones',
     label: 'Operaciones',
-    description: 'Clientes, agenda, cotizaciones, importación, informes y automatizaciones.',
-    permissions: ['dashboard', 'clients', 'agenda', 'quotes', 'analytics', 'reports', 'imports', 'automations',
-      'ia', 'edit', 'delete']
+    description: 'Clientes, agenda, proyectos, material, cotizaciones, importación e informes.',
+    permissions: ['dashboard', 'clients', 'agenda', 'projects', 'library', 'quotes', 'analytics',
+      'reports', 'imports', 'automations', 'ia', 'edit', 'delete']
   },
   {
     key: 'lectura',
     label: 'Solo lectura',
-    description: 'Consulta de las pantallas principales, sin cambios ni envíos.',
-    permissions: ['dashboard', 'pipeline', 'account', 'agenda', 'quotes', 'analytics', 'reports']
+    description: 'Consulta de las pantallas principales, proyectos y material, sin cambios ni envíos.',
+    permissions: ['dashboard', 'pipeline', 'account', 'agenda', 'projects', 'library', 'quotes',
+      'analytics', 'reports']
   }
 ];
 
@@ -744,6 +748,12 @@ const METHOD_RULES = {
   saveMeeting: ['agenda', 'edit'],
   deleteMeeting: ['agenda', 'delete'],
   accountMeetings: { any: ['account', 'agenda'] },
+  projectsData: ['projects'],
+  saveProject: ['projects', 'edit'],
+  deleteProject: ['projects'],
+  libraryData: ['library'],
+  saveLibraryItem: ['library', 'edit'],
+  deleteLibraryItem: ['library'],
   updateAccountOwner: ['account', 'edit'],
 
   realDashboardData: ['dashboard'],
@@ -903,6 +913,42 @@ function ensureAgendaSection() {
 }
 
 ensureAgendaSection();
+
+/**
+ * Proyectos realizados y material de apoyo llegaron después de la agenda.
+ * Quien ya la tiene recibe ambas secciones (solo se agrega, nunca se quita).
+ */
+function ensureProjectsLibrarySections() {
+  const nuevas = ['projects', 'library'];
+  for (const row of db.prepare('SELECT id, permisos FROM users').all()) {
+    const permisos = parsePermissions(row.permisos);
+    if (!permisos.agenda) continue;
+    let cambia = false;
+    for (const clave of nuevas) {
+      if (permisos[clave]) continue;
+      permisos[clave] = true;
+      cambia = true;
+    }
+    if (cambia) db.prepare('UPDATE users SET permisos = ? WHERE id = ?').run(JSON.stringify(permisos), row.id);
+  }
+  try {
+    for (const row of db.prepare('SELECT role, permisos FROM role_permissions').all()) {
+      const permisos = parsePermissions(row.permisos);
+      if (!permisos.agenda) continue;
+      let cambia = false;
+      for (const clave of nuevas) {
+        if (permisos[clave]) continue;
+        permisos[clave] = true;
+        cambia = true;
+      }
+      if (cambia) db.prepare('UPDATE role_permissions SET permisos = ? WHERE role = ?').run(JSON.stringify(permisos), row.role);
+    }
+  } catch (err) {
+    /* La tabla de permisos por rol puede no existir en bases antiguas. */
+  }
+}
+
+ensureProjectsLibrarySections();
 
 module.exports = {
   SECTIONS,
