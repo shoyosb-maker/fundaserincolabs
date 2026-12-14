@@ -874,6 +874,7 @@ const METHOD_RULES = {
   saveSalaConfig: ['settings'],
   probarSala: ['settings'],
   salaData: { any: ['sala', 'agenda'] },
+  salasAbiertas: ['sala'],
   salaEstado: { any: ['sala', 'agenda'] },
   iniciarSala: { any: ['sala', 'agenda'] },
   terminarSala: { any: ['sala', 'agenda'] },

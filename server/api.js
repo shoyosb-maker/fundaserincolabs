@@ -1665,8 +1665,32 @@ function puedeEntrarSala(row, actor) {
   if (String(row.creado_por_id) === yo) return true;
   if (asistentesDe(row.asistentes).some((a) => String(a.id) === yo)) return true;
   if (String(actor.rol) === 'invitado') return String(actor.reunionId || '') === String(row.id);
+  // Una sala abierta está a disposición de todo el equipo con permiso de sala.
+  if (String(row.sala_estado || '') === 'abierta') return users.canAccess(actor, ['sala']);
   if (row.account_id) return assignedAccountIds(yo).map(String).indexOf(String(row.account_id)) >= 0;
   return false;
+}
+
+/**
+ * Salas abiertas del equipo: las ve cualquiera con permiso de sala aunque no
+ * esté invitado a la reunión (una sala abierta es una puerta abierta).
+ */
+function salasAbiertas(payload, session) {
+  const actor = session && session.user;
+  const hoy = hoyLocalISO();
+  const rows = db.prepare(
+    "SELECT * FROM meetings WHERE sala_estado = 'abierta' AND fecha >= ? AND is_demo = ? ORDER BY hora DESC LIMIT 20"
+  ).all(hoy, envFlag());
+  return {
+    ok: true,
+    salas: rows.map((row) => {
+      const pub = meetingPublic(row, actor);
+      pub.organizador = row.creado_por || '';
+      pub.soyModerador = esModeradorSala(row, actor);
+      pub.propia = String(row.creado_por_id) === String((actor && actor.id) || '');
+      return pub;
+    })
+  };
 }
 
 /** Quién puede iniciar, terminar, admitir y expulsar. */
@@ -8417,6 +8441,7 @@ module.exports = {
   probarSala,
   salaData,
   salaEstado,
+  salasAbiertas,
   iniciarSala,
   terminarSala,
   invitarExterno,
