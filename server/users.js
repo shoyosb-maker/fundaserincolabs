@@ -154,16 +154,16 @@ const ROLES = [
   {
     key: 'gerente',
     label: 'Gerente comercial',
-    description: 'Administra toda la base de clientes: reparte cartera, ve todos los clientes, informes e importación.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'projects', 'library',
+    description: 'Administra toda la base de clientes: reparte cartera, ve todos los clientes, informes, importación y la sala de reuniones.',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library',
       'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
       'edit', 'assign', 'ai', 'email']
   },
   {
     key: 'ventas',
     label: 'Ventas',
-    description: 'Pipeline, clientes, cuentas, agenda, proyectos y material, cotizaciones y correo.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'projects', 'library',
+    description: 'Pipeline, clientes, cuentas, agenda, sala de reuniones, proyectos y material, cotizaciones y correo.',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library',
       'quotes', 'chats', 'inbox', 'analytics', 'reports', 'ia', 'edit', 'ai', 'email']
   },
   {
@@ -1082,6 +1082,36 @@ function ensureProjectsLibrarySections() {
 }
 
 ensureProjectsLibrarySections();
+
+/**
+ * La sala de reuniones llegó después de la agenda: los gerentes y comerciales
+ * que ya tenían agenda reciben la sección (solo se agrega, nunca se quita) y
+ * los permisos guardados del rol se actualizan igual.
+ */
+function ensureSalaSection() {
+  const roles = ['gerente', 'ventas'];
+  for (const row of db.prepare(
+    "SELECT id, permisos FROM users WHERE rol IN ('gerente', 'ventas')"
+  ).all()) {
+    const permisos = parsePermissions(row.permisos);
+    if (permisos.sala) continue;
+    permisos.sala = true;
+    db.prepare('UPDATE users SET permisos = ? WHERE id = ?').run(JSON.stringify(permisos), row.id);
+  }
+  try {
+    for (const row of db.prepare('SELECT role, permisos FROM role_permissions').all()) {
+      if (roles.indexOf(String(row.role)) < 0) continue;
+      const permisos = parsePermissions(row.permisos);
+      if (permisos.sala) continue;
+      permisos.sala = true;
+      db.prepare('UPDATE role_permissions SET permisos = ? WHERE role = ?').run(JSON.stringify(permisos), row.role);
+    }
+  } catch (err) {
+    /* La tabla de permisos por rol puede no existir en bases antiguas. */
+  }
+}
+
+ensureSalaSection();
 
 /**
  * Los invitados de reuniones viejas se borran solos: la asistencia queda en

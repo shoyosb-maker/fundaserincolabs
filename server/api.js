@@ -1275,7 +1275,10 @@ function normalizarAsistentes(lista) {
   const salida = [];
   const vistos = new Set();
   for (const bruto of (Array.isArray(lista) ? lista : [])) {
-    const a = bruto || {};
+    // Acepta también un id o un correo sueltos, no solo el objeto completo.
+    const a = typeof bruto === 'string'
+      ? (bruto.indexOf('@') >= 0 ? { email: bruto } : { id: bruto })
+      : (bruto || {});
     const id = String(a.id || '').trim();
     if (id) {
       if (vistos.has('u:' + id)) continue;

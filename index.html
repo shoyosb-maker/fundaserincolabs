@@ -19399,9 +19399,13 @@ window.CITY_TOWERS_MODEL = null;
           const etiqueta = m.salaEstado === 'abierta'
             ? App.badge('Abierta', 'success', 'sensors')
             : (m.salaEstado === 'cerrada' ? App.badge('Terminada', 'neutral', 'stop_circle') : App.badge('Sin iniciar', 'neutral', 'schedule'));
+          // Abrir la sala es del organizador (o del gerente comercial).
+          const puedeIniciar = Boolean(datos && (datos.verTodo || String(m.creadoPorId) === String(datos.yo || '')));
           const accion = m.salaEstado === 'abierta'
             ? '<button class="btn btn-primary btn-sm" data-act="sala-entrar" data-id="' + esc(m.id) + '">' + icon('videocam') + 'Entrar</button>'
-            : '<button class="btn btn-ghost btn-sm" data-act="sala-iniciar" data-id="' + esc(m.id) + '">' + icon('play_arrow') + 'Iniciar</button>';
+            : (puedeIniciar
+              ? '<button class="btn btn-ghost btn-sm" data-act="sala-iniciar" data-id="' + esc(m.id) + '">' + icon('play_arrow') + 'Iniciar</button>'
+              : '<span class="xs muted">La abre el organizador</span>');
           return '<div class="list-row"><span class="grow"><b class="small">' + esc(m.titulo) + '</b>' +
             '<div class="xs muted">' + esc(m.hora + ' · ' + m.duracion + ' min') +
             (m.salaCerrada ? ' · terminó ' + esc(new Date(m.salaCerrada).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })) : '') +
