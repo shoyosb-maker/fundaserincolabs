@@ -1858,7 +1858,8 @@ async function salaEstado(payload, session) {
   const invitado = String(actor.rol) === 'invitado';
 
   let conectados = [];
-  if (livekitConfig().listo && String(row.sala_estado || '') === 'abierta') {
+  // La lista de conectados solo la necesita el moderador (para la sala de espera).
+  if (moderador && livekitConfig().listo && String(row.sala_estado || '') === 'abierta') {
     try {
       const res = await livekitCall('ListParticipants', { room: salaDeReunion(row) });
       conectados = (res && res.participants) || [];

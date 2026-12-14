@@ -1083,6 +1083,24 @@ function ensureProjectsLibrarySections() {
 
 ensureProjectsLibrarySections();
 
+/**
+ * Los invitados de reuniones viejas se borran solos: la asistencia queda en
+ * meeting_attendance, así que el usuario temporal ya no hace falta.
+ */
+function limpiarInvitadosVencidos() {
+  try {
+    const limite = new Date(Date.now() - 30 * 86400000).toISOString();
+    const borrados = db.prepare(
+      "DELETE FROM users WHERE rol = 'invitado' AND acceso_hasta <> '' AND acceso_hasta < ?"
+    ).run(limite).changes;
+    if (borrados) console.log('Invitados vencidos eliminados: ' + borrados);
+  } catch (err) {
+    /* base antigua sin la columna: se ignora */
+  }
+}
+
+limpiarInvitadosVencidos();
+
 module.exports = {
   SECTIONS,
   ACTIONS,
