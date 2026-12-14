@@ -65,19 +65,37 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Fondo base de la app. El video animado está desactivado en esta fase. */
+/* Fondo base de la app: imagen fija o video, según lo elija cada usuario. */
 .app-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--bg); }
+.app-bg-img {
+  position: absolute; inset: 0;
+  opacity: 0; transition: opacity .5s ease;
+}
 .app-bg-video {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; opacity: .5;
-  filter: saturate(125%) contrast(105%);
+  object-fit: cover; opacity: 0; transition: opacity .5s ease;
+  filter: saturate(118%) contrast(103%);
 }
+/* La foto solo se descarga cuando está elegida (ahorra datos en móvil). */
+body.fondo-imagen .app-bg-img {
+  opacity: 1;
+  background: url("/api/media/fondo-app.jpg?v=1") center center / cover no-repeat;
+}
+body.fondo-video .app-bg-video { opacity: .85; }
 .app-bg-veil {
   position: absolute; inset: 0;
   background:
     radial-gradient(120% 85% at 18% 0%, rgba(var(--primary-rgb), .10), transparent 62%),
     radial-gradient(120% 85% at 92% 8%, rgba(var(--secondary-rgb), .09), transparent 60%),
     linear-gradient(180deg, rgba(var(--bg-rgb), .62), rgba(var(--bg-rgb), .86));
+}
+/* Con foto o video de fondo el velo se aclara para que se vea la imagen. */
+body.fondo-imagen .app-bg-veil,
+body.fondo-video .app-bg-veil {
+  background:
+    radial-gradient(120% 85% at 18% 0%, rgba(var(--primary-rgb), .12), transparent 62%),
+    radial-gradient(120% 85% at 92% 8%, rgba(var(--secondary-rgb), .10), transparent 60%),
+    linear-gradient(180deg, rgba(var(--bg-rgb), .58), rgba(var(--bg-rgb), .84));
 }
 #app { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
@@ -796,6 +814,23 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 /* Panel de apariencia (colores, tipografía y radio). */
 .theme-label { font-size: 11px; color: var(--on-variant); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
 .theme-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.theme-fondos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.theme-fondo {
+  display: flex; gap: 9px; align-items: center; text-align: left; padding: 9px 11px;
+  border-radius: 12px; border: 1px solid var(--outline-variant);
+  background: rgba(255, 255, 255, .02); color: var(--on-surface); cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.theme-fondo:hover { border-color: rgba(var(--primary-rgb), .5); }
+.theme-fondo.on { border-color: var(--primary); background: rgba(var(--primary-rgb), .14); }
+.theme-fondo-ico {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  background: rgba(var(--primary-rgb), .16); color: var(--primary); flex: 0 0 auto;
+}
+.theme-fondo-ico .ms { font-size: 17px; }
+.theme-fondo-txt { min-width: 0; display: flex; flex-direction: column; }
+.theme-fondo-txt b { font-size: 12px; font-weight: 600; }
+.theme-fondo-txt span { font-size: 10.5px; color: var(--on-surface-variant); line-height: 1.35; }
 .theme-preset {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer;
   border: 1px solid var(--outline-variant); border-radius: 14px;
@@ -2924,6 +2959,7 @@ body.pass-force-open { overflow: hidden; }
 </style>
 </head><body>
 <div class="app-bg" aria-hidden="true">
+  <div class="app-bg-img" id="app-bg-img" aria-hidden="true"></div>
   <video class="app-bg-video" id="app-bg-video" autoplay muted loop playsinline preload="auto"></video>
   <div class="app-bg-veil"></div>
 </div>
@@ -4446,8 +4482,14 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     acento: '#91CDFF', acento2: '#FFB598', acento3: '#87CEFF',
     esfera: '#BFE4FF', riel: '#0F1019',
     fondo: '#0B0E15', tarjeta: '#151A24', tipografia: 'instrument', radio: 18,
+    fondoModo: 'imagen',
     chatSurface: '#42494F', chatOutgoing: '#2456D6', chatIncoming: '#E1E5EA'
   };
+  var FONDO_MODOS = [
+    { key: 'imagen', label: 'Imagen fija', icon: 'image', nota: 'Foto de la finca con el ingeniero (carga rápida).' },
+    { key: 'video', label: 'Video en movimiento', icon: 'movie', nota: 'El mismo paisaje animado (consume más datos).' },
+    { key: 'ninguno', label: 'Sin fondo', icon: 'block', nota: 'Fondo oscuro liso, solo con los colores del tema.' }
+  ];
   var THEME_PRESETS = [
     { key: 'fundaserinco', label: 'Fundaserinco (azul)', acento: '#91CDFF', acento2: '#FFB598', acento3: '#87CEFF', esfera: '#BFE4FF', riel: '#0F1019', fondo: '#0B0E15', tarjeta: '#151A24' },
     { key: 'oceano', label: 'Océano', acento: '#5DE6FF', acento2: '#7AA2FF', acento3: '#56E5A9', esfera: '#73D5FF', riel: '#0C1722', fondo: '#0C1219', tarjeta: '#141E29' },
@@ -4489,6 +4531,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
   App.THEME_DEFAULT = THEME_DEFAULT;
   App.THEME_PRESETS = THEME_PRESETS;
   App.THEME_FONTS = THEME_FONTS;
+  App.FONDO_MODOS = FONDO_MODOS;
 
   App.theme = {
     current: null,
@@ -4551,6 +4594,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       set('--te-accent-3', themeTriple(th.acento3));
       set('--te-accent-4', themeTriple(acento4));
       App.theme.current = th;
+      if (App.fondo && App.fondo.preferencia) App.fondo.preferencia(th.fondoModo);
       window.dispatchEvent(new CustomEvent('lgcrm:theme-updated'));
       return th;
     },
@@ -4577,37 +4621,58 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
   // Se aplica antes de pintar para no ver un parpadeo de colores.
   App.theme.apply(App.theme.cached() || THEME_DEFAULT);
 
-  // El video de fondo se intercambia entre la app y la pantalla de acceso.
+  // Fondo de pantalla de la app: imagen fija, video o ninguno (por usuario).
   App.fondo = (function () {
     var video = document.getElementById('app-bg-video');
     var compacto = window.matchMedia('(max-width: 900px)');
     var sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
     var actual = '';
+    var modo = THEME_DEFAULT.fondoModo;
     // El teléfono usa el bucle vertical y el escritorio el horizontal.
-    var FUENTES = {};
+    var FUENTES = {
+      app: {
+        video: ['/api/media/fondo-app.mp4?v=1', '/api/media/fondo-app.mp4?v=1'],
+        poster: ['/api/media/fondo-app.jpg?v=1', '/api/media/fondo-app.jpg?v=1']
+      }
+    };
+
+    var clases = function (conVideo) {
+      document.body.classList.toggle('fondo-video', Boolean(conVideo));
+      document.body.classList.toggle('fondo-imagen', actual === 'app' && !conVideo && modo === 'imagen');
+    };
+
+    var pausar = function () { try { if (video) video.pause(); } catch (e) {} };
 
     var cargar = function () {
-      if (!video || !actual) return;
-      var fuentes = FUENTES[actual];
-      if (!fuentes) {
+      if (!video) return;
+      if (actual !== 'app') {
+        clases(false);
         video.removeAttribute('src');
         video.removeAttribute('poster');
-        video.load();
+        try { video.load(); } catch (e) {}
         return;
       }
+      var conVideo = modo === 'video' && !sinMovimiento.matches;
+      clases(conVideo);
+      var fuentes = FUENTES.app;
       var i = compacto.matches ? 1 : 0;
-      if (sinMovimiento.matches) {
-        // Sin animaciones: se deja el póster como imagen fija.
-        video.removeAttribute('src');
-        video.setAttribute('poster', fuentes.poster[i]);
-        video.load();
+      if (!conVideo) {
+        pausar();
+        if (video.getAttribute('src')) {
+          video.removeAttribute('src');
+          try { video.load(); } catch (e) {}
+        }
         return;
       }
       var src = fuentes.video[i];
-      if (video.getAttribute('src') === src) return;
       video.setAttribute('poster', fuentes.poster[i]);
+      if (video.getAttribute('src') === src) {
+        var p0 = video.play();
+        if (p0 && p0.catch) p0.catch(function () {});
+        return;
+      }
       video.setAttribute('src', src);
-      video.load();
+      try { video.load(); } catch (e) {}
       var p = video.play();
       if (p && p.catch) p.catch(function () {});
     };
@@ -4626,14 +4691,16 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     document.addEventListener('visibilitychange', function () {
       if (!video || !actual) return;
       if (document.hidden) {
-        try { video.pause(); } catch (e) {}
-      } else {
+        pausar();
+      } else if (modo === 'video' && actual === 'app') {
         try { video.play(); } catch (e) {}
       }
     });
     // Algunos navegadores bloquean el autoplay hasta el primer gesto.
     var reanudar = function () {
-      if (video && actual && video.paused) { try { video.play(); } catch (e) {} }
+      if (video && actual === 'app' && modo === 'video' && video.paused) {
+        try { video.play(); } catch (e) {}
+      }
       document.removeEventListener('pointerdown', reanudar);
       document.removeEventListener('keydown', reanudar);
     };
@@ -4641,11 +4708,20 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     document.addEventListener('keydown', reanudar);
 
     return {
-      usar: function (modo) {
-        actual = modo === 'login' ? 'login' : 'app';
+      usar: function (pantalla) {
+        actual = pantalla === 'login' ? 'login' : 'app';
+        if (App.theme && App.theme.current && App.theme.current.fondoModo) modo = App.theme.current.fondoModo;
         document.body.classList.toggle('en-login', actual === 'login');
         cargar();
-      }
+      },
+      /** Cambia el fondo elegido por la persona: video, imagen o ninguno. */
+      preferencia: function (valor) {
+        var nuevo = String(valor || '');
+        modo = ['video', 'imagen', 'ninguno'].indexOf(nuevo) >= 0 ? nuevo : 'imagen';
+        cargar();
+        return modo;
+      },
+      modo: function () { return modo; }
     };
   })();
 
@@ -6028,6 +6104,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       blocks: [
         { type: 'terms', title: 'Qué controla cada bloque', items: [
           ['Marca', 'Nombre, monograma, etiqueta y nombre del remitente de los correos.'],
+          ['Apariencia', 'Cada persona elige su estilo con el botón de la paleta (arriba a la derecha): paletas, colores, tipografía, radio de las tarjetas y el <b>fondo de pantalla</b> — el video de la finca, la imagen fija o sin fondo. Se guarda en su usuario, no cambia el de los demás.'],
           ['Acceso', 'Los usuarios y sus permisos se administran en la pantalla Usuarios. Aquí queda la lista de correos de referencia.'],
           ['Modo de operación', 'Simulación guarda los eventos del webhook como prueba; Real los procesa en vivo.'],
           ['Webhooks de Meta', 'Callback URL, Verify token y App Secret: lo que Meta necesita para entregar mensajes. Su tarjeta tiene una guía para conectar y probar sin salir del CRM.'],
@@ -16247,6 +16324,7 @@ window.CITY_TOWERS_MODEL = null;
       tarjeta: values.tarjeta,
       tipografia: values.tipografia,
       radio: Number(values.radio),
+      fondoModo: values.fondoModo,
       chatSurface: current.chatSurface,
       chatOutgoing: current.chatOutgoing,
       chatIncoming: current.chatIncoming
@@ -16280,6 +16358,23 @@ window.CITY_TOWERS_MODEL = null;
     if (radio) radio.value = th.radio;
     var label = document.getElementById('theme-radio-val');
     if (label) label.textContent = th.radio + 'px';
+    var modoFondo = th.fondoModo;
+    if (!modoFondo) {
+      var actualInput = form.querySelector('[name="fondoModo"]');
+      modoFondo = (actualInput && actualInput.value) || 'imagen';
+    }
+    themeMarkFondo(['video', 'imagen', 'ninguno'].indexOf(modoFondo) >= 0 ? modoFondo : 'imagen');
+  }
+
+  /** Marca el fondo elegido en el selector de Apariencia. */
+  function themeMarkFondo(modo) {
+    var form = document.getElementById('theme-form');
+    if (!form) return;
+    var input = form.querySelector('[name="fondoModo"]');
+    if (input) input.value = modo;
+    Array.prototype.forEach.call(form.querySelectorAll('[data-act="theme-fondo"]'), function (btn) {
+      btn.classList.toggle('on', btn.getAttribute('data-modo') === modo);
+    });
   }
 
   function themePreviewHtml() {
@@ -16321,12 +16416,22 @@ window.CITY_TOWERS_MODEL = null;
         '<span class="theme-swatch" style="background:linear-gradient(135deg,' + p.acento + ' 0 33%,' + p.acento2 + ' 33% 66%,' + p.acento3 + ' 66% 100%)"></span>' +
         '<b>' + App.esc(p.label) + '</b></button>';
     }).join('');
+    var fondos = App.FONDO_MODOS.map(function (f) {
+      return '<button type="button" class="theme-fondo' + (actual.fondoModo === f.key ? ' on' : '') + '" ' +
+        'data-act="theme-fondo" data-modo="' + f.key + '">' +
+        '<span class="theme-fondo-ico">' + App.icon(f.icon) + '</span>' +
+        '<span class="theme-fondo-txt"><b>' + App.esc(f.label) + '</b>' +
+        '<span>' + App.esc(f.nota) + '</span></span></button>';
+    }).join('');
 
     App.modal({
       title: 'Apariencia',
       size: 'md',
       body: '<div class="xs muted" style="margin-bottom:12px">Se guarda en tu usuario: cada persona puede tener su propio estilo.</div>' +
         '<form id="theme-form" class="flex-col" style="gap:14px">' +
+          '<div><div class="theme-label">Fondo de pantalla</div>' +
+            '<input type="hidden" name="fondoModo" value="' + App.esc(actual.fondoModo || 'imagen') + '">' +
+            '<div class="theme-fondos">' + fondos + '</div></div>' +
           '<div><div class="theme-label">Paletas</div><div class="theme-presets">' + presets + '</div></div>' +
           '<div><div class="theme-label">Colores</div><div class="theme-colors">' + colores + '</div></div>' +
           '<label class="field"><span>Tipografía</span><select name="tipografia">' + fuentes + '</select></label>' +
@@ -16340,6 +16445,11 @@ window.CITY_TOWERS_MODEL = null;
     });
     themeFillForm(actual);
     return undefined;
+  });
+
+  App.on('theme-fondo', function (el) {
+    themeMarkFondo(el.getAttribute('data-modo'));
+    App.theme.apply(themeFromForm());
   });
 
   App.on('chat-colors-open', function () {

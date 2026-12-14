@@ -131,8 +131,11 @@ const THEME_DEFAULT = {
   chatOutgoing: '#2456D6',
   chatIncoming: '#E1E5EA',
   tipografia: 'instrument',
-  radio: 18
+  radio: 18,
+  fondoModo: 'imagen'
 };
+
+const FONDO_MODOS = ['video', 'imagen', 'ninguno'];
 
 const ROLES = [
   {
@@ -402,6 +405,8 @@ function normalizeTheme(input, base) {
     const radio = Number(p.radio);
     if (Number.isFinite(radio)) out.radio = Math.min(28, Math.max(0, Math.round(radio)));
   }
+  const fondoModo = String(p.fondoModo || '');
+  if (FONDO_MODOS.indexOf(fondoModo) >= 0) out.fondoModo = fondoModo;
   return out;
 }
 
