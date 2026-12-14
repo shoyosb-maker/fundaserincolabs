@@ -5852,7 +5852,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       blocks: [
         { type: 'steps', title: 'Publicar material', items: [
           'Pulsa <b>Nuevo material</b>.',
-          'Dale un <b>título</b> claro y elige la <b>categoría</b> (Guía de ventas, Producto, Precios, Objeciones, Procesos, Plantillas, Capacitación u Otro) y el <b>tipo</b>.',
+          'Dale un <b>título</b> claro y elige la <b>categoría</b> (Guía de ventas, Producto, Precios, Objeciones, Procesos, Plantillas, Capacitación, Demos interactivas, Portafolio y marca, Propuestas u Otro) y el <b>tipo</b>.',
           'Escribe el <b>contenido</b> directamente en el CRM: con <code>##</code> creas títulos, con <code>-</code> viñetas y con <code>**texto**</code> negritas.',
           'Si el material vive en otro sitio, pega el <b>enlace</b> (video, carpeta, documento).',
           'Agrega <b>etiquetas</b> para encontrarlo rápido y marca <b>Fijar arriba</b> si es de consulta diaria.'
@@ -12286,7 +12286,8 @@ window.CITY_TOWERS_MODEL = null;
     plantilla: { label: 'Plantilla', icon: 'table_chart' }
   };
   var LB_CATEGORIAS = ['Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
-    'Procesos internos', 'Plantillas', 'Capacitación', 'Otro'];
+    'Procesos internos', 'Plantillas', 'Capacitación',
+    'Demos interactivas', 'Portafolio y marca', 'Propuestas', 'Otro'];
 
   function lbPorId(id) {
     return ((LIB.datos && LIB.datos.items) || []).filter(function (i) { return i.id === id; })[0] || null;

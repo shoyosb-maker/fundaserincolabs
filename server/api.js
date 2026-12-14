@@ -2058,8 +2058,10 @@ async function probarSala() {
 /* Proyectos realizados y material de apoyo                            */
 /* ------------------------------------------------------------------ */
 
-const LIBRARY_CATEGORIAS = [  'Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
-  'Procesos internos', 'Plantillas', 'Capacitación', 'Otro'
+const LIBRARY_CATEGORIAS = [
+  'Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
+  'Procesos internos', 'Plantillas', 'Capacitación',
+  'Demos interactivas', 'Portafolio y marca', 'Propuestas', 'Otro'
 ];
 const LIBRARY_TIPOS = new Set(['guia', 'documento', 'video', 'enlace', 'plantilla']);
 /* Estados del proyecto: por hacer, vigente (en curso) o finalizado. */
