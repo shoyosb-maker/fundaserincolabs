@@ -2670,6 +2670,47 @@ body.visor-active .ai-hero-restore { display: none; }
 .role-card h4 { margin: 0 0 4px; font-family: var(--font-display); font-size: 14px; }
 .role-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .role-chips .badge { font-size: 10px; }
+
+/* Repositorio de clientes y cartera de comerciales */
+.repo-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.repo-search { position: relative; flex: 1 1 260px; min-width: 190px; }
+.repo-search .ms { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 18px; color: var(--on-variant); pointer-events: none; }
+.repo-search input { padding-left: 36px; }
+.repo-toolbar select { width: auto; min-width: 168px; }
+.repo-bulk {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  padding: 10px 12px; margin-bottom: 12px; border-radius: var(--radius);
+  border: 1px solid rgba(93, 230, 255, .34); background: rgba(93, 230, 255, .08);
+}
+.repo-bulk strong { font-size: 13px; }
+.repo-bulk select { width: auto; min-width: 190px; }
+table.data th.repo-check, table.data td.repo-check { width: 36px; padding-right: 0; }
+table.data th.repo-check input, table.data td.repo-check input { width: auto; accent-color: var(--primary); }
+.owner-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.owner-chips .badge { font-size: 10.5px; }
+.repo-client { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.repo-assign-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
+.repo-assign-opt {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+  border: 1px solid var(--outline-variant); border-radius: var(--radius);
+  background: var(--low); cursor: pointer; font-size: 13px; color: var(--on-surface);
+}
+.repo-assign-opt:hover { border-color: var(--primary); }
+.repo-assign-opt input { width: auto; accent-color: var(--primary); }
+.repo-assign-opt .grow { min-width: 0; }
+.repo-assign-opt .xs { display: block; }
+.repo-hist { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow: auto; }
+.repo-hist-row { border: 1px solid var(--outline-variant); border-radius: var(--radius); padding: 9px 11px; background: var(--low); }
+@media (max-width: 720px) {
+  .repo-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .repo-toolbar .repo-search { flex: 0 0 auto; width: 100%; }
+  .repo-toolbar select { width: 100%; min-width: 0; }
+  .repo-toolbar #repo-count { display: block; }
+  .repo-bulk { gap: 8px; }
+  .repo-bulk select { min-width: 0; width: 100%; }
+  .repo-bulk strong { flex: 1 1 100%; }
+  .repo-bulk .btn { flex: 1 1 auto; justify-content: center; }
+}
 .must-change {
   /* Por debajo de la barra superior (30): así el panel de avisos, que vive
      dentro de ella, no queda tapado por este banner. */
@@ -4120,6 +4161,7 @@ var SERVER_METHODS = {
   createCustomOrder: 1, updateCustomOrder: 1, updateOrdersState: 1, deleteCustomOrder: 1,
   realDashboardData: 1, realTeamData: 1, realMemberProfile: 1, realAudienceData: 1, realGlobalSearch: 1,
   assignableUsers: 1, updateAccountOwner: 1, demoData: 1, setAccountsDemo: 1,
+  clientsRepo: 1, clientAssign: 1, clientsHistory: 1,
   quotesData: 1, quoteDetail: 1, createQuote: 1, addQuoteItem: 1, saveQuote: 1, sendQuote: 1, quoteDraft: 1, deleteQuote: 1,
   analyticsData: 1, citySales: 1, timelineData: 1, saveUserQuotas: 1,
   createShipment: 1, shipmentData: 1, clearData: 1,
@@ -4793,6 +4835,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     dashboard:   { title: 'Centro de mando', sub: 'Centro de mando con IA' },
     timeline:    { title: 'Cronograma', sub: 'Entregas y pedidos por fecha' },
     pipeline:    { title: 'Pipeline', sub: 'Pipeline de oportunidades' },
+    clients:     { title: 'Clientes', sub: 'Repositorio de clientes y cartera de comerciales' },
     account:     { title: 'Cuentas 360°', sub: 'Vista 360° del cliente' },
     inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
     chats:       { title: 'Conversaciones', sub: 'Messenger, Instagram y WhatsApp' },
@@ -4812,6 +4855,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
   var NAV = [
     { id: 'dashboard', label: 'Centro de mando', icon: 'space_dashboard' },
     { id: 'pipeline', label: 'Pipeline', icon: 'view_kanban' },
+    { id: 'clients', label: 'Clientes', icon: 'groups' },
     { id: 'timeline', label: 'Cronograma', icon: 'calendar_month' },
     { id: 'account', label: 'Cuentas 360°', icon: 'domain' },
     { id: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
@@ -6195,6 +6239,45 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         { type: 'tip', text: 'Los filtros Todos / B2B / Alto Volumen solo cambian lo que ves; no borran ni mueven nada.' }
       ],
       quick: [{ route: 'dashboard', label: 'Volver al Centro de mando' }, { route: 'quotes', label: 'Ir a Cotizaciones' }]
+    },
+
+    clients: {
+      title: 'Clientes',
+      icon: 'groups',
+      intro: 'El repositorio de clientes: aquí vive toda la base y desde aquí se reparte la cartera entre los comerciales.',
+      blocks: [
+        { type: 'terms', title: 'Los cuatro indicadores', items: [
+          ['Clientes en base', 'Total de clientes del entorno activo. Debajo se indica si ves la base completa o solo tu cartera.'],
+          ['Asignados', 'Clientes que ya tienen al menos un comercial a cargo.'],
+          ['Sin asignar', 'Clientes disponibles para repartir.'],
+          ['Comerciales', 'Comerciales activos y quién lleva más cartera hoy.']
+        ] },
+        { type: 'steps', title: 'Asignar cartera en bloque', items: [
+          'Marca la casilla de uno o varios clientes: aparece la barra de acciones sobre la tabla.',
+          'Elige el comercial en <b>Elegir comercial…</b> y pulsa <b>Asignar</b>.',
+          'Confirma el aviso con cuántos clientes quedaron asignados y cuántos ya estaban.',
+          'Pulsa <b>Limpiar</b> para soltar la selección sin cambiar nada.'
+        ] },
+        { type: 'steps', title: 'Asignar varios comerciales a un cliente', items: [
+          'Pulsa el botón <b>Asignar comerciales</b> al final de la fila del cliente.',
+          'Marca todos los comerciales que lo atenderán; los que ya lo tienen aparecen marcados.',
+          'Pulsa <b>Guardar</b>: se suman a la cartera actual, nadie se retira solo.',
+          'Para dejar al cliente sin responsable usa <b>Quitar cartera</b>.'
+        ] },
+        { type: 'terms', title: 'Conceptos de la cartera', items: [
+          ['Varios comerciales por cliente', 'Un cliente puede tener más de un responsable; la columna Cartera los muestra todos.'],
+          ['Sin asignar', 'Nadie lo está atendiendo todavía: es la bolsa que reparte el gerente comercial.'],
+          ['Historial', 'Cada alta y retiro queda guardado con fecha y con quién lo hizo.'],
+          ['Quitar cartera', 'Retira a todos los comerciales del cliente; el historial se conserva.']
+        ] },
+        { type: 'steps', title: 'Crear un cliente nuevo', items: [
+          'Pulsa <b>Nuevo cliente</b> y completa nombre, contacto, ciudad y departamento.',
+          'Marca los comerciales que lo atenderán desde el inicio.',
+          'Pulsa <b>Crear cliente</b>: queda en el repositorio y en la cartera marcada.'
+        ] },
+        { type: 'tip', text: 'El comercial sin permiso de asignar solo ve su propia cartera; el gerente comercial ve toda la base y reparte.' }
+      ],
+      quick: [{ route: 'account', label: 'Abrir Cuentas 360°' }, { route: 'analytics', label: 'Ver Equipo y metas' }]
     },
 
     account: {
@@ -12974,6 +13057,467 @@ var qrcode = function() {
 (function () {
   'use strict';
 
+  /* Repositorio de clientes: base completa y cartera de cada comercial. */
+  var REPO = { data: null, q: '', filtro: 'todos', comercial: '', sel: [], pendientes: [] };
+
+  function repo() {
+    return REPO.data || { clientes: [], equipo: [], stats: {}, puedeAsignar: false, soloMiCartera: false };
+  }
+
+  function refresh() {
+    return App.api('clientsRepo').then(function (res) {
+      REPO.data = res || null;
+      var alive = {};
+      repo().clientes.forEach(function (c) { alive[c.id] = 1; });
+      REPO.sel = REPO.sel.filter(function (id) { return alive[id]; });
+      return repo();
+    });
+  }
+
+  function matches(c) {
+    if (REPO.filtro === 'sin' && !c.sinAsignar) return false;
+    if (REPO.filtro === 'asignados' && c.sinAsignar) return false;
+    if (REPO.comercial) {
+      var tiene = c.owners.some(function (o) { return o.id === REPO.comercial; });
+      if (!tiene) return false;
+    }
+    var q = String(REPO.q || '').trim().toLowerCase();
+    if (!q) return true;
+    var blob = [c.nombre, c.contacto, c.ciudad, c.estado, c.email, c.telefono, c.industria,
+      c.owners.map(function (o) { return o.nombre; }).join(' ')].join(' ').toLowerCase();
+    return blob.indexOf(q) >= 0;
+  }
+
+  function visibles() {
+    return (repo().clientes || []).filter(matches);
+  }
+
+  function ownerChips(c) {
+    if (!c.owners.length) return '<span class="badge warn">Sin asignar</span>';
+    return '<div class="owner-chips">' + c.owners.map(function (o) {
+      return '<span class="badge ' + (o.heredado ? 'neutral' : 'secondary') + '">' +
+        App.icon('person') + App.esc(o.nombre || 'Comercial') + '</span>';
+    }).join('') + '</div>';
+  }
+
+  function rowsHtml() {
+    var puede = repo().puedeAsignar;
+    var list = visibles();
+    if (!list.length) {
+      return '<tr><td colspan="8"><div class="empty">' + App.icon('groups') +
+        '<div>No hay clientes con ese filtro</div></div></td></tr>';
+    }
+    return list.map(function (c) {
+      var picked = REPO.sel.indexOf(c.id) >= 0;
+      var salud = c.salud >= 85 ? 'success' : c.salud >= 70 ? 'warn' : 'danger';
+      return '<tr>' +
+        '<td class="repo-check">' + (puede
+          ? '<input type="checkbox" data-act="repo-toggle" data-id="' + App.esc(c.id) + '"' +
+            (picked ? ' checked' : '') + ' aria-label="Seleccionar ' + App.esc(c.nombre) + '">'
+          : '') + '</td>' +
+        '<td><div class="repo-client"><span class="small strong truncate">' + App.esc(c.nombre) + '</span>' +
+          '<span class="xs muted truncate">' + App.esc([c.industria, c.tipo === 'persona' ? 'Persona natural' : 'Empresa']
+            .filter(Boolean).join(' · ')) + '</span></div></td>' +
+        '<td><div class="repo-client"><span class="small">' + App.esc(c.contacto || '—') + '</span>' +
+          '<span class="xs muted">' + App.esc(c.telefono || c.email || '') + '</span></div></td>' +
+        '<td class="small">' + App.esc([c.ciudad, c.estado].filter(Boolean).join(', ') || '—') + '</td>' +
+        '<td>' + ownerChips(c) + '</td>' +
+        '<td class="mono small">' + App.money(c.arr, true) + '</td>' +
+        '<td>' + App.badge(c.salud + '/100', salud, 'monitor_heart') + '</td>' +
+        '<td><div class="flex" style="gap:2px;justify-content:flex-end">' +
+          (puede ? '<button class="btn btn-ghost btn-icon" data-act="repo-assign" data-id="' + App.esc(c.id) +
+            '" title="Asignar comerciales">' + App.icon('switch_account') + '</button>' : '') +
+          '<button class="btn btn-ghost btn-icon" data-act="repo-history" data-id="' + App.esc(c.id) +
+            '" title="Historial de cartera">' + App.icon('history') + '</button>' +
+          '<button class="btn btn-ghost btn-icon" data-act="repo-open" data-id="' + App.esc(c.id) +
+            '" title="Abrir ficha 360°">' + App.icon('open_in_new') + '</button>' +
+        '</div></td></tr>';
+    }).join('');
+  }
+
+  function repoStat(icono, label, value, hint) {
+    return '<div class="card kpi"><div class="kicker">' + App.icon(icono) + ' ' + label + '</div>' +
+      '<div class="kpi-value">' + value + '</div>' +
+      '<div class="kpi-foot"><span>' + App.esc(hint || '') + '</span></div></div>';
+  }
+
+  function statsHtml() {
+    var d = repo();
+    var s = d.stats || {};
+    var equipo = (d.equipo || []).length;
+    var top = (s.porComercial || [])[0];
+    return repoStat('groups', 'Clientes en base', s.total || 0, d.soloMiCartera ? 'tu cartera' : 'base completa') +
+      repoStat('switch_account', 'Asignados', s.asignados || 0, 'con comercial a cargo') +
+      repoStat('person_off', 'Sin asignar', s.sinAsignar || 0, 'disponibles para repartir') +
+      repoStat('leaderboard', 'Comerciales', equipo, top ? top.nombre + ' · ' + top.clientes + ' clientes' : 'sin cartera aún');
+  }
+
+  function paint() {
+    var tbody = document.getElementById('repo-rows');
+    if (!tbody) return;
+    tbody.innerHTML = rowsHtml();
+    var stats = document.getElementById('repo-stats');
+    if (stats) stats.innerHTML = statsHtml();
+    var list = visibles();
+    var count = document.getElementById('repo-count');
+    if (count) {
+      count.textContent = list.length + (list.length === 1 ? ' cliente' : ' clientes') +
+        (repo().soloMiCartera ? ' en tu cartera' : '');
+    }
+    var all = document.getElementById('repo-all');
+    if (all) {
+      var sel = list.filter(function (c) { return REPO.sel.indexOf(c.id) >= 0; }).length;
+      all.checked = list.length > 0 && sel === list.length;
+      all.indeterminate = sel > 0 && sel < list.length;
+    }
+    var bulk = document.getElementById('repo-bulk');
+    if (bulk) {
+      bulk.style.display = REPO.sel.length ? 'flex' : 'none';
+      var label = document.getElementById('repo-bulk-count');
+      if (label) {
+        label.textContent = REPO.sel.length +
+          (REPO.sel.length === 1 ? ' cliente seleccionado' : ' clientes seleccionados');
+      }
+    }
+  }
+
+  function teamCheckboxes(team, selected) {
+    if (!team.length) return '<div class="xs muted">No hay comerciales activos.</div>';
+    return '<div class="repo-assign-list">' + team.map(function (u) {
+      var on = selected.indexOf(u.id) >= 0;
+      return '<label class="repo-assign-opt">' +
+        '<input type="checkbox" name="comercial" value="' + App.esc(u.id) + '"' + (on ? ' checked' : '') + '>' +
+        App.avatar(u.avatar || u.nombre || u.id, 'sm') +
+        '<span class="grow"><span class="small strong">' + App.esc(u.nombre || u.id) + '</span>' +
+        '<span class="xs muted">' + App.esc(u.rolLabel || u.rol || '') + '</span></span></label>';
+    }).join('') + '</div>';
+  }
+
+  function checkedUsers(form) {
+    var out = [];
+    if (!form) return out;
+    form.querySelectorAll('input[name="comercial"]').forEach(function (input) {
+      if (input.checked) out.push(input.value);
+    });
+    return out;
+  }
+
+  function openAssign(ids) {
+    var d = repo();
+    REPO.pendientes = ids.slice();
+    var clientes = (d.clientes || []).filter(function (c) { return ids.indexOf(c.id) >= 0; });
+    if (!clientes.length) { App.toast('Selecciona al menos un cliente', 'warn'); return; }
+    var team = d.equipo || [];
+    var comunes = team.filter(function (u) {
+      return clientes.every(function (c) {
+        return c.owners.some(function (o) { return o.id === u.id; });
+      });
+    }).map(function (u) { return u.id; });
+    var titulo = clientes.length === 1 ? clientes[0].nombre : clientes.length + ' clientes';
+    App.drawer({
+      title: 'Asignar cartera · ' + titulo,
+      body:
+        '<div class="flex-col" style="gap:12px">' +
+          '<div class="banner info">' + App.icon('info') + '<span>' +
+            (clientes.length === 1
+              ? 'Marca los comerciales que atenderán este cliente. Puede tener varios.'
+              : 'Marca los comerciales que se sumarán a la cartera de los ' + clientes.length +
+                ' clientes seleccionados.') +
+          '</span></div>' +
+          '<form id="repo-assign-form">' + teamCheckboxes(team, comunes) + '</form>' +
+          '<div class="xs muted">Guardar suma comerciales a la cartera actual; para retirarlos usa “Quitar cartera”.</div>' +
+        '</div>',
+      footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+        '<button class="btn btn-ghost" data-act="repo-assign-clear">' + App.icon('person_remove') + 'Quitar cartera</button>' +
+        '<button class="btn btn-primary" data-act="repo-assign-save">' + App.icon('check') + 'Guardar</button>'
+    });
+  }
+
+  function unassign(ids, etiqueta) {
+    App.confirm('Quitar cartera',
+      'Se retirarán todos los comerciales de ' + etiqueta + '. El historial de la asignación se conserva.',
+      'Quitar cartera', function () {
+        return App.api('clientAssign', { accountIds: ids.slice(), userIds: [], accion: 'reemplazar' })
+          .then(function (res) {
+            App.toast(res.retirados + (res.retirados === 1 ? ' asignación retirada' : ' asignaciones retiradas'), 'ok');
+            REPO.sel = [];
+            return refresh().then(paint);
+          });
+      }, true);
+  }
+
+  function historyRow(m, conCliente) {
+    return '<div class="repo-hist-row">' +
+      '<div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+        '<span class="small strong">' + App.esc(m.comercial || 'Comercial') + '</span>' +
+        (m.activo ? App.badge('Activo', 'success', 'check_circle') : App.badge('Retirado', 'neutral', 'undo')) +
+        (conCliente ? '<span class="xs muted truncate">' + App.esc(m.cliente || '') + '</span>' : '') +
+      '</div>' +
+      '<div class="xs muted" style="margin-top:4px">' +
+        'Asignado ' + App.esc(App.dateShort(m.desde) + ' ' + App.timeShort(m.desde)) +
+        (m.asignadoPor ? ' por ' + App.esc(m.asignadoPor) : '') +
+        (m.activo ? '' : ' · retirado ' + App.esc(App.dateShort(m.hasta) + ' ' + App.timeShort(m.hasta))) +
+      '</div></div>';
+  }
+
+  function openHistory(accountId) {
+    return App.api('clientsHistory', { accountId: accountId, limite: 200 }).then(function (res) {
+      var movs = res.movimientos || [];
+      App.drawer({
+        title: 'Historial de cartera',
+        body: movs.length
+          ? '<div class="repo-hist">' + movs.map(function (m) { return historyRow(m, false); }).join('') + '</div>'
+          : '<div class="empty">Este cliente no tiene asignaciones registradas.</div>',
+        footer: '<button class="btn btn-ghost" data-act="close-drawer">Cerrar</button>'
+      });
+    });
+  }
+
+  function openActivity() {
+    return App.api('clientsHistory', { limite: 120 }).then(function (res) {
+      var movs = res.movimientos || [];
+      App.drawer({
+        title: 'Actividad de cartera',
+        body: movs.length
+          ? '<div class="repo-hist">' + movs.map(function (m) { return historyRow(m, true); }).join('') + '</div>'
+          : '<div class="empty">Todavía no hay movimientos de cartera.</div>',
+        footer: '<button class="btn btn-ghost" data-act="close-drawer">Cerrar</button>'
+      });
+    });
+  }
+
+  function openNewClient() {
+    var team = repo().equipo || [];
+    App.drawer({
+      title: 'Nuevo cliente',
+      body:
+        '<form id="repo-new-form" class="flex-col" style="gap:12px">' +
+          '<label class="field"><span>Nombre del cliente</span>' +
+            '<input name="nombre" placeholder="Ej. Finca La Esperanza" required></label>' +
+          '<div class="ship-two">' +
+            '<label class="field"><span>Tipo</span><select name="tipo">' +
+              '<option value="empresa">Empresa</option><option value="persona">Persona natural</option></select></label>' +
+            '<label class="field"><span>Identificación (NIT / CC)</span>' +
+              '<input name="taxId" placeholder="900123456-7"></label>' +
+          '</div>' +
+          '<div class="ship-two">' +
+            '<label class="field"><span>Contacto</span><input name="contacto" placeholder="Nombre y apellido"></label>' +
+            '<label class="field"><span>Teléfono</span><input name="telefono" placeholder="+57 300 123 4567"></label>' +
+          '</div>' +
+          '<div class="ship-two">' +
+            '<label class="field"><span>Correo</span><input type="email" name="email" placeholder="compras@empresa.com"></label>' +
+            '<label class="field"><span>Ciudad</span><input name="ciudad" placeholder="Bogotá"></label>' +
+          '</div>' +
+          '<div class="ship-two">' +
+            '<label class="field"><span>Departamento</span><select name="estado">' +
+              window.coDepartmentOptions('') + '</select></label>' +
+            '<label class="field"><span>Sector</span><input name="industria" placeholder="Café, ganadería…"></label>' +
+          '</div>' +
+          '<div class="field"><span>Comerciales asignados</span>' + teamCheckboxes(team, []) + '</div>' +
+          '<div class="banner info">' + App.icon('info') +
+            '<span>El cliente entra al repositorio y queda en la cartera de los comerciales que marques.</span></div>' +
+        '</form>',
+      footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="repo-new-save">' + App.icon('person_add') + 'Crear cliente</button>'
+    });
+  }
+
+  function selectOptions(list, current) {
+    return list.map(function (o) {
+      return '<option value="' + App.esc(o.value) + '"' + (o.value === current ? ' selected' : '') + '>' +
+        App.esc(o.label) + '</option>';
+    }).join('');
+  }
+
+  Views.clients = function () {
+    REPO.q = '';
+    REPO.filtro = 'todos';
+    REPO.comercial = '';
+    REPO.sel = [];
+    return refresh().then(function (d) {
+      var puede = d.puedeAsignar;
+      var teamOptions = (d.equipo || []).map(function (u) {
+        return { value: u.id, label: u.nombre || u.id };
+      });
+      return '' +
+        '<div class="page-head">' +
+          '<div>' +
+            '<div class="flex" style="gap:8px;margin-bottom:6px">' +
+              App.badge('Repositorio', 'secondary', 'groups') +
+              (d.soloMiCartera ? App.badge('Mi cartera', 'neutral', 'person')
+                : App.badge('Base completa', 'neutral', 'database')) +
+            '</div>' +
+            '<h2>Clientes</h2>' +
+            '<p>' + (puede
+              ? 'Toda la base de clientes en un solo lugar: selecciona y asigna cartera a los comerciales.'
+              : 'Estos son los clientes que tienes asignados.') + '</p>' +
+          '</div>' +
+          '<div class="spacer"></div>' +
+          '<div class="page-actions">' +
+            '<button class="btn btn-ghost" data-act="repo-activity">' + App.icon('history') + 'Actividad de cartera</button>' +
+            (App.can('edit')
+              ? '<button class="btn btn-primary" data-act="repo-new">' + App.icon('person_add') + 'Nuevo cliente</button>'
+              : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-4" id="repo-stats" style="margin-bottom:16px">' + statsHtml() + '</div>' +
+        '<div class="card">' +
+          '<div class="repo-toolbar">' +
+            '<label class="repo-search">' + App.icon('search') +
+              '<input type="search" id="repo-q" placeholder="Buscar cliente, contacto, ciudad o comercial" value="">' +
+            '</label>' +
+            '<select data-act="repo-filter">' + selectOptions([
+              { value: 'todos', label: 'Todos los clientes' },
+              { value: 'sin', label: 'Sin asignar' },
+              { value: 'asignados', label: 'Con comercial' }
+            ], 'todos') + '</select>' +
+            (puede && teamOptions.length
+              ? '<select data-act="repo-comercial">' + selectOptions(
+                  [{ value: '', label: 'Todos los comerciales' }].concat(teamOptions), '') + '</select>'
+              : '') +
+            '<span class="xs muted" id="repo-count"></span>' +
+          '</div>' +
+          '<div class="repo-bulk" id="repo-bulk" style="display:none">' +
+            '<strong id="repo-bulk-count"></strong>' +
+            (puede && teamOptions.length
+              ? '<select id="repo-bulk-comercial">' + selectOptions(
+                  [{ value: '', label: 'Elegir comercial…' }].concat(teamOptions), '') + '</select>' +
+                '<button class="btn btn-primary btn-sm" data-act="repo-assign-sel">' +
+                  App.icon('switch_account') + 'Asignar</button>' +
+                '<button class="btn btn-ghost btn-sm" data-act="repo-unassign-sel">' +
+                  App.icon('person_remove') + 'Quitar cartera</button>'
+              : '') +
+            '<button class="btn btn-ghost btn-sm" data-act="repo-clear-sel">' + App.icon('close') + 'Limpiar</button>' +
+          '</div>' +
+          '<div class="table-wrap"><table class="data"><thead><tr>' +
+            '<th class="repo-check"><input type="checkbox" id="repo-all" data-act="repo-all" aria-label="Seleccionar todos"></th>' +
+            '<th>Cliente</th><th>Contacto</th><th>Ubicación</th><th>Cartera</th>' +
+            '<th>ARR</th><th>Salud</th><th class="right">Acciones</th>' +
+          '</tr></thead><tbody id="repo-rows">' + rowsHtml() + '</tbody></table></div>' +
+        '</div>';
+    });
+  };
+
+  App.after.clients = function () {
+    paint();
+    var q = document.getElementById('repo-q');
+    if (q) {
+      q.addEventListener('input', function () {
+        REPO.q = q.value;
+        paint();
+      });
+    }
+  };
+
+  App.on('repo-toggle', function (el) {
+    var id = el.getAttribute('data-id');
+    var i = REPO.sel.indexOf(id);
+    if (el.checked && i < 0) REPO.sel.push(id);
+    if (!el.checked && i >= 0) REPO.sel.splice(i, 1);
+    paint();
+  });
+
+  App.on('repo-all', function (el) {
+    var ids = visibles().map(function (c) { return c.id; });
+    if (el.checked) {
+      ids.forEach(function (id) { if (REPO.sel.indexOf(id) < 0) REPO.sel.push(id); });
+    } else {
+      REPO.sel = REPO.sel.filter(function (id) { return ids.indexOf(id) < 0; });
+    }
+    paint();
+  });
+
+  App.on('repo-filter', function (el) { REPO.filtro = el.value; paint(); });
+  App.on('repo-comercial', function (el) { REPO.comercial = el.value; paint(); });
+  App.on('repo-clear-sel', function () { REPO.sel = []; paint(); });
+  App.on('repo-open', function (el) { App.go('account', el.getAttribute('data-id')); });
+  App.on('repo-assign', function (el) { openAssign([el.getAttribute('data-id')]); });
+  App.on('repo-history', function (el) { return openHistory(el.getAttribute('data-id')); });
+  App.on('repo-activity', function () { return openActivity(); });
+  App.on('repo-new', function () { openNewClient(); });
+
+  App.on('repo-assign-sel', function (el) {
+    var select = document.getElementById('repo-bulk-comercial');
+    var userId = select ? select.value : '';
+    if (!REPO.sel.length) { App.toast('Selecciona al menos un cliente', 'warn'); return; }
+    if (!userId) { App.toast('Elige el comercial que recibirá los clientes', 'warn'); return; }
+    el.disabled = true;
+    return App.api('clientAssign', { accountIds: REPO.sel.slice(), userIds: [userId], accion: 'asignar' })
+      .then(function (res) {
+        App.toast(res.asignados + (res.asignados === 1 ? ' cliente asignado' : ' clientes asignados') +
+          (res.sinCambios ? ' · ' + res.sinCambios + ' ya estaban en esa cartera' : ''), 'ok');
+        REPO.sel = [];
+        return refresh().then(paint);
+      })
+      .catch(function (err) { el.disabled = false; App.toast(err.message || 'No se pudo asignar', 'err'); });
+  });
+
+  App.on('repo-unassign-sel', function () {
+    if (!REPO.sel.length) { App.toast('Selecciona al menos un cliente', 'warn'); return; }
+    unassign(REPO.sel, REPO.sel.length === 1 ? 'este cliente' : REPO.sel.length + ' clientes');
+  });
+
+  App.on('repo-assign-save', function (el) {
+    var form = document.getElementById('repo-assign-form');
+    var userIds = checkedUsers(form);
+    if (!userIds.length) { App.toast('Marca al menos un comercial', 'warn'); return; }
+    el.disabled = true;
+    return App.api('clientAssign', { accountIds: REPO.pendientes.slice(), userIds: userIds, accion: 'asignar' })
+      .then(function (res) {
+        App.closeDrawer();
+        App.toast(res.asignados + (res.asignados === 1 ? ' cliente asignado' : ' clientes asignados') +
+          (res.sinCambios ? ' · ' + res.sinCambios + ' sin cambios' : ''), 'ok');
+        REPO.sel = [];
+        return refresh().then(paint);
+      })
+      .catch(function (err) { el.disabled = false; App.toast(err.message || 'No se pudo asignar', 'err'); });
+  });
+
+  App.on('repo-assign-clear', function () {
+    if (!REPO.pendientes.length) return;
+    App.closeDrawer();
+    unassign(REPO.pendientes, REPO.pendientes.length === 1 ? 'este cliente' : REPO.pendientes.length + ' clientes');
+  });
+
+  App.on('repo-new-save', function (el) {
+    var form = document.getElementById('repo-new-form');
+    var values = App.formValues(form || document);
+    if (!String(values.nombre || '').trim()) { App.toast('Escribe el nombre del cliente', 'warn'); return; }
+    var ids = checkedUsers(form);
+    el.disabled = true;
+    return App.api('createAccount', {
+      nombre: values.nombre,
+      tipo: values.tipo,
+      taxId: values.taxId,
+      contacto: values.contacto,
+      telefono: values.telefono,
+      email: values.email,
+      ciudad: values.ciudad,
+      estado: values.estado,
+      industria: values.industria,
+      ownerId: ids[0] || ''
+    }).then(function (res) {
+      var id = res && res.account ? res.account.id : '';
+      var extras = ids.slice(1);
+      if (!id || !extras.length) return null;
+      return App.api('clientAssign', { accountIds: [id], userIds: extras, accion: 'asignar' })
+        .catch(function () { return null; });
+    }).then(function () {
+      App.closeDrawer();
+      App.toast('Cliente creado y agregado a la cartera', 'ok');
+      return refresh().then(paint);
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo crear el cliente', 'err');
+    });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+
   var TIPO_ICON = {
     reunion: 'videocam', email: 'mail', hito: 'check_circle',
     llamada: 'call', nota: 'sticky_note_2'
@@ -13166,21 +13710,19 @@ var qrcode = function() {
         if (!wanted || list[i].id === wanted) { target = list[i]; break; }
       }
       if (!target) target = list[0];
-      return App.api('accountData', target.id).then(function (detail) {
-        return App.api('accountDetail', { id: target.id }).then(function (full) {
-          if (detail && full) {
-            detail.direcciones = full.direcciones || (full.account && full.account.direcciones) || [];
-            if (detail.account && full.account) {
-              detail.account.taxId = detail.account.taxId || full.account.taxId || '';
-              detail.account.email = detail.account.email || full.account.email || '';
-              detail.account.tipo = detail.account.tipo || full.account.tipo || 'empresa';
-            }
-          }
-          return detail;
-        }).catch(function () { return detail; });
-      }).catch(function () {
-        return App.api('accountDetail', { id: target.id });
-      });
+      // La ficha del servidor manda; el bloque local solo aporta los extras de IA.
+      return App.api('accountDetail', { id: target.id }).then(function (full) {
+        if (!full) return null;
+        return App.api('accountData', target.id).then(function (extra) {
+          if (!extra || !extra.account) return full;
+          full.copilot = full.copilot || extra.copilot || '';
+          full.summary = full.summary || extra.summary || '';
+          full.stats = Object.assign({}, extra.stats || {}, full.stats || {});
+          if (!(full.activities || []).length && extra.activities) full.activities = extra.activities;
+          if (!(full.deals || []).length && extra.deals) full.deals = extra.deals;
+          return full;
+        }).catch(function () { return full; });
+      }).catch(function () { return null; });
     });
   }
 

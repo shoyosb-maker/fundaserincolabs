@@ -799,10 +799,13 @@ function bootstrap(payload, session) {
 /* ------------------------------------------------------------------ */
 
 /* Ficha 360° de una cuenta real (sin datos de ejemplo). */
-function accountDetail(payload) {
+function accountDetail(payload, session) {
   const p = payload || {};
   const id = String(p.id || p.accountId || '');
   const row = envRow('accounts', id, 'Cuenta');
+  if (onlyOwnPortfolio(session) && assignedAccountIds(session.user.id).indexOf(String(row.id)) === -1) {
+    throw new Error('No tienes acceso a este cliente: no está en tu cartera');
+  }
 
   const quotes = db.prepare('SELECT * FROM quotes WHERE (account_id = ? OR cuenta = ?)' +
     (realMode() ? ' AND is_demo = 0' : '') + ' ORDER BY created_at DESC')
@@ -855,9 +858,9 @@ function accountDetail(payload) {
   };
 }
 
-function accountsList() {
+function accountsList(payload, session) {
   // Cada entorno ve solo sus propias cuentas: real las reales, simulación las de prueba.
-  const rows = db.prepare('SELECT * FROM accounts' + realOnly() + ' ORDER BY nombre COLLATE NOCASE').all();
+  const rows = visibleAccountRows(session);
   return rows
     .map((a) => ({
       id: a.id,
@@ -891,13 +894,279 @@ function assignableUsers() {
 }
 
 /** Cambia el comercial asignado a una cuenta (y por tanto a sus ventas). */
-function updateAccountOwner(payload) {
+function updateAccountOwner(payload, session) {
   const p = payload || {};
   const account = envRow('accounts', p.accountId || p.id, 'Cuenta');
   const owner = resolveOwner(p.ownerId, null);
   if (!owner.id) throw new Error('Selecciona un usuario activo');
-  db.prepare('UPDATE accounts SET owner = ?, owner_id = ? WHERE id = ?').run(owner.nombre, owner.id, account.id);
+  setPortfolio(account.id, [{ id: owner.id, nombre: owner.nombre }], session && session.user);
   return { ok: true, account: { id: account.id, nombre: account.nombre, owner: owner.nombre, ownerId: owner.id } };
+}
+
+/* ------------------------------------------------------------------ */
+/* Cartera de clientes: repositorio y asignación a comerciales         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Un comercial (entra a Clientes pero no puede asignar) solo ve su cartera.
+ * Quien tiene el permiso de asignar —o no usa el repositorio— ve todo.
+ */
+function onlyOwnPortfolio(session) {
+  const user = session && session.user;
+  if (!user) return false;
+  if (user.super) return false;
+  if (!users.canAccess(user, ['clients'])) return false;
+  return !users.canAccess(user, ['assign']);
+}
+
+/** Cuentas que el usuario tiene asignadas hoy. */
+function assignedAccountIds(userId) {
+  if (!userId) return [];
+  return db.prepare("SELECT DISTINCT account_id FROM account_assignments WHERE user_id = ? AND removed_at = ''")
+    .all(String(userId))
+    .map((row) => String(row.account_id));
+}
+
+/** Filas de cuentas visibles para la sesión actual. */
+function visibleAccountRows(session) {
+  const rows = db.prepare('SELECT * FROM accounts' + realOnly() + ' ORDER BY nombre COLLATE NOCASE').all();
+  if (!onlyOwnPortfolio(session)) return rows;
+  const mine = new Set(assignedAccountIds(session.user.id));
+  return rows.filter((row) => mine.has(String(row.id)));
+}
+
+function assignmentId() {
+  return 'ASG-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
+}
+
+/** Asignaciones activas de una cuenta: comerciales que hoy la atienden. */
+function activeAssignments(accountId) {
+  return db.prepare("SELECT * FROM account_assignments WHERE account_id = ? AND removed_at = '' ORDER BY created_at, id")
+    .all(String(accountId));
+}
+
+/**
+ * Las cuentas antiguas guardaban el comercial solo en `accounts.owner_id`.
+ * Se convierte en una fila de cartera la primera vez que hace falta, así el
+ * historial arranca con el responsable que ya tenían.
+ */
+function ensureAssignmentRows(accountId) {
+  const id = String(accountId);
+  const total = Number(db.prepare('SELECT COUNT(*) AS n FROM account_assignments WHERE account_id = ?').get(id).n);
+  if (total > 0) return;
+  const acc = db.prepare('SELECT owner, owner_id, created_at FROM accounts WHERE id = ?').get(id);
+  if (!acc || !acc.owner_id) return;
+  db.prepare(`INSERT INTO account_assignments
+      (id, account_id, user_id, user_nombre, asignado_por_id, asignado_por, created_at, removed_at, removed_por)
+      VALUES (?, ?, ?, ?, '', 'cartera anterior', ?, '', '')`)
+    .run(assignmentId(), id, String(acc.owner_id), acc.owner || '', acc.created_at || nowIso());
+}
+
+/** El dueño de la cuenta sigue a la primera asignación activa (ventas y metas). */
+function syncPrimaryOwner(accountId) {
+  const id = String(accountId);
+  const first = activeAssignments(id)[0];
+  if (first) {
+    db.prepare('UPDATE accounts SET owner = ?, owner_id = ? WHERE id = ?')
+      .run(first.user_nombre || '', String(first.user_id || ''), id);
+  } else {
+    db.prepare("UPDATE accounts SET owner = '', owner_id = '' WHERE id = ?").run(id);
+  }
+}
+
+/** Alta de una asignación. `desde` permite conservar la fecha heredada. */
+function addAssignment(accountId, member, actor) {
+  const exists = db.prepare("SELECT id FROM account_assignments WHERE account_id = ? AND user_id = ? AND removed_at = ''")
+    .get(String(accountId), String(member.id));
+  if (exists) return false;
+  db.prepare(`INSERT INTO account_assignments
+      (id, account_id, user_id, user_nombre, asignado_por_id, asignado_por, created_at, removed_at, removed_por)
+      VALUES (?, ?, ?, ?, ?, ?, ?, '', '')`)
+    .run(assignmentId(), String(accountId), String(member.id), member.nombre || '',
+      String((actor && actor.id) || ''), String((actor && (actor.nombre || actor.usuario)) || ''), nowIso());
+  return true;
+}
+
+/** Retira a un comercial de la cartera del cliente (deja historial). */
+function removeAssignment(accountId, userId, actor) {
+  const res = db.prepare("UPDATE account_assignments SET removed_at = ?, removed_por = ? WHERE account_id = ? AND user_id = ? AND removed_at = ''")
+    .run(nowIso(), String((actor && (actor.nombre || actor.usuario)) || ''), String(accountId), String(userId));
+  return Number(res.changes) > 0;
+}
+
+/** Deja la cartera del cliente exactamente con los comerciales indicados. */
+function setPortfolio(accountId, members, actor) {
+  const id = String(accountId);
+  ensureAssignmentRows(id);
+  const wanted = new Set(members.map((m) => String(m.id)));
+  for (const row of activeAssignments(id)) {
+    if (!wanted.has(String(row.user_id))) removeAssignment(id, row.user_id, actor);
+  }
+  for (const member of members) addAssignment(id, member, actor);
+  syncPrimaryOwner(id);
+}
+
+function portfolioStats(clientes) {
+  const porComercial = {};
+  let asignados = 0;
+  for (const c of clientes) {
+    if (c.owners.length) asignados += 1;
+    for (const o of c.owners) {
+      const key = String(o.id || o.nombre || '');
+      if (!key) continue;
+      porComercial[key] = porComercial[key] || { id: String(o.id || ''), nombre: o.nombre || '', clientes: 0 };
+      porComercial[key].clientes += 1;
+    }
+  }
+  return {
+    total: clientes.length,
+    asignados,
+    sinAsignar: clientes.length - asignados,
+    porComercial: Object.keys(porComercial).map((k) => porComercial[k]).sort((a, b) => b.clientes - a.clientes)
+  };
+}
+
+/** Repositorio de clientes: toda la base con su cartera actual. */
+function clientsRepo(payload, session) {
+  const actor = (session && session.user) || null;
+  const rows = visibleAccountRows(session);
+  const byAccount = new Map();
+  for (const row of db.prepare("SELECT * FROM account_assignments WHERE removed_at = '' ORDER BY created_at, id").all()) {
+    const key = String(row.account_id);
+    if (!byAccount.has(key)) byAccount.set(key, []);
+    byAccount.get(key).push({ id: String(row.user_id), nombre: row.user_nombre || '', desde: row.created_at || '' });
+  }
+
+  const clientes = rows.map((a) => {
+    let owners = byAccount.get(String(a.id)) || [];
+    if (!owners.length && a.owner_id) {
+      owners = [{ id: String(a.owner_id), nombre: a.owner || '', desde: a.created_at || '', heredado: true }];
+    }
+    return {
+      id: a.id,
+      nombre: a.nombre,
+      industria: a.industria || '',
+      ciudad: a.ciudad || '',
+      estado: a.estado || '',
+      contacto: a.contacto || '',
+      telefono: a.telefono || '',
+      email: a.email || '',
+      tipo: a.tipo || 'empresa',
+      salud: Number(a.salud) || 0,
+      arr: Number(a.arr) || 0,
+      riesgo: a.riesgo || '',
+      notas: a.notas || '',
+      tags: a.tags || '',
+      created_at: a.created_at || '',
+      owners,
+      sinAsignar: owners.length === 0
+    };
+  });
+
+  return {
+    ok: true,
+    yo: (actor && actor.id) || '',
+    clientes,
+    equipo: assignableUsers(),
+    stats: portfolioStats(clientes),
+    puedeAsignar: users.canAccess(actor, ['clients', 'assign']),
+    soloMiCartera: onlyOwnPortfolio(session)
+  };
+}
+
+/** Asigna o retira clientes de la cartera de uno o varios comerciales. */
+function clientAssign(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const accion = ['asignar', 'quitar', 'reemplazar'].indexOf(String(p.accion || 'asignar')) >= 0
+    ? String(p.accion || 'asignar')
+    : 'asignar';
+  const accountIds = [...new Set(
+    (Array.isArray(p.accountIds) ? p.accountIds : (p.accountId ? [p.accountId] : [])).map((v) => String(v || '')).filter(Boolean)
+  )];
+  const userIds = [...new Set(
+    (Array.isArray(p.userIds) ? p.userIds : (p.userId ? [p.userId] : [])).map((v) => String(v || '')).filter(Boolean)
+  )];
+  if (!accountIds.length) throw new Error('Selecciona al menos un cliente');
+  // "reemplazar" sin comerciales equivale a dejar el cliente sin cartera.
+  if (accion === 'asignar' && !userIds.length) throw new Error('Selecciona al menos un comercial');
+
+  const team = new Map(assignableUsers().map((u) => [String(u.id), u]));
+  for (const id of userIds) {
+    if (!team.has(id)) throw new Error('El comercial seleccionado no está activo');
+  }
+  for (const id of accountIds) envRow('accounts', id, 'Cliente');
+
+  let asignados = 0;
+  let retirados = 0;
+  let sinCambios = 0;
+  db.exec('BEGIN');
+  try {
+    for (const accountId of accountIds) {
+      ensureAssignmentRows(accountId);
+      if (accion === 'reemplazar') {
+        for (const row of activeAssignments(accountId)) {
+          if (removeAssignment(accountId, row.user_id, actor)) retirados += 1;
+        }
+      }
+      if (accion === 'quitar') {
+        const targets = userIds.length ? userIds : activeAssignments(accountId).map((row) => String(row.user_id));
+        for (const userId of targets) {
+          if (removeAssignment(accountId, userId, actor)) retirados += 1;
+          else sinCambios += 1;
+        }
+      } else {
+        for (const userId of userIds) {
+          if (addAssignment(accountId, team.get(userId), actor)) asignados += 1;
+          else sinCambios += 1;
+        }
+      }
+      syncPrimaryOwner(accountId);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  ops.logAudit(actor, accion === 'quitar' ? 'retirar' : 'asignar', 'cartera',
+    accountIds.length === 1 ? accountIds[0] : `${accountIds.length} clientes`,
+    `${asignados} asignados · ${retirados} retirados`);
+
+  return { ok: true, accion, asignados, retirados, sinCambios, clientes: accountIds.length, comerciales: userIds.length };
+}
+
+/** Historial de la cartera: por cliente o los últimos movimientos del equipo. */
+function clientsHistory(payload, session) {
+  const p = payload || {};
+  const accountId = String(p.accountId || p.id || '');
+  const limite = Math.min(300, Math.max(1, num(p.limite) || 80));
+  const rows = accountId
+    ? db.prepare('SELECT * FROM account_assignments WHERE account_id = ? ORDER BY created_at DESC, id DESC').all(accountId)
+    : db.prepare('SELECT * FROM account_assignments ORDER BY created_at DESC, id DESC LIMIT ?').all(limite);
+
+  const names = new Map();
+  for (const row of rows) {
+    if (names.has(row.account_id)) continue;
+    const acc = db.prepare('SELECT nombre FROM accounts WHERE id = ?').get(String(row.account_id));
+    names.set(row.account_id, acc ? acc.nombre : '');
+  }
+
+  return {
+    ok: true,
+    movimientos: rows.map((row) => ({
+      id: row.id,
+      clienteId: row.account_id,
+      cliente: names.get(row.account_id) || '',
+      comercialId: row.user_id,
+      comercial: row.user_nombre || '',
+      asignadoPor: row.asignado_por || '',
+      desde: row.created_at || '',
+      hasta: row.removed_at || '',
+      retiradoPor: row.removed_por || '',
+      activo: !row.removed_at
+    }))
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -997,6 +1266,7 @@ function createAccount(payload, session) {
   }
 
   ops.logAudit(session && session.user, 'crear', 'cuenta', id, nombre);
+  if (owner.id) addAssignment(id, { id: owner.id, nombre: owner.nombre }, session && session.user);
   if (emailer.isEmail(email)) {
     transaccional.dispatch('bienvenida', {
       refId: id, refKey: 'bienvenida:' + id, para: email,
@@ -8444,6 +8714,9 @@ module.exports = {
   accountDetail,
   assignableUsers,
   updateAccountOwner,
+  clientsRepo,
+  clientAssign,
+  clientsHistory,
   realDashboardData,
   realTeamData,
   realMemberProfile,

@@ -13,6 +13,7 @@ const { db } = require('./db');
 const SECTIONS = [
   { key: 'dashboard', label: 'Centro de mando', icon: 'space_dashboard' },
   { key: 'pipeline', label: 'Pipeline', icon: 'view_kanban' },
+  { key: 'clients', label: 'Clientes', icon: 'groups' },
   { key: 'timeline', label: 'Cronograma', icon: 'calendar_month' },
   { key: 'account', label: 'Cuentas 360°', icon: 'domain' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
@@ -31,6 +32,7 @@ const SECTIONS = [
 
 const ACTIONS = [
   { key: 'edit', label: 'Crear y editar registros', icon: 'edit' },
+  { key: 'assign', label: 'Asignar clientes y ver toda la cartera', icon: 'switch_account' },
   { key: 'ai', label: 'Usar el asistente de IA', icon: 'auto_awesome' },
   { key: 'email', label: 'Enviar correos', icon: 'mail' },
   { key: 'delete', label: 'Eliminar registros', icon: 'delete' },
@@ -88,10 +90,17 @@ const ROLES = [
     permissions: ALL_KEYS
   },
   {
+    key: 'gerente',
+    label: 'Gerente comercial',
+    description: 'Repositorio de clientes: asigna la cartera a los comerciales y ve todos los clientes.',
+    permissions: ['dashboard', 'pipeline', 'timeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
+      'analytics', 'reports', 'ia', 'edit', 'assign', 'ai', 'email']
+  },
+  {
     key: 'ventas',
     label: 'Ventas',
     description: 'Pipeline, cuentas, cotizaciones, conversaciones y correo.',
-    permissions: ['dashboard', 'pipeline', 'timeline', 'account', 'quotes', 'chats', 'inbox',
+    permissions: ['dashboard', 'pipeline', 'timeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
       'analytics', 'reports', 'ia', 'edit', 'ai', 'email']
   },
   {
@@ -595,7 +604,10 @@ const METHOD_RULES = {
 
   createAccount: ['account', 'edit'],
   accountDetail: ['account'],
-  assignableUsers: { any: ['account', 'analytics'] },
+  assignableUsers: { any: ['account', 'analytics', 'clients'] },
+  clientsRepo: ['clients'],
+  clientAssign: ['clients', 'assign'],
+  clientsHistory: ['clients'],
   updateAccountOwner: ['account', 'edit'],
 
   realDashboardData: ['dashboard'],
@@ -711,6 +723,23 @@ function ensureSeedUser() {
 }
 
 ensureSeedUser();
+
+/**
+ * El repositorio de clientes estrenó la sección "clientes". Los comerciales
+ * creados antes de esa pantalla no la tienen en su JSON de permisos, así que
+ * se les agrega (nunca se quita nada).
+ */
+function ensureClientsSection() {
+  const rows = db.prepare("SELECT id, permisos FROM users WHERE rol IN ('ventas', 'gerente')").all();
+  for (const row of rows) {
+    const permisos = parsePermissions(row.permisos);
+    if (permisos.clients) continue;
+    permisos.clients = true;
+    db.prepare('UPDATE users SET permisos = ? WHERE id = ?').run(JSON.stringify(permisos), row.id);
+  }
+}
+
+ensureClientsSection();
 
 module.exports = {
   SECTIONS,

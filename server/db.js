@@ -507,6 +507,25 @@ CREATE TABLE IF NOT EXISTS ai_audit (
   ts        TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_ai_audit_ts ON ai_audit(ts);
+
+-- Cartera de clientes: qué comerciales atienden cada cliente.
+-- Un cliente puede tener varios comerciales; al retirar uno la fila se conserva
+-- con removed_at para que quede el historial de la asignación.
+CREATE TABLE IF NOT EXISTS account_assignments (
+  id              TEXT PRIMARY KEY,
+  account_id      TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  user_id         TEXT NOT NULL,
+  user_nombre     TEXT NOT NULL DEFAULT '',
+  asignado_por_id TEXT NOT NULL DEFAULT '',
+  asignado_por    TEXT NOT NULL DEFAULT '',
+  created_at      TEXT NOT NULL,
+  removed_at      TEXT NOT NULL DEFAULT '',
+  removed_por     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_assign_account ON account_assignments(account_id);
+CREATE INDEX IF NOT EXISTS idx_assign_user ON account_assignments(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_assign_activa
+  ON account_assignments(account_id, user_id) WHERE removed_at = '';
 `);
 
 /** Sede única por defecto (la operación actual solo tiene Hub Central). */
