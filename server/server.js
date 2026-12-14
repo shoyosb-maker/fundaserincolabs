@@ -412,29 +412,7 @@ server.listen(PORT, HOST, () => {
   if (!process.env.AUTH_SECRET) {
     console.warn('Aviso: AUTH_SECRET no está definido; las sesiones se invalidan al reiniciar.');
   }
-  startTrackingMonitor();
 });
-
-/**
- * Monitor de tracking USPS (Fase 2). Solo corre si el administrador lo activó
- * en Integraciones; consulta los envíos activos a la frecuencia configurada.
- */
-let trackingTimer = null;
-function startTrackingMonitor() {
-  if (String(process.env.USPS_MONITOR || '1') === '0') return;
-  const tick = async () => {
-    try {
-      const cfg = api.uspsConfigData().config;
-      if (!cfg.enabled || !cfg.ready) return;
-      await api.uspsMonitor({ limite: 10 }, null);
-    } catch (err) {
-      console.error('monitor USPS:', err.message);
-    }
-  };
-  const every = Math.max(5, Number(process.env.USPS_MONITOR_MIN || 10)) * 60000;
-  trackingTimer = setInterval(tick, every);
-  if (trackingTimer.unref) trackingTimer.unref();
-}
 
 function shutdown(signal) {
   console.log(`Cerrando por ${signal}`);

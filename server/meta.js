@@ -276,9 +276,8 @@ function leadsData() {
 
 const TEMPLATE_SEEDS = [
   { key: 'wa_bienvenida', nombre: 'Bienvenida', cuerpo: 'Hola {{cliente}}, bienvenido a {{marca}}. Tu asesor es {{asesor}}.' },
-  { key: 'wa_guia_generada', nombre: 'Guía generada', cuerpo: 'Hola {{cliente}}, tu guía {{serie}} está lista. Tracking: {{guia}}.' },
-  { key: 'wa_estado_envio', nombre: 'Cambio de estado', cuerpo: 'Hola {{cliente}}, tu envío {{serie}} cambió a {{estado}}.' },
-  { key: 'wa_entrega', nombre: 'Entrega confirmada', cuerpo: 'Hola {{cliente}}, confirmamos la entrega de {{serie}} en {{destino}}. ¡Gracias!' }
+  { key: 'wa_cartera_asignada', nombre: 'Cartera asignada', cuerpo: 'Hola {{asesor}}, te asignamos {{total}} clientes nuevos a tu cartera.' },
+  { key: 'wa_seguimiento', nombre: 'Seguimiento comercial', cuerpo: 'Hola {{cliente}}, te escribimos de {{marca}} para retomar la propuesta que te compartimos.' }
 ];
 
 function seedTemplates() {

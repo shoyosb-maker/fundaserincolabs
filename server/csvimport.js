@@ -11,20 +11,11 @@ const MAX_ROWS = 2000;
 const TEMPLATES = {
   clientes: {
     label: 'Clientes y direcciones',
-    columns: ['client_name', 'tipo', 'tax_id', 'email', 'phone', 'address_line', 'city', 'state', 'zip', 'warehouse', 'notes'],
-    required: ['client_name', 'email', 'address_line', 'city', 'state', 'zip'],
+    columns: ['client_name', 'tipo', 'tax_id', 'email', 'phone', 'address_line', 'city', 'state', 'zip', 'notes'],
+    required: ['client_name', 'city', 'state'],
     example: [
-      'client_name,tipo,tax_id,email,phone,address_line,city,state,zip,warehouse,notes',
-      'Rancho El Roble,empresa,900123456,compras@ranchoelroble.com,+1 305 555 0101,1200 NW 21st St,Miami,FL,33142,Hub Central,Cliente mayorista'
-    ]
-  },
-  envios: {
-    label: 'Envíos',
-    columns: ['client_name', 'email', 'phone', 'address_line', 'city', 'state', 'zip', 'warehouse', 'reference', 'packages', 'weight', 'valor', 'notes'],
-    required: ['client_name', 'address_line', 'city', 'state', 'zip'],
-    example: [
-      'client_name,email,phone,address_line,city,state,zip,warehouse,reference,packages,weight,valor,notes',
-      'Rancho El Roble,compras@ranchoelroble.com,+1 305 555 0101,1200 NW 21st St,Miami,FL,33142,Hub Central,REF-1001,2,4.5,320,Entrega en recepción'
+      'client_name,tipo,tax_id,email,phone,address_line,city,state,zip,notes',
+      'Finca La Esperanza,empresa,900123456,compras@laesperanza.co,+57 300 123 4567,Calle 10 #5-20,Manizales,Caldas,170001,Cliente mayorista'
     ]
   },
   prospectos: {
@@ -33,7 +24,7 @@ const TEMPLATES = {
     required: ['client_name'],
     example: [
       'client_name,contacto,email,phone,city,state,origen,valor,etapa,owner,notes',
-      'Hacienda La Esperanza,María Gómez,maria@laesperanza.com,+1 512 555 0177,Austin,TX,Formulario web,1500,Nuevo,,Interesada en 50 hebillas'
+      'Hacienda El Roble,María Gómez,maria@elroble.co,+57 310 555 0177,Pereira,Risaralda,Formulario web,1500,Calificación IA,,Interesada en 50 unidades'
     ]
   }
 };

@@ -4,16 +4,17 @@ CRM comercial de **Fundaserinco** (soluciones integrales de ingeniería y tecnol
 
 ## Estado de esta copia
 
-- Todas las funcionalidades del CRM original están presentes: Centro de mando, Pipeline, Clientes, Cronograma, Cuentas 360°, Cotizaciones, Pedidos, Bodega, Informes, Importar, IA, Bandeja IA, Conversaciones, Automatizaciones, Equipo y metas, Integraciones, Usuarios y Ajustes.
-- Marca Fundaserinco aplicada: logos oficiales en `assets/brand/` (símbolo, logo completo y favicons) y paleta azul/coral. El símbolo se usa en la barra lateral, el acceso y la guía de envío; el favicon en la pestaña del navegador.
+- Secciones activas: Centro de mando, Pipeline, Clientes, Cuentas 360°, Cotizaciones, Informes, Importar, IA, Bandeja IA, Conversaciones, Automatizaciones, Equipo y metas, Integraciones, Usuarios y Ajustes. La operación logística (Pedidos, Envíos/Guías, Bodega, Cronograma y el rastreo USPS) se retiró del CRM en esta fase: no quedan pantallas, API ni tablas de esa operación.
+- Marca Fundaserinco aplicada: logos oficiales en `assets/brand/` (símbolo, logo completo y favicons) y paleta azul/coral. El símbolo se usa en la barra lateral y en el acceso; el favicon en la pestaña del navegador.
 - El acceso usa la tipografía oficial **Plus Jakarta Sans** y la paleta del manual de identidad (#0086C8, #4EA8DE, #F48A56 y #FAF8FF). El CTA “Entrar” es solo texto, sin caja.
 - **Sin video de fondo** en el CRM: el centro de mando usa un fondo neutro. El acceso se divide en dos secciones: a la izquierda el montaje de 40 s con cuatro escenas de innovación (recortado proporcionalmente dentro de su contenedor, sin franjas) con música original opcional silenciada por defecto, y a la derecha un panel con la fotografía de la finca cafetera fundaserinco sobre el que flota la tarjeta glass con la burbuja del logo, las constelaciones y estrellas sutiles; la unión entre ambas secciones se disuelve (el video se prolonga bajo el panel y la foto aparece con un degradado suave) y la planta de café recortada en PNG (`server/media/cafe-*.png`) asoma detrás de la tarjeta; sobre el video se apoyan la casa de la finca (esquina inferior izquierda) y el ingeniero colgado de una liana (esquina superior izquierda); incluye luz que sigue al cursor, mostrar/ocultar contraseña y aviso de error con vibración. La tarjeta se ajusta al tamaño de pantalla: en escritorio el panel mide aproximadamente el ancho de la tarjeta, en tablet y móvil las dos secciones se apilan (video arriba, acceso abajo) y la tarjeta se compacta para caber sin desplazamiento. La calidad del video se elige automáticamente entre 360p, 720p60 y 1080p60 según núcleos, memoria, tamaño de pantalla, tipo de red y ahorro de datos.
 - El logo completo (`assets/brand/logo-fundaserinco.png`) queda disponible para piezas externas como correos, documentos y redes.
-- Base de datos limpia: solo el super usuario inicial y los ajustes de marca (sin cuentas, pedidos ni envíos demo).
+- Base de datos limpia: solo el super usuario inicial y los ajustes de marca (sin cuentas ni clientes demo). Al arrancar, `dropLegacyLogistics()` borra las tablas heredadas de pedidos, envíos, bodega y rastreo, junto con sus archivos.
 - El mapa de **Equipo y metas** ya es de Colombia: 32 departamentos + Bogotá D.C., con `server/media/mapa-colombia.glb` y un GeoJSON de departamentos, clics, fichas y colores por ventas. Al pulsar un departamento la cámara lo encuadra centrado en el espacio libre (entre los paneles laterales, la barra superior, la leyenda y la ficha), se oculta el resto del puzzle y la ficha permite volver al mapa.
 - Dentro de cada departamento se dibujan los **edificios 3D de las ciudades** (misma capa que el visor de Luxe Grip): la **capital** siempre aparece con halo y haz de luz, junto con las ciudades principales y las que tienen ventas. El catálogo vive en `window.CO_CITIES` (90 ciudades: 33 capitales + principales) y la ficha lista capital y ciudades con su venta o "sin ventas".
 - **Clientes** es el repositorio de la base: el administrador o el **Gerente comercial** selecciona uno o varios clientes y los asigna a uno o varios comerciales (un cliente puede tener varios responsables), con búsqueda, filtros por estado de cartera y por comercial, alta manual de clientes y "Actividad de cartera" con el historial de cada alta y retiro (quién y cuándo). Las asignaciones viven en la tabla `account_assignments`, mientras que `accounts.owner_id` conserva el responsable principal para ventas y metas. El rol **Gerente comercial** (`gerente`) y el permiso *Asignar clientes y ver toda la cartera* (`assign`) definen quién reparte cartera; el comercial que no puede asignar solo ve sus clientes en Clientes, en Cuentas 360° y en los selectores de cuenta.
-- Las cuentas, direcciones y envíos nuevos usan **departamentos de Colombia**, código postal de 6 dígitos y país `Colombia`. Quedan pendientes los transportistas locales y el cambio de moneda a COP.
+- Las cuentas, direcciones y audiencias usan **departamentos de Colombia**, código postal de 6 dígitos y país `Colombia`. Las exportaciones para Meta Ads y Google Ads salen con `country = CO` y el departamento como región.
+- **Informes** trabaja sobre la cartera (clientes por departamento, ciudad, comercial y riesgo) con exportación CSV; el mapa 3D de Equipo y metas y sus fichas por departamento se alimentan de los clientes y su ARR, no de envíos.
 
 ## Arranque local (Windows)
 
@@ -41,9 +42,9 @@ Abre <http://127.0.0.1:8787>. La app arranca en **modo real sin datos de ejemplo
 ## Configuración
 
 - `server/seed/brand.json`: nombre, monograma, etapas de pipeline, flujos y canales. Solo se lee si la base está vacía.
-- `server/seed/settings.json`: ajustes iniciales (marca, remitente, bodega, cuotas, credenciales vacías de Meta y USPS). También solo se aplica con la base vacía.
+- `server/seed/settings.json`: ajustes iniciales (marca, remitente, cuotas y credenciales vacías de Meta). También solo se aplica con la base vacía.
 - `server/seed/accounts.json`: cuentas iniciales; está vacío a propósito.
-- En la app: **Ajustes** cambia marca, remitente, integraciones y modo simulación; **Usuarios** crea colaboradores con roles y permisos; **Integraciones** concentra Meta, USPS, Gmail y el estado de los flujos.
+- En la app: **Ajustes** cambia marca, remitente, credenciales y modo simulación; **Usuarios** crea colaboradores con roles y permisos; **Integraciones** concentra Meta, Gmail, WhatsApp y el estado de los flujos.
 
 ## Estructura
 
@@ -52,9 +53,8 @@ index.html          Aplicación completa (HTML + CSS + JS en un solo archivo)
 assets/brand/       Logos y favicons oficiales de Fundaserinco
 server/             API Node + SQLite, sin dependencias externas
   server.js         HTTP, sesión, estáticos y ruteo /api/rpc
-  api.js            Métodos del CRM (pedidos, cotizaciones, envíos, IA, etc.)
+  api.js            Métodos del CRM (clientes, cartera, cotizaciones, IA, etc.)
   db.js             Esquema SQLite y seeds
-  guia.js / qr.js   Guía de envío PDF con código de barras y QR
   media/            Modelos 3D y librerías que usa la interfaz
 docs/               Documentación histórica del proyecto original (referencia)
 src/                Backend histórico de Google Apps Script (no se usa)
@@ -86,7 +86,7 @@ Los pasos completos (DNS, primer push, preparación del servidor, secrets de Git
 ## Pendiente para las siguientes fases
 
 1. Fondos animados del CRM (el acceso ya tiene video y escena astral).
-2. Adaptación del modelo de negocio: transportistas locales de Colombia, moneda COP y datos de ejemplo colombianos.
+2. Modelo de negocio: moneda COP en todos los importes y datos de ejemplo colombianos.
 3. Revisar textos de ayuda y el manual de usuario con la operación real.
 
 > Los archivos de `docs/` y `src/` provienen del proyecto Luxe Grip y se conservan solo como referencia técnica.

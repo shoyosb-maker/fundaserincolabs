@@ -14,15 +14,12 @@ const SECTIONS = [
   { key: 'dashboard', label: 'Centro de mando', icon: 'space_dashboard' },
   { key: 'pipeline', label: 'Pipeline', icon: 'view_kanban' },
   { key: 'clients', label: 'Clientes', icon: 'groups' },
-  { key: 'timeline', label: 'Cronograma', icon: 'calendar_month' },
   { key: 'account', label: 'Cuentas 360°', icon: 'domain' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
-  { key: 'inventory', label: 'Pedidos', icon: 'inventory_2' },
   { key: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread' },
   { key: 'chats', label: 'Conversaciones', icon: 'forum' },
   { key: 'automations', label: 'Automatizaciones', icon: 'bolt' },
   { key: 'analytics', label: 'Equipo y metas', icon: 'leaderboard' },
-  { key: 'warehouse', label: 'Bodega', icon: 'warehouse' },
   { key: 'reports', label: 'Informes', icon: 'summarize' },
   { key: 'imports', label: 'Importar', icon: 'upload_file' },
   { key: 'ia', label: 'IA', icon: 'auto_awesome' },
@@ -93,28 +90,28 @@ const ROLES = [
     key: 'gerente',
     label: 'Gerente comercial',
     description: 'Repositorio de clientes: asigna la cartera a los comerciales y ve todos los clientes.',
-    permissions: ['dashboard', 'pipeline', 'timeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
       'analytics', 'reports', 'ia', 'edit', 'assign', 'ai', 'email']
   },
   {
     key: 'ventas',
     label: 'Ventas',
-    description: 'Pipeline, cuentas, cotizaciones, conversaciones y correo.',
-    permissions: ['dashboard', 'pipeline', 'timeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
+    description: 'Pipeline, clientes, cuentas, cotizaciones, conversaciones y correo.',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
       'analytics', 'reports', 'ia', 'edit', 'ai', 'email']
   },
   {
     key: 'operaciones',
     label: 'Operaciones',
-    description: 'Pedidos, envíos, bodega, importación, informes y cronograma.',
-    permissions: ['dashboard', 'timeline', 'inventory', 'quotes', 'analytics', 'warehouse',
-      'reports', 'imports', 'ia', 'edit', 'delete']
+    description: 'Clientes, cotizaciones, importación, informes y automatizaciones.',
+    permissions: ['dashboard', 'clients', 'quotes', 'analytics', 'reports', 'imports', 'automations',
+      'ia', 'edit', 'delete']
   },
   {
     key: 'lectura',
     label: 'Solo lectura',
     description: 'Consulta de las pantallas principales, sin cambios ni envíos.',
-    permissions: ['dashboard', 'pipeline', 'timeline', 'account', 'quotes', 'inventory', 'analytics', 'reports']
+    permissions: ['dashboard', 'pipeline', 'account', 'quotes', 'analytics', 'reports']
   }
 ];
 
@@ -519,26 +516,7 @@ function canAccess(actor, rule) {
 
 /* Métodos del API y los permisos que exigen. Array = todos; { any } = alguno. */
 const METHOD_RULES = {
-  inventoryData: ['inventory'],
-  customOrderDetail: ['inventory'],
-  customOrderOptions: ['inventory'],
-  createCustomOrder: ['inventory', 'edit'],
-  updateCustomOrder: ['inventory', 'edit'],
-  updateOrdersState: ['inventory', 'edit'],
-  deleteCustomOrder: ['inventory', 'delete'],
-  uploadOrderFile: ['inventory', 'edit'],
-  deleteOrderFile: ['inventory', 'delete'],
-  createShipment: ['inventory', 'edit'],
-  shipmentData: ['inventory'],
-  updateShipmentState: ['inventory', 'edit'],
-  annulShipment: ['inventory', 'delete'],
-  reprintShipment: ['inventory', 'edit'],
-  saveShipmentCosts: ['inventory', 'edit'],
 
-  warehousesData: { any: ['warehouse', 'inventory', 'settings'] },
-  saveWarehouse: ['warehouse', 'edit'],
-  saveLocation: ['warehouse', 'edit'],
-  deleteLocation: ['warehouse', 'delete'],
 
   reportsData: { any: ['reports', 'analytics'] },
   auditData: { any: ['settings', 'reports'] },
@@ -551,11 +529,6 @@ const METHOD_RULES = {
   saveEmailTemplate: { any: ['settings', 'integrations', 'edit'] },
   emailEventsData: { any: ['settings', 'integrations'] },
 
-  uspsConfigData: { any: ['integrations', 'settings'] },
-  uspsSaveConfig: { any: ['integrations', 'settings', 'edit'] },
-  refreshTracking: ['inventory', 'edit'],
-  uspsMonitor: ['inventory', 'edit'],
-  trackingDashboard: { any: ['inventory', 'integrations'] },
 
   saveAccountAddress: ['account', 'edit'],
   deleteAccountAddress: ['account', 'delete'],
@@ -589,13 +562,11 @@ const METHOD_RULES = {
   quoteDraft: ['quotes', 'edit'],
   deleteQuote: ['quotes', 'delete'],
 
-  sendGuideToChat: ['chats', 'edit'],
 
   analyticsData: ['analytics'],
   citySales: ['analytics'],
   saveUserQuotas: ['analytics', 'edit'],
 
-  timelineData: ['timeline'],
 
   settingsData: { any: ['settings', 'integrations'] },
   saveSettings: ['settings', 'edit'],
@@ -613,7 +584,7 @@ const METHOD_RULES = {
   realDashboardData: ['dashboard'],
   realTeamData: ['analytics'],
   realMemberProfile: ['analytics'],
-  realAudienceData: { any: ['account', 'inventory', 'chats'] },
+  realAudienceData: { any: ['account', 'clients', 'chats'] },
   realGlobalSearch: null,
   demoData: ['settings'],
   setAccountsDemo: ['settings', 'edit'],
@@ -643,7 +614,7 @@ const METHOD_RULES = {
   clearWebhookEvents: { any: ['integrations', 'settings'] },
 
   chatsWebhookInfo: ['chats'],
-  notificacionesData: { any: ['chats', 'inventory', 'dashboard'] },
+  notificacionesData: { any: ['chats', 'dashboard'] },
   chatArchive: ['chats', 'edit'],
   chatDelete: ['chats', 'delete'],
   chatDeleteMessage: ['chats', 'delete'],
@@ -671,7 +642,6 @@ const STATE_RULES = {
   memberProfiles: ['analytics'],
   citySales: ['analytics'],
   integrationsData: ['integrations'],
-  catalog: ['inventory']
 };
 
 function canStateKey(actor, key) {

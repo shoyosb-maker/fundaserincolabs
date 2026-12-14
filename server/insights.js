@@ -219,29 +219,27 @@ async function aiCall(purpose, system, userContent, actor) {
 function accountContext(accountId) {
   const acc = db.prepare('SELECT * FROM accounts WHERE id = ?').get(String(accountId || ''));
   if (!acc) throw new Error('Cuenta no encontrada');
-  const orders = db.prepare('SELECT estado, producto, cantidad, precio, fecha_compromiso, created_at FROM custom_orders WHERE account_id = ? OR cuenta = ? ORDER BY created_at DESC LIMIT 20')
-    .all(acc.id, acc.nombre);
-  const shipments = db.prepare('SELECT serie, estado, destino, transportista, created_at FROM shipments WHERE account_id = ? OR cuenta = ? ORDER BY created_at DESC LIMIT 20')
-    .all(acc.id, acc.nombre);
+  const cartera = db.prepare(`SELECT user_nombre, created_at, removed_at FROM account_assignments
+      WHERE account_id = ? ORDER BY created_at DESC`).all(acc.id);
   const quotes = db.prepare('SELECT numero, estado, descuento, envio, created_at FROM quotes WHERE account_id = ? OR cuenta = ? ORDER BY created_at DESC LIMIT 10')
     .all(acc.id, acc.nombre);
   const emails = db.prepare('SELECT asunto, estado, creado FROM emails WHERE account_id = ? OR cuenta = ? ORDER BY creado DESC LIMIT 10')
     .all(acc.id, acc.nombre);
   const deals = pipelineDeals().filter((d) => d.accountId === acc.id || (d.cuenta || '').toLowerCase() === acc.nombre.toLowerCase());
-  return { acc, orders, shipments, quotes, emails, deals };
+  return { acc, cartera, quotes, emails, deals };
 }
 
 function deterministicClientSummary(ctx) {
-  const { acc, orders, shipments, quotes, deals } = ctx;
-  const abiertos = orders.filter((o) => o.estado !== 'Enviado' && o.estado !== 'Cancelado');
-  const entregados = shipments.filter((s) => s.estado === 'Entregado').length;
-  const enCurso = shipments.filter((s) => ['Registrado', 'Alistado', 'Despachado', 'En tránsito', 'En reparto'].includes(s.estado)).length;
+  const { acc, cartera, quotes, deals } = ctx;
+  const activos = cartera.filter((c) => !c.removed_at).map((c) => c.user_nombre);
+  const abiertas = quotes.filter((q) => q.estado !== 'enviada').length;
   const valorDeals = deals.reduce((s, d) => s + num(d.valor), 0);
   const lineas = [
     `${acc.nombre}${acc.ciudad ? ' · ' + acc.ciudad + (acc.estado ? ', ' + acc.estado : '') : ''}.`,
-    `Pedidos: ${orders.length} (${abiertos.length} abiertos).`,
-    `Envíos: ${shipments.length} (${entregados} entregados, ${enCurso} en curso).`,
-    `Cotizaciones: ${quotes.length}. Oportunidades abiertas: ${deals.length} por ${valorDeals.toFixed(2)}.`
+    `Cartera: ${num(acc.arr).toFixed(2)} · salud ${num(acc.salud)} · riesgo ${acc.riesgo || 'sin evaluar'}.`,
+    `Comerciales asignados: ${activos.length ? activos.join(', ') : 'sin asignar'}.`,
+    `Cotizaciones: ${quotes.length} (${abiertas} en borrador).`,
+    `Oportunidades abiertas: ${deals.length} por ${valorDeals.toFixed(2)}.`
   ];
   return lineas.join('\n');
 }
@@ -251,7 +249,9 @@ async function clientSummary(payload, session) {
   const fallback = deterministicClientSummary(ctx);
   const contexto = JSON.stringify({
     cuenta: ctx.acc.nombre, industria: ctx.acc.industria, ciudad: ctx.acc.ciudad,
-    pedidos: ctx.orders, envios: ctx.shipments, cotizaciones: ctx.quotes, correos: ctx.emails,
+    arr: num(ctx.acc.arr), salud: num(ctx.acc.salud), riesgo: ctx.acc.riesgo,
+    cartera: ctx.cartera.map((c) => ({ comercial: c.user_nombre, desde: c.created_at, hasta: c.removed_at || '' })),
+    cotizaciones: ctx.quotes, correos: ctx.emails,
     oportunidades: ctx.deals.map((d) => ({ cuenta: d.cuenta, etapa: d.etapaNombre, valor: d.valor, probabilidad: d.probabilidad, siguiente: d.siguiente_accion }))
   });
   const res = await aiCall('resumen_cliente',
@@ -268,23 +268,25 @@ async function clientSummary(payload, session) {
 
 async function dailyBrief(payload, session) {
   const panel = priorityPanel({ limite: 6 });
-  const pendientes = db.prepare("SELECT COUNT(*) AS n FROM shipments WHERE estado IN ('Registrado','Alistado','Despachado')").get().n;
-  const novedad = db.prepare("SELECT COUNT(*) AS n FROM shipments WHERE estado = 'Con novedad'").get().n;
-  const atrasados = db.prepare("SELECT COUNT(*) AS n FROM custom_orders WHERE estado NOT IN ('Enviado','Cancelado') AND fecha_compromiso <> '' AND fecha_compromiso < ?").get(nowIso().slice(0, 10)).n;
+  const sinAsignar = db.prepare(`SELECT COUNT(*) AS n FROM accounts a
+      WHERE NOT EXISTS (SELECT 1 FROM account_assignments aa WHERE aa.account_id = a.id AND aa.removed_at = '')`)
+    .get().n;
+  const enRiesgo = db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE salud > 0 AND salud < 70').get().n;
+  const cotizaciones = db.prepare("SELECT COUNT(*) AS n FROM quotes WHERE estado <> 'enviada'").get().n;
   const fallback = [
     `Prioridades: ${panel.altaPrioridad} oportunidades en alta prioridad de ${panel.total}.`,
-    `Bodega: ${pendientes} paquetes en custodia, ${novedad} con novedad.`,
-    `Pedidos atrasados: ${atrasados}.`
+    `Cartera: ${sinAsignar} clientes sin comercial, ${enRiesgo} en riesgo.`,
+    `Cotizaciones abiertas: ${cotizaciones}.`
   ].join('\n');
-  const contexto = JSON.stringify({ top: panel.top, pendientes, novedad, atrasados });
+  const contexto = JSON.stringify({ top: panel.top, sinAsignar, enRiesgo, cotizaciones });
   const res = await aiCall('resumen_diario',
-    'Eres jefe de operaciones. Escribe un resumen diario breve (máx. 6 viñetas) con las prioridades del día y una próxima acción por cada una. Español neutro.',
+    'Eres jefe comercial. Escribe un resumen diario breve (máx. 6 viñetas) con las prioridades del día y una próxima acción por cada una. Español neutro.',
     contexto, session && session.user);
   return {
     resumen: res.ok ? res.text : fallback,
     generadoConIA: res.ok,
     motivo: res.ok ? '' : (res.reason || 'fallback'),
-    datos: { panel: panel.top, pendientes, novedad, atrasados }
+    datos: { panel: panel.top, sinAsignar, enRiesgo, cotizaciones }
   };
 }
 
@@ -294,14 +296,13 @@ async function dailyBrief(payload, session) {
 
 function heuristicExtract(texto) {
   const t = String(texto || '');
-  const tracking = (t.match(/\b\d{20,22}\b/) || t.match(/1Z[0-9A-Z]{16}/) || [''])[0];
+  const numero = (t.match(/\b\d{6,22}\b/) || t.match(/1Z[0-9A-Z]{16}/) || [''])[0];
   const monto = (t.match(/(?:\$|USD)\s?([\d.,]+)/) || t.match(/\b([\d]{1,3}(?:[.,]\d{3})*(?:[.,]\d{2}))\b/) || ['', ''])[1];
   const fecha = (t.match(/\b(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})\b/) || [''])[0];
   let tipo = 'documento';
-  if (/gu[ií]a|tracking|waybill/i.test(t)) tipo = 'guia';
-  else if (/factura|invoice/i.test(t)) tipo = 'factura';
+  if (/factura|invoice/i.test(t)) tipo = 'factura';
   else if (/comprobante|receipt|pago/i.test(t)) tipo = 'comprobante';
-  return { tipo, numero: tracking || '', fecha, monto: monto || '', transportista: /usps/i.test(t) ? 'USPS' : (/ups/i.test(t) ? 'UPS' : ''), confianza: 0.4 };
+  return { tipo, numero, fecha, monto: monto || '', confianza: 0.4 };
 }
 
 async function extractDocument(payload, session) {
@@ -311,7 +312,7 @@ async function extractDocument(payload, session) {
   const texto = String(row.extracted || '').trim();
   if (!texto) throw new Error('El documento no tiene texto extraído todavía');
   const res = await aiCall('extraccion',
-    'Extrae datos y responde SOLO con JSON válido con las claves: tipo (guia|factura|comprobante|documento), numero, fecha (YYYY-MM-DD o vacío), monto, transportista, remitente, destinatario, confianza (0 a 1). No inventes.',
+    'Extrae datos y responde SOLO con JSON válido con las claves: tipo (factura|comprobante|documento), numero, fecha (YYYY-MM-DD o vacío), monto, remitente, destinatario, confianza (0 a 1). No inventes.',
     texto.slice(0, 6000), session && session.user);
   if (res.ok) {
     try {

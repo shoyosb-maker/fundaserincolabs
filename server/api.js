@@ -12,18 +12,15 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 const { db, DB_PATH } = require('./db');
 const users = require('./users');
 const ai = require('./ai');
-const guiaPdf = require('./guia');
 const emailer = require('./email');
 const voice = require('./voice');
 const ops = require('./ops');
 const csvimport = require('./csvimport');
-const usps = require('./usps');
 const transaccional = require('./transaccional');
 const meta = require('./meta');
 const insights = require('./insights');
 
 const VERSION = '1.0.0';
-const WAREHOUSE = 'Hub Central';
 
 /** Marca de la build actual (mtime de index.html) para avisar de versiones nuevas. */
 const BUILD = (function () {
@@ -41,54 +38,12 @@ const BUILD = (function () {
 })();
 
 /* ------------------------------------------------------------------ */
-/* Archivos de diseño: metadatos en SQLite, binario en disco           */
+/* Archivos adjuntos (chat de IA y conversaciones)                     */
 /* ------------------------------------------------------------------ */
 
 const FILES_DIR = process.env.FILES_DIR || path.join(path.dirname(DB_PATH), 'files');
-const MAX_FILE_BYTES = 12 * 1024 * 1024;
-
-const FILE_MIME = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  svg: 'image/svg+xml',
-  pdf: 'application/pdf',
-  ai: 'application/postscript',
-  eps: 'application/postscript',
-  ps: 'application/postscript'
-};
-const FILE_EXT_BY_MIME = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/svg+xml': 'svg',
-  'application/pdf': 'pdf',
-  'application/postscript': 'ai',
-  'application/illustrator': 'ai',
-  'application/eps': 'eps',
-  'application/x-eps': 'eps'
-};
 
 fs.mkdirSync(FILES_DIR, { recursive: true });
-
-const CUSTOM_ORDER_STATES = ['Recibido', 'Diseño', 'Aprobado', 'En producción', 'Listo', 'Enviado', 'Cancelado'];
-const CUSTOM_ORDER_PROGRESS = {
-  'Recibido': 10, 'Diseño': 30, 'Aprobado': 45, 'En producción': 70, 'Listo': 90, 'Enviado': 100, 'Cancelado': 0
-};
-const CUSTOM_ORDER_PRIORITIES = ['Normal', 'Alta', 'Urgente'];
-const CUSTOM_ORDER_MATERIALS = [
-  'Acero inoxidable', 'Cobre', 'Latón', 'Alpaca', 'Plata .925',
-  'Cuero vacuno', 'Cuero vegano', 'Nogal', 'Encino', 'Resina epóxica',
-  'Acrílico', 'Cerámica', 'Vidrio', 'Textil'
-];
-const SHIPPING_OPTIONS = [
-  { id: 'ground', nombre: 'USPS Ground', precio: 180, detalle: '3-5 días' },
-  { id: 'priority', nombre: 'USPS Priority', precio: 420, detalle: '1-2 días' },
-  { id: 'express', nombre: 'Express', precio: 890, detalle: '24 h' }
-];
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
@@ -144,7 +99,7 @@ function nextId(table, prefix, startAt) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Archivos de diseño                                                  */
+/* Archivos en disco                                                   */
 /* ------------------------------------------------------------------ */
 
 function cleanFileName(value) {
@@ -158,43 +113,9 @@ function extensionOf(name) {
   return match ? match[1] : '';
 }
 
-function fileView(row) {
-  const mime = row.mime || FILE_MIME[row.ext] || 'application/octet-stream';
-  const kind = mime.indexOf('image/') === 0 ? 'imagen' : mime === 'application/pdf' ? 'pdf' : 'vector';
-  const url = '/api/files/' + encodeURIComponent(row.id);
-  return {
-    id: row.id,
-    orderId: row.order_id,
-    nombre: row.nombre,
-    mime,
-    ext: row.ext,
-    bytes: Number(row.bytes) || 0,
-    kind,
-    previewable: kind !== 'vector',
-    url,
-    inlineUrl: url + '?inline=1',
-    downloadUrl: url + '?download=1',
-    created_at: row.created_at
-  };
-}
-
-function filesForOrder(orderId) {
-  return db.prepare('SELECT * FROM order_files WHERE order_id = ? ORDER BY created_at').all(String(orderId || ''))
-    .map(fileView);
-}
-
+/** Los adjuntos del chat se sirven por /api/files/<id>. */
 function fileMeta(id) {
-  const key = String(id || '');
-  const row = db.prepare('SELECT * FROM order_files WHERE id = ?').get(key);
-  if (row) {
-    return {
-      row,
-      view: fileView(row),
-      filePath: path.join(FILES_DIR, row.id + '.' + row.ext)
-    };
-  }
-  // Los adjuntos del chat se sirven por la misma ruta /api/files/<id>.
-  const att = attachmentRow(key);
+  const att = attachmentRow(String(id || ''));
   if (!att) return null;
   return {
     row: att,
@@ -211,13 +132,6 @@ function unlinkQuiet(filePath) {
   }
 }
 
-function removeFilesForOrder(orderId) {
-  for (const row of db.prepare('SELECT * FROM order_files WHERE order_id = ?').all(String(orderId || ''))) {
-    unlinkQuiet(path.join(FILES_DIR, row.id + '.' + row.ext));
-  }
-  db.prepare('DELETE FROM order_files WHERE order_id = ?').run(String(orderId || ''));
-}
-
 function parseFileData(value) {
   const s = String(value || '');
   const comma = s.indexOf(',');
@@ -232,47 +146,8 @@ function parseFileData(value) {
     throw new Error('El archivo no llegó completo');
   }
   if (!buffer.length) throw new Error('El archivo está vacío');
-  if (buffer.length > MAX_FILE_BYTES) throw new Error('El archivo supera el límite de 12 MB');
+  if (buffer.length > MAX_IMAGE_BYTES) throw new Error('El archivo supera el límite de 3 MB');
   return { buffer, mime: (header.match(/^data:([^;,]+)/i) || [])[1] || '' };
-}
-
-function uploadOrderFile(payload) {
-  const p = payload || {};
-  const order = findOrder(p.orderId || p.ordenId);
-  if (!order) throw new Error('Pedido no encontrado');
-
-  const nombre = cleanFileName(p.nombre || p.name);
-  let ext = extensionOf(nombre);
-  if (!FILE_MIME[ext]) {
-    const guessed = FILE_EXT_BY_MIME[String(p.mime || '').toLowerCase()];
-    if (guessed) {
-      ext = guessed;
-    } else {
-      throw new Error('Formato no permitido. Usa PNG, JPG, WEBP, SVG, PDF, AI o EPS');
-    }
-  }
-
-  const { buffer } = parseFileData(p.data || p.dataUrl || p.archivo);
-  const id = 'FILE-' + crypto.randomBytes(9).toString('hex');
-  const fileName = id + '.' + ext;
-  fs.writeFileSync(path.join(FILES_DIR, fileName), buffer, { mode: 0o640, flag: 'wx' });
-
-  const now = nowIso();
-  db.prepare(`INSERT INTO order_files (id, order_id, nombre, mime, ext, bytes, created_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, order.id, nombre, FILE_MIME[ext], ext, buffer.length, now);
-
-  return { ok: true, file: fileView(db.prepare('SELECT * FROM order_files WHERE id = ?').get(id)) };
-}
-
-function deleteOrderFile(payload) {
-  const meta = fileMeta(payload && (payload.id || payload.fileId));
-  if (!meta) throw new Error('Archivo no encontrado');
-  const order = findOrder(meta.row.order_id);
-  if (!order) throw new Error('El archivo pertenece al otro entorno');
-  unlinkQuiet(meta.filePath);
-  db.prepare('DELETE FROM order_files WHERE id = ?').run(meta.row.id);
-  return { ok: true };
 }
 
 /* ------------------------------------------------------------------ */
@@ -613,7 +488,6 @@ function publicSettings() {
     sender_name: s.sender_name || '',
     meta_q4: num(s.meta_q4),
     default_zip: s.default_zip || '',
-    usps_api_key: s.usps_api_key || '',
     meta_app_id: s.meta_app_id || '',
     meta_verify_token: s.meta_verify_token || '',
     meta_app_secret: s.meta_app_secret || '',
@@ -637,11 +511,6 @@ function publicSettings() {
     email_pass_masked: maskKey(s.email_pass),
     email_pass_set: Boolean((s.email_pass || '').trim()),
     email_updated: s.email_updated || '',
-    ship_from_name: s.ship_from_name || 'Fundaserinco',
-    ship_from_line1: s.ship_from_line1 || '',
-    ship_from_city: s.ship_from_city || '',
-    ship_from_phone: s.ship_from_phone || '',
-    ship_from_email: s.ship_from_email || '',
     ai_provider: s.ai_provider || 'deepseek',
     ai_api_key: s['ai_key_' + (s.ai_provider || 'deepseek')] || '',
     ai_keys: Object.keys(ai.PROVIDERS).reduce(function (acc, key) {
@@ -741,11 +610,6 @@ function bootstrapSettings(actor) {
     email_from_name: all.email_from_name,
     email_user: all.email_user,
     email_ready: all.email_ready,
-    ship_from_name: all.ship_from_name,
-    ship_from_line1: all.ship_from_line1,
-    ship_from_city: all.ship_from_city,
-    ship_from_phone: all.ship_from_phone,
-    ship_from_email: all.ship_from_email,
     ai_provider: all.ai_provider,
     ai_keys: all.ai_keys,
     ai_routes: all.ai_routes,
@@ -758,9 +622,7 @@ function bootstrap(payload, session) {
   const settings = bootstrapSettings(actor);
   const seed = brandSeed();
   const accounts = Number(db.prepare('SELECT COUNT(*) AS n FROM accounts' + realOnly()).get().n);
-  const orders = Number(db.prepare('SELECT COUNT(*) AS n FROM custom_orders' + realOnly()).get().n);
   const quotes = Number(db.prepare('SELECT COUNT(*) AS n FROM quotes' + realOnly()).get().n);
-  const shipments = Number(db.prepare('SELECT COUNT(*) AS n FROM shipments' + realOnly()).get().n);
   const publicUser = actor || { usuario: 'Invitado', nombre: 'Invitado', rol: 'lectura', permisos: {} };
   return {
     ok: true,
@@ -790,7 +652,7 @@ function bootstrap(payload, session) {
     quota: quotaStatus(),
     triggers: { queue: 0, sync: 0 },
     counts: { drafts: 0, queue: 0, openDeals: 0, accounts, chats: 0 },
-    server: { orders, quotes, shipments, version: VERSION }
+    server: { accounts, quotes, version: VERSION }
   };
 }
 
@@ -1176,8 +1038,6 @@ function clientsHistory(payload, session) {
 function demoCounts() {
   return {
     accounts: Number(db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE is_demo = 1').get().n),
-    orders: Number(db.prepare('SELECT COUNT(*) AS n FROM custom_orders WHERE is_demo = 1').get().n),
-    shipments: Number(db.prepare('SELECT COUNT(*) AS n FROM shipments WHERE is_demo = 1').get().n),
     quotes: Number(db.prepare('SELECT COUNT(*) AS n FROM quotes WHERE is_demo = 1').get().n)
   };
 }
@@ -1199,7 +1059,7 @@ function demoData() {
   };
 }
 
-/** Marca o desmarca cuentas (y sus pedidos, envíos y cotizaciones) como prueba. */
+/** Marca o desmarca cuentas (y sus cotizaciones) como prueba. */
 function setAccountsDemo(payload) {
   const p = payload || {};
   const ids = Array.isArray(p.ids) ? p.ids.map(String).filter(Boolean) : [];
@@ -1212,8 +1072,6 @@ function setAccountsDemo(payload) {
     const acc = db.prepare('SELECT * FROM accounts WHERE id = ?').get(id);
     if (!acc) continue;
     db.prepare('UPDATE accounts SET is_demo = ? WHERE id = ?').run(flag, acc.id);
-    db.prepare('UPDATE custom_orders SET is_demo = ? WHERE account_id = ? OR cuenta = ?').run(flag, acc.id, acc.nombre);
-    db.prepare('UPDATE shipments SET is_demo = ? WHERE account_id = ? OR cuenta = ?').run(flag, acc.id, acc.nombre);
     db.prepare('UPDATE quotes SET is_demo = ? WHERE account_id = ? OR cuenta = ?').run(flag, acc.id, acc.nombre);
     updated += 1;
     names.push(acc.nombre);
@@ -1345,296 +1203,6 @@ function deleteAccountAddress(payload, session) {
 /* Pedidos personalizados                                              */
 /* ------------------------------------------------------------------ */
 
-function orderView(row) {
-  const cantidad = Math.max(1, num(row.cantidad) || 1);
-  const precio = Math.max(0, num(row.precio));
-  const anticipo = Math.max(0, num(row.anticipo));
-  const total = round2(precio * cantidad);
-  const fecha = row.fecha_compromiso || '';
-  const dias = fecha ? daysBetween(nowIso(), fecha) : null;
-  const cerrado = row.estado === 'Enviado' || row.estado === 'Cancelado';
-  const files = filesForOrder(row.id);
-  return {
-    id: row.id,
-    numero: row.numero || `#${row.id}`,
-    accountId: row.account_id || '',
-    cuenta: row.cuenta || '',
-    contacto: row.contacto || '',
-    telefono: row.telefono || '',
-    producto: row.producto || '',
-    material: row.material || '',
-    detalle: row.detalle || '',
-    cantidad,
-    precio,
-    anticipo,
-    total,
-    saldo: round2(total - anticipo),
-    estado: row.estado || 'Recibido',
-    prioridad: row.prioridad || 'Normal',
-    fecha_compromiso: fecha,
-    dias_para_entrega: dias,
-    atrasado: !cerrado && dias !== null && dias < 0,
-    progreso: cerrado
-      ? (row.estado === 'Enviado' ? 100 : 0)
-      : (CUSTOM_ORDER_PROGRESS[row.estado] === undefined ? 10 : CUSTOM_ORDER_PROGRESS[row.estado]),
-    imagen: row.imagen || '',
-    boceto: row.boceto || '',
-    notas: row.notas || '',
-    origen: row.origen || 'Manual',
-    files,
-    archivos: files.length,
-    created_at: row.created_at || '',
-    updated_at: row.updated_at || ''
-  };
-}
-
-function orderSort(a, b) {
-  const ca = a.estado === 'Enviado' || a.estado === 'Cancelado';
-  const cb = b.estado === 'Enviado' || b.estado === 'Cancelado';
-  if (ca !== cb) return ca ? 1 : -1;
-  const ta = a.fecha_compromiso ? new Date(a.fecha_compromiso).getTime() : Infinity;
-  const tb = b.fecha_compromiso ? new Date(b.fecha_compromiso).getTime() : Infinity;
-  if (ta !== tb) return ta - tb;
-  return new Date(b.created_at || 0) - new Date(a.created_at || 0);
-}
-
-function allOrders() {
-  return db.prepare('SELECT * FROM custom_orders' + realOnly()).all().map(orderView).sort(orderSort);
-}
-
-function materialsFrom(orders) {
-  const map = {};
-  for (const o of orders) {
-    const nombre = text(o.material) || 'Sin material definido';
-    const row = map[nombre] || (map[nombre] = { nombre, pedidos: 0, piezas: 0 });
-    row.pedidos += 1;
-    row.piezas += Math.max(1, num(o.cantidad) || 1);
-  }
-  return Object.values(map).sort((a, b) => (b.piezas - a.piezas) || a.nombre.localeCompare(b.nombre));
-}
-
-function warehouseName(id) {
-  if (!id) return 'Hub Central';
-  const row = db.prepare('SELECT nombre FROM warehouses WHERE id = ?').get(String(id));
-  return row ? row.nombre : 'Hub Central';
-}
-
-function shipmentView(row) {
-  return {
-    id: row.id,
-    numero: row.numero,
-    serie: row.serie || row.numero,
-    accountId: row.account_id,
-    cuenta: row.cuenta,
-    contacto: row.contacto,
-    direccion: row.direccion,
-    ciudad: row.ciudad || '',
-    transportista: row.transportista,
-    servicio: row.servicio,
-    guia: row.guia,
-    estado: row.estado,
-    transiciones: ops.allowedTransitions(row.estado),
-    bodegaId: row.bodega_id || '',
-    bodega: warehouseName(row.bodega_id),
-    bultos: num(row.bultos) || 1,
-    valorDeclarado: num(row.valor_declarado),
-    costo: num(row.costo),
-    notas: row.notas || '',
-    anulada: Boolean(row.anulada),
-    reimpresiones: num(row.reimpresiones),
-    trackingEstado: row.tracking_estado || '',
-    trackingActualizado: row.tracking_actualizado || '',
-    trackingError: row.tracking_error || '',
-    items: row.items,
-    peso: row.peso,
-    destino: row.destino,
-    estado_geo: row.estado_geo,
-    eta: row.eta,
-    valor: num(row.valor),
-    created_at: row.created_at
-  };
-}
-
-function inventoryData() {
-  const orders = allOrders();
-  const abiertos = orders.filter((o) => o.estado !== 'Enviado' && o.estado !== 'Cancelado');
-  const materials = materialsFrom(abiertos);
-  const shipments = db.prepare('SELECT * FROM shipments' + realOnly() + ' ORDER BY created_at DESC').all().map(shipmentView);
-  const enTransito = shipments.filter((s) => s.estado === 'En tránsito').length;
-  return {
-    shipments,
-    customOrders: orders,
-    customSummary: {
-      total: orders.length,
-      activos: abiertos.length,
-      conBoceto: orders.filter((o) => !!o.imagen || o.archivos > 0).length,
-      materiales: materials.length,
-      enProduccion: orders.filter((o) => o.estado === 'Diseño' || o.estado === 'Aprobado' || o.estado === 'En producción').length,
-      listos: orders.filter((o) => o.estado === 'Listo').length,
-      entregas7: abiertos.filter((o) => o.dias_para_entrega !== null && o.dias_para_entrega >= 0 && o.dias_para_entrega <= 7).length,
-      atrasados: abiertos.filter((o) => o.atrasado).length,
-      valor: round2(abiertos.reduce((sum, o) => sum + o.total, 0))
-    },
-    customStates: CUSTOM_ORDER_STATES,
-    customPriorities: CUSTOM_ORDER_PRIORITIES,
-    customMaterials: materials,
-    suggestedMaterials: CUSTOM_ORDER_MATERIALS,
-    warehouse: ops.defaultWarehouse(),
-    warehouses: ops.warehouseList(),
-    shipmentStates: ops.SHIPMENT_STATES,
-    summary: { transitShipments: enTransito, onTime: 100 }
-  };
-}
-
-function findOrder(id) {
-  const row = db.prepare('SELECT * FROM custom_orders WHERE id = ?').get(String(id || ''));
-  if (!row) return null;
-  if (Boolean(row.is_demo) !== !realMode()) return null;
-  return row;
-}
-
-function customOrderDetail(payload) {
-  const row = findOrder(payload && payload.id);
-  if (!row) throw new Error('Pedido no encontrado');
-  return { order: orderView(row) };
-}
-
-function customOrderOptions(payload) {
-  const q = text(payload && payload.q).toLowerCase();
-  let items = allOrders().filter((o) => o.estado !== 'Cancelado');
-  if (q) {
-    items = items.filter((o) =>
-      [o.numero, o.producto, o.material, o.cuenta, o.contacto].join(' ').toLowerCase().includes(q));
-  }
-  return { items, total: items.length };
-}
-
-function validImage(value) {
-  const s = String(value || '');
-  if (!s) return '';
-  if (s.length > MAX_IMAGE_BYTES) throw new Error('La imagen supera el tamaño permitido (3 MB)');
-  if (!/^data:image\/(png|jpeg|jpg|webp);base64,/.test(s)) {
-    throw new Error('Formato de imagen no válido');
-  }
-  return s;
-}
-
-function createCustomOrder(payload) {
-  const p = payload || {};
-  const producto = text(p.producto, 200);
-  if (!producto) throw new Error('Escribe qué producto se va a crear');
-  const material = text(p.material, 120);
-  if (!material) throw new Error('Escribe en qué material se va a hacer');
-
-  const account = p.accountId ? envRow('accounts', p.accountId, 'Cuenta') : null;
-  const cuenta = text(p.cuenta || (account ? account.nombre : ''), 200);
-  if (!cuenta) throw new Error('Escribe el nombre del cliente');
-
-  const estado = CUSTOM_ORDER_STATES.includes(String(p.estado)) ? String(p.estado) : 'Recibido';
-  const prioridad = CUSTOM_ORDER_PRIORITIES.includes(String(p.prioridad)) ? String(p.prioridad) : 'Normal';
-
-  const id = nextId('custom_orders', 'PED');
-  const now = nowIso();
-  const imagen = validImage(p.imagenData || p.imagen);
-  const demo = envFlag();
-
-  db.prepare(`
-    INSERT INTO custom_orders (id, numero, account_id, cuenta, contacto, telefono, producto, material,
-      detalle, cantidad, precio, anticipo, estado, prioridad, fecha_compromiso, imagen, boceto, notas,
-      origen, is_demo, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id, `#${id}`, account ? account.id : '', cuenta,
-    text(p.contacto || (account ? account.contacto : ''), 200),
-    text(p.telefono || (account ? account.telefono : ''), 40),
-    producto, material, text(p.detalle, 2000),
-    Math.max(1, num(p.cantidad) || 1), Math.max(0, num(p.precio)), Math.max(0, num(p.anticipo)),
-    estado, prioridad, dateOnly(p.fecha_compromiso), imagen,
-    text(p.boceto, 2000), text(p.notas, 2000), text(p.origen, 60) || 'Manual',
-    demo, now, now
-  );
-
-  return { ok: true, order: orderView(findOrder(id)), warning: '' };
-}
-
-function updateCustomOrder(payload) {
-  const p = payload || {};
-  const row = envRow('custom_orders', p.id, 'Pedido');
-
-  const sets = [];
-  const values = [];
-  const put = (column, value) => { sets.push(`${column} = ?`); values.push(value); };
-
-  if (p.estado !== undefined) {
-    const estado = String(p.estado);
-    if (!CUSTOM_ORDER_STATES.includes(estado)) throw new Error('Estado de pedido no válido');
-    put('estado', estado);
-  }
-  if (p.prioridad !== undefined) {
-    const prioridad = String(p.prioridad);
-    if (!CUSTOM_ORDER_PRIORITIES.includes(prioridad)) throw new Error('Prioridad no válida');
-    put('prioridad', prioridad);
-  }
-  if (p.fecha_compromiso !== undefined) put('fecha_compromiso', dateOnly(p.fecha_compromiso));
-  if (p.cuenta !== undefined) put('cuenta', text(p.cuenta, 200));
-  if (p.contacto !== undefined) put('contacto', text(p.contacto, 200));
-  if (p.telefono !== undefined) put('telefono', text(p.telefono, 40));
-  if (p.producto !== undefined) {
-    const producto = text(p.producto, 200);
-    if (!producto) throw new Error('El producto no puede quedar vacío');
-    put('producto', producto);
-  }
-  if (p.material !== undefined) {
-    const material = text(p.material, 120);
-    if (!material) throw new Error('Escribe en qué material se va a hacer');
-    put('material', material);
-  }
-  if (p.detalle !== undefined) put('detalle', text(p.detalle, 2000));
-  if (p.boceto !== undefined) put('boceto', text(p.boceto, 2000));
-  if (p.notas !== undefined) put('notas', text(p.notas, 2000));
-  if (p.cantidad !== undefined) put('cantidad', Math.max(1, num(p.cantidad) || 1));
-  if (p.precio !== undefined) put('precio', Math.max(0, num(p.precio)));
-  if (p.anticipo !== undefined) put('anticipo', Math.max(0, num(p.anticipo)));
-  if (p.imagenData) put('imagen', validImage(p.imagenData));
-  else if (p.quitarImagen) put('imagen', '');
-
-  if (!sets.length) throw new Error('No hay cambios que guardar');
-
-  put('updated_at', nowIso());
-  values.push(p.id);
-  db.prepare(`UPDATE custom_orders SET ${sets.join(', ')} WHERE id = ?`).run(...values);
-  return { ok: true, order: orderView(findOrder(p.id)), warning: '' };
-}
-
-/* Varios pedidos al mismo estado: se valida todo antes de escribir nada. */
-function updateOrdersState(payload) {
-  const p = payload || {};
-  const estado = String(p.estado || '');
-  if (!CUSTOM_ORDER_STATES.includes(estado)) throw new Error('Estado de pedido no válido');
-  const ids = (Array.isArray(p.ids) ? p.ids : []).map((id) => String(id || '')).filter(Boolean);
-  if (!ids.length) throw new Error('Selecciona al menos un pedido');
-  ids.forEach((id) => envRow('custom_orders', id, 'Pedido'));
-  const ts = nowIso();
-  const run = db.prepare('UPDATE custom_orders SET estado = ?, updated_at = ? WHERE id = ?');
-  db.exec('BEGIN');
-  try {
-    ids.forEach((id) => run.run(estado, ts, id));
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
-  return { ok: true, estado, updated: ids.length, ids };
-}
-
-function deleteCustomOrder(payload) {
-  const id = String((payload && payload.id) || '');
-  const row = envRow('custom_orders', id, 'Pedido');
-  removeFilesForOrder(id);
-  db.prepare('DELETE FROM custom_orders WHERE id = ?').run(id);
-  return { ok: true };
-}
-
 /* ------------------------------------------------------------------ */
 /* Cotizaciones                                                        */
 /* ------------------------------------------------------------------ */
@@ -1716,8 +1284,7 @@ function quotesData() {
         validez: view.validez
       };
     }),
-    selected: rows.length ? quoteView(rows[0]) : null,
-    shippingOptions: SHIPPING_OPTIONS
+    selected: rows.length ? quoteView(rows[0]) : null
   };
 }
 
@@ -1761,18 +1328,19 @@ function createQuote(payload) {
 function addQuoteItem(payload) {
   const p = payload || {};
   const quote = envRow('quotes', p.quoteId, 'Cotización');
-  const order = envRow('custom_orders', p.orderId, 'Pedido');
-
-  const view = orderView(order);
+  const concepto = text(p.concepto || p.descripcion || p.detalle, 200);
+  if (!concepto) throw new Error('Escribe el concepto de la línea');
   const count = Number(db.prepare('SELECT COUNT(*) AS n FROM quote_items WHERE quote_id = ?').get(quote.id).n);
   const id = nextId('quote_items', 'QIT', 5001);
 
   db.prepare(`
     INSERT INTO quote_items (id, quote_id, order_id, concepto, detalle, cantidad, unidad, precio, orden)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, quote.id, view.id, view.producto,
-    `${view.numero} · ${view.material || 'Sin material'}`,
-    view.cantidad, view.cantidad === 1 ? 'pieza' : 'piezas', view.precio, count + 1);
+  ).run(id, quote.id, '',
+    concepto,
+    text(p.detalle, 300),
+    Math.max(1, num(p.cantidad) || 1), text(p.unidad, 40) || 'unidad',
+    Math.max(0, num(p.precio)), count + 1);
 
   db.prepare('UPDATE quotes SET updated_at = ? WHERE id = ?').run(nowIso(), quote.id);
   return { ok: true, quote: quoteView(db.prepare('SELECT * FROM quotes WHERE id = ?').get(quote.id)) };
@@ -1948,390 +1516,8 @@ function deleteQuote(payload) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Envíos                                                              */
-/* ------------------------------------------------------------------ */
-
-function trackingUrl(carrier, guia) {
-  const clean = String(guia || '').replace(/[^A-Za-z0-9]/g, '');
-  if (/^UPS/i.test(carrier)) return `https://www.ups.com/track?tracknum=${clean}`;
-  return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${clean}`;
-}
-
-function createShipment(payload, session) {
-  const p = payload || {};
-  let raw = [];
-  try {
-    raw = typeof p.items === 'string' ? JSON.parse(p.items) : (p.items || []);
-  } catch (err) {
-    raw = [];
-  }
-  if (!Array.isArray(raw) || !raw.length) throw new Error('Agrega al menos un pedido a la orden');
-
-  const picked = raw.map((line) => {
-    const sku = String(line.sku || '');
-    if (!sku.startsWith('CUSTOM:')) throw new Error('Solo se pueden enviar pedidos personalizados');
-    const order = findOrder(sku.slice(7));
-    if (!order) throw new Error(`Pedido no encontrado: ${sku}`);
-    const cantidad = Math.max(1, num(line.cantidad) || 1);
-    return { order, cantidad };
-  });
-
-  const peso = parseFloat(String(p.peso || '').replace(',', '.'));
-  if (!(peso > 0)) throw new Error('Escribe el peso del paquete en kg');
-
-  const direccion = text(p.direccion, 300);
-  const ciudad = text(p.ciudad, 120);
-  const estadoGeo = text(p.estadoGeo, 40).toUpperCase();
-  const zip = text(p.zip, 12);
-  if (!direccion) throw new Error('Escribe la dirección de entrega');
-  if (!ciudad || !estadoGeo || !zip) throw new Error('Completa ciudad, estado y ZIP');
-
-  const account = p.accountId ? envRow('accounts', p.accountId, 'Cuenta') : null;
-  const carrier = text(p.transportista, 40) || 'USPS';
-  const servicio = text(p.servicio, 60) || 'Priority Mail';
-  const medidas = text(p.medidas, 120);
-
-  const bodega = p.bodegaId ? ops.warehouseRow(p.bodegaId) : ops.defaultWarehouse();
-  const bultos = Math.max(1, Math.round(num(p.bultos) || 1));
-  const costo = Math.max(0, num(p.costo));
-  const valorDeclarado = Math.max(0, num(p.valorDeclarado !== undefined ? p.valorDeclarado : p.valorDeclarado));
-  const notas = text(p.notas, 500);
-
-  const id = nextId('shipments', 'SHP', 9000);
-  const serieInfo = ops.nextSerie(bodega.prefijo);
-  const guiaSugerida = /^UPS/i.test(carrier)
-    ? `1Z 999 AA1 01 ${Math.floor(10000000 + Math.random() * 89999999)}`
-    : `9400 ${Math.floor(100000000000 + Math.random() * 899999999999)}`;
-  const guia = text(p.guia, 40) || guiaSugerida;
-  const duplicado = db.prepare('SELECT id FROM shipments WHERE guia = ? AND is_demo = ?').get(guia, envFlag());
-  if (duplicado && p.guia) throw new Error('Ya existe un envío con esa guía');
-
-  const eta = new Date(Date.now() + 2 * 86400000).toISOString();
-  const items = picked.map((x) => `${x.cantidad} ${orderView(x.order).producto}`).join(' + ');
-  const valor = round2(picked.reduce((sum, x) => sum + orderView(x.order).precio * x.cantidad, 0));
-  const pesoTexto = `${round2(peso)} kg${medidas ? ' · ' + medidas : ''}`;
-  const destino = `${ciudad}, ${estadoGeo} ${zip}`;
-  const now = nowIso();
-  const demo = envFlag();
-  const estadoInicial = 'Registrado';
-
-  db.prepare(`
-    INSERT INTO shipments (id, numero, account_id, cuenta, contacto, direccion, ciudad, estado_geo, zip,
-      transportista, servicio, guia, estado, items, peso, destino, eta, valor, is_demo, created_at,
-      serie, bodega_id, bultos, valor_declarado, costo, notas)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id, serieInfo.serie, account ? account.id : '', text(p.cliente || (account ? account.nombre : ''), 200),
-    text(p.contacto || (account ? account.contacto : ''), 200), direccion, ciudad, estadoGeo, zip,
-    carrier, servicio, guia, estadoInicial, items, pesoTexto, destino, eta, valor, demo, now,
-    serieInfo.serie, bodega.id, bultos, valorDeclarado, costo, notas
-  );
-
-  db.prepare('INSERT INTO shipment_events (shipment_id, titulo, detalle, fecha) VALUES (?, ?, ?, ?)')
-    .run(id, 'Etiqueta creada · ' + bodega.nombre, 'Guía ' + serieInfo.serie + ' · tracking ' + guia, now);
-  ops.logHistory(id, estadoInicial, '', 'Guía generada en ' + bodega.nombre, ops.actorLabel(session && session.user), now);
-
-  for (const item of picked) {
-    db.prepare("UPDATE custom_orders SET estado = 'Enviado', updated_at = ? WHERE id = ?").run(now, item.order.id);
-  }
-
-  ops.logAudit(session && session.user, 'crear', 'envio', id,
-    `${serieInfo.serie} · ${carrier} · ${destino}`);
-
-  const para = (account && account.email) || (account && account.contacto) || '';
-  if (para && emailer.isEmail(para)) {
-    transaccional.dispatch('guia_generada', {
-      refId: id,
-      refKey: 'guia:' + id,
-      para,
-      vars: {
-        contacto: (account && account.contacto) || '', cliente: (account && account.nombre) || '',
-        serie: serieInfo.serie, guia, destino, transportista: carrier,
-        tracking: trackingUrl(carrier, guia)
-      }
-    }).catch(() => {});
-  }
-
-  return {
-    ok: true,
-    shipment: shipmentView(db.prepare('SELECT * FROM shipments WHERE id = ?').get(id)),
-    serie: serieInfo.serie,
-    unidades: picked.reduce((s, x) => s + x.cantidad, 0)
-  };
-}
-
-function shipmentData(payload) {
-  const id = String((payload && payload.id) || payload || '');
-  const row = db.prepare('SELECT * FROM shipments WHERE id = ?').get(id);
-  if (!row || Boolean(row.is_demo) !== !realMode()) throw new Error('Envío no encontrado');
-  const s = shipmentView(row);
-  const settings = publicSettings();
-  const url = trackingUrl(s.transportista, s.guia);
-  const events = db.prepare('SELECT titulo, detalle, fecha FROM shipment_events WHERE shipment_id = ? ORDER BY fecha').all(id);
-  const tracking = db.prepare('SELECT estado, descripcion, ubicacion, ocurrido, fuente FROM tracking_events WHERE shipment_id = ? ORDER BY ocurrido DESC, id DESC').all(id);
-  const historial = ops.historyFor(id);
-  const bodega = row.bodega_id ? db.prepare('SELECT * FROM warehouses WHERE id = ?').get(row.bodega_id) : null;
-  return {
-    shipment: s,
-    trackingUrl: url,
-    transiciones: ops.allowedTransitions(s.estado),
-    historial: historial.map((h) => ({ estado: h.estado, anterior: h.anterior, nota: h.nota, actor: h.actor, ts: h.ts })),
-    tracking,
-    guide: {
-      numero: s.serie,
-      serie: s.serie,
-      guia: s.guia,
-      codigo: String(s.guia).replace(/[^A-Za-z0-9]/g, ''),
-      transportista: s.transportista,
-      servicio: s.servicio,
-      estado: s.estado,
-      peso: s.peso,
-      items: s.items,
-      valor: s.valor,
-      valorDeclarado: s.valorDeclarado,
-      bultos: s.bultos,
-      notas: s.notas,
-      eta: s.eta,
-      creado: s.created_at,
-      destino: {
-        cuenta: s.cuenta,
-        contacto: s.contacto,
-        telefono: '',
-        linea1: s.direccion,
-        ciudad: s.destino,
-        pais: 'Colombia'
-      },
-      origen: {
-        nombre: (bodega && bodega.nombre) || settings.ship_from_name,
-        linea1: (bodega && bodega.direccion) || settings.ship_from_line1,
-        ciudad: (bodega && bodega.ciudad) || settings.ship_from_city,
-        telefono: (bodega && bodega.telefono) || settings.ship_from_phone,
-        email: (bodega && bodega.email) || settings.ship_from_email
-      },
-      trackingUrl: url
-    },
-    events: events.map((e) => ({ titulo: e.titulo, detalle: e.detalle, fecha: e.fecha }))
-  };
-}
-
-/* ------------------------------------------------------------------ */
-/* Estados del envío, anulación, reimpresión y tracking USPS (Fase 2)  */
-/* ------------------------------------------------------------------ */
-
-function findShipmentRow(id) {
-  const row = db.prepare('SELECT * FROM shipments WHERE id = ?').get(String(id || ''));
-  if (!row) throw new Error('Envío no encontrado');
-  if (Boolean(row.is_demo) !== !realMode()) throw new Error('Envío no encontrado');
-  return row;
-}
-
-function notifyShipmentState(row, estado, detalle) {
-  let para = '';
-  if (row.account_id) {
-    const acc = db.prepare('SELECT nombre, contacto, email FROM accounts WHERE id = ?').get(row.account_id);
-    if (acc) para = acc.email || acc.contacto || '';
-  }
-  if (!para || !emailer.isEmail(para)) return;
-  const plantilla = estado === 'Entregado' ? 'entrega_confirmada'
-    : estado === 'Con novedad' ? 'novedad_registrada' : 'estado_envio';
-  const stamp = String(row.serie || row.id) + ':' + estado;
-  transaccional.dispatch(plantilla, {
-    refId: row.id,
-    refKey: 'estado:' + stamp,
-    para,
-    vars: {
-      contacto: row.contacto || '', cliente: row.cuenta || '', serie: row.serie || row.id,
-      estado, detalle: detalle || '', destino: row.destino || '',
-      tracking: trackingUrl(row.transportista, row.guia)
-    }
-  }).catch(() => {});
-}
-
-function updateShipmentState(payload, session) {
-  const p = payload || {};
-  const row = findShipmentRow(p.id);
-  const nuevo = text(p.estado, 40);
-  if (!ops.isShipmentState(nuevo)) throw new Error('Estado de envío no válido');
-  if (row.anulada) throw new Error('El envío está anulado: no admite cambios de estado');
-  if (nuevo === row.estado) return { ok: true, shipment: shipmentView(row) };
-  if (!ops.canTransition(row.estado, nuevo)) {
-    throw new Error(`Transición no permitida: ${row.estado} → ${nuevo}`);
-  }
-  const nota = text(p.nota, 300);
-  const now = nowIso();
-  db.prepare('UPDATE shipments SET estado = ?, eta = eta WHERE id = ?').run(nuevo, row.id);
-  db.prepare('INSERT INTO shipment_events (shipment_id, titulo, detalle, fecha) VALUES (?, ?, ?, ?)')
-    .run(row.id, 'Estado: ' + nuevo, nota || 'Cambio manual de estado', now);
-  ops.logHistory(row.id, nuevo, row.estado, nota, ops.actorLabel(session && session.user), now);
-  ops.logAudit(session && session.user, 'estado', 'envio', row.id, `${row.estado} → ${nuevo}${nota ? ' · ' + nota : ''}`);
-  notifyShipmentState(row, nuevo, nota);
-  return { ok: true, shipment: shipmentView(findShipmentRow(row.id)), transiciones: ops.allowedTransitions(nuevo) };
-}
-
-function annulShipment(payload, session) {
-  const p = payload || {};
-  const row = findShipmentRow(p.id);
-  if (row.anulada) return { ok: true, yaAnulada: true };
-  const nota = text(p.motivo || p.nota, 300);
-  if (!nota) throw new Error('Escribe el motivo de la anulación');
-  const now = nowIso();
-  db.prepare("UPDATE shipments SET anulada = 1, estado = 'Cancelado' WHERE id = ?").run(row.id);
-  db.prepare('INSERT INTO shipment_events (shipment_id, titulo, detalle, fecha) VALUES (?, ?, ?, ?)')
-    .run(row.id, 'Guía anulada', nota, now);
-  ops.logHistory(row.id, 'Cancelado', row.estado, 'Anulación: ' + nota, ops.actorLabel(session && session.user), now);
-  ops.logAudit(session && session.user, 'anular', 'envio', row.id, nota);
-  return { ok: true, shipment: shipmentView(findShipmentRow(row.id)) };
-}
-
-function reprintShipment(payload, session) {
-  const p = payload || {};
-  const row = findShipmentRow(p.id);
-  if (row.anulada) throw new Error('No se puede reimprimir una guía anulada');
-  const now = nowIso();
-  db.prepare('UPDATE shipments SET reimpresiones = reimpresiones + 1 WHERE id = ?').run(row.id);
-  db.prepare('INSERT INTO shipment_events (shipment_id, titulo, detalle, fecha) VALUES (?, ?, ?, ?)')
-    .run(row.id, 'Guía reimpresa', 'Reimpresión #' + (num(row.reimpresiones) + 1), now);
-  ops.logAudit(session && session.user, 'reimprimir', 'envio', row.id, 'Reimpresión de guía');
-  return { ok: true, reimpresiones: num(row.reimpresiones) + 1 };
-}
-
-function saveShipmentCosts(payload, session) {
-  const p = payload || {};
-  const row = findShipmentRow(p.id);
-  const costo = Math.max(0, num(p.costo));
-  const valorDeclarado = Math.max(0, num(p.valorDeclarado));
-  const notas = text(p.notas, 500);
-  db.prepare('UPDATE shipments SET costo = ?, valor_declarado = ?, notas = ? WHERE id = ?')
-    .run(costo, valorDeclarado, notas, row.id);
-  ops.logAudit(session && session.user, 'editar', 'envio', row.id, `costo ${costo} · declarado ${valorDeclarado}`);
-  return { ok: true, shipment: shipmentView(findShipmentRow(row.id)) };
-}
-
-/** Consulta el tracking de un envío y guarda los eventos sin duplicar. */
-async function refreshTracking(payload, session) {
-  const p = payload || {};
-  const row = findShipmentRow(p.id);
-  if (!row.guia) throw new Error('El envío no tiene número de guía');
-  const now = nowIso();
-  let result;
-  try {
-    result = await usps.track(row.guia);
-  } catch (err) {
-    db.prepare('UPDATE shipments SET tracking_error = ?, tracking_actualizado = ? WHERE id = ?')
-      .run(err.message, now, row.id);
-    db.prepare('INSERT INTO tracking_queries (shipment_id, guia, ok, modo, mensaje, ts) VALUES (?, ?, 0, ?, ?, ?)')
-      .run(row.id, row.guia, 'real', err.message, now);
-    throw new Error('No se pudo consultar USPS: ' + err.message);
-  }
-
-  const insertEvent = db.prepare(`INSERT INTO tracking_events (shipment_id, hash, estado, descripcion, ubicacion, ocurrido, fuente, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(shipment_id, hash) DO NOTHING`);
-  let nuevos = 0;
-  for (const evt of result.eventos) {
-    const estado = evt.estado || usps.normalizeStatus(evt);
-    const info = insertEvent.run(row.id, usps.eventHash(evt), estado, evt.descripcion || '', evt.ubicacion || '',
-      evt.ocurrido || now, result.modo === 'real' ? 'usps' : 'simulado', now);
-    if (Number(info.changes) > 0) nuevos += 1;
-  }
-
-  let estadoFinal = result.estado || '';
-  if (!ops.isShipmentState(estadoFinal)) estadoFinal = '';
-  const anterior = row.estado;
-  const cambia = estadoFinal && estadoFinal !== anterior && !row.anulada && ops.canTransition(anterior, estadoFinal);
-  if (cambia) {
-    db.prepare('UPDATE shipments SET estado = ? WHERE id = ?').run(estadoFinal, row.id);
-    ops.logHistory(row.id, estadoFinal, anterior, 'Actualización automática USPS', 'USPS', now);
-    db.prepare('INSERT INTO shipment_events (shipment_id, titulo, detalle, fecha) VALUES (?, ?, ?, ?)')
-      .run(row.id, 'USPS: ' + estadoFinal, 'Tracking ' + row.guia, now);
-    notifyShipmentState(row, estadoFinal, 'Actualizado desde USPS');
-  }
-  db.prepare('UPDATE shipments SET tracking_estado = ?, tracking_actualizado = ?, tracking_error = ? WHERE id = ?')
-    .run(estadoFinal || anterior, now, '', row.id);
-  db.prepare('INSERT INTO tracking_queries (shipment_id, guia, ok, modo, mensaje, ts) VALUES (?, ?, 1, ?, ?, ?)')
-    .run(row.id, row.guia, result.modo, `${nuevos} evento(s) nuevo(s)`, now);
-
-  return {
-    ok: true,
-    modo: result.modo,
-    estado: estadoFinal || anterior,
-    nuevos,
-    eventos: result.eventos,
-    shipment: shipmentView(findShipmentRow(row.id))
-  };
-}
-
-/** Refresca todos los envíos activos (monitor de Fase 2). */
-async function uspsMonitor(payload, session) {
-  const p = payload || {};
-  const limite = Math.min(50, Math.max(1, Math.round(num(p.limite) || 20)));
-  const rows = db.prepare(`SELECT * FROM shipments WHERE is_demo = ? AND anulada = 0
-    AND estado NOT IN ('Entregado','Devuelto','Cancelado') AND guia <> ''
-    ORDER BY COALESCE(tracking_actualizado, '') ASC LIMIT ?`).all(envFlag(), limite);
-  const out = { consultados: 0, ok: 0, error: 0, cambios: 0, modo: usps.config().mode, detalle: [] };
-  for (const row of rows) {
-    out.consultados += 1;
-    try {
-      const res = await refreshTracking({ id: row.id }, session);
-      out.ok += 1;
-      if (res.estado !== row.estado) out.cambios += 1;
-      out.detalle.push({ id: row.id, serie: row.serie || row.id, ok: true, estado: res.estado });
-    } catch (err) {
-      out.error += 1;
-      out.detalle.push({ id: row.id, serie: row.serie || row.id, ok: false, error: err.message });
-    }
-  }
-  return out;
-}
-
-function trackingDashboard() {
-  const rows = db.prepare('SELECT * FROM shipments WHERE is_demo = ? ORDER BY created_at DESC').all(envFlag());
-  const counts = { enTransito: 0, entregados: 0, conNovedad: 0, pendientes: 0, total: rows.length };
-  for (const r of rows) {
-    if (r.estado === 'Entregado') counts.entregados += 1;
-    else if (r.estado === 'Con novedad') counts.conNovedad += 1;
-    else if (r.anulada || r.estado === 'Cancelado') { /* no cuenta */ }
-    else counts.enTransito += 1;
-    if (['Registrado', 'Alistado', 'Despachado'].includes(r.estado)) counts.pendientes += 1;
-  }
-  return {
-    counts,
-    config: usps.publicConfig(),
-    recientes: rows.slice(0, 12).map((r) => ({
-      id: r.id, serie: r.serie || r.numero, guia: r.guia, cliente: r.cuenta, estado: r.estado,
-      trackingEstado: r.tracking_estado || '', trackingActualizado: r.tracking_actualizado || '',
-      trackingError: r.tracking_error || ''
-    })),
-    consultas: db.prepare('SELECT * FROM tracking_queries ORDER BY ts DESC LIMIT 20').all().map((q) => ({
-      shipmentId: q.shipment_id, guia: q.guia, ok: Boolean(q.ok), modo: q.modo, mensaje: q.mensaje, ts: q.ts
-    }))
-  };
-}
-
-function uspsConfigData() {
-  return { config: usps.publicConfig(), dashboard: trackingDashboard() };
-}
-
-function uspsSaveConfig(payload, session) {
-  const config = usps.saveConfig(payload);
-  ops.logAudit(session && session.user, 'configurar', 'usps', 'usps', `modo ${config.mode} · entorno ${config.env}`);
-  return { ok: true, config };
-}
-
-/* ------------------------------------------------------------------ */
 /* Equipo y metas con datos del inventario                             */
 /* ------------------------------------------------------------------ */
-
-/* "120 Marca 1 + 25 Funda Vaquera" -> [{cantidad, nombre}] */
-function shipmentProducts(items) {
-  return String(items || '')
-    .split(/\s*\+\s*/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => {
-      const m = part.match(/^(\d+)\s*(.*)$/);
-      return { cantidad: m ? Math.max(1, num(m[1])) : 1, nombre: (m ? m[2] : part).trim() || 'Sin detalle' };
-    });
-}
 
 function initialsOf(nombre) {
   const parts = String(nombre || '').trim().split(/\s+/).filter(Boolean);
@@ -2339,20 +1525,8 @@ function initialsOf(nombre) {
   return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
 }
 
-/* Catálogo guardado: sirve para completar SKU, precio e imagen de un envío. */
-function catalogByProduct() {
-  const list = readStateSection('catalog');
-  const map = {};
-  if (Array.isArray(list)) {
-    list.forEach((it) => {
-      if (it && it.nombre) map[normKey(it.nombre)] = it;
-    });
-  }
-  return map;
-}
-
-const AREA_LABELS = { ventas: 'Ventas', bodega: 'Bodega', trafico: 'Tráfico', publicidad: 'Publicidad', direccion: 'Dirección' };
-const ROLE_AREA = { super: 'direccion', admin: 'direccion', ventas: 'ventas', operaciones: 'bodega', lectura: 'ventas' };
+const AREA_LABELS = { ventas: 'Ventas', trafico: 'Tráfico', publicidad: 'Publicidad', direccion: 'Dirección' };
+const ROLE_AREA = { super: 'direccion', admin: 'direccion', gerente: 'ventas', ventas: 'ventas', operaciones: 'trafico', lectura: 'ventas' };
 
 function areaForRole(rol) {
   return ROLE_AREA[String(rol || '')] || 'ventas';
@@ -2417,23 +1591,12 @@ function sellerRoster() {
 }
 
 /**
- * Todo sale de las tablas de inventario: los envíos son las ventas y los
- * pedidos abiertos la proyección. Las metas vienen de Equipo y metas
- * (teamData) y el comercial asignado de la cuenta (accounts.owner).
+ * Las metricas del equipo salen de la cartera: cada cliente suma su ARR al
+ * comercial asignado, y el pipeline abierto alimenta la proyeccion. Las metas
+ * vienen de Equipo y metas (teamData) y el responsable de accounts.owner_id.
  */
 function buildAnalytics() {
-  const shipments = db.prepare('SELECT * FROM shipments' + realOnly()).all().map(shipmentView);
-  const events = {};
-  for (const ev of db.prepare('SELECT * FROM shipment_events ORDER BY fecha').all()) {
-    (events[ev.shipment_id] = events[ev.shipment_id] || []).push({ titulo: ev.titulo, detalle: ev.detalle, fecha: ev.fecha });
-  }
   const accounts = db.prepare('SELECT * FROM accounts' + realOnly()).all();
-  const accById = {};
-  const accByName = {};
-  accounts.forEach((a) => {
-    accById[a.id] = a;
-    accByName[normKey(a.nombre)] = a;
-  });
 
   // El equipo sale de Usuarios; la cuenta asignada resuelve el comercial.
   const roster = sellerRoster();
@@ -2442,22 +1605,15 @@ function buildAnalytics() {
     if (roster[key].user) userByName[normKey(roster[key].nombre)] = roster[key];
   });
 
-  const ownerOf = (shipment) => {
-    const acc = shipment.accountId ? accById[shipment.accountId] : accByName[normKey(shipment.cuenta)];
-    if (!acc) return { id: '', nombre: '' };
-    if (acc.owner_id) {
-      const u = users.findById(acc.owner_id);
+  const ownerOf = (account) => {
+    if (account.owner_id) {
+      const u = users.findById(account.owner_id);
       if (u && u.activo) return { id: u.id, nombre: u.nombre || u.usuario };
     }
-    const byName = userByName[normKey(acc.owner)];
+    const byName = userByName[normKey(account.owner)];
     if (byName) return { id: byName.id, nombre: byName.nombre };
-    return { id: '', nombre: acc.owner || '' };
+    return { id: '', nombre: account.owner || '' };
   };
-
-  const catalog = catalogByProduct();
-  const skip = /cancelad|devuelt/i;
-  const sales = shipments.filter((s) => !skip.test(String(s.estado || '')));
-  const total = round2(sales.reduce((sum, s) => sum + num(s.valor), 0));
 
   const sellers = {};
   const sellerKey = (nombre) => normKey(nombre) || 'sin asignar';
@@ -2477,7 +1633,7 @@ function buildAnalytics() {
       avatar: known ? known.avatar : initialsOf(label),
       meta: known ? known.meta : 0,
       // Solo los usuarios con rol de ventas cuentan como vendedores; el resto
-      // (super usuario, operaciones, lectura) aparece en su propia área.
+      // (super usuario, operaciones, lectura) aparece en su propia area.
       vendedor: known ? Boolean(known.vendedor) : true,
       logrado: 0,
       pedidos: 0,
@@ -2485,71 +1641,67 @@ function buildAnalytics() {
     };
     return sellers[key];
   };
-  // Todo usuario activo aparece aunque todavía no tenga ventas.
+  // Todo usuario activo aparece aunque todavia no tenga cartera.
   Object.keys(roster).forEach((key) => { if (roster[key].sales) touchSeller(roster[key].nombre, roster[key].id); });
+
+  const deals = pipelineDeals();
+  const openDeals = deals.filter((d) => !d.won && !d.lost);
+  const openByAccount = {};
+  openDeals.forEach((d) => {
+    const key = d.accountId || normKey(d.cuenta);
+    if (!key) return;
+    openByAccount[key] = round2((openByAccount[key] || 0) + num(d.valor) * probabilityOf(d) / 100);
+  });
 
   const zonesMap = {};
   const citiesMap = {};
+  let total = 0;
 
-  sales.forEach((s) => {
-    const owner = ownerOf(s);
+  accounts.forEach((a) => {
+    const owner = ownerOf(a);
     const seller = touchSeller(owner.nombre, owner.id);
-    seller.logrado = round2(seller.logrado + num(s.valor));
+    const valor = round2(num(a.arr));
+    seller.logrado = round2(seller.logrado + valor);
     seller.pedidos += 1;
+    total = round2(total + valor);
 
-    const city = String(s.ciudad || '').trim()
-      || String(s.destino || '').split(',')[0].trim()
-      || 'Sin ciudad';
-    const estado = String(s.estado_geo || '').trim().toUpperCase() || 'Sin estado';
+    const city = String(a.ciudad || '').trim() || 'Sin ciudad';
+    const estado = String(a.estado || '').trim().toUpperCase() || 'Sin estado';
     seller.ciudades[estado + '|' + city] = 1;
 
-    const products = shipmentProducts(s.items).map((p) => {
-      const item = catalog[normKey(p.nombre)];
-      return {
-        nombre: p.nombre,
-        cantidad: p.cantidad,
-        sku: item ? item.sku : '',
-        categoria: item ? item.categoria : '',
-        subcategoria: item ? item.subcategoria : '',
-        precio: item ? num(item.precio) : 0,
-        precio_max: item ? num(item.precio_max) : 0,
-        variantes: item ? item.variantes : '',
-        descripcion: item ? item.descripcion : '',
-        imagen: item ? item.imagen : ''
-      };
-    });
-
+    const sellerNamed = seller.nombre || 'Sin asignar';
     const cityKey = estado + '|' + city;
     const cityRow = citiesMap[cityKey] || (citiesMap[cityKey] = {
       estado, ciudad: city, valor: 0, pedidos: 0, vendedores: {}, envios: []
     });
-    cityRow.valor = round2(cityRow.valor + num(s.valor));
+    cityRow.valor = round2(cityRow.valor + valor);
     cityRow.pedidos += 1;
-    const sellerNamed = seller.nombre || 'Sin asignar';
-    const cSeller = cityRow.vendedores[sellerKey(sellerNamed)] || (cityRow.vendedores[sellerKey(sellerNamed)] = { nombre: sellerNamed, valor: 0, pedidos: 0 });
-    cSeller.valor = round2(cSeller.valor + num(s.valor));
+    const cSeller = cityRow.vendedores[sellerKey(sellerNamed)] ||
+      (cityRow.vendedores[sellerKey(sellerNamed)] = { nombre: sellerNamed, valor: 0, pedidos: 0 });
+    cSeller.valor = round2(cSeller.valor + valor);
     cSeller.pedidos += 1;
 
     cityRow.envios.push({
-      id: s.id,
-      numero: s.numero,
-      cliente: s.cuenta || 'Cliente',
-      comercial: seller.nombre || 'Sin asignar',
-      transportista: s.transportista || '',
-      servicio: s.servicio || '',
-      guia: s.guia || '',
-      estado: s.estado || '',
-      fecha: s.created_at || '',
-      eta: s.eta || '',
-      valor: num(s.valor),
-      peso: s.peso || '',
-      destino: s.destino || [city, estado].filter(Boolean).join(', '),
-      productos: products,
-      eventos: events[s.id] || []
+      id: a.id,
+      numero: '',
+      cliente: a.nombre || 'Cliente',
+      contacto: a.contacto || '',
+      comercial: sellerNamed,
+      transportista: '',
+      servicio: '',
+      guia: '',
+      estado: Number(a.salud) >= 85 ? 'Activo' : Number(a.salud) >= 70 ? 'En seguimiento' : 'En riesgo',
+      fecha: a.created_at || '',
+      eta: '',
+      valor,
+      peso: '',
+      destino: [a.ciudad, a.estado].filter(Boolean).join(', '),
+      productos: [],
+      eventos: []
     });
 
     const zoneRow = zonesMap[estado] || (zonesMap[estado] = { estado, valor: 0, pedidos: 0, ciudades: {} });
-    zoneRow.valor = round2(zoneRow.valor + num(s.valor));
+    zoneRow.valor = round2(zoneRow.valor + valor);
     zoneRow.pedidos += 1;
     zoneRow.ciudades[city] = 1;
   });
@@ -2600,8 +1752,7 @@ function buildAnalytics() {
     }))
     .sort((a, b) => b.valor - a.valor);
 
-  const openOrders = allOrders().filter((o) => o.estado !== 'Enviado' && o.estado !== 'Cancelado');
-  const openValue = round2(openOrders.reduce((sum, o) => sum + num(o.total), 0));
+  const openValue = round2(openDeals.reduce((sum, d) => sum + num(d.valor) * probabilityOf(d) / 100, 0));
 
   const sellerList = Object.keys(sellers).map((key) => {
     const s = sellers[key];
@@ -2621,13 +1772,6 @@ function buildAnalytics() {
 
   const meta = round2(sellerList.reduce((sum, s) => sum + s.meta, 0));
   const projectionAmount = round2(total + openValue);
-
-  const diasTransito = sales
-    .map((s) => (s.created_at && s.eta ? daysBetween(s.created_at, s.eta) : null))
-    .filter((d) => d !== null && d >= 0);
-  const velocity = diasTransito.length
-    ? Math.max(1, Math.round(diasTransito.reduce((a, b) => a + b, 0) / diasTransito.length))
-    : 0;
 
   const chatThreads = sectionOf('chatThreads');
   const threads = Object.keys(chatThreads).map((k) => chatThreads[k]).filter((slot) => slot && slot.thread);
@@ -2653,31 +1797,31 @@ function buildAnalytics() {
   const best = sellerList.filter((s) => s.meta > 0)[0];
   if (best) {
     coaching.push(best.pct >= 100
-      ? { titulo: 'Impulso en ' + best.nombre, detalle: 'Va al ' + round2(best.pct) + '% de su meta con ' + best.pedidos + ' envíos. Sostén el ritmo para cerrar el trimestre arriba.', tono: 'positivo' }
-      : { titulo: 'Oportunidad en ' + best.nombre, detalle: 'Está al ' + round2(best.pct) + '% de su meta. Es quien más ha despachado: conviene apoyarlo con los pedidos abiertos.', tono: 'alerta' });
+      ? { titulo: 'Impulso en ' + best.nombre, detalle: 'Va al ' + round2(best.pct) + '% de su meta con ' + best.pedidos + ' clientes en cartera. Sostén el ritmo para cerrar el trimestre arriba.', tono: 'positivo' }
+      : { titulo: 'Oportunidad en ' + best.nombre, detalle: 'Está al ' + round2(best.pct) + '% de su meta. Es quien más cartera aporta: conviene apoyarlo con el pipeline abierto.', tono: 'alerta' });
   }
   const lowest = total > 0 ? sellerList.filter((s) => s.meta > 0 && s.pct < 60).pop() : null;
   if (lowest) {
-    coaching.push({ titulo: 'Meta en riesgo: ' + lowest.nombre, detalle: 'Solo lleva ' + round2(lowest.pct) + '% de ' + moneyShort(lowest.meta) + '. Revisa su cartera de pedidos con el equipo.', tono: 'alerta' });
+    coaching.push({ titulo: 'Meta en riesgo: ' + lowest.nombre, detalle: 'Solo lleva ' + round2(lowest.pct) + '% de ' + moneyShort(lowest.meta) + '. Revisa su cartera de clientes con el equipo.', tono: 'alerta' });
   }
   if (!coaching.length) {
-    coaching.push({ titulo: 'Sin ventas todavía', detalle: 'Cuando registres pedidos y envíos en Inventario, aquí aparecerán las metas y el avance real del equipo.', tono: 'alerta' });
+    coaching.push({ titulo: 'Sin cartera registrada', detalle: 'Cuando asignes clientes con ARR en Clientes, aquí aparecerán las metas y el avance real del equipo.', tono: 'alerta' });
   }
 
   return {
     analytics: {
       ok: true,
-      source: 'inventario',
+      source: 'cartera',
       kpis: {
         meta,
         closed: total,
         achievedPct: meta > 0 ? round2((total / meta) * 100) : 0,
         projectionAmount,
         projectionPct: meta > 0 ? round2((projectionAmount / meta) * 100) : 0,
-        velocity,
+        velocity: 0,
         responseRate,
         riskAccounts: accounts.filter((a) => Number(a.salud) > 0 && Number(a.salud) < 50).length,
-        openOrders: openOrders.length,
+        openOrders: openDeals.length,
         openValue
       },
       sellers: sellerList,
@@ -2685,12 +1829,11 @@ function buildAnalytics() {
       zones,
       channels,
       lowStock: [],
-      materials: materialsFrom(openOrders)
+      materials: []
     },
     citySales
   };
 }
-
 function moneyShort(value) {
   const n = num(value);
   if (n >= 1000000) return '$' + round2(n / 1000000) + 'M';
@@ -2762,10 +1905,9 @@ function realDashboardData() {
   const qStartMonth = Math.floor(now.getMonth() / 3) * 3;
   const qStart = Date.UTC(now.getFullYear(), qStartMonth, 1);
   const qEnd = Date.UTC(now.getFullYear(), qStartMonth + 3, 1);
-  const shipments = db.prepare('SELECT * FROM shipments' + realOnly()).all();
-  const closedQ4 = round2(shipments.reduce((sum, s) => {
-    const t = new Date(s.created_at).getTime();
-    return t >= qStart && t < qEnd ? sum + num(s.valor) : sum;
+  const closedQ4 = round2(wonDeals.reduce((sum, d) => {
+    const t = new Date(d.cierre_estimado || d.actualizado || d.creado || '').getTime();
+    return t >= qStart && t < qEnd ? sum + num(d.valor) : sum;
   }, 0));
   const closedMetaPct = analytics.kpis.meta > 0 ? round2((closedQ4 / analytics.kpis.meta) * 100) : 0;
 
@@ -2828,11 +1970,12 @@ function realDashboardData() {
     });
   }
   const shipmentByMonth = {};
-  shipments.forEach((s) => {
-    const d = new Date(s.created_at);
-    if (Number.isNaN(d.getTime())) return;
-    const key = d.getFullYear() + '-' + d.getMonth();
-    shipmentByMonth[key] = round2((shipmentByMonth[key] || 0) + num(s.valor));
+  wonDeals.forEach((d) => {
+    const fecha = d.cierre_estimado || d.actualizado || d.creado || '';
+    const dt = new Date(fecha);
+    if (Number.isNaN(dt.getTime())) return;
+    const key = dt.getFullYear() + '-' + dt.getMonth();
+    shipmentByMonth[key] = round2((shipmentByMonth[key] || 0) + num(d.valor));
   });
   const openByMonth = {};
   openDeals.forEach((d) => {
@@ -2857,7 +2000,7 @@ function realDashboardData() {
 
   return {
     ok: true,
-    source: 'inventario+pipeline',
+    source: 'cartera+pipeline',
     kpis: {
       closedQ4,
       closedMetaPct,
@@ -2940,66 +2083,44 @@ function realGlobalSearch(payload, session) {
   };
 }
 
-/* Audiencias reales para exportar desde cuentas y envíos. */
-function realAudienceData() {
-  const accounts = db.prepare('SELECT * FROM accounts' + realOnly()).all();
-  const shipments = db.prepare('SELECT * FROM shipments' + realOnly()).all();
-  const byAccount = {};
-  shipments.forEach((s) => {
-    const key = s.account_id || normKey(s.cuenta);
-    const row = byAccount[key] || (byAccount[key] = {
-      pedidos: 0, valor: 0, primera: '', ultima: '', productos: {}, ciudad: '', estado: '', zip: ''
-    });
-    row.pedidos += 1;
-    row.valor = round2(row.valor + num(s.valor));
-    if (!row.primera || s.created_at < row.primera) row.primera = s.created_at;
-    if (!row.ultima || s.created_at > row.ultima) row.ultima = s.created_at;
-    shipmentProducts(s.items).forEach((p) => { row.productos[p.nombre] = 1; });
-    if (!row.ciudad) { row.ciudad = s.ciudad || ''; row.estado = s.estado_geo || ''; row.zip = s.zip || ''; }
-  });
+/* Audiencias reales para exportar la cartera de clientes. */
+function realAudienceData(payload, session) {
+  const accounts = visibleAccountRows(session);
   const rows = accounts.map((a) => {
-    const stats = byAccount[a.id] || byAccount[normKey(a.nombre)] || {};
     const owner = ownerIdentity(a);
     return {
       id: 'CON-' + a.id,
-      nombre: a.contacto || a.nombre,
-      email: '',
+      accountId: a.id,
+      nombre: a.contacto || a.nombre || 'Contacto',
+      email: a.email || '',
       telefono: a.telefono || '',
       cargo: '',
-      rol: 'Principal',
-      postura: 'Neutral',
-      accountId: a.id,
-      cuenta: a.nombre,
+      cuenta: a.nombre || '',
       industria: a.industria || '',
-      dominio: '',
       owner: owner.nombre || '',
-      ciudad: a.ciudad || '',
-      estado: a.estado || '',
+      departamento: String(a.estado || '').trim(),
+      ciudad: String(a.ciudad || '').trim(),
       zip: a.zip || '',
-      ciudadEnvio: stats.ciudad || a.ciudad || '',
-      estadoEnvio: stats.estado || a.estado || '',
-      zipEnvio: stats.zip || a.zip || '',
-      pedidos: stats.pedidos || 0,
-      valor: round2(stats.valor || 0),
-      primera: stats.primera || '',
-      ultima: stats.ultima || '',
-      productos: Object.keys(stats.productos || {}).join(' | ')
+      valor: round2(num(a.arr)),
+      salud: Number(a.salud) || 0,
+      riesgo: a.riesgo || '',
+      etiquetas: a.tags || '',
+      desde: a.created_at || '',
+      postura: 'Neutral'
     };
   });
-  const estados = Array.from(new Set(shipments.map((s) => s.estado_geo).filter(Boolean))).sort();
-  const productos = Array.from(new Set(
-    shipments.reduce((list, s) => list.concat(shipmentProducts(s.items).map((p) => p.nombre)), [])
-  )).sort();
+  const uniq = (list) => Array.from(new Set(list.filter(Boolean))).sort((x, y) => String(x).localeCompare(String(y), 'es'));
   return {
     rows,
     generatedAt: nowIso(),
-    estados,
-    productos,
+    departamentos: uniq(rows.map((r) => r.departamento)),
+    comerciales: uniq(rows.map((r) => r.owner)),
     totals: {
       contactos: rows.length,
       conEmail: rows.filter((r) => r.email).length,
       conTelefono: rows.filter((r) => r.telefono).length,
-      conCompras: rows.filter((r) => r.pedidos > 0).length,
+      conCartera: rows.filter((r) => r.valor > 0).length,
+      enRiesgo: rows.filter((r) => r.salud > 0 && r.salud < 70).length,
       valor: round2(rows.reduce((sum, r) => sum + r.valor, 0))
     }
   };
@@ -3013,68 +2134,6 @@ function dayNumber(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-}
-
-function timelineData() {
-  const hoy = dayNumber(new Date().toISOString());
-  const shipments = db.prepare('SELECT * FROM shipments' + realOnly()).all().map(shipmentView);
-  const orders = db.prepare('SELECT * FROM custom_orders' + realOnly()).all().map(orderSnapshot);
-
-  const envios = shipments.map((s) => ({
-    tipo: 'envio',
-    id: s.id,
-    numero: s.numero,
-    cuenta: s.cuenta,
-    contacto: s.contacto || '',
-    guia: s.guia,
-    transportista: s.transportista,
-    servicio: s.servicio,
-    estado: s.estado,
-    destino: s.destino,
-    valor: s.valor,
-    fecha: s.eta,
-    creado: s.created_at,
-    dias: dayNumber(s.eta) === null ? null : dayNumber(s.eta) - hoy
-  })).filter((e) => e.fecha);
-
-  const pedidos = orders.map((o) => {
-    const fecha = o.fecha_compromiso || o.created_at;
-    return {
-      tipo: 'pedido',
-      id: o.id,
-      numero: o.numero,
-      cuenta: o.cuenta,
-      contacto: o.contacto || '',
-      producto: o.producto,
-      cantidad: o.cantidad,
-      total: o.total,
-      estado: o.estado,
-      prioridad: o.prioridad,
-      fecha,
-      creado: o.created_at,
-      dias: dayNumber(fecha) === null ? null : dayNumber(fecha) - hoy
-    };
-  }).filter((p) => p.fecha);
-
-  const abiertos = (e) => !/entregado|cancelado/i.test(String(e.estado || ''));
-  const proximas = envios
-    .filter((e) => e.dias !== null && e.dias >= 0 && e.dias <= 21 && abiertos(e))
-    .sort((a, b) => a.dias - b.dias)
-    .slice(0, 10);
-
-  return {
-    hoy: nowIso(),
-    proximas,
-    envios: envios.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))),
-    pedidos: pedidos.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))),
-    resumen: {
-      proximas7: envios.filter((e) => e.dias !== null && e.dias >= 0 && e.dias <= 7 && abiertos(e)).length,
-      atrasadas: envios.filter((e) => e.dias !== null && e.dias < 0 && abiertos(e)).length,
-      enTransito: envios.filter((e) => /transito|tránsito|preparando|listo/i.test(String(e.estado || ''))).length,
-      pedidosActivos: pedidos.filter((p) => !/enviado|cancelado/i.test(String(p.estado || ''))).length,
-      entregadas: envios.filter((e) => /entregado/i.test(String(e.estado || ''))).length
-    }
-  };
 }
 
 /* Las cuotas del equipo viven en teamData (app_state) porque alimentan la
@@ -3112,18 +2171,15 @@ function saveUserQuotas(payload) {
   return { ok: true, meta: round2(members.reduce((sum, m) => sum + num(m.meta), 0)), members: members.length };
 }
 
-/* Equipo real: usuarios activos del CRM + comerciales externos con ventas. */
+/* Equipo real: usuarios activos del CRM con su cartera y pipeline. */
 function realTeamData() {
   const analytics = buildAnalytics().analytics;
   const usersById = {};
   users.listUsers().forEach((u) => { usersById[u.id] = u; });
-  const accounts = db.prepare('SELECT * FROM accounts' + realOnly()).all();
-  const openOrders = allOrders().filter((o) => o.estado !== 'Enviado' && o.estado !== 'Cancelado');
+  const openDeals = pipelineDeals().filter((d) => !d.won && !d.lost);
   const openByOwner = {};
-  openOrders.forEach((o) => {
-    const acc = accounts.find((a) => a.id === o.accountId) || accounts.find((a) => normKey(a.nombre) === normKey(o.cuenta));
-    const owner = acc ? ownerIdentity(acc) : { id: '', nombre: '' };
-    const key = owner.id || normKey(owner.nombre);
+  openDeals.forEach((d) => {
+    const key = normKey(d.owner || '');
     if (key) openByOwner[key] = (openByOwner[key] || 0) + 1;
   });
 
@@ -3149,10 +2205,10 @@ function realTeamData() {
       ciudades: s.ciudades,
       abiertas: openByOwner[s.id] || openByOwner[normKey(s.nombre)] || 0,
       unidades: 0,
-      despachos: s.pedidos,
-      envios: s.pedidos,
+      despachos: 0,
+      envios: 0,
       retrasos: 0,
-      oportunidades: 0,
+      oportunidades: openByOwner[s.id] || openByOwner[normKey(s.nombre)] || 0,
       conversion: 0,
       equipo: area === 'direccion' ? analytics.sellers.filter((x) => x.esVendedor).length : 0,
       logrado: area === 'direccion' ? analytics.kpis.closed : s.logrado
@@ -3190,31 +2246,33 @@ function realMemberProfile(payload) {
   });
   const accountIds = new Set(mineAccounts.map((a) => a.id));
   const accountNames = new Set(mineAccounts.map((a) => normKey(a.nombre)));
-  const shipments = db.prepare('SELECT * FROM shipments' + realOnly()).all().map(shipmentView)
-    .filter((s) => (s.accountId && accountIds.has(s.accountId)) || accountNames.has(normKey(s.cuenta)));
-  const orders = allOrders().filter((o) => (o.accountId && accountIds.has(o.accountId)) || accountNames.has(normKey(o.cuenta)));
-  const openOrders = orders.filter((o) => o.estado !== 'Enviado' && o.estado !== 'Cancelado');
+  const memberName = normKey(p.nombre || '');
+  const mineDeals = pipelineDeals().filter((d) => {
+    const byOwner = targetId ? false : memberName && normKey(d.owner) === memberName;
+    return byOwner || (d.accountId && accountIds.has(d.accountId)) || accountNames.has(normKey(d.cuenta));
+  });
+  const openDeals = mineDeals.filter((d) => !d.won && !d.lost);
 
   const team = realTeamData();
   const member = team.members.find((m) => (targetId && m.id === targetId) || (!targetId && normKey(m.nombre) === targetName))
     || { id: targetId, nombre: p.nombre || 'Comercial', rol: '', avatar: '—', area: 'ventas', areaLabel: 'Ventas', meta: 0, logrado: 0, pct: 0, pedidos: 0, ciudades: 0, abiertas: 0 };
 
-  const ventas = round2(shipments.reduce((sum, s) => sum + num(s.valor), 0));
+  const ventas = round2(mineAccounts.reduce((sum, a) => sum + num(a.arr), 0));
   const zonas = {};
-  shipments.forEach((s) => {
-    const key = String(s.estado_geo || '').trim().toUpperCase() || 'Sin estado';
+  mineAccounts.forEach((a) => {
+    const key = String(a.estado || '').trim().toUpperCase() || 'Sin estado';
     const row = zonas[key] || (zonas[key] = { estado: key, valor: 0, pedidos: 0 });
-    row.valor = round2(row.valor + num(s.valor));
+    row.valor = round2(row.valor + num(a.arr));
     row.pedidos += 1;
   });
   const zoneRows = Object.values(zonas).sort((a, b) => b.valor - a.valor).slice(0, 6)
-    .map((z) => ({ label: z.estado, value: z.valor, money: true, extra: z.pedidos + (z.pedidos === 1 ? ' envío' : ' envíos') }));
-  const orderRows = openOrders.slice(0, 6).map((o) => ({
-    label: o.numero + ' · ' + o.cuenta,
-    value: o.total,
+    .map((z) => ({ label: z.estado, value: z.valor, money: true, extra: z.pedidos + (z.pedidos === 1 ? ' cliente' : ' clientes') }));
+  const orderRows = openDeals.slice(0, 6).map((d) => ({
+    label: (d.cuenta || 'Oportunidad') + ' · ' + d.etapaNombre,
+    value: num(d.valor),
     money: true,
-    extra: o.estado,
-    warn: o.atrasado
+    extra: probabilityOf(d) + '% probabilidad',
+    warn: false
   }));
   const accountRows = mineAccounts.slice(0, 6).map((a) => ({
     label: a.nombre,
@@ -3224,15 +2282,15 @@ function realMemberProfile(payload) {
   }));
 
   const timeline = [];
-  shipments.slice(0, 8).forEach((s) => timeline.push({
-    titulo: 'Envío ' + s.numero + ' · ' + s.cuenta,
-    detalle: s.guia + ' · ' + s.estado,
-    fecha: s.created_at
+  mineAccounts.slice(0, 8).forEach((a) => timeline.push({
+    titulo: 'Cliente ' + a.nombre,
+    detalle: [a.ciudad, a.estado, a.contacto].filter(Boolean).join(' · '),
+    fecha: a.created_at
   }));
-  orders.slice(0, 8).forEach((o) => timeline.push({
-    titulo: 'Pedido ' + o.numero + ' · ' + o.producto,
-    detalle: o.estado + ' · ' + o.cuenta,
-    fecha: o.updated_at || o.created_at
+  mineDeals.slice(0, 8).forEach((d) => timeline.push({
+    titulo: (d.won ? 'Ganada · ' : d.lost ? 'Perdida · ' : 'Oportunidad · ') + (d.cuenta || ''),
+    detalle: d.etapaNombre + ' · ' + moneyShort(d.valor),
+    fecha: d.actualizado || d.creado || ''
   }));
   timeline.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 
@@ -3240,14 +2298,14 @@ function realMemberProfile(payload) {
     ok: true,
     member,
     kpis: [
-      { k: 'Ventas cerradas', v: ventas, money: true, hint: shipments.length + (shipments.length === 1 ? ' envío' : ' envíos') },
+      { k: 'Cartera (ARR)', v: ventas, money: true, hint: mineAccounts.length + (mineAccounts.length === 1 ? ' cliente' : ' clientes') },
       { k: 'Meta del trimestre', v: member.meta, money: true, hint: member.pct + '% cumplido' },
-      { k: 'Pedidos abiertos', v: openOrders.length, hint: 'en producción o agenda' },
+      { k: 'Oportunidades abiertas', v: openDeals.length, hint: 'en el pipeline' },
       { k: 'Cuentas asignadas', v: mineAccounts.length, hint: 'cartera actual' }
     ],
     sections: [
-      { title: 'Ventas por estado', rows: zoneRows },
-      { title: 'Pedidos abiertos', rows: orderRows },
+      { title: 'Cartera por departamento', rows: zoneRows },
+      { title: 'Oportunidades abiertas', rows: orderRows },
       { title: 'Cuentas asignadas', rows: accountRows }
     ].filter((s) => s.rows.length),
     timeline: timeline.slice(0, 10)
@@ -3273,12 +2331,11 @@ function settingsData() {
 
 const SETTING_KEYS = new Set([
   'brand_name', 'brand_monogram', 'brand_tagline', 'allowed_emails', 'owner_email', 'dry_run',
-  'daily_cap', 'batch_size', 'inbox_label', 'sender_name', 'meta_q4', 'default_zip', 'usps_api_key',
+  'daily_cap', 'batch_size', 'inbox_label', 'sender_name', 'meta_q4', 'default_zip',
   'meta_app_id', 'meta_verify_token', 'meta_app_secret', 'meta_page_id', 'meta_page_token',
   'ig_account_id', 'ig_token', 'wa_phone_id', 'wa_token', 'wa_command_phones',
   'wa_waba_id', 'wa_es_config_id', 'wa_coex_status',
   'email_from', 'email_from_name', 'email_user', 'email_host', 'email_port', 'email_reply_to',
-  'ship_from_name', 'ship_from_line1', 'ship_from_city', 'ship_from_phone', 'ship_from_email',
   'ai_provider', 'ai_api_key', 'ai_key_deepseek', 'ai_key_openai', 'ai_key_anthropic', 'ai_key_kimi', 'ai_key_qwen',
   'qwen_base_url', 'qwen_voice_key', 'qwen_audio_host', 'qwen_voice', 'qwen_asr_model', 'qwen_tts_model',
   'ai_model_fast', 'ai_model_smart'
@@ -4107,31 +3164,8 @@ function setOperationMode(payload) {
 const AI_TOOLS = [
   {
     name: 'resumen_negocio',
-    description: 'Resumen real del CRM: pedidos por estado, cotizaciones, envíos, cuentas y valor vendido.',
+    description: 'Resumen real del CRM: clientes en cartera, cotizaciones, pipeline y avance de metas.',
     parameters: { type: 'object', properties: {} }
-  },
-  {
-    name: 'listar_pedidos',
-    description: 'Lista los pedidos personalizados (producción/inventario) con estado, material, cantidad y fecha compromiso.',
-    parameters: {
-      type: 'object',
-      properties: {
-        estado: { type: 'string', description: 'Recibido, Diseño, Aprobado, En producción, Listo, Enviado o Cancelado' },
-        limite: { type: 'number', description: 'Máximo de pedidos a devolver (por defecto 15)' }
-      }
-    }
-  },
-  {
-    name: 'actualizar_estado_pedido',
-    description: 'Cambia el estado de un pedido, por ejemplo de Recibido a En producción o a Listo.',
-    parameters: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', description: 'Id del pedido (por ejemplo 3 o PED-...)' },
-        estado: { type: 'string', description: 'Nuevo estado' }
-      },
-      required: ['id', 'estado']
-    }
   },
   {
     name: 'listar_cotizaciones',
@@ -4180,7 +3214,7 @@ const AI_TOOLS = [
   {
     name: 'enviar_correo',
     description: 'Envía un correo real desde el Gmail configurado, también en modo simulación (el entorno de datos no bloquea el envío). ' +
-      'Puede adjuntar la guía PDF de un envío. Úsalo cuando el usuario pida mandar un correo a alguien.',
+      'Úsalo cuando el usuario pida mandar un correo a alguien.',
     parameters: {
       type: 'object',
       properties: {
@@ -4189,9 +3223,7 @@ const AI_TOOLS = [
         asunto: { type: 'string' },
         cuerpo: { type: 'string', description: 'Mensaje en texto plano' },
         contacto: { type: 'string', description: 'Nombre de la persona' },
-        cuenta: { type: 'string', description: 'Cuenta o empresa' },
-        adjuntar_guia: { type: 'boolean', description: 'Adjunta el PDF de la guía del envío' },
-        envio_id: { type: 'string', description: 'Id, número de orden o número de guía del envío' }
+        cuenta: { type: 'string', description: 'Cuenta o empresa' }
       },
       required: ['para', 'asunto', 'cuerpo']
     }
@@ -4454,153 +3486,6 @@ const AI_TOOLS = [
     }
   },
 
-  /* ---------------------- Pedidos e inventario -------------------- */
-  {
-    name: 'crear_pedido',
-    description: 'Crea un pedido personalizado (producción) para una cuenta.',
-    parameters: {
-      type: 'object',
-      properties: {
-        producto: { type: 'string' },
-        material: { type: 'string' },
-        cuenta: { type: 'string' },
-        account_id: { type: 'string' },
-        cantidad: { type: 'number' },
-        precio: { type: 'number', description: 'Precio unitario' },
-        anticipo: { type: 'number' },
-        estado: { type: 'string', description: 'Recibido, Diseño, Aprobado, En producción, Listo, Enviado o Cancelado' },
-        prioridad: { type: 'string', description: 'Baja, Normal, Alta o Urgente' },
-        fecha_compromiso: { type: 'string', description: 'Fecha YYYY-MM-DD' },
-        detalle: { type: 'string' },
-        notas: { type: 'string' },
-        contacto: { type: 'string' },
-        telefono: { type: 'string' }
-      },
-      required: ['producto', 'material']
-    }
-  },
-  {
-    name: 'listar_envios',
-    description: 'Lista los envíos con guía, transportista, destino y estado.',
-    parameters: {
-      type: 'object',
-      properties: {
-        estado: { type: 'string', description: 'En tránsito, Entregado, etc.' },
-        limite: { type: 'number' }
-      }
-    }
-  },
-  {
-    name: 'crear_envio',
-    description: 'Crea la orden de envío (etiqueta) para uno o varios pedidos ya listos.',
-    parameters: {
-      type: 'object',
-      properties: {
-        pedidos: {
-          type: 'array',
-          description: 'Pedidos a enviar',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              cantidad: { type: 'number' }
-            },
-            required: ['id']
-          }
-        },
-        peso: { type: 'number', description: 'Peso total en kg' },
-        medidas: { type: 'string', description: 'Ej. 40x30x25 cm' },
-        direccion: { type: 'string' },
-        ciudad: { type: 'string' },
-        estado: { type: 'string', description: 'Código de estado de EE. UU.' },
-        zip: { type: 'string' },
-        transportista: { type: 'string', description: 'USPS o UPS' },
-        servicio: { type: 'string' },
-        cliente: { type: 'string' },
-        contacto: { type: 'string' },
-        account_id: { type: 'string' }
-      },
-      required: ['pedidos', 'peso', 'direccion', 'ciudad', 'estado', 'zip']
-    }
-  },
-  {
-    name: 'actualizar_envio',
-    description: 'Cambia el estado de un envío (En tránsito, Entregado, Retenido...).',
-    parameters: {
-      type: 'object',
-      properties: {
-        id: { type: 'string' },
-        estado: { type: 'string' }
-      },
-      required: ['id', 'estado']
-    }
-  },
-  {
-    name: 'enviar_guia',
-    description: 'Envía al cliente el documento PDF de su guía de envío por la conversación (WhatsApp, Instagram o Messenger). Si no se indica la guía, usa el envío más reciente de la cuenta de esa conversación.',
-    parameters: {
-      type: 'object',
-      properties: {
-        conversacion_id: { type: 'string', description: 'ID de la conversación (lo devuelve listar_conversaciones)' },
-        telefono: { type: 'string', description: 'Teléfono del cliente, si no tienes el id' },
-        guia: { type: 'string', description: 'Número de guía, número de envío o id del envío (opcional)' },
-        mensaje: { type: 'string', description: 'Texto que acompaña al documento (opcional)' }
-      }
-    }
-  },
-  {
-    name: 'listar_productos',
-    description: 'Lista productos del catálogo con SKU, categoría y precio.',
-    parameters: {
-      type: 'object',
-      properties: {
-        q: { type: 'string', description: 'Busca en nombre, SKU o categoría' },
-        categoria: { type: 'string' },
-        limite: { type: 'number' }
-      }
-    }
-  },
-  {
-    name: 'crear_producto',
-    description: 'Agrega un producto al catálogo.',
-    parameters: {
-      type: 'object',
-      properties: {
-        sku: { type: 'string' },
-        nombre: { type: 'string' },
-        categoria: { type: 'string' },
-        subcategoria: { type: 'string' },
-        precio: { type: 'number' },
-        precio_max: { type: 'number' },
-        variantes: { type: 'string', description: 'Ej. Acero · $380 | Cobre · $450' },
-        descripcion: { type: 'string' },
-        imagen: { type: 'string', description: 'URL de la imagen' },
-        disponible: { type: 'boolean' }
-      },
-      required: ['sku', 'nombre', 'precio']
-    }
-  },
-  {
-    name: 'actualizar_producto',
-    description: 'Actualiza precio, categoría, descripción o disponibilidad de un producto.',
-    parameters: {
-      type: 'object',
-      properties: {
-        sku: { type: 'string' },
-        nombre: { type: 'string' },
-        categoria: { type: 'string' },
-        subcategoria: { type: 'string' },
-        precio: { type: 'number' },
-        precio_max: { type: 'number' },
-        variantes: { type: 'string' },
-        descripcion: { type: 'string' },
-        imagen: { type: 'string' },
-        disponible: { type: 'boolean' }
-      },
-      required: ['sku']
-    }
-  },
-
   /* --------------------------- Bandeja IA ------------------------- */
   {
     name: 'listar_bandeja',
@@ -4774,20 +3659,20 @@ const AI_READONLY_TOOLS = new Set([
 const AI_SYSTEM = [
   'Eres el agente de Fundaserinco CRM (empresa colombiana de soluciones integrales de ingeniería y tecnología: energía, telecomunicaciones, seguridad electrónica, instalaciones y software).',
   'Respondes en español, breve y directo, con datos del CRM.',
-  'Puedes administrar todo el CRM con herramientas: pipeline (oportunidades), cuentas 360°, cotizaciones, pedidos de producción, envíos, catálogo de productos, Bandeja IA (correos), conversaciones de WhatsApp/Instagram/Messenger, automatizaciones y metas del equipo.',
+  'Puedes administrar todo el CRM con herramientas: pipeline (oportunidades), cartera de clientes y su asignación a los comerciales, cuentas 360°, cotizaciones, Bandeja IA (correos), conversaciones de WhatsApp/Instagram/Messenger, automatizaciones y metas del equipo.',
   'Reglas:',
   '1) Nunca inventes datos: si falta información, usa una herramienta o dilo. Antes de modificar algo, busca el registro real (por id o nombre) con una herramienta de lectura.',
   '2) Antes de enviar un WhatsApp, responder una conversación o marcar un correo como enviado, confirma el destinatario y el texto, salvo que el usuario ya lo haya pedido de forma explícita.',
-  '3) Los borradores de correo no se envían solos; avísalo. Para enviar un correo de verdad usa enviar_correo (y adjunta la guía con adjuntar_guia + envio_id si el cliente la pidió por correo).',
+  '3) Los borradores de correo no se envían solos; avísalo. Para enviar un correo de verdad usa enviar_correo.',
   '4) Eliminar oportunidades, cuentas o automatizaciones solo si el usuario lo pide de forma explícita.',
   '5) El modo simulación afecta a los datos de trabajo y a los mensajes de Meta, pero los correos sí salen de verdad por Gmail en los dos modos: avisa al usuario antes de enviar si el destinatario parece de prueba.',
-  '6) Si el cliente pide su guía o su número de seguimiento, usa enviar_guia con el id de la conversación: genera el PDF de la etiqueta y lo adjunta al mensaje. Después confirma el número de guía.',
+  '6) Para asignar clientes a un comercial usa la herramienta de cartera y confirma al final qué clientes quedaron con cada asesor.',
   '7) Si una herramienta devuelve error (por ejemplo WhatsApp sin configurar), explica qué falta y cómo resolverlo.',
   '8) Al terminar, resume en 1-3 líneas qué hiciste, en qué módulo quedó el cambio y qué datos usaste.',
   '9) Si la orden llega por WhatsApp, contesta en texto plano y muy breve (máximo 6 líneas), sin tablas ni markdown.',
   '10) Los audios que llegan se transcriben solos y el texto aparece en la conversación: si la transcripción falla, pide que lo repitan por escrito.',
   '11) Si el usuario pide un audio ("mándame un audio", "dime esto en voz"), usa enviar_audio con el texto exacto que debe decirse; el audio queda en el chat.',
-  '12) El CRM tiene dos entornos de datos separados: REAL (clientes, pedidos y ventas de verdad) y SIMULACIÓN (datos de prueba). Trabaja solo con el entorno que se te indique y nunca mezcles registros de uno con el otro; si no se indicó el entorno, pregunta antes de llamar cualquier herramienta.'
+  '12) El CRM tiene dos entornos de datos separados: REAL (clientes y ventas de verdad) y SIMULACIÓN (datos de prueba). Trabaja solo con el entorno que se te indique y nunca mezcles registros de uno con el otro; si no se indicó el entorno, pregunta antes de llamar cualquier herramienta.'
 ].join(' ');
 
 function readStateSection(key) {
@@ -5025,23 +3910,6 @@ function aiSaveConfig(payload) {
   }
 
   return Object.assign({ ok: true, accion, provider, savedKeys: guardadas }, aiConfig());
-}
-
-function orderSnapshot(row) {
-  const view = orderView(row);
-  return {
-    id: view.id,
-    numero: view.numero,
-    cliente: view.cuenta || view.contacto || '',
-    producto: view.producto,
-    material: view.material,
-    cantidad: view.cantidad,
-    estado: view.estado,
-    prioridad: view.prioridad,
-    fecha_compromiso: view.fecha_compromiso,
-    dias_para_entrega: view.dias_para_entrega,
-    valor: view.total
-  };
 }
 
 /** Sube un archivo a los servidores de Meta y devuelve su media id. */
@@ -6008,30 +4876,6 @@ function emailStats() {
   return stats;
 }
 
-/** Busca un envío por id, número de orden o número de guía. */
-function shipmentForEmail(hint) {
-  const wanted = String(hint || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  if (!wanted) return null;
-  const rows = db.prepare('SELECT * FROM shipments' + realOnly() + ' ORDER BY created_at DESC').all();
-  return rows.find((r) => {
-    const id = String(r.id || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    const numero = String(r.numero || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    const guia = String(r.guia || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    return id === wanted || numero === wanted || guia === wanted;
-  }) || null;
-}
-
-function guideEmailPart(row) {
-  const guide = guideForShipment(row);
-  const pdf = guiaPdf.buildGuidePdf(guide);
-  return {
-    nombre: 'guia-' + (guide.codigo || row.id) + '.pdf',
-    mime: 'application/pdf',
-    base64: pdf.toString('base64'),
-    ref: { tipo: 'guia', shipment_id: row.id, nombre: 'guia-' + (guide.codigo || row.id) + '.pdf' }
-  };
-}
-
 function attachmentEmailPart(id) {
   const row = attachmentRow(String(id || ''));
   if (!row) return null;
@@ -6048,23 +4892,12 @@ function attachmentEmailPart(id) {
 }
 
 /**
- * Resuelve los adjuntos pedidos: la guía PDF de un envío y/o archivos ya
- * subidos al CRM. Devuelve { partes, refs } (refs se guardan en la fila).
+ * Resuelve los adjuntos pedidos: archivos ya subidos al CRM.
+ * Devuelve { partes, refs } (refs se guardan en la fila).
  */
 function emailAttachments(args) {
   const a = args || {};
-  const hint = a.envio_id || a.shipmentId || a.guia || a.guia_numero || a.envio;
-  const quiereGuia = a.adjuntar_guia === true || String(a.adjuntar_guia) === 'true' || Boolean(hint);
   const partes = [];
-
-  if (quiereGuia) {
-    const row = shipmentForEmail(hint);
-    if (!row) {
-      if (hint) throw new Error('No encontré el envío ' + String(hint) + ' para adjuntar su guía.');
-      throw new Error('Para adjuntar la guía indica el envío (id, número de orden o número de guía).');
-    }
-    partes.push(guideEmailPart(row));
-  }
 
   const ids = [];
   if (Array.isArray(a.attachmentIds)) ids.push(...a.attachmentIds.filter(Boolean));
@@ -6091,10 +4924,7 @@ function emailStoredAttachments(refs) {
   const partes = [];
   for (const ref of list) {
     if (!ref || typeof ref !== 'object') continue;
-    if (ref.tipo === 'guia' && ref.shipment_id) {
-      const row = shipmentForEmail(ref.shipment_id);
-      if (row) partes.push(guideEmailPart(row));
-    } else if (ref.tipo === 'archivo' && ref.attachment_id) {
+    if (ref.tipo === 'archivo' && ref.attachment_id) {
       const part = attachmentEmailPart(ref.attachment_id);
       if (part) partes.push(part);
     }
@@ -6122,7 +4952,7 @@ function esCorreoNoEntregable(direccion) {
  * Envía un correo y devuelve el registro. Sale siempre, esté el CRM en modo
  * real o de simulación: el entorno de datos no bloquea el envío.
  * args: { para, cc, asunto, cuerpo, html, cuenta, contacto, accountId,
- *         adjuntar_guia, envio_id | guia, attachmentIds, origen, id }
+ *         attachmentIds, origen, id }
  */
 async function enviarCorreo(args) {
   const a = args || {};
@@ -6251,7 +5081,7 @@ function emailDraft(payload) {
   const cuerpo = String(a.cuerpo || a.text || a.mensaje || '').trim();
   if (!cuerpo) throw new Error('Falta el mensaje del correo.');
 
-  const nuevos = a.adjuntar_guia || a.envio_id || a.guia || a.attachmentIds ? emailAttachments(a) : { partes: [], refs: [] };
+  const nuevos = a.attachmentIds || a.adjuntos ? emailAttachments(a) : { partes: [], refs: [] };
   const refs = (nuevos.refs || []).length
     ? nuevos.refs
     : (emailRow(a.id) ? emailJson(emailRow(a.id).adjuntos) : []);
@@ -6716,9 +5546,6 @@ function accountToolDetail(args) {
   const row = accountFind(args);
   if (!row) return { ok: false, error: 'Cuenta no encontrada' };
   const detail = accountDetail({ id: row.id });
-  const orders = db.prepare('SELECT * FROM custom_orders WHERE account_id = ? OR cuenta = ? ORDER BY created_at DESC')
-    .all(row.id, row.nombre)
-    .map(orderSnapshot);
   const { stages } = pipelineState();
   const deals = [];
   stages.forEach((stage) => (stage.deals || []).forEach((deal) => {
@@ -6731,7 +5558,6 @@ function accountToolDetail(args) {
     cuenta: detail.account,
     resumen: detail.summary,
     cotizaciones: detail.quotes,
-    pedidos: orders.slice(0, 10),
     oportunidades: deals,
     contacto: row.contacto ? { nombre: row.contacto, telefono: row.telefono || '' } : null
   };
@@ -6843,71 +5669,6 @@ function quoteToolState(args, actor) {
   }));
 }
 
-/* --- Catálogo de productos ------------------------------------------ */
-
-function catalogItems() {
-  const saved = readStateSection('catalog');
-  return { list: Array.isArray(saved) ? saved : [], saved: Array.isArray(saved) };
-}
-
-function catalogSource() {
-  return db.prepare("SELECT value FROM app_state WHERE key = 'catalog'").get() ? 'servidor' : 'vacio';
-}
-
-function productSnapshot(item) {
-  return {
-    sku: item.sku,
-    nombre: item.nombre,
-    categoria: item.categoria || '',
-    subcategoria: item.subcategoria || '',
-    precio: num(item.precio),
-    precio_max: num(item.precio_max),
-    variantes: item.variantes || '',
-    disponible: item.disponible !== false
-  };
-}
-
-const PRODUCT_FIELDS = {
-  nombre: (v) => text(v, 200),
-  categoria: (v) => text(v, 80),
-  subcategoria: (v) => text(v, 80),
-  precio: (v) => Math.max(0, num(v)),
-  precio_max: (v) => Math.max(0, num(v)),
-  variantes: (v) => text(v, 200),
-  descripcion: (v) => text(v, 2000),
-  imagen: (v) => text(v, 500),
-  disponible: (v) => Boolean(v)
-};
-
-function productToolCreate(args) {
-  const sku = text(args.sku, 60).toUpperCase();
-  const nombre = text(args.nombre, 200);
-  if (!sku || !nombre) return { ok: false, error: 'SKU y nombre son obligatorios' };
-  const { list } = catalogItems();
-  if (list.some((x) => String(x.sku).toUpperCase() === sku)) {
-    return { ok: false, error: 'Ya existe un producto con el SKU ' + sku };
-  }
-  const item = { sku, nombre, categoria: '', subcategoria: '', precio: 0, precio_max: 0, variantes: '', descripcion: '', imagen: '', disponible: true };
-  Object.keys(PRODUCT_FIELDS).forEach((field) => {
-    if (args[field] !== undefined) item[field] = PRODUCT_FIELDS[field](args[field]);
-  });
-  list.unshift(item);
-  writeStateSection('catalog', list);
-  return { ok: true, producto: productSnapshot(item) };
-}
-
-function productToolUpdate(args) {
-  const sku = text(args.sku, 60).toUpperCase();
-  const { list } = catalogItems();
-  const item = list.find((x) => String(x.sku || '').toUpperCase() === sku);
-  if (!item) return { ok: false, error: 'Producto no encontrado: ' + sku };
-  Object.keys(PRODUCT_FIELDS).forEach((field) => {
-    if (args[field] !== undefined) item[field] = PRODUCT_FIELDS[field](args[field]);
-  });
-  writeStateSection('catalog', list);
-  return { ok: true, producto: productSnapshot(item) };
-}
-
 /* --- Conversaciones ------------------------------------------------- */
 
 function chatsState() {
@@ -7015,8 +5776,8 @@ function chatDeleteMessage(payload) {
 }
 
 /**
- * Avisos de la campanita: mensajes sin leer por conversación y movimientos de
- * las guías (cambios de estado del envío y eventos del seguimiento).
+ * Avisos de la campanita: mensajes sin leer por conversación y avisos de
+ * la cartera de clientes.
  * Es solo lectura y se consulta en sondeo desde la barra superior.
  */
 function notificacionesData(payload) {
@@ -7040,211 +5801,8 @@ function notificacionesData(payload) {
     });
   }
 
-  const eventos = db.prepare(
-    `SELECT e.id, e.titulo, e.detalle, e.fecha, s.numero, s.guia
-       FROM shipment_events e JOIN shipments s ON s.id = e.shipment_id
-      WHERE s.is_demo = ?
-      ORDER BY e.id DESC LIMIT ?`
-  ).all(envFlag(), limite);
-  for (const m of eventos) {
-    items.push({
-      id: 'env:' + m.id,
-      tipo: 'envio',
-      canal: '',
-      titulo: 'Guía ' + (m.guia || m.numero || '') + ' · ' + String(m.titulo || 'Actualización'),
-      detalle: String(m.detalle || '').slice(0, 120),
-      cuando: m.fecha || '',
-      ruta: '#/inventory'
-    });
-  }
-
-  const rastreos = db.prepare(
-    `SELECT t.id, t.estado, t.descripcion, t.ubicacion, t.ocurrido, t.created_at, s.numero, s.guia
-       FROM tracking_events t JOIN shipments s ON s.id = t.shipment_id
-      WHERE s.is_demo = ?
-      ORDER BY t.id DESC LIMIT ?`
-  ).all(envFlag(), limite);
-  for (const r of rastreos) {
-    items.push({
-      id: 'trk:' + r.id,
-      tipo: 'seguimiento',
-      canal: '',
-      titulo: 'Seguimiento ' + (r.guia || r.numero || '') + ': ' + String(r.estado || 'actualizado'),
-      detalle: [r.descripcion, r.ubicacion].filter(Boolean).join(' · ').slice(0, 120),
-      cuando: r.ocurrido || r.created_at || '',
-      ruta: '#/inventory'
-    });
-  }
-
   items.sort((x, y) => String(y.cuando).localeCompare(String(x.cuando)));
   return { ok: true, cuando: nowIso(), total: items.length, items: items.slice(0, limite) };
-}
-
-/* --- Guía de envío en el chat ---------------------------------------- */
-
-/** Arma el objeto de la guía (mismo formato que la etiqueta imprimible). */
-function guideForShipment(row) {
-  const s = shipmentView(row);
-  const cfg = publicSettings();
-  const codigo = String(s.guia || '').replace(/[^A-Za-z0-9]/g, '');
-  return {
-    numero: s.numero,
-    guia: s.guia,
-    codigo,
-    transportista: s.transportista,
-    servicio: s.servicio,
-    estado: s.estado,
-    peso: s.peso,
-    items: s.items,
-    valor: s.valor,
-    eta: s.eta,
-    creado: s.created_at,
-    destino: {
-      cuenta: s.cuenta,
-      contacto: s.contacto,
-      linea1: s.direccion,
-      ciudad: s.destino,
-      telefono: '',
-      pais: 'Colombia'
-    },
-    origen: {
-      nombre: cfg.ship_from_name,
-      linea1: cfg.ship_from_line1,
-      ciudad: cfg.ship_from_city,
-      telefono: cfg.ship_from_phone,
-      email: cfg.ship_from_email
-    },
-    trackingUrl: trackingUrl(s.transportista, s.guia)
-  };
-}
-
-function findShipmentForThread(thread, hint) {
-  const rows = db.prepare('SELECT * FROM shipments' + realOnly() + ' ORDER BY created_at DESC').all();
-  const wanted = String(hint || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  if (wanted) {
-    const direct = rows.find((r) => {
-      const id = String(r.id || '').toUpperCase();
-      const numero = String(r.numero || '').toUpperCase();
-      const guia = String(r.guia || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-      return id === wanted || numero === wanted || guia === wanted;
-    });
-    if (direct) return direct;
-  }
-  if (!thread) return null;
-  const cuenta = normKey(thread.cuenta);
-  const accountId = String(thread.accountId || '');
-  const propios = rows.filter((r) => (accountId && String(r.account_id || '') === accountId) ||
-    (cuenta && normKey(r.cuenta) === cuenta));
-  return propios[0] || null;
-}
-
-/**
- * Genera el PDF de la guía y lo envía al cliente por la conversación.
- * En simulación el mensaje queda como "simulado" pero el documento se adjunta.
- */
-function sendGuideToChat(payload) {
-  return sendGuideToChatAsync(payload);
-}
-
-async function sendGuideToChatAsync(payload) {
-  const a = payload || {};
-  const chats = chatsState();
-  const thread = conversationRow(chats.threads, a.conversationId || a.conversacion_id || a.id);
-  if (!thread) throw new Error('No encontré esa conversación. Indica el id que devuelve listar_conversaciones.');
-
-  let slot = chats.chatThreads[thread.id];
-  if (!slot || !slot.thread) {
-    slot = { thread: Object.assign({}, thread), messages: [] };
-    chats.chatThreads[thread.id] = slot;
-  }
-
-  const row = findShipmentForThread(thread, a.guia || a.guiaNumero);
-  if (!row) {
-    throw new Error('La cuenta de la conversación (' + (thread.cuenta || 'sin cuenta') +
-      ') no tiene envíos. Crea el envío o indica el número de guía.');
-  }
-
-  const guide = guideForShipment(row);
-  const pdf = guiaPdf.buildGuidePdf(guide);
-  const nombre = 'guia-' + (guide.codigo || row.id) + '.pdf';
-  const adjunto = createAttachment({
-    scope: 'chat',
-    refId: thread.id,
-    nombre,
-    mime: 'application/pdf',
-    data: 'data:application/pdf;base64,' + pdf.toString('base64')
-  }).attachment;
-
-  const simulado = publicSettings().dry_run !== false;
-  const texto = text(a.texto, 2000) ||
-    ('Hola ' + (thread.participante || '') + ', aquí tienes tu guía ' + (guide.guia || '') +
-      '. Puedes seguir el envío aquí: ' + guide.trackingUrl).trim();
-
-  let envio = null;
-  let notaEnvio = '';
-  if (!simulado && normKey(slot.thread.canal) === 'whatsapp' && slot.thread.telefono) {
-    // Primero se intenta el PDF como documento (subida a Meta); si Meta lo
-    // rechaza se manda el texto con el enlace de rastreo, que siempre vale.
-    envio = await enviarWhatsApp({
-      telefono: slot.thread.telefono,
-      mensaje: texto,
-      documento: { buffer: pdf, nombre, mime: 'application/pdf' }
-    });
-    if (!envio.ok) {
-      const motivo = envio.error || 'Meta rechazó el documento';
-      envio = await enviarWhatsApp({ telefono: slot.thread.telefono, mensaje: texto + ' ' + guide.trackingUrl });
-      if (!envio.ok) throw new Error(envio.error || motivo);
-      notaEnvio = 'No se pudo enviar el PDF como documento (' + motivo + '). Se envió el texto con el enlace de rastreo.';
-    } else {
-      notaEnvio = 'Guía enviada por WhatsApp como documento PDF (' + nombre + ').';
-    }
-  } else if (!simulado) {
-    // Messenger e Instagram no aceptan el PDF como documento en este flujo:
-    // se envía el texto con el enlace de rastreo y la guía queda adjunta.
-    const canal = normKey(slot.thread.canal);
-    const destino = String(slot.thread.externo_id || slot.thread.handle || '');
-    envio = await deliverChatMessage({ canal, destino, texto: texto + ' ' + guide.trackingUrl });
-    if (!envio.ok) throw new Error(envio.error || 'Meta rechazó el mensaje');
-    notaEnvio = 'Guía compartida por ' + (canal === 'instagram' ? 'Instagram' : 'Messenger') +
-      ' como enlace de rastreo; el PDF quedó adjunto en la conversación.';
-  }
-
-  const msg = {
-    id: 'MSG-' + Date.now().toString(36).toUpperCase(),
-    conversationId: thread.id,
-    canal: slot.thread.canal || thread.canal || '',
-    direccion: 'saliente',
-    autor: a.autor || 'Agente IA',
-    texto,
-    adjunto,
-    externo_msg_id: (envio && envio.mensaje_id) || '',
-    estado: simulado ? 'simulado' : 'enviado',
-    fecha: nowIso(),
-    meta: simulado ? 'Modo simulación: la guía quedó adjunta y no salió de Meta.' : notaEnvio
-  };
-  slot.messages = Array.isArray(slot.messages) ? slot.messages : [];
-  slot.messages.push(msg);
-  slot.thread.ultimo = '[Guía] ' + (guide.guia || '');
-  slot.thread.ultima_fecha = msg.fecha;
-  slot.thread.estado = 'abierto';
-  slot.thread.no_leidos = 0;
-  thread.ultimo = slot.thread.ultimo;
-  thread.ultima_fecha = msg.fecha;
-  thread.estado = 'abierto';
-  thread.no_leidos = 0;
-  chatsPersist(chats.data, chats.threads, chats.chatThreads);
-
-  return {
-    ok: true,
-    conversacion: { id: thread.id, participante: thread.participante, canal: slot.thread.canal || thread.canal || '', cuenta: thread.cuenta },
-    envio: { id: row.id, numero: row.numero, guia: row.guia, transportista: row.transportista, destino: row.destino, estado: row.estado, eta: row.eta },
-    archivo: { id: adjunto.id, nombre: adjunto.nombre, bytes: adjunto.bytes, url: adjunto.downloadUrl },
-    estado_mensaje: msg.estado,
-    simulado,
-    aviso: simulado
-      ? 'Modo simulación: el PDF quedó adjunto en la conversación y el mensaje no salió de Meta.'
-      : notaEnvio
-  };
 }
 
 /* --- Automatizaciones ----------------------------------------------- */
@@ -7279,16 +5837,6 @@ const AI_TOOL_RULES = {
   resumen_negocio: null,
   enviar_audio: null,
 
-  listar_pedidos: ['inventory'],
-  crear_pedido: ['inventory', 'edit'],
-  actualizar_estado_pedido: ['inventory', 'edit'],
-  listar_envios: ['inventory'],
-  crear_envio: ['inventory', 'edit'],
-  actualizar_envio: ['inventory', 'edit'],
-  listar_productos: ['inventory'],
-  crear_producto: ['inventory', 'edit'],
-  actualizar_producto: ['inventory', 'edit'],
-
   listar_cotizaciones: ['quotes'],
   estado_cotizacion: ['quotes'],
   crear_cotizacion: ['quotes', 'edit'],
@@ -7316,7 +5864,6 @@ const AI_TOOL_RULES = {
   leer_conversacion: ['chats'],
   responder_conversacion: ['chats', 'edit'],
   actualizar_conversacion: ['chats', 'edit'],
-  enviar_guia: ['chats', 'edit'],
   enviar_whatsapp: ['chats', 'edit'],
   enviar_whatsapp_audio: ['chats', 'edit'],
 
@@ -7342,32 +5889,27 @@ async function executeAiTool(name, args, actor) {
   }
   switch (name) {
     case 'resumen_negocio': {
-      const orders = db.prepare('SELECT * FROM custom_orders' + realOnly()).all().map(orderSnapshot);
-      const byState = {};
-      orders.forEach((o) => { byState[o.estado] = (byState[o.estado] || 0) + 1; });
       const quotes = db.prepare('SELECT * FROM quotes' + realOnly()).all().map(quoteView);
-      const shipments = db.prepare('SELECT * FROM shipments' + realOnly()).all();
       const accounts = accountsList();
+      const analytics = buildAnalytics().analytics;
+      const deals = pipelineDeals();
       return {
         ok: true,
-        pedidos: { total: orders.length, por_estado: byState, valor: round2(orders.reduce((s, o) => s + o.valor, 0)) },
+        clientes: {
+          total: accounts.length,
+          cartera: round2(analytics.kpis.closed),
+          sin_asignar: accounts.filter((c) => !c.ownerId && !c.owner).length,
+          en_riesgo: analytics.kpis.riskAccounts
+        },
         cotizaciones: { total: quotes.length, valor: round2(quotes.reduce((s, q) => s + q.total, 0)) },
-        envios: { total: shipments.length },
-        cuentas: accounts.length,
+        pipeline: {
+          abiertas: deals.filter((d) => !d.won && !d.lost).length,
+          ponderado: analytics.kpis.openValue,
+          meta: analytics.kpis.meta,
+          avance: analytics.kpis.achievedPct
+        },
         modo: publicSettings().dry_run ? 'simulacion' : 'real'
       };
-    }
-    case 'listar_pedidos': {
-      const limite = Math.min(40, Math.max(1, num(a.limite) || 15));
-      const rows = db.prepare('SELECT * FROM custom_orders' + realOnly() + ' ORDER BY id DESC').all()
-        .map(orderSnapshot)
-        .filter((o) => !a.estado || String(o.estado).toLowerCase() === String(a.estado).toLowerCase())
-        .slice(0, limite);
-      return { ok: true, total: rows.length, pedidos: rows };
-    }
-    case 'actualizar_estado_pedido': {
-      const res = updateCustomOrder({ id: a.id, estado: a.estado });
-      return { ok: true, pedido: orderSnapshot(db.prepare('SELECT * FROM custom_orders WHERE id = ?').get(String(a.id))), detalle: res && res.ok ? 'actualizado' : 'actualizado' };
     }
     case 'listar_cotizaciones': {
       const limite = Math.min(60, Math.max(1, num(a.limite) || 20));
@@ -7397,21 +5939,21 @@ async function executeAiTool(name, args, actor) {
     }
     case 'analisis_ventas': {
       const por = String(a.agrupar_por || 'estado');
-      const shipments = db.prepare('SELECT * FROM shipments' + realOnly()).all();
+      const accounts = db.prepare('SELECT * FROM accounts' + realOnly()).all();
       const groups = {};
-      shipments.forEach((s) => {
+      accounts.forEach((s) => {
         const key = por === 'mes'
           ? String(s.created_at || '').slice(0, 7)
-          : (s.estado_geo || s.estado || 'Sin estado');
-        if (!groups[key]) groups[key] = { grupo: key, envios: 0, valor: 0 };
-        groups[key].envios += 1;
-        groups[key].valor = round2(groups[key].valor + (num(s.valor) || 0));
+          : (s.estado || 'Sin estado');
+        if (!groups[key]) groups[key] = { grupo: key, clientes: 0, valor: 0 };
+        groups[key].clientes += 1;
+        groups[key].valor = round2(groups[key].valor + (num(s.arr) || 0));
       });
       const list = Object.keys(groups).map((k) => groups[k]).sort((x, y) => y.valor - x.valor);
       return {
         ok: true,
         agrupado_por: por,
-        total_envios: shipments.length,
+        total_clientes: accounts.length,
         total_valor: round2(list.reduce((s2, g) => s2 + g.valor, 0)),
         grupos: list
       };
@@ -7492,9 +6034,6 @@ async function executeAiTool(name, args, actor) {
           cuenta: a.cuenta,
           contacto: a.contacto,
           accountId: a.accountId || a.account_id,
-          envio_id: a.envio_id,
-          guia: a.guia,
-          adjuntar_guia: a.adjuntar_guia === true || String(a.adjuntar_guia) === 'true',
           origen: 'ia'
         });
         return {
@@ -7555,87 +6094,6 @@ async function executeAiTool(name, args, actor) {
       const res = deleteQuote({ id: a.id });
       return { ok: true, eliminada: res.eliminada, numero: res.numero, cuenta: res.cuenta };
     }
-
-    case 'crear_pedido': {
-      const res = createCustomOrder(a);
-      return { ok: true, pedido: orderSnapshot(findOrder(res.order.id)) };
-    }
-    case 'listar_envios': {
-      const limite = Math.min(60, Math.max(1, num(a.limite) || 20));
-      const filtro = normKey(a.estado);
-      const rows = db.prepare('SELECT * FROM shipments' + realOnly() + ' ORDER BY created_at DESC').all()
-        .map(shipmentView)
-        .filter((s) => !filtro || normKey(s.estado) === filtro)
-        .slice(0, limite)
-        .map((s) => ({ id: s.id, numero: s.numero, cuenta: s.cuenta, destino: s.destino, guia: s.guia, transportista: s.transportista, estado: s.estado, valor: s.valor, eta: s.eta }));
-      return { ok: true, total: rows.length, envios: rows };
-    }
-    case 'crear_envio': {
-      let pedidos = a.pedidos;
-      if (typeof pedidos === 'string') {
-        try { pedidos = JSON.parse(pedidos); } catch (err) { pedidos = []; }
-      }
-      if (!Array.isArray(pedidos) || !pedidos.length) return { ok: false, error: 'Indica los pedidos que se van a enviar' };
-      const items = pedidos.map((p) => ({
-        sku: 'CUSTOM:' + String(p.id || '').replace(/^CUSTOM:/, ''),
-        cantidad: Math.max(1, num(p.cantidad) || 1)
-      }));
-      // Si no se indica cliente, se toma el del primer pedido.
-      const firstOrder = findOrder(items[0].sku.slice(7));
-      const res = createShipment({
-        items, peso: a.peso, medidas: a.medidas, direccion: a.direccion, ciudad: a.ciudad,
-        estadoGeo: a.estado, zip: a.zip, transportista: a.transportista, servicio: a.servicio,
-        cliente: a.cliente || (firstOrder ? firstOrder.cuenta : ''),
-        contacto: a.contacto || (firstOrder ? firstOrder.contacto : ''),
-        accountId: a.account_id || (firstOrder ? firstOrder.account_id : '')
-      });
-      const s = res.shipment;
-      return { ok: true, envio: { id: s.id, numero: s.numero, guia: s.guia, transportista: s.transportista, destino: s.destino, estado: s.estado, eta: s.eta }, unidades: res.unidades };
-    }
-    case 'actualizar_envio': {
-      const row = db.prepare('SELECT * FROM shipments WHERE id = ?').get(String(a.id || ''));
-      if (!row) return { ok: false, error: 'Envío no encontrado' };
-      if (Boolean(row.is_demo) !== !realMode()) return { ok: false, error: 'Ese envío pertenece al otro entorno' };
-      const estado = text(a.estado, 40);
-      if (!estado) return { ok: false, error: 'Indica el nuevo estado del envío' };
-      db.prepare('UPDATE shipments SET estado = ? WHERE id = ?').run(estado, row.id);
-      db.prepare('INSERT INTO shipment_events (shipment_id, titulo, detalle, fecha) VALUES (?, ?, ?, ?)')
-        .run(row.id, 'Estado actualizado · ' + estado, 'Actualizado por el agente IA', nowIso());
-      return { ok: true, envio: { id: row.id, numero: row.numero, estado } };
-    }
-    case 'enviar_guia': {
-      try {
-        return await sendGuideToChat({
-          conversationId: a.conversacion_id,
-          telefono: a.telefono,
-          guia: a.guia,
-          texto: a.mensaje
-        });
-      } catch (err) {
-        return { ok: false, error: String((err && err.message) || err) };
-      }
-    }
-    case 'listar_productos': {
-      const { list } = catalogItems();
-      const q = normKey(a.q);
-      const cat = normKey(a.categoria);
-      const limite = Math.min(100, Math.max(1, num(a.limite) || 25));
-      const filtered = list
-        .filter((i) => !cat || normKey(i.categoria) === cat)
-        .filter((i) => !q || normKey([i.sku, i.nombre, i.categoria, i.subcategoria, i.variantes, i.descripcion].join(' ')).indexOf(q) !== -1);
-      return {
-        ok: true,
-        origen: catalogSource(),
-        total_catalogo: list.length,
-        total: filtered.length,
-        productos: filtered.slice(0, limite).map(productSnapshot),
-        aviso: list.length ? '' : 'El catálogo del servidor está vacío: se puede empezar con crear_producto o cargarlo desde Inventario.'
-      };
-    }
-    case 'crear_producto':
-      return productToolCreate(a);
-    case 'actualizar_producto':
-      return productToolUpdate(a);
 
     case 'listar_bandeja': {
       const inbox = inboxState();
@@ -8165,15 +6623,11 @@ function saveUserTheme(payload, session) {
 }
 
 function clearData() {
-  for (const row of db.prepare('SELECT * FROM order_files').all()) {
-    unlinkQuiet(path.join(FILES_DIR, row.id + '.' + row.ext));
-  }
-  db.exec('DELETE FROM order_files');
+  db.exec('DELETE FROM account_assignments');
   db.exec('DELETE FROM quote_items');
   db.exec('DELETE FROM quotes');
-  db.exec('DELETE FROM shipment_events');
-  db.exec('DELETE FROM shipments');
-  db.exec('DELETE FROM custom_orders');
+  db.exec('DELETE FROM account_addresses');
+  db.exec('DELETE FROM accounts');
   return { ok: true };
 }
 
@@ -8185,46 +6639,17 @@ function health() {
     time: nowIso(),
     counts: {
       accounts: Number(db.prepare('SELECT COUNT(*) AS n FROM accounts').get().n),
-      orders: Number(db.prepare('SELECT COUNT(*) AS n FROM custom_orders').get().n),
-      quotes: Number(db.prepare('SELECT COUNT(*) AS n FROM quotes').get().n),
-      shipments: Number(db.prepare('SELECT COUNT(*) AS n FROM shipments').get().n)
+      quotes: Number(db.prepare('SELECT COUNT(*) AS n FROM quotes').get().n)
     }
   };
 }
 
 /* ------------------------------------------------------------------ */
-/* Bodega, informes, auditoría, CSV, plantillas y recuperación         */
+/* Informes, auditoría, CSV, plantillas y recuperación                 */
 /* ------------------------------------------------------------------ */
 
-function warehousesData() {
-  return {
-    warehouses: ops.warehouseList(),
-    states: ops.SHIPMENT_STATES,
-    transitions: ops.SHIPMENT_TRANSITIONS,
-    custody: ops.warehouseCustody('', realMode())
-  };
-}
-
-function saveWarehouse(payload, session) {
-  const row = ops.warehouseSave(payload);
-  ops.logAudit(session && session.user, 'editar', 'bodega', row.id, row.nombre + ' · prefijo ' + row.prefijo);
-  return { ok: true, warehouse: row, warehouses: ops.warehouseList() };
-}
-
-function saveLocation(payload, session) {
-  const res = ops.locationSave(payload);
-  ops.logAudit(session && session.user, 'editar', 'ubicacion', res.id, text(payload && payload.zona, 40));
-  return Object.assign({ ok: true }, res, { warehouses: ops.warehouseList() });
-}
-
-function deleteLocation(payload, session) {
-  ops.locationDelete(payload);
-  ops.logAudit(session && session.user, 'eliminar', 'ubicacion', String((payload && payload.id) || ''), '');
-  return { ok: true, warehouses: ops.warehouseList() };
-}
-
 function reportsData(payload) {
-  return ops.logisticsReport(payload, realMode());
+  return ops.clientsReport(payload, realMode());
 }
 
 function auditData(payload) {
@@ -8240,8 +6665,7 @@ function rowProblems(tipo, row) {
     if (!String(row[col] || '').trim()) problemas.push('falta ' + col);
   }
   if (row.email && !csvimport.isEmail(row.email)) problemas.push('email inválido');
-  if (row.state && String(row.state).trim().length !== 2) problemas.push('state debe tener 2 letras');
-  if (row.zip && !/^\d{5}(-\d{4})?$/.test(String(row.zip).trim())) problemas.push('zip inválido');
+  if (row.zip && !/^\d{1,6}$/.test(String(row.zip).trim())) problemas.push('código postal inválido');
   return problemas;
 }
 
@@ -8273,9 +6697,7 @@ function csvPreview(payload) {
     }
     const llave = tipo === 'clientes'
       ? [row.client_name, row.tax_id, row.city].join('|').toLowerCase()
-      : tipo === 'envios'
-        ? [row.client_name, row.address_line, row.zip].join('|').toLowerCase()
-        : [row.client_name, row.email].join('|').toLowerCase();
+      : [row.client_name, row.email].join('|').toLowerCase();
     if (vistos[llave]) problemas.push('fila repetida en el archivo');
     vistos[llave] = true;
     if (problemas.length) rejects.push({ fila: row.__fila, motivo: problemas.join('; ') });
@@ -8328,42 +6750,6 @@ function importAccountRow(row, session) {
   return { creado: true, id };
 }
 
-function importShipmentRow(row, session) {
-  const nombre = text(row.client_name, 200);
-  const email = text(row.email, 160);
-  const ciudad = text(row.city, 120);
-  const estado = text(row.state, 40).toUpperCase();
-  const zip = text(row.zip, 12);
-  let account = db.prepare('SELECT * FROM accounts WHERE lower(nombre) = lower(?) AND is_demo = ?').get(nombre, envFlag());
-  if (!account) {
-    importSeq += 1;
-    const accId = 'CTE-' + Date.now().toString(36).toUpperCase() + importSeq;
-    db.prepare(`INSERT INTO accounts (id, nombre, industria, tamano, direccion, ciudad, estado, zip, contacto,
-        telefono, salud, arr, riesgo, owner, owner_id, created_at, is_demo, tax_id, email, tipo, tags, notas)
-        VALUES (?, ?, '', '', ?, ?, ?, ?, ?, ?, 60, 0, 'Medio', '', '', ?, ?, '', ?, 'empresa', '', '')`).run(
-      accId, nombre, text(row.address_line, 300), ciudad, estado, zip, nombre, text(row.phone, 40), nowIso(), envFlag(), email);
-    account = db.prepare('SELECT * FROM accounts WHERE id = ?').get(accId);
-  }
-  const bodega = ops.defaultWarehouse();
-  const serieInfo = ops.nextSerie(bodega.prefijo);
-  const peso = Math.max(0, num(String(row.weight || '').replace(',', '.')));
-  const bultos = Math.max(1, Math.round(num(row.packages) || 1));
-  const valor = Math.max(0, num(row.valor));
-  const destino = `${ciudad}, ${estado} ${zip}`;
-  const id = nextId('shipments', 'SHP', 9000);
-  const now = nowIso();
-  db.prepare(`INSERT INTO shipments (id, numero, account_id, cuenta, contacto, direccion, ciudad, estado_geo, zip,
-      transportista, servicio, guia, estado, items, peso, destino, eta, valor, is_demo, created_at,
-      serie, bodega_id, bultos, valor_declarado, costo, notas)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    id, serieInfo.serie, account.id, account.nombre, account.contacto || nombre, text(row.address_line, 300),
-    ciudad, estado, zip, 'USPS', 'Priority Mail', '', 'Registrado',
-    text(row.reference, 120) || 'Importación CSV', peso > 0 ? `${peso} kg` : '', destino, '',
-    valor, envFlag(), now, serieInfo.serie, bodega.id, bultos, 0, 0, text(row.notes, 500));
-  ops.logHistory(id, 'Registrado', '', 'Importado por CSV · ' + serieInfo.serie, ops.actorLabel(session && session.user), now);
-  return { creado: true, id, serie: serieInfo.serie };
-}
-
 function importProspectRow(row) {
   const { stages } = pipelineState();
   const etapa = pipelineStageFind(stages, row.etapa) || stages[0];
@@ -8398,7 +6784,6 @@ function csvCommit(payload, session) {
   for (const row of keepRows) {
     try {
       if (tipo === 'clientes') importAccountRow(row, session);
-      else if (tipo === 'envios') importShipmentRow(row, session);
       else if (tipo === 'prospectos') importProspectRow(row);
       else throw new Error('Tipo no soportado');
       creados += 1;
@@ -8641,13 +7026,6 @@ module.exports = {
   correoContactoPublico,
   bootstrap,
   accountsList,
-  inventoryData,
-  customOrderDetail,
-  customOrderOptions,
-  createCustomOrder,
-  updateCustomOrder,
-  updateOrdersState,
-  deleteCustomOrder,
   quotesData,
   quoteDetail,
   createQuote,
@@ -8656,17 +7034,6 @@ module.exports = {
   sendQuote,
   quoteDraft,
   deleteQuote,
-  createShipment,
-  shipmentData,
-  updateShipmentState,
-  annulShipment,
-  reprintShipment,
-  saveShipmentCosts,
-  sendGuideToChat,
-  warehousesData,
-  saveWarehouse,
-  saveLocation,
-  deleteLocation,
   reportsData,
   auditData,
   csvTemplate: csvTemplateData,
@@ -8675,11 +7042,6 @@ module.exports = {
   emailTemplatesData,
   saveEmailTemplate,
   emailEventsData,
-  uspsConfigData,
-  uspsSaveConfig,
-  refreshTracking,
-  uspsMonitor,
-  trackingDashboard,
   saveAccountAddress,
   deleteAccountAddress,
   requestPasswordReset,
@@ -8700,13 +7062,10 @@ module.exports = {
   aiSaveLimit,
   analyticsData,
   citySales: citySalesData,
-  timelineData,
   saveUserQuotas,
   settingsData,
   saveSettings,
   clearData,
-  uploadOrderFile,
-  deleteOrderFile,
   fileMeta,
   statesData,
   saveState,

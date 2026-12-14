@@ -63,64 +63,6 @@ CREATE TABLE IF NOT EXISTS accounts (
   created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS custom_orders (
-  id               TEXT PRIMARY KEY,
-  numero           TEXT NOT NULL,
-  account_id       TEXT DEFAULT '',
-  cuenta           TEXT NOT NULL,
-  contacto         TEXT DEFAULT '',
-  telefono         TEXT DEFAULT '',
-  producto         TEXT NOT NULL,
-  material         TEXT NOT NULL,
-  detalle          TEXT DEFAULT '',
-  cantidad         INTEGER NOT NULL DEFAULT 1,
-  precio           REAL NOT NULL DEFAULT 0,
-  anticipo         REAL NOT NULL DEFAULT 0,
-  estado           TEXT NOT NULL DEFAULT 'Recibido',
-  prioridad        TEXT NOT NULL DEFAULT 'Normal',
-  fecha_compromiso TEXT DEFAULT '',
-  imagen           TEXT DEFAULT '',
-  boceto           TEXT DEFAULT '',
-  notas            TEXT DEFAULT '',
-  origen           TEXT DEFAULT 'Manual',
-  is_demo          INTEGER NOT NULL DEFAULT 0,
-  created_at       TEXT NOT NULL,
-  updated_at       TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_orders_estado ON custom_orders(estado);
-
-CREATE TABLE IF NOT EXISTS shipments (
-  id            TEXT PRIMARY KEY,
-  numero        TEXT NOT NULL,
-  account_id    TEXT DEFAULT '',
-  cuenta        TEXT DEFAULT '',
-  contacto      TEXT DEFAULT '',
-  direccion     TEXT DEFAULT '',
-  ciudad        TEXT DEFAULT '',
-  estado_geo    TEXT DEFAULT '',
-  zip           TEXT DEFAULT '',
-  transportista TEXT DEFAULT '',
-  servicio      TEXT DEFAULT '',
-  guia          TEXT DEFAULT '',
-  estado        TEXT DEFAULT 'En tránsito',
-  items         TEXT DEFAULT '',
-  peso          TEXT DEFAULT '',
-  destino       TEXT DEFAULT '',
-  eta           TEXT DEFAULT '',
-  valor         REAL DEFAULT 0,
-  is_demo       INTEGER NOT NULL DEFAULT 0,
-  created_at    TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS shipment_events (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  shipment_id TEXT NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
-  titulo      TEXT DEFAULT '',
-  detalle     TEXT DEFAULT '',
-  fecha       TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_events_shipment ON shipment_events(shipment_id);
-
 CREATE TABLE IF NOT EXISTS quotes (
   id         TEXT PRIMARY KEY,
   numero     TEXT NOT NULL,
@@ -151,19 +93,6 @@ CREATE TABLE IF NOT EXISTS quote_items (
   orden    INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_items_quote ON quote_items(quote_id);
-
--- Archivos originales de diseño (vectoriales, PDF, imágenes). El binario vive
--- en disco; aquí solo se guardan los metadatos.
-CREATE TABLE IF NOT EXISTS order_files (
-  id         TEXT PRIMARY KEY,
-  order_id   TEXT NOT NULL REFERENCES custom_orders(id) ON DELETE CASCADE,
-  nombre     TEXT NOT NULL,
-  mime       TEXT NOT NULL,
-  ext        TEXT NOT NULL,
-  bytes      INTEGER NOT NULL,
-  created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_files_order ON order_files(order_id);
 
 -- Estado compartido de las pantallas que antes vivían solo en localStorage.
 CREATE TABLE IF NOT EXISTS app_state (
@@ -258,14 +187,12 @@ function ensureColumn(table, column, ddl) {
 ensureColumn('accounts', 'owner_id', "owner_id TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'tema', "tema TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'avatar', "avatar TEXT NOT NULL DEFAULT ''");
-ensureColumn('custom_orders', 'is_demo', 'is_demo INTEGER NOT NULL DEFAULT 0');
-ensureColumn('shipments', 'is_demo', 'is_demo INTEGER NOT NULL DEFAULT 0');
 ensureColumn('quotes', 'is_demo', 'is_demo INTEGER NOT NULL DEFAULT 0');
 ensureColumn('quotes', 'email_cliente', "email_cliente TEXT NOT NULL DEFAULT ''");
 ensureColumn('quotes', 'enviada_at', "enviada_at TEXT NOT NULL DEFAULT ''");
 
 /* ------------------------------------------------------------------ */
-/* Fase 1: datos fiscales, direcciones, bodega, guías y auditoría      */
+/* Fase 1: datos fiscales, direcciones y auditoría                     */
 /* Todo es aditivo: ninguna columna ni tabla existente se renombra.    */
 /* ------------------------------------------------------------------ */
 
@@ -276,96 +203,7 @@ ensureColumn('accounts', 'tipo', "tipo TEXT NOT NULL DEFAULT 'empresa'");
 ensureColumn('accounts', 'tags', "tags TEXT NOT NULL DEFAULT ''");
 ensureColumn('accounts', 'notas', "notas TEXT NOT NULL DEFAULT ''");
 
-ensureColumn('shipments', 'serie', "serie TEXT NOT NULL DEFAULT ''");
-ensureColumn('shipments', 'bodega_id', "bodega_id TEXT NOT NULL DEFAULT ''");
-ensureColumn('shipments', 'bultos', 'bultos INTEGER NOT NULL DEFAULT 1');
-ensureColumn('shipments', 'valor_declarado', 'valor_declarado REAL NOT NULL DEFAULT 0');
-ensureColumn('shipments', 'costo', 'costo REAL NOT NULL DEFAULT 0');
-ensureColumn('shipments', 'notas', "notas TEXT NOT NULL DEFAULT ''");
-ensureColumn('shipments', 'anulada', 'anulada INTEGER NOT NULL DEFAULT 0');
-ensureColumn('shipments', 'reimpresiones', 'reimpresiones INTEGER NOT NULL DEFAULT 0');
-ensureColumn('shipments', 'tracking_estado', "tracking_estado TEXT NOT NULL DEFAULT ''");
-ensureColumn('shipments', 'tracking_actualizado', "tracking_actualizado TEXT NOT NULL DEFAULT ''");
-ensureColumn('shipments', 'tracking_error', "tracking_error TEXT NOT NULL DEFAULT ''");
-
 db.exec(`
--- Sede(s) de bodega. La operación usa una sola sede.
-CREATE TABLE IF NOT EXISTS warehouses (
-  id          TEXT PRIMARY KEY,
-  nombre      TEXT NOT NULL,
-  prefijo     TEXT NOT NULL DEFAULT 'LG',
-  direccion   TEXT NOT NULL DEFAULT '',
-  ciudad      TEXT NOT NULL DEFAULT '',
-  estado      TEXT NOT NULL DEFAULT '',
-  zip         TEXT NOT NULL DEFAULT '',
-  telefono    TEXT NOT NULL DEFAULT '',
-  email       TEXT NOT NULL DEFAULT '',
-  contacto    TEXT NOT NULL DEFAULT '',
-  horario     TEXT NOT NULL DEFAULT '',
-  capacidad   INTEGER NOT NULL DEFAULT 0,
-  activa      INTEGER NOT NULL DEFAULT 1,
-  created_at  TEXT NOT NULL,
-  updated_at  TEXT NOT NULL
-);
-
--- Ubicaciones internas (zona / rack / nivel) para custodia.
-CREATE TABLE IF NOT EXISTS warehouse_locations (
-  id           TEXT PRIMARY KEY,
-  warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
-  zona         TEXT NOT NULL DEFAULT '',
-  rack         TEXT NOT NULL DEFAULT '',
-  nivel        TEXT NOT NULL DEFAULT '',
-  etiqueta     TEXT NOT NULL DEFAULT '',
-  capacidad    INTEGER NOT NULL DEFAULT 0,
-  created_at   TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_loc_warehouse ON warehouse_locations(warehouse_id);
-
--- Consecutivo de guías por prefijo de bodega.
-CREATE TABLE IF NOT EXISTS shipment_counters (
-  prefijo TEXT PRIMARY KEY,
-  ultimo  INTEGER NOT NULL DEFAULT 0
-);
-
--- Historial de custodia y de estados de cada envío.
-CREATE TABLE IF NOT EXISTS shipment_history (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  shipment_id TEXT NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
-  estado      TEXT NOT NULL DEFAULT '',
-  anterior    TEXT NOT NULL DEFAULT '',
-  nota        TEXT NOT NULL DEFAULT '',
-  actor       TEXT NOT NULL DEFAULT '',
-  ts          TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_history_shipment ON shipment_history(shipment_id);
-
--- Eventos de tracking normalizados (se deduplican por hash).
-CREATE TABLE IF NOT EXISTS tracking_events (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  shipment_id TEXT NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
-  hash        TEXT NOT NULL,
-  estado      TEXT NOT NULL DEFAULT '',
-  descripcion TEXT NOT NULL DEFAULT '',
-  ubicacion   TEXT NOT NULL DEFAULT '',
-  ocurrido    TEXT NOT NULL DEFAULT '',
-  fuente      TEXT NOT NULL DEFAULT 'usps',
-  created_at  TEXT NOT NULL,
-  UNIQUE(shipment_id, hash)
-);
-CREATE INDEX IF NOT EXISTS idx_tracking_shipment ON tracking_events(shipment_id);
-
--- Bitácora de consultas de tracking, incluidos los errores.
-CREATE TABLE IF NOT EXISTS tracking_queries (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  shipment_id TEXT NOT NULL DEFAULT '',
-  guia        TEXT NOT NULL DEFAULT '',
-  ok          INTEGER NOT NULL DEFAULT 0,
-  modo        TEXT NOT NULL DEFAULT '',
-  mensaje     TEXT NOT NULL DEFAULT '',
-  ts          TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_tracking_queries_ts ON tracking_queries(ts);
-
 -- Bitácora de auditoría de cambios relevantes.
 CREATE TABLE IF NOT EXISTS audit_log (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -528,47 +366,39 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_assign_activa
   ON account_assignments(account_id, user_id) WHERE removed_at = '';
 `);
 
-/** Sede única por defecto (la operación actual solo tiene Hub Central). */
-function seedWarehouse() {
-  const total = Number(db.prepare('SELECT COUNT(*) AS n FROM warehouses').get().n);
-  if (total > 0) return;
-  const now = new Date().toISOString();
-  db.prepare(`INSERT INTO warehouses (id, nombre, prefijo, direccion, ciudad, estado, zip,
-              telefono, email, contacto, horario, capacidad, activa, created_at, updated_at)
-              VALUES ('WH-CENTRAL', 'Hub Central', 'FS', '', '', '', '', '', '', '', '', 0, 1, ?, ?)`)
-    .run(now, now);
-}
-
-seedWarehouse();
-
-/** Normaliza estados heredados de envíos a la escala de 9 estados. */
-function migrateShipmentStates() {
-  const cambios = [
-    ['Retraso 24h', 'Con novedad'],
-    ['En tránsito ', 'En tránsito'],
-    ['Entregado ', 'Entregado']
+/**
+ * El CRM dejó de usar la operación logística (pedidos, envíos, bodega y
+ * tracking USPS): se eliminan esas tablas y sus archivos al arrancar.
+ */
+function dropLegacyLogistics() {
+  const tables = [
+    'shipment_events', 'shipment_history', 'tracking_events', 'tracking_queries',
+    'shipment_counters', 'order_files', 'shipments', 'custom_orders',
+    'warehouse_locations', 'warehouses'
   ];
-  for (const [viejo, nuevo] of cambios) {
-    if (viejo === nuevo) continue;
-    db.prepare('UPDATE shipments SET estado = ? WHERE estado = ?').run(nuevo, viejo);
+  for (const table of tables) db.exec(`DROP TABLE IF EXISTS ${table}`);
+
+  // Plantillas de correo y WhatsApp que hablaban de guías y envíos.
+  try {
+    db.prepare(`DELETE FROM email_templates WHERE key IN
+      ('guia_generada','estado_envio','entrega_confirmada','novedad_registrada')`).run();
+    db.prepare(`DELETE FROM wa_templates WHERE key IN
+      ('wa_guia_generada','wa_estado_envio','wa_entrega')`).run();
+  } catch (err) {
+    /* Las tablas de plantillas se crean más abajo en instalaciones nuevas. */
   }
-  db.prepare(`UPDATE shipments SET bodega_id = 'WH-CENTRAL' WHERE bodega_id = ''`).run();
+
+  const filesDir = process.env.FILES_DIR || path.join(__dirname, 'data', 'files');
+  try {
+    for (const entry of fs.readdirSync(filesDir)) {
+      fs.rmSync(path.join(filesDir, entry), { force: true, recursive: true });
+    }
+  } catch (err) {
+    /* La carpeta puede no existir en una instalación nueva. */
+  }
 }
 
-migrateShipmentStates();
-
-/** Alinea el consecutivo de cada prefijo con la serie más alta ya emitida. */
-function syncCounters() {
-  const rows = db.prepare("SELECT serie FROM shipments WHERE serie <> ''").all();
-  const upsert = db.prepare(`INSERT INTO shipment_counters (prefijo, ultimo) VALUES (?, ?)
-    ON CONFLICT(prefijo) DO UPDATE SET ultimo = MAX(ultimo, excluded.ultimo)`);
-  for (const row of rows) {
-    const m = String(row.serie || '').match(/^([A-Za-z0-9]+)-(\d+)$/);
-    if (m) upsert.run(m[1], parseInt(m[2], 10));
-  }
-}
-
-syncCounters();
+dropLegacyLogistics();
 
 /** Carga inicial: cuentas y ajustes solo si las tablas están vacías. */
 function seedIfEmpty() {
@@ -600,14 +430,13 @@ function seedIfEmpty() {
 seedIfEmpty();
 
 /**
- * Coherencia entre entornos: pedidos, envíos y cotizaciones heredan la bandera
- * `is_demo` de su cuenta, en ambos sentidos. Así el entorno real y el de
- * simulación quedan aislados: marcar o desmarcar una cuenta arrastra sus
- * registros al mismo entorno.
+ * Coherencia entre entornos: las cotizaciones heredan la bandera `is_demo` de
+ * su cuenta, en ambos sentidos. Así el entorno real y el de simulación quedan
+ * aislados: marcar o desmarcar una cuenta arrastra sus registros al mismo
+ * entorno.
  */
 function syncDemoLinks() {
-  const tables = ['custom_orders', 'shipments', 'quotes'];
-  for (const table of tables) {
+  for (const table of ['quotes']) {
     db.exec(`
       UPDATE ${table} SET is_demo = (SELECT a.is_demo FROM accounts a WHERE a.id = ${table}.account_id)
        WHERE account_id <> '' AND account_id IN (SELECT id FROM accounts);

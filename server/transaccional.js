@@ -39,36 +39,12 @@ const SEEDS = [
     cuerpo_en: 'Hi {{asesor}},\n\nThe prospect {{cliente}} was assigned to you.\nNext action: {{accion}}\n\n{{marca}}'
   },
   {
-    key: 'guia_generada',
-    nombre: 'Guía generada',
-    asunto_es: 'Tu guía {{serie}} está lista',
-    asunto_en: 'Your waybill {{serie}} is ready',
-    cuerpo_es: 'Hola {{contacto}},\n\nGeneramos la guía {{serie}} (tracking {{guia}}) para {{destino}}.\nTransportista: {{transportista}}.\n\nPuedes seguirla aquí: {{tracking}}\n\n{{marca}}',
-    cuerpo_en: 'Hi {{contacto}},\n\nWe created waybill {{serie}} (tracking {{guia}}) to {{destino}}.\nCarrier: {{transportista}}.\n\nTrack it here: {{tracking}}\n\n{{marca}}'
-  },
-  {
-    key: 'estado_envio',
-    nombre: 'Cambio de estado del envío',
-    asunto_es: 'Tu envío {{serie}} cambió a {{estado}}',
-    asunto_en: 'Your shipment {{serie}} is now {{estado}}',
-    cuerpo_es: 'Hola {{contacto}},\n\nEl envío {{serie}} pasó al estado: {{estado}}.\n{{detalle}}\n\nSigue tu envío: {{tracking}}\n\n{{marca}}',
-    cuerpo_en: 'Hi {{contacto}},\n\nShipment {{serie}} is now: {{estado}}.\n{{detalle}}\n\nTrack it: {{tracking}}\n\n{{marca}}'
-  },
-  {
-    key: 'entrega_confirmada',
-    nombre: 'Confirmación de entrega',
-    asunto_es: 'Entregamos tu envío {{serie}}',
-    asunto_en: 'Shipment {{serie}} was delivered',
-    cuerpo_es: 'Hola {{contacto}},\n\nConfirmamos la entrega del envío {{serie}} en {{destino}}.\nGracias por confiar en {{marca}}.',
-    cuerpo_en: 'Hi {{contacto}},\n\nShipment {{serie}} was delivered to {{destino}}.\nThanks for trusting {{marca}}.'
-  },
-  {
-    key: 'novedad_registrada',
-    nombre: 'Registro de novedad',
-    asunto_es: 'Novedad en tu envío {{serie}}',
-    asunto_en: 'An exception was reported for shipment {{serie}}',
-    cuerpo_es: 'Hola {{contacto}},\n\nRegistramos una novedad en el envío {{serie}}: {{detalle}}.\nNuestro equipo te contactará para resolverla.\n\n{{marca}}',
-    cuerpo_en: 'Hi {{contacto}},\n\nWe registered an exception on shipment {{serie}}: {{detalle}}.\nOur team will contact you to solve it.\n\n{{marca}}'
+    key: 'cartera_asignada',
+    nombre: 'Cartera asignada al comercial',
+    asunto_es: 'Te asignaron {{total}} clientes a tu cartera',
+    asunto_en: '{{total}} clients were assigned to your portfolio',
+    cuerpo_es: 'Hola {{asesor}},\n\nSe te asignaron {{total}} clientes nuevos a tu cartera: {{clientes}}.\n\n{{marca}}',
+    cuerpo_en: 'Hi {{asesor}},\n\n{{total}} new clients were added to your portfolio: {{clientes}}.\n\n{{marca}}'
   }
 ];
 
