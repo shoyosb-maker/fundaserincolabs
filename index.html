@@ -5504,7 +5504,8 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       intro: 'Aquí quedan las reuniones con los clientes: fecha, hora, duración, el enlace de la videollamada y quiénes asisten.',
       blocks: [
         { type: 'steps', title: 'Agendar una reunión', items: [
-          'Haz clic en el día del calendario y pulsa el botón <b>+</b> de ese día (o el botón <b>Nueva reunión</b>).',
+          'Haz clic en el día del calendario: se abre una ventana con <b>todo lo agendado ese día</b> (hora, cliente, plataforma y asistentes).',
+          'Desde esa misma ventana pulsa <b>Agendar en este día</b> (o el botón <b>Nueva reunión</b> de arriba) para crear la reunión con la fecha ya puesta.',
           'Escribe <b>sobre qué va a ser la reunión</b>, elige el tipo (reunión, llamada, visita, demostración o seguimiento) y el cliente.',
           'Define <b>fecha</b>, <b>hora de inicio</b> y <b>duración</b> en minutos.',
           'Elige la <b>plataforma</b> y pega el <b>enlace</b> de Google Meet, Microsoft Teams o Zoom. Si todavía no existe, el botón <b>créala en Google Calendar</b> abre el calendario con los datos listos y te da el enlace.',
@@ -5512,6 +5513,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         ] },
         { type: 'terms', title: 'Cómo se lee el calendario', items: [
           ['Chip de color', 'Cada reunión aparece con su hora. El color indica el tipo: azul reunión, melocotón llamada, violeta seguimiento y verde visita.'],
+          ['Ventana del día', 'Al hacer clic en cualquier día se abre con la lista completa de ese día; desde ahí se entra a cada reunión o se agenda una nueva.'],
           ['+N más', 'Cuando un día tiene más de tres reuniones, ese botón abre la lista completa del día.'],
           ['Próximas', 'La tarjeta de la derecha muestra las siguientes reuniones desde hoy, con el botón <b>Unirse</b> cuando hay enlace.'],
           ['Solo mis reuniones', 'Filtra la agenda y deja únicamente donde estás invitado o las que tú creaste.']
@@ -10915,8 +10917,7 @@ window.CITY_TOWERS_MODEL = null;
           '</div>' +
           (d.puedeEditar
             ? '<div class="banner info">' + App.icon('lightbulb') +
-              '<div class="xs">Pulsa un día del calendario y luego <b>+</b> para agendar. Cada reunión guarda la hora, la duración, ' +
-              'el enlace de la videollamada y la lista de asistentes.</div></div>'
+              '<div class="xs">Haz clic en un día del calendario para ver en una ventana todo lo agendado y crear una reunión desde ahí.</div></div>'
             : '') +
         '</div>' +
       '</div>';
@@ -11063,6 +11064,34 @@ window.CITY_TOWERS_MODEL = null;
     '</form>';
   }
 
+  /** Ventana con todo lo que hay agendado en un día. */
+  function agVentanaDia(dia) {
+    var lista = agDelDia(dia);
+    var editable = Boolean(AGENDA.datos && AGENDA.datos.puedeEditar);
+    var esHoy = dia === agHoy();
+    App.modal({
+      title: 'Agenda del ' + agFechaLarga(dia),
+      size: 'md',
+      body: '<div class="flex-col" style="gap:12px">' +
+        '<div class="flex" style="gap:6px;flex-wrap:wrap;align-items:center">' +
+          App.badge(esHoy ? 'Hoy' : agFechaLarga(dia), esHoy ? 'secondary' : 'neutral', 'calendar_today') +
+          App.badge(lista.length + (lista.length === 1 ? ' reunión' : ' reuniones'), 'neutral', 'event') +
+        '</div>' +
+        (lista.length
+          ? '<div class="ag-day-list">' + lista.map(function (m) { return agFilaHtml(m, false); }).join('') + '</div>'
+          : '<div class="ag-empty">' + App.icon('event_available') +
+            '<div style="margin-top:6px">No hay reuniones agendadas para este día.</div>' +
+            (editable ? '<div class="xs muted" style="margin-top:4px">Usa <b>Agendar en este día</b> para crear la primera.</div>' : '') +
+            '</div>') +
+      '</div>',
+      footer: (editable
+        ? '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+          '<button class="btn btn-primary" data-act="ag-new" data-dia="' + App.esc(dia) + '">' +
+          App.icon('add') + 'Agendar en este día</button>'
+        : '<button class="btn btn-primary" data-act="close-modal">Cerrar</button>')
+    });
+  }
+
   function agAbrirFormulario(m, dia) {
     var reu = m || null;
     var editar = Boolean(reu && reu.id);
@@ -11125,25 +11154,18 @@ window.CITY_TOWERS_MODEL = null;
   });
 
   App.on('ag-dia', function (el) {
-    AGENDA.dia = el.getAttribute('data-dia');
+    var dia = el.getAttribute('data-dia');
+    AGENDA.dia = dia;
     App.render();
+    agVentanaDia(dia);
     return undefined;
   });
 
   App.on('ag-lista-dia', function (el) {
     var dia = el.getAttribute('data-dia') || AGENDA.dia;
     el.blur();
-    var lista = agDelDia(dia);
-    App.modal({
-      title: 'Reuniones del ' + agFechaLarga(dia),
-      size: 'md',
-      body: lista.length
-        ? '<div class="ag-day-list">' + lista.map(function (m) { return agFilaHtml(m, false); }).join('') + '</div>'
-        : '<div class="ag-empty">Sin reuniones este día.</div>',
-      footer: (AGENDA.datos && AGENDA.datos.puedeEditar
-        ? '<button class="btn btn-primary" data-act="ag-new" data-dia="' + App.esc(dia) + '">' + App.icon('add') + 'Agendar</button>'
-        : '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>')
-    });
+    AGENDA.dia = dia;
+    agVentanaDia(dia);
     return undefined;
   });
 
