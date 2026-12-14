@@ -2565,6 +2565,18 @@ body.pass-force-open { overflow: hidden; }
 .pass-force-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
 .pass-force-head .ms { font-size: 26px; color: var(--primary); }
 .pass-force-head h3 { margin: 0 0 3px; font-family: var(--font-display); font-size: 17px; }
+/* Los avisos del cambio obligatorio deben verse por encima del bloqueo. */
+body.pass-force-open .toasts { z-index: 560; }
+.pass-force-error {
+  display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px;
+  background: rgba(239, 91, 91, .16); border: 1px solid rgba(239, 91, 91, .4);
+  font-size: 12.5px; line-height: 1.45; color: #ffd9d4;
+}
+.pass-force-error[hidden] { display: none; }
+.pass-force-error .ms { font-size: 17px; color: #ff9a8c; flex: 0 0 auto; }
+.pass-force-regla { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--on-surface-variant); }
+.pass-force-regla .ms { font-size: 15px; }
+.pass-force-regla.ok { color: var(--tertiary); }
 .pass-reveal {
   display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius);
   background: var(--high); border: 1px dashed rgba(var(--primary-rgb), .45);
@@ -3962,9 +3974,12 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
             '<input name="actual" type="password" autocomplete="current-password" required></label>' +
           '<label class="field"><span>Contraseña nueva</span>' +
             '<input name="nueva" type="password" minlength="6" autocomplete="new-password" required placeholder="Mínimo 6 caracteres"></label>' +
+          '<div class="pass-force-regla" id="pass-force-regla">' + icon('info') +
+            '<span id="pass-force-regla-txt">Mínimo 6 caracteres.</span></div>' +
           '<label class="field"><span>Repite la contraseña nueva</span>' +
             '<input name="repetir" type="password" minlength="6" autocomplete="new-password" required></label>' +
           '<div class="xs muted">Solo tú vas a conocer esta contraseña; el administrador ya no podrá verla.</div>' +
+          '<div class="pass-force-error" id="pass-force-error" hidden></div>' +
           '<button type="button" class="btn btn-primary" data-act="pass-force-save">' +
             icon('lock_reset') + 'Guardar y entrar</button>' +
         '</form>' +
@@ -3973,17 +3988,56 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     document.body.classList.add('pass-force-open');
     var first = wrap.querySelector('input[name="actual"]');
     if (first) setTimeout(function () { first.focus(); }, 120);
+    // Enter en cualquier campo guarda, en vez de recargar la página.
+    var form = wrap.querySelector('#pass-force-form');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        guardarPassForce(wrap.querySelector('[data-act="pass-force-save"]'));
+      });
+    }
+    var nueva = wrap.querySelector('input[name="nueva"]');
+    if (nueva) {
+      nueva.addEventListener('input', function () {
+        var largo = String(nueva.value || '').length;
+        var regla = document.getElementById('pass-force-regla');
+        var txt = document.getElementById('pass-force-regla-txt');
+        if (largo < 6) {
+          if (regla) regla.className = 'pass-force-regla';
+          if (txt) txt.textContent = largo ? 'Faltan ' + (6 - largo) + ' caracteres (mínimo 6).' : 'Mínimo 6 caracteres.';
+        } else {
+          if (regla) regla.className = 'pass-force-regla ok';
+          if (txt) txt.textContent = 'Contraseña de ' + largo + ' caracteres: cumple.';
+        }
+      });
+    }
     return true;
   };
 
-  App.on('pass-force-save', function (el) {
+  function guardarPassForce(el) {
     var form = document.getElementById('pass-force-form');
-    if (!form) return;
+    if (!form) return undefined;
     var v = App.formValues(form);
-    if (String(v.nueva || '').length < 6) { App.toast('La contraseña nueva debe tener al menos 6 caracteres', 'warn'); return; }
-    if (v.nueva !== v.repetir) { App.toast('Las dos contraseñas nuevas no coinciden', 'warn'); return; }
-    el.disabled = true;
-    return App.api('changePassword', { currentPassword: v.actual, password: v.nueva }).then(function () {
+    var caja = document.getElementById('pass-force-error');
+    var fallar = function (texto) {
+      if (caja) {
+        caja.hidden = false;
+        caja.innerHTML = icon('error') + '<div>' + esc(texto) + '</div>';
+        caja.scrollIntoView({ block: 'nearest' });
+      }
+      App.toast(texto, 'err', 7000);
+      return undefined;
+    };
+    if (caja) caja.hidden = true;
+    if (!String(v.actual || '').length) return fallar('Escribe la contraseña provisional que te dieron.');
+    var nueva = String(v.nueva || '');
+    if (nueva.length < 6) {
+      return fallar('La contraseña nueva debe tener al menos 6 caracteres: llevas ' + nueva.length + '.');
+    }
+    if (nueva !== String(v.repetir || '')) return fallar('Las dos contraseñas nuevas no coinciden.');
+    if (nueva === String(v.actual || '')) return fallar('La contraseña nueva debe ser distinta a la provisional.');
+    if (el) el.disabled = true;
+    return App.api('changePassword', { currentPassword: v.actual, password: nueva }).then(function () {
       if (state.boot && state.boot.user) {
         state.boot.user.debe_cambiar = false;
         state.boot.user.pass_provisional = false;
@@ -3994,10 +4048,15 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       App.toast('Contraseña actualizada', 'ok');
       App.renderShell();
       App.render();
+      return undefined;
     }).catch(function (err) {
-      el.disabled = false;
-      App.toast(err.message || 'No se pudo cambiar la contraseña', 'err', 7000);
+      if (el) el.disabled = false;
+      return fallar(err.message || 'No se pudo cambiar la contraseña');
     });
+  }
+
+  App.on('pass-force-save', function (el) {
+    return guardarPassForce(el);
   });
 
   App.drawer = function (opts) {
