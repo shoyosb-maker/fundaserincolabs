@@ -6663,6 +6663,14 @@ function resetUserPassword(payload) {
   return users.resetUserPassword(payload || {});
 }
 
+function saveRole(payload, session) {
+  return users.saveRole(payload || {}, session && session.user);
+}
+
+function resetRole(payload, session) {
+  return users.resetRole(payload || {}, session && session.user);
+}
+
 function changePassword(payload, session) {
   return users.changePassword(payload || {}, session && session.user);
 }
@@ -7197,6 +7205,8 @@ module.exports = {
   updateUser,
   deleteUser,
   resetUserPassword,
+  saveRole,
+  resetRole,
   changePassword,
   saveUserAvatar,
   userTheme,

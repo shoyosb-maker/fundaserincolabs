@@ -89,9 +89,9 @@ const ROLES = [
   {
     key: 'gerente',
     label: 'Gerente comercial',
-    description: 'Repositorio de clientes: asigna la cartera a los comerciales y ve todos los clientes.',
+    description: 'Administra toda la base de clientes: reparte cartera, ve todos los clientes, informes e importación.',
     permissions: ['dashboard', 'pipeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
-      'analytics', 'reports', 'ia', 'edit', 'assign', 'ai', 'email']
+      'analytics', 'reports', 'imports', 'automations', 'ia', 'edit', 'assign', 'ai', 'email']
   },
   {
     key: 'ventas',
@@ -122,18 +122,42 @@ function roleLabel(key) {
   return role ? role.label : 'Personalizado';
 }
 
+/** Fila de permisos guardados para un rol (null si usa los del código). */
+function roleOverride(key) {
+  const k = String(key || '');
+  if (!ROLE_BY_KEY.has(k)) return null;
+  try {
+    return db.prepare('SELECT * FROM role_permissions WHERE role = ?').get(k) || null;
+  } catch (err) {
+    return null;
+  }
+}
+
 function rolePermissions(key) {
   const role = ROLE_BY_KEY.get(String(key || ''));
-  return role ? role.permissions.slice() : [];
+  if (!role) return [];
+  const row = roleOverride(key);
+  if (!row) return role.permissions.slice();
+  const saved = parsePermissions(row.permisos);
+  return ALL_KEYS.filter((k) => saved[k] === true);
 }
 
 function rolesCatalog() {
-  return ROLES.map((role) => ({
-    key: role.key,
-    label: role.label,
-    description: role.description,
-    permisos: permissionsObject(role.permissions)
-  }));
+  return ROLES.map((role) => {
+    const row = roleOverride(role.key);
+    const usuarios = Number(db.prepare('SELECT COUNT(*) AS n FROM users WHERE rol = ?').get(role.key).n);
+    return {
+      key: role.key,
+      label: role.label,
+      description: role.description,
+      permisos: permissionsObject(rolePermissions(role.key)),
+      predeterminado: permissionsObject(role.permissions),
+      usuarios,
+      personalizado: Boolean(row),
+      updated_at: row ? row.updated_at : '',
+      updated_by: row ? row.updated_by : ''
+    };
+  });
 }
 
 function permissionsObject(keys) {
@@ -465,6 +489,60 @@ function updateUser(payload) {
   return { ok: true, user: toPublic(rowById(row.id)) };
 }
 
+/** Guarda los permisos de un rol y, si se pide, los aplica a sus usuarios. */
+function saveRole(payload, actor) {
+  const p = payload || {};
+  const key = String(p.rol || p.key || '');
+  const role = ROLE_BY_KEY.get(key);
+  if (!role) throw new Error('Rol no encontrado');
+  if (role.key === 'super') throw new Error('El super usuario siempre tiene acceso total');
+
+  const permisos = parsePermissions(p.permisos);
+  const ahora = new Date().toISOString();
+  const quien = String((actor && (actor.nombre || actor.usuario)) || '');
+  db.prepare(`INSERT INTO role_permissions (role, permisos, updated_at, updated_by)
+              VALUES (?, ?, ?, ?)
+              ON CONFLICT(role) DO UPDATE SET permisos = excluded.permisos,
+                updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
+    .run(key, JSON.stringify(permisos), ahora, quien);
+
+  const aplicar = !(p.aplicar === false || String(p.aplicar) === 'false');
+  let usuariosActualizados = 0;
+  if (aplicar) {
+    usuariosActualizados = Number(db.prepare(
+      'UPDATE users SET permisos = ?, actualizado = ? WHERE rol = ?').run(JSON.stringify(permisos), ahora, key).changes) || 0;
+  }
+
+  return {
+    ok: true, rol: key, usuariosActualizados,
+    roles: rolesCatalog(), users: listUsers()
+  };
+}
+
+/** Devuelve un rol a los permisos que trae el CRM de fábrica. */
+function resetRole(payload, actor) {
+  const p = payload || {};
+  const key = String(p.rol || p.key || '');
+  const role = ROLE_BY_KEY.get(key);
+  if (!role) throw new Error('Rol no encontrado');
+  if (role.key === 'super') throw new Error('El super usuario siempre tiene acceso total');
+
+  db.prepare('DELETE FROM role_permissions WHERE role = ?').run(key);
+  const permisos = permissionsObject(role.permissions);
+  const aplicar = !(p.aplicar === false || String(p.aplicar) === 'false');
+  let usuariosActualizados = 0;
+  if (aplicar) {
+    usuariosActualizados = Number(db.prepare(
+      'UPDATE users SET permisos = ?, actualizado = ? WHERE rol = ?')
+      .run(JSON.stringify(permisos), new Date().toISOString(), key).changes) || 0;
+  }
+
+  return {
+    ok: true, rol: key, usuariosActualizados,
+    roles: rolesCatalog(), users: listUsers()
+  };
+}
+
 function deleteUser(payload) {
   const p = payload || {};
   const row = rowById(p.id);
@@ -626,7 +704,7 @@ const METHOD_RULES = {
 
 /* Solo el super usuario; se valida aparte en server.js. */
 const SUPER_METHODS = new Set([
-  'usersData', 'createUser', 'updateUser', 'deleteUser', 'resetUserPassword'
+  'usersData', 'createUser', 'updateUser', 'deleteUser', 'resetUserPassword', 'saveRole', 'resetRole'
 ]);
 
 /* Secciones de app_state y el permiso que exigen para leer o escribir. */
@@ -730,6 +808,8 @@ module.exports = {
   updateUser,
   deleteUser,
   resetUserPassword,
+  saveRole,
+  resetRole,
   changePassword,
   canAccess,
   canStateKey,

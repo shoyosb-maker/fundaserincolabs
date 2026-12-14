@@ -3360,6 +3360,7 @@ var SERVER_METHODS = {
   emailData: 1, emailConfig: 1, emailSaveConfig: 1, emailTest: 1, emailSend: 1, emailDraft: 1,
   inboxData: 1, saveDraft: 1, sendDraft: 1, discardDraft: 1, approveAllDrafts: 1, processEmailQueue: 1,
   usersData: 1, createUser: 1, updateUser: 1, deleteUser: 1, resetUserPassword: 1, changePassword: 1,
+  saveRole: 1, resetRole: 1,
   userTheme: 1, saveUserTheme: 1, saveUserAvatar: 1
 };
 var SERVER_STATE = { online: null };
@@ -5628,11 +5629,18 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
       icon: 'manage_accounts',
       intro: 'Solo el super usuario ve esta pantalla. Aquí se crean las cuentas de los colaboradores, se les asigna un rol y se decide a qué secciones pueden entrar.',
       blocks: [
+        { type: 'steps', title: 'Definir los permisos de cada rol', items: [
+          'Baja hasta <b>Roles y permisos</b>: cada rol muestra su estado (<b>Predeterminado</b> o <b>Personalizado</b>) y cuántas personas lo tienen.',
+          'Pulsa <b>Editar permisos</b> en el rol que quieras cambiar (por ejemplo <b>Gerente comercial</b> o <b>Ventas</b>).',
+          'Marca sus secciones y acciones sensibles. Deja activada la casilla <b>Actualizar a los usuarios que ya tienen este rol</b> para aplicarlo de inmediato.',
+          'Guarda: desde ese momento, cada persona a la que le asignes ese rol recibe estos permisos sin tocar nada más.',
+          'Si te equivocas, pulsa <b>Restaurar predeterminados</b> para volver a los permisos de fábrica del rol.'
+        ] },
         { type: 'steps', title: 'Crear un colaborador', items: [
           'Pulsa <b>Nuevo usuario</b> (arriba a la derecha).',
           'Escribe el <b>usuario</b> (sin espacios, por ejemplo <code>maria.lopez</code>), el nombre completo y una contraseña inicial de al menos 6 caracteres.',
-          'Elige un <b>rol</b>: Ventas, Operaciones, Solo lectura o Administrador. El rol marca los permisos de partida.',
-          'Ajusta las casillas de <b>secciones</b> y <b>acciones sensibles</b> si necesitas algo distinto al rol.',
+          'Elige un <b>rol</b>: Gerente comercial, Ventas, Operaciones, Solo lectura o Administrador. El rol carga sus permisos automáticamente.',
+          'Si necesitas algo distinto solo para esa persona, ajusta las casillas de <b>secciones</b> y <b>acciones sensibles</b>.',
           'Guarda. La persona ya puede iniciar sesión con el usuario y la contraseña que le des.'
         ] },
         { type: 'terms', title: 'Qué controla cada permiso', items: [
@@ -13599,6 +13607,53 @@ window.CITY_TOWERS_MODEL = null;
     }).join('');
   }
 
+  function samePerms(a, b) {
+    var keys = USERS_MODEL.sections.concat(USERS_MODEL.actions).map(function (p) { return p.key; });
+    return keys.every(function (k) { return Boolean(a && a[k]) === Boolean(b && b[k]); });
+  }
+
+  function checkboxesFromRole(form, role) {
+    if (!form || !role) return;
+    USERS_MODEL.sections.concat(USERS_MODEL.actions).forEach(function (p) {
+      var input = form.querySelector('input[name="perm_' + p.key + '"]');
+      if (input) input.checked = Boolean(role.permisos && role.permisos[p.key]);
+    });
+  }
+
+  function openRoleModal(roleKey) {
+    var role = userRole(roleKey);
+    if (!role) { App.toast('Rol no encontrado', 'err'); return; }
+    if (role.key === 'super') { App.toast('El super usuario siempre tiene acceso total', 'warn'); return; }
+    var permisos = role.permisos || {};
+    var cuantos = role.usuarios || 0;
+    App.modal({
+      title: 'Permisos del rol · ' + role.label,
+      size: 'lg',
+      body:
+        '<div class="flex-col" style="gap:12px">' +
+          '<div class="banner info">' + App.icon('verified_user') +
+            '<div class="xs">Lo que marques aquí es lo que recibe cada persona con el rol <b>' + App.esc(role.label) + '</b> ' +
+            'al asignárselo. ' +
+            (cuantos
+              ? 'Hoy ' + (cuantos === 1 ? 'hay 1 usuario' : 'hay ' + cuantos + ' usuarios') + ' con este rol.'
+              : 'Todavía no hay usuarios con este rol.') + '</div></div>' +
+          '<div><div class="gd-kicker" style="margin-bottom:6px">Secciones del CRM</div>' +
+            '<div class="perm-grid">' + permChecks(USERS_MODEL.sections, permisos) + '</div></div>' +
+          '<div><div class="gd-kicker" style="margin-bottom:6px">Acciones sensibles</div>' +
+            '<div class="perm-grid">' + permChecks(USERS_MODEL.actions, permisos) + '</div></div>' +
+          '<label class="perm-check" style="background:transparent">' +
+            '<input type="checkbox" id="role-aplicar"' + (cuantos ? ' checked' : '') + '>' +
+            '<span>Actualizar a los usuarios que ya tienen este rol ' +
+            '<span class="xs muted">(' + cuantos + ')</span></span></label>' +
+        '</div>',
+      footer: '<button class="btn btn-ghost" data-act="role-reset" data-rol="' + App.esc(role.key) + '">' +
+          App.icon('restart_alt') + 'Restaurar predeterminados</button>' +
+        '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="role-save" data-rol="' + App.esc(role.key) + '">' +
+          App.icon('save') + 'Guardar permisos</button>'
+    });
+  }
+
   function userFormHtml(user) {
     var isSelf = Boolean(user && user.id === USERS_MODEL.me);
     var current = user || { rol: 'ventas', activo: true, permisos: {} };
@@ -13630,8 +13685,15 @@ window.CITY_TOWERS_MODEL = null;
           '<span>Cuenta activa (puede iniciar sesión)</span></label>' +
       '</div>' +
       '<div class="banner info" style="align-items:flex-start">' + App.icon('info') +
-        '<div class="xs">El rol carga permisos iniciales; abajo puedes ajustarlos uno por uno para esta persona. ' +
-        'El super usuario conserva acceso total.</div></div>' +
+        '<div class="xs">Al elegir un rol se cargan sus permisos por defecto. Abajo puedes ajustarlos solo para esta persona; ' +
+        'para cambiarlos para todos los del rol usa <b>Roles y permisos</b>. El super usuario conserva acceso total.</div></div>' +
+      (user && role && !samePerms(current.permisos, role.permisos)
+        ? '<div class="banner warn" style="align-items:flex-start">' + App.icon('tune') +
+          '<div class="xs" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+            '<span>Los permisos de esta persona no coinciden con los del rol ' + App.esc(role.label) + '.</span>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-act="user-perms-role">' +
+              App.icon('restart_alt') + 'Usar los del rol</button></div></div>'
+        : '') +
       '<div><div class="gd-kicker" style="margin-bottom:6px">Secciones del CRM</div>' +
         '<div class="perm-grid">' + permChecks(USERS_MODEL.sections, permissions) + '</div></div>' +
       '<div><div class="gd-kicker" style="margin-bottom:6px">Acciones sensibles</div>' +
@@ -13713,11 +13775,32 @@ window.CITY_TOWERS_MODEL = null;
 
       var roleCards = (data.roles || []).map(function (r) {
         var keys = Object.keys(r.permisos || {});
-        return '<div class="role-card"><h4>' + App.esc(r.label) + '</h4>' +
-          '<div class="xs muted">' + App.esc(r.description || '') + '</div>' +
-          '<div class="role-chips">' + keys.map(function (k) {
+        var secciones = keys.filter(function (k) {
+          return USERS_MODEL.sections.some(function (s) { return s.key === k; });
+        }).length;
+        var acciones = keys.filter(function (k) {
+          return USERS_MODEL.actions.some(function (a) { return a.key === k; });
+        }).length;
+        var cuantos = r.usuarios || 0;
+        return '<div class="role-card">' +
+          '<div class="flex between" style="align-items:flex-start;gap:8px">' +
+            '<div><h4>' + App.esc(r.label) + '</h4>' +
+            '<div class="xs muted">' + App.esc(r.description || '') + '</div></div>' +
+            (r.key === 'super'
+              ? App.badge('Acceso total', 'primary', 'verified_user')
+              : r.personalizado ? App.badge('Personalizado', 'secondary', 'tune')
+                : App.badge('Predeterminado', 'neutral', 'lock')) +
+          '</div>' +
+          '<div class="role-chips">' + (keys.length ? keys.map(function (k) {
             return '<span class="badge neutral">' + App.esc(labels[k] || k) + '</span>';
-          }).join('') + '</div></div>';
+          }).join('') : '<span class="xs muted">Sin permisos</span>') + '</div>' +
+          '<div class="flex between" style="margin-top:10px;align-items:center;gap:8px">' +
+            '<span class="xs muted">' + secciones + ' secciones · ' + acciones + ' acciones · ' +
+              cuantos + (cuantos === 1 ? ' usuario' : ' usuarios') + '</span>' +
+            (r.key === 'super' ? ''
+              : '<button class="btn btn-ghost btn-sm" data-act="role-edit" data-rol="' + App.esc(r.key) + '">' +
+                App.icon('tune') + 'Editar permisos</button>') +
+          '</div></div>';
       }).join('');
 
       return '' +
@@ -13743,8 +13826,8 @@ window.CITY_TOWERS_MODEL = null;
           '</tr></thead><tbody>' + (rows || '<tr><td colspan="6" class="muted">Sin usuarios</td></tr>') + '</tbody></table></div>' +
         '</div>' +
         '<div class="card" style="margin-top:16px">' +
-          '<div class="card-head" style="margin-bottom:14px"><div><h3 class="card-title">Roles predefinidos</h3>' +
-            '<p class="card-sub">Punto de partida al crear una cuenta; luego puedes ajustar cada permiso</p></div></div>' +
+          '<div class="card-head" style="margin-bottom:14px"><div><h3 class="card-title">Roles y permisos</h3>' +
+            '<p class="card-sub">Define qué puede hacer cada rol. Al asignar el rol, la persona recibe estos permisos</p></div></div>' +
           '<div class="grid grid-2" style="gap:12px">' + roleCards + '</div>' +
         '</div>' +
         '<div class="banner info" style="margin-top:16px">' + App.icon('shield') +
@@ -13822,11 +13905,69 @@ window.CITY_TOWERS_MODEL = null;
     var role = userRole(el.value);
     var form = document.getElementById('user-form');
     if (!role || !form) return;
-    USERS_MODEL.sections.concat(USERS_MODEL.actions).forEach(function (p) {
-      var input = form.querySelector('input[name="perm_' + p.key + '"]');
-      if (input) input.checked = Boolean(role.permisos && role.permisos[p.key]);
-    });
+    checkboxesFromRole(form, role);
+    var atajo = form.querySelector('[data-act="user-perms-role"]');
+    if (atajo && atajo.closest('.banner')) atajo.closest('.banner').remove();
     return undefined;
+  });
+
+  App.on('user-perms-role', function () {
+    var form = document.getElementById('user-form');
+    var select = form ? form.querySelector('select[name="rol"]') : null;
+    var role = userRole(select ? select.value : '');
+    if (!form || !role) return;
+    checkboxesFromRole(form, role);
+    var atajo = form.querySelector('[data-act="user-perms-role"]');
+    if (atajo && atajo.closest('.banner')) atajo.closest('.banner').remove();
+    App.toast('Permisos del rol ' + role.label + ' cargados', 'ok');
+  });
+
+  App.on('role-edit', function (el) {
+    openRoleModal(el.getAttribute('data-rol'));
+  });
+
+  App.on('role-save', function (el) {
+    var modal = document.getElementById('modal-root');
+    if (!modal) return;
+    var permisos = {};
+    USERS_MODEL.sections.concat(USERS_MODEL.actions).forEach(function (p) {
+      var input = modal.querySelector('input[name="perm_' + p.key + '"]');
+      if (input && input.checked) permisos[p.key] = true;
+    });
+    var aplicar = modal.querySelector('#role-aplicar');
+    el.disabled = true;
+    return App.api('saveRole', {
+      rol: el.getAttribute('data-rol'),
+      permisos: permisos,
+      aplicar: Boolean(aplicar && aplicar.checked)
+    }).then(function (res) {
+      App.closeModal();
+      App.toast('Permisos del rol guardados' +
+        (res && res.usuariosActualizados
+          ? ' · ' + res.usuariosActualizados + (res.usuariosActualizados === 1 ? ' usuario actualizado' : ' usuarios actualizados')
+          : ''), 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudieron guardar los permisos', 'err', 7000);
+    });
+  });
+
+  App.on('role-reset', function (el) {
+    var rol = el.getAttribute('data-rol');
+    var role = userRole(rol);
+    App.confirm('Restaurar permisos',
+      'El rol ' + (role ? role.label : rol) + ' vuelve a los permisos de fábrica y se aplica a sus usuarios.',
+      'Restaurar', function () {
+        return App.api('resetRole', { rol: rol, aplicar: true }).then(function (res) {
+          App.closeModal();
+          App.toast('Rol restaurado' +
+            (res && res.usuariosActualizados
+              ? ' · ' + res.usuariosActualizados + (res.usuariosActualizados === 1 ? ' usuario actualizado' : ' usuarios actualizados')
+              : ''), 'ok');
+          App.render();
+        });
+      }, true);
   });
 
   App.on('user-save', function (el) {

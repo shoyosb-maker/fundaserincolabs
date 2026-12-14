@@ -44,6 +44,15 @@ CREATE TABLE IF NOT EXISTS users (
   ultimo_acceso TEXT NOT NULL DEFAULT ''
 );
 
+-- Permisos por rol: si hay fila aquí, manda sobre los valores por defecto del
+-- código. Al asignar un rol, el usuario recibe estos permisos.
+CREATE TABLE IF NOT EXISTS role_permissions (
+  role       TEXT PRIMARY KEY,
+  permisos   TEXT NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL DEFAULT '',
+  updated_by TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS accounts (
   id         TEXT PRIMARY KEY,
   nombre     TEXT NOT NULL,
