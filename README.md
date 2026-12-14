@@ -11,6 +11,7 @@ CRM comercial de **Fundaserinco** (soluciones integrales de ingeniería y tecnol
 - El logo completo (`assets/brand/logo-fundaserinco.png`) queda disponible para piezas externas como correos, documentos y redes.
 - Base de datos limpia: solo el super usuario inicial y los ajustes de marca (sin cuentas, pedidos ni envíos demo).
 - El mapa de **Equipo y metas** ya es de Colombia: 32 departamentos + Bogotá D.C., con `server/media/mapa-colombia.glb` y un GeoJSON de departamentos, clics, fichas y colores por ventas. Al pulsar un departamento la cámara lo encuadra centrado en el espacio libre (entre los paneles laterales, la barra superior, la leyenda y la ficha), se oculta el resto del puzzle y la ficha permite volver al mapa.
+- Dentro de cada departamento se dibujan los **edificios 3D de las ciudades** (misma capa que el visor de Luxe Grip): la **capital** siempre aparece con halo y haz de luz, junto con las ciudades principales y las que tienen ventas. El catálogo vive en `window.CO_CITIES` (90 ciudades: 33 capitales + principales) y la ficha lista capital y ciudades con su venta o "sin ventas".
 - Las cuentas, direcciones y envíos nuevos usan **departamentos de Colombia**, código postal de 6 dígitos y país `Colombia`. Quedan pendientes los transportistas locales y el cambio de moneda a COP.
 
 ## Arranque local (Windows)
