@@ -902,6 +902,32 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   flex: 1; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .16);
   border-radius: 10px; padding: 8px 10px; color: #f2f4f8; font: inherit; font-size: 12.5px;
 }
+/* Chat de la reunión en un modal aparte. */
+.sala-chat-panel { display: flex; flex-direction: column; gap: 10px; }
+.sala-chat-lineas {
+  flex: 1 1 auto; min-height: 200px; max-height: 44vh; overflow: auto;
+  display: flex; flex-direction: column; gap: 7px; padding: 10px 12px;
+  border-radius: 12px; background: var(--high, rgba(255, 255, 255, .04));
+  border: 1px solid var(--outline-variant);
+}
+.sala-chat-lineas .linea { font-size: 13px; line-height: 1.45; }
+.sala-chat-lineas .linea b { color: var(--primary); }
+.sala-chat-lineas .hora { font-size: 10px; color: var(--on-surface-variant); margin-left: 4px; }
+.sala-chat-lineas .vacio { font-size: 12px; color: var(--on-surface-variant); text-align: center; margin: auto 0; }
+.sala-chat-form { display: flex; gap: 8px; }
+.sala-chat-form input {
+  flex: 1 1 auto; min-width: 0; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--outline-variant); background: var(--high, rgba(255, 255, 255, .05));
+  color: var(--on-surface); font: inherit; font-size: 13px;
+}
+.sala-chat-form input:focus { outline: 2px solid rgba(var(--primary-rgb), .55); outline-offset: 1px; }
+.sala-badge {
+  position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px; background: var(--primary); color: var(--on-primary);
+  font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1;
+}
+.sala-badge[hidden] { display: none; }
+.sala-ctrl { position: relative; }
 #sala-audio { display: none; }
 body.sala-abierta #lgcrm-local-pill { display: none; }
 /* Con la sala abierta, los diálogos y avisos van por encima del video. */
@@ -5873,7 +5899,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'Los del equipo entran con su usuario. Los externos se invitan con <b>Invitar externo</b>: el CRM crea un <b>usuario y contraseña temporal</b> que solo sirve para esa reunión.',
           'Mientras la sala está abierta, <b>todo el equipo la ve</b> en Sala de reuniones y puede entrar sin que lo inviten; al terminarla desaparece de la lista.',
           'El invitado espera en la <b>sala de espera</b> hasta que un moderador pulse <b>Admitir</b>. Mientras espera no ve ni escucha nada.',
-          'Dentro de la sala: cámara, micrófono, compartir pantalla, chat del equipo y el tiempo transcurrido.',
+          'Dentro de la sala: cámara, micrófono, compartir pantalla, el tiempo transcurrido y el <b>chat</b>, que se abre en una ventana encima del video y avisa con un contador cuando llega un mensaje.',
           '<b>Terminar</b> corta la reunión para todos en ese instante y <b>revoca el acceso de los invitados</b>: ya no pueden volver a entrar, ni con la pestaña abierta.',
           'El enlace de Meet o Teams sigue ahí como <b>respaldo</b> por si el video falla.'
         ] },
@@ -18701,6 +18727,8 @@ window.CITY_TOWERS_MODEL = null;
   let pantalla = false;
   let ultimaCredencial = null;
   let autoAbierto = false;
+  let mensajes = [];
+  let sinLeer = 0;
   let inicio = 0;
 
   const esc = (v) => (App.esc ? App.esc(v) : String(v == null ? '' : v));
@@ -18733,6 +18761,8 @@ window.CITY_TOWERS_MODEL = null;
     if (capa && capa.parentNode) capa.parentNode.removeChild(capa);
     capa = null;
     audioBox = null;
+    mensajes = [];
+    sinLeer = 0;
     document.body.classList.remove('sala-abierta');
   }
 
@@ -18748,16 +18778,13 @@ window.CITY_TOWERS_MODEL = null;
           '<div class="sala-sub" id="sala-sub">' + esc(subtitulo || 'Conectando…') + '</div>' +
         '</div>' +
         '<span class="sala-tiempo" id="sala-tiempo">00:00</span>' +
-        '<button type="button" class="btn btn-ghost btn-icon" data-sala="chat" title="Chat de la reunión">' + icon('chat') + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-icon" data-sala="chat" title="Chat de la reunión">' + icon('chat') +
+          '<span class="sala-badge" id="sala-chat-badge" hidden>0</span></button>' +
         '<button type="button" class="btn btn-ghost btn-icon" data-sala="salir" title="Salir de la sala">' + icon('logout') + '</button>' +
       '</div>' +
       '<div class="sala-aviso" id="sala-aviso" hidden></div>' +
       '<div class="sala-espera" id="sala-espera" hidden></div>' +
       '<div class="sala-grid sola" id="sala-grid"></div>' +
-      '<div class="sala-chat" id="sala-chat" hidden>' +
-        '<div id="sala-chat-lineas" class="flex-col" style="gap:6px"></div>' +
-        '<form id="sala-chat-form"><input name="texto" autocomplete="off" placeholder="Escribe un mensaje…"><button class="btn btn-ghost btn-sm" type="submit">' + icon('send') + '</button></form>' +
-      '</div>' +
       '<div class="sala-pie" id="sala-pie"></div>' +
       '<div id="sala-audio"></div>';
     document.body.appendChild(capa);
@@ -18770,23 +18797,7 @@ window.CITY_TOWERS_MODEL = null;
     }, 1000);
 
     capa.querySelector('[data-sala="salir"]').addEventListener('click', () => salir(false));
-    capa.querySelector('[data-sala="chat"]').addEventListener('click', () => {
-      const caja = capa.querySelector('#sala-chat');
-      caja.hidden = !caja.hidden;
-      if (!caja.hidden) {
-        const inp = caja.querySelector('input');
-        if (inp) inp.focus();
-      }
-    });
-    const form = capa.querySelector('#sala-chat-form');
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const inp = form.querySelector('input');
-      const texto = String(inp.value || '').trim().slice(0, 600);
-      if (!texto || !room) return;
-      enviarChat(texto);
-      inp.value = '';
-    });
+    capa.querySelector('[data-sala="chat"]').addEventListener('click', () => abrirChat());
     return capa;
   }
 
@@ -18906,8 +18917,44 @@ window.CITY_TOWERS_MODEL = null;
   }
 
   /* ---------------------------------------------------------------- */
-  /* Chat de la reunión                                                */
+  /* Chat de la reunión (en un modal sobre el video)                   */
   /* ---------------------------------------------------------------- */
+
+  function horaCorta() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function actualizarBadgeChat() {
+    const b = document.getElementById('sala-chat-badge');
+    if (!b) return;
+    b.textContent = sinLeer > 99 ? '99+' : String(sinLeer);
+    b.hidden = sinLeer === 0;
+  }
+
+  function pintarLineas() {
+    const caja = document.getElementById('sala-chat-lineas');
+    if (!caja) return;
+    if (!mensajes.length) {
+      caja.innerHTML = '<div class="vacio">Todavía no hay mensajes. Escribe el primero.</div>';
+      return;
+    }
+    caja.innerHTML = mensajes.map((m) =>
+      '<div class="linea"><b>' + esc(m.quien) + (m.propio ? ' (tú)' : '') + ':</b> ' + esc(m.texto) +
+      '<span class="hora">' + esc(m.hora) + '</span></div>').join('');
+    caja.scrollTop = caja.scrollHeight;
+  }
+
+  /** Guarda el mensaje y, si el modal está cerrado, marca el contador. */
+  function registrarMensaje(quien, texto, propio) {
+    mensajes.push({ quien: String(quien || ''), texto: String(texto || ''), propio: Boolean(propio), hora: horaCorta() });
+    if (mensajes.length > 300) mensajes = mensajes.slice(-300);
+    if (document.getElementById('sala-chat-lineas')) pintarLineas();
+    else {
+      sinLeer += 1;
+      actualizarBadgeChat();
+    }
+  }
 
   function enviarChat(texto) {
     if (!room || !sdk) return;
@@ -18915,19 +18962,44 @@ window.CITY_TOWERS_MODEL = null;
     try {
       room.localParticipant.publishData(data, { reliable: true });
     } catch (e) { /* sin permiso de datos */ }
-    pintarChat((room.localParticipant.name || 'Tú'), texto, true);
+    registrarMensaje((room.localParticipant && room.localParticipant.name) || 'Tú', texto, true);
   }
 
-  function pintarChat(quien, texto, propio) {
-    if (!capa) return;
-    const caja = capa.querySelector('#sala-chat-lineas');
-    if (!caja) return;
-    const linea = document.createElement('div');
-    linea.className = 'linea';
-    linea.innerHTML = '<b>' + esc(quien) + (propio ? ' (tú)' : '') + ':</b> ' + esc(texto);
-    caja.appendChild(linea);
-    const scroller = capa.querySelector('#sala-chat');
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  function abrirChat() {
+    if (!datos) return;
+    sinLeer = 0;
+    actualizarBadgeChat();
+    if (document.getElementById('sala-chat-lineas')) return;
+    App.modal({
+      title: 'Chat de la reunión',
+      size: 'sm',
+      body: '<div class="sala-chat-panel">' +
+          '<div class="sala-chat-lineas" id="sala-chat-lineas"></div>' +
+          '<form class="sala-chat-form" id="sala-chat-form">' +
+            '<input name="texto" autocomplete="off" maxlength="600" placeholder="Escribe un mensaje…">' +
+            '<button class="btn btn-primary btn-sm" type="submit">' + icon('send') + 'Enviar</button>' +
+          '</form>' +
+          '<div class="xs muted">Los mensajes se ven en la sala mientras la reunión esté abierta.</div>' +
+        '</div>',
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>'
+    });
+    pintarLineas();
+    const form = document.getElementById('sala-chat-form');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const entrada = form.querySelector('input');
+        const texto = String(entrada.value || '').trim().slice(0, 600);
+        if (!texto) return;
+        enviarChat(texto);
+        entrada.value = '';
+        entrada.focus();
+      });
+    }
+    setTimeout(() => {
+      const entrada = document.querySelector('.sala-chat-form input');
+      if (entrada) entrada.focus();
+    }, 140);
   }
 
   /* ---------------------------------------------------------------- */
@@ -18957,7 +19029,7 @@ window.CITY_TOWERS_MODEL = null;
         const texto = new TextDecoder().decode(payload);
         const msg = JSON.parse(texto);
         if (msg && msg.tipo === 'chat' && msg.texto) {
-          pintarChat((participante && participante.name) || 'Alguien', String(msg.texto).slice(0, 600), false);
+          registrarMensaje((participante && participante.name) || 'Alguien', String(msg.texto).slice(0, 600), false);
         }
       } catch (e) { /* mensaje que no es del chat */ }
     });
@@ -19181,6 +19253,8 @@ window.CITY_TOWERS_MODEL = null;
     }
     datos = null;
     cerrarCapa();
+    // Si el chat de la reunión seguía abierto, se cierra con la sala.
+    if (document.getElementById('sala-chat-form') && App.closeModal) App.closeModal();
     // Refresca la lista de salas (o la agenda) al salir de la reunión.
     if (App.render && document.getElementById('view')) {
       try { App.render(); } catch (e) { /* la vista se está montando */ }
