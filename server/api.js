@@ -1338,6 +1338,7 @@ function meetingPublic(row, actor) {
     creadoPorId: row.creado_por_id || '',
     creado: row.creado || '',
     actualizado: row.actualizado || '',
+    puedeBorrar: puedeEliminar(actor, row, 'agenda'),
     mia: Boolean(yoId) && (String(row.creado_por_id) === yoId || asistentes.some((a) => String(a.id) === yoId))
   };
 }
@@ -1440,7 +1441,7 @@ function saveMeeting(payload, session) {
   return { ok: true, id, reunion: meetingPublic(row, actor) };
 }
 
-function deleteMeeting(payload, session) {
+async function deleteMeeting(payload, session) {
   const actor = session && session.user;
   const p = payload || {};
   const row = db.prepare('SELECT * FROM meetings WHERE id = ? AND is_demo = ?').get(String(p.id || ''), envFlag());
@@ -1450,9 +1451,20 @@ function deleteMeeting(payload, session) {
     err.status = 403;
     throw err;
   }
+  // Si la sala seguía abierta se cierra también en el servidor de video.
+  if (String(row.sala_estado || '') === 'abierta' && livekitConfig().listo) {
+    try {
+      await livekitCall('DeleteRoom', { room: salaDeReunion(row) });
+    } catch (err) {
+      /* la sala pudo estar vacía: no impide borrar la reunión */
+    }
+  }
+  const revocados = users.revocarInvitadosDeReunion(row.id);
+  db.prepare('DELETE FROM meeting_attendance WHERE meeting_id = ?').run(row.id);
   db.prepare('DELETE FROM meetings WHERE id = ?').run(row.id);
-  ops.logAudit(actor, 'eliminar', 'reunion', row.id, `${row.fecha} ${row.hora} · ${row.titulo}`);
-  return { ok: true, id: row.id };
+  ops.logAudit(actor, 'eliminar', 'reunion', row.id,
+    `${row.fecha} ${row.hora} · ${row.titulo}` + (revocados ? ` · invitados revocados: ${revocados}` : ''));
+  return { ok: true, id: row.id, revocados };
 }
 
 /** Próximas reuniones de un cliente, para la ficha de Cuentas 360°. */
