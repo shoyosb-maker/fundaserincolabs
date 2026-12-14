@@ -2327,6 +2327,52 @@ table.data th.repo-check input, table.data td.repo-check input { width: auto; ac
   font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
   background: rgba(255, 255, 255, .12); font-variant-numeric: tabular-nums;
 }
+.repo-head-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.repo-head-bar .repo-tabs { margin-bottom: 0; }
+.repo-view { margin-left: auto; }
+
+/* Tablero: arrastrar clientes a la columna del comercial */
+.repo-board { display: flex; gap: 12px; align-items: flex-start; overflow-x: auto; padding: 2px 2px 8px; }
+.repo-col {
+  flex: 0 0 262px; min-width: 238px; display: flex; flex-direction: column;
+  border: 1px solid var(--outline-variant); border-radius: var(--radius-md); background: var(--low);
+  max-height: 60vh; transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.repo-col.over { border-color: var(--primary); background: rgba(var(--primary-rgb), .08); box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb), .35); }
+.repo-col.sin { border-style: dashed; }
+.repo-col-head { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-bottom: 1px solid var(--outline-variant); }
+.repo-col-head .grow { min-width: 0; }
+.repo-col-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow: auto; }
+.repo-card {
+  border: 1px solid var(--outline-variant); border-radius: var(--radius); background: var(--container);
+  padding: 9px 10px; cursor: grab; transition: border-color .15s, transform .15s;
+  user-select: none; -webkit-user-select: none;
+}
+.repo-card:hover { border-color: rgba(var(--secondary-rgb), .42); transform: translateY(-1px); }
+.repo-card.dragging { opacity: .45; cursor: grabbing; }
+.repo-ghost {
+  position: fixed; z-index: 420; pointer-events: none; max-width: 240px;
+  padding: 7px 12px; border-radius: 999px; background: var(--secondary); color: #052029;
+  font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .38);
+}
+body.repo-dragging, body.repo-dragging * { cursor: grabbing !important; }
+.repo-card-top { display: flex; align-items: center; gap: 6px; }
+.repo-card-top .truncate { flex: 1 1 auto; min-width: 0; }
+.repo-card-empty {
+  padding: 12px 8px; text-align: center; font-size: 11.5px; color: var(--on-variant);
+  border: 1px dashed var(--outline-variant); border-radius: var(--radius);
+}
+@media (max-width: 720px) {
+  .repo-view { margin-left: 0; width: 100%; }
+  .repo-col { flex: 0 0 84%; }
+  .repo-card { cursor: default; }
+  .repo-aviso-pc { display: none; }
+}
+.repo-aviso-movil { display: none; }
+@media (max-width: 720px) {
+  .repo-aviso-movil { display: block; }
+}
 .repo-gestion { display: flex; flex-direction: column; gap: 4px; max-width: 240px; }
 .repo-nota {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -5380,6 +5426,15 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'Pulsa <b>Guardar gestión</b>: si había una descripción anterior se reemplaza y queda con fecha y autor.',
           'Al escribir una descripción el cliente pasa solo a <b>Ya trabajado</b>.',
           'La misma descripción aparece en <b>Cuentas 360°</b>, en la tarjeta <b>Gestión comercial</b>.'
+        ] },
+        { type: 'steps', title: 'Repartir cartera arrastrando clientes', items: [
+          'Pulsa <b>Tablero</b> arriba a la derecha de la tabla: aparece una columna por comercial y una columna <b>Sin asignar</b>.',
+          'Arrastra una tarjeta de cliente y suéltala en la columna del comercial que la va a atender.',
+          'Si el cliente ya estaba con otro comercial, se mueve: se retira del anterior y queda con el nuevo.',
+          'Mantén <b>Ctrl</b> mientras sueltas para <b>sumar</b> otro comercial sin quitar el que ya lo tenía.',
+          'Para dejarlo sin cartera, suéltalo en <b>Sin asignar</b> y confirma.',
+          'Las pestañas <b>Todos</b>, <b>Ya trabajados</b> y <b>En frío</b> y la búsqueda también filtran el tablero.',
+          'En el teléfono el arrastre no está disponible: usa el botón <b>Asignar comerciales</b> de cada tarjeta.'
         ] },
         { type: 'steps', title: 'Asignar cartera en bloque', items: [
           'Marca la casilla de uno o varios clientes: aparece la barra de acciones sobre la tabla.',
@@ -9092,7 +9147,7 @@ window.CITY_TOWERS_MODEL = null;
   'use strict';
 
   /* Repositorio de clientes: base completa y cartera de cada comercial. */
-  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', comercial: '', sel: [], pendientes: [] };
+  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', vista: 'lista', comercial: '', sel: [], pendientes: [] };
   var GESTION_ORIGEN = { id: '', estado: 'frio', notas: '' };
 
   function repo() {
@@ -9198,6 +9253,206 @@ window.CITY_TOWERS_MODEL = null;
     }).join('');
   }
 
+  function listHtml() {
+    return '<div class="table-wrap"><table class="data"><thead><tr>' +
+      '<th class="repo-check"><input type="checkbox" id="repo-all" data-act="repo-all" aria-label="Seleccionar todos"></th>' +
+      '<th>Cliente</th><th>Contacto</th><th>Ubicación</th><th>Cartera</th>' +
+      '<th>ARR</th><th>Salud</th><th>Gestión</th><th class="right">Acciones</th>' +
+    '</tr></thead><tbody id="repo-rows">' + rowsHtml() + '</tbody></table></div>';
+  }
+
+  /* ---------- Tablero: una columna por comercial, clientes arrastrables ---------- */
+
+  function boardColumns() {
+    var d = repo();
+    var cols = [{ key: '', nombre: 'Sin asignar', avatar: '', clientes: [] }];
+    var byKey = { '': cols[0] };
+    (d.equipo || []).forEach(function (u) {
+      var col = { key: String(u.id), nombre: u.nombre || u.id, avatar: u.avatar || u.nombre || u.id, clientes: [] };
+      byKey[col.key] = col;
+      cols.push(col);
+    });
+    visibles().forEach(function (c) {
+      if (!c.owners.length) { cols[0].clientes.push(c); return; }
+      c.owners.forEach(function (o) {
+        var key = String(o.id || '');
+        var col = byKey[key];
+        if (!col) {
+          col = { key: key, nombre: o.nombre || 'Comercial', avatar: o.nombre || 'C', clientes: [], heredado: true };
+          byKey[key] = col;
+          cols.push(col);
+        }
+        col.clientes.push(c);
+      });
+    });
+    return cols;
+  }
+
+  function boardCard(c, colKey) {
+    var editable = App.can('edit');
+    return '<article class="repo-card" data-id="' + App.esc(c.id) + '" data-col="' + App.esc(colKey) + '">' +
+      '<div class="repo-card-top">' +
+        '<span class="small strong truncate" title="' + App.esc(c.nombre) + '">' + App.esc(c.nombre) + '</span>' +
+        (editable ? '<button class="btn btn-ghost btn-icon" data-act="repo-gestion" data-id="' + App.esc(c.id) +
+          '" title="Gestión y seguimiento">' + App.icon('edit_note') + '</button>' : '') +
+        (repo().puedeAsignar ? '<button class="btn btn-ghost btn-icon" data-act="repo-assign" data-id="' + App.esc(c.id) +
+          '" title="Asignar comerciales">' + App.icon('switch_account') + '</button>' : '') +
+      '</div>' +
+      '<div class="xs muted truncate">' + App.esc([c.ciudad, c.estado].filter(Boolean).join(', ') || 'Sin ubicación') + '</div>' +
+      '<div class="flex" style="gap:4px;flex-wrap:wrap;margin-top:7px">' + gestionBadge(c) +
+        (c.arr ? '<span class="badge neutral">' + App.money(c.arr, true) + '</span>' : '') +
+      '</div>' +
+    '</article>';
+  }
+
+  function boardHtml() {
+    var cols = boardColumns();
+    return '<div class="xs muted repo-aviso-pc" style="margin-bottom:10px">' + App.icon('drag_indicator') +
+        ' Arrastra una tarjeta a la columna del comercial para asignarla. Mantén <b>Ctrl</b> al soltar para sumar otro comercial sin quitar el actual. ' +
+        'Suelta en <b>Sin asignar</b> para dejarla sin cartera.</div>' +
+      '<div class="xs muted repo-aviso-movil" style="margin-bottom:10px">' + App.icon('touch_app') +
+        ' Desliza para ver las columnas de cada comercial. Para asignar, usa el botón <b>Asignar comerciales</b> de la tarjeta.</div>' +
+      '<div class="repo-board" id="repo-board">' + cols.map(function (col) {
+      return '<section class="repo-col' + (col.key ? '' : ' sin') + '" data-drop="' + App.esc(col.key) + '">' +
+        '<header class="repo-col-head">' +
+          (col.avatar ? App.avatar(col.avatar, 'sm') : '<span class="avatar">' + App.icon('person_off') + '</span>') +
+          '<div class="grow"><div class="small strong truncate">' + App.esc(col.nombre) + '</div>' +
+            '<div class="xs muted">' + col.clientes.length + (col.clientes.length === 1 ? ' cliente' : ' clientes') +
+            (col.heredado ? ' · histórico' : '') + '</div></div>' +
+        '</header>' +
+        '<div class="repo-col-body">' +
+          (col.clientes.length
+            ? col.clientes.map(function (c) { return boardCard(c, col.key); }).join('')
+            : '<div class="repo-card-empty">' +
+              (col.key ? 'Arrastra aquí los clientes de ' + App.esc(col.nombre.split(' ')[0]) : 'Sin clientes pendientes') +
+              '</div>') +
+        '</div>' +
+      '</section>';
+    }).join('') + '</div>';
+  }
+
+  /* Arrastrar y soltar: mover un cliente de una columna a otra. */
+  var DRAG = null;
+
+  function moverCliente(origen, destino) {
+    if (!DRAG || !DRAG.id) return Promise.resolve();
+    var id = DRAG.id;
+    var desde = String(origen || '');
+    var hacia = String(destino || '');
+    if (desde === hacia) return Promise.resolve();
+    var cliente = findClient(id);
+    var nombre = cliente ? cliente.nombre : 'Cliente';
+
+    if (!hacia) {
+      // Soltar en "Sin asignar" retira toda la cartera del cliente.
+      App.confirm('Dejar sin comercial',
+        nombre + ' quedará sin comerciales a cargo. El historial de cartera se conserva.',
+        'Quitar cartera', function () {
+          return App.api('clientAssign', { accountIds: [id], userIds: [], accion: 'reemplazar' })
+            .then(function (res) {
+              App.toast(res.retirados + (res.retirados === 1 ? ' asignación retirada' : ' asignaciones retiradas'), 'ok');
+              return refresh().then(paint);
+            });
+        }, true);
+      return Promise.resolve();
+    }
+
+    var sumar = Boolean(DRAG.sumar);
+    return App.api('clientAssign', {
+      accountIds: [id],
+      userIds: [hacia],
+      quitarIds: sumar ? [] : (desde ? [desde] : []),
+      accion: sumar ? 'asignar' : 'mover'
+    }).then(function () {
+      var destinoNombre = '';
+      (repo().equipo || []).forEach(function (u) {
+        if (String(u.id) === hacia) destinoNombre = u.nombre || '';
+      });
+      App.toast(sumar
+        ? nombre + ' sumado a la cartera de ' + (destinoNombre || 'el comercial')
+        : nombre + ' asignado a ' + (destinoNombre || 'el comercial'), 'ok');
+      return refresh().then(paint);
+    }).catch(function (err) {
+      App.toast(err.message || 'No se pudo mover el cliente', 'err');
+    });
+  }
+
+  /* Arrastre con el puntero: funciona con el mouse de cualquier navegador y no
+     depende del drag-and-drop nativo. En el teléfono se usa el botón Asignar. */
+  function bindBoardDrag() {
+    var host = document.getElementById('repo-body');
+    if (!host || host.dataset.dragBound) return;
+    host.dataset.dragBound = '1';
+    var drag = null;
+
+    function columnAt(x, y) {
+      var el = document.elementFromPoint(x, y);
+      return el && el.closest ? el.closest('[data-drop]') : null;
+    }
+
+    function limpiar() {
+      Array.prototype.forEach.call(host.querySelectorAll('.repo-card.dragging'), function (c) { c.classList.remove('dragging'); });
+      Array.prototype.forEach.call(host.querySelectorAll('.repo-col.over'), function (c) { c.classList.remove('over'); });
+      document.body.classList.remove('repo-dragging');
+    }
+
+    function onMove(ev) {
+      if (!drag) return;
+      if (!drag.started) {
+        if (Math.abs(ev.clientX - drag.x) < 5 && Math.abs(ev.clientY - drag.y) < 5) return;
+        drag.started = true;
+        drag.el.classList.add('dragging');
+        document.body.classList.add('repo-dragging');
+        var ghost = document.createElement('div');
+        ghost.className = 'repo-ghost';
+        ghost.textContent = drag.nombre;
+        document.body.appendChild(ghost);
+        drag.ghost = ghost;
+      }
+      if (drag.ghost) {
+        drag.ghost.style.left = (ev.clientX + 14) + 'px';
+        drag.ghost.style.top = (ev.clientY + 12) + 'px';
+      }
+      var col = columnAt(ev.clientX, ev.clientY);
+      drag.over = col ? col.getAttribute('data-drop') : null;
+      Array.prototype.forEach.call(host.querySelectorAll('.repo-col.over'), function (c) {
+        if (c !== col) c.classList.remove('over');
+      });
+      if (col) col.classList.add('over');
+      ev.preventDefault();
+    }
+
+    function onUp(ev) {
+      if (!drag) return;
+      var d = drag;
+      drag = null;
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+      if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+      limpiar();
+      if (!d.started || d.over === null) return;
+      DRAG = { id: d.id, col: d.col, sumar: Boolean(ev.ctrlKey || ev.metaKey) };
+      moverCliente(d.col, d.over).finally(function () { DRAG = null; });
+    }
+
+    host.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType && ev.pointerType !== 'mouse') return;
+      if (ev.button !== 0) return;
+      if (ev.target.closest && ev.target.closest('button, a, input, select')) return;
+      var card = ev.target.closest ? ev.target.closest('.repo-card') : null;
+      if (!card) return;
+      drag = {
+        id: card.getAttribute('data-id'),
+        col: card.getAttribute('data-col') || '',
+        el: card,
+        nombre: (card.querySelector('.small.strong') || {}).innerText || 'Cliente',
+        x: ev.clientX, y: ev.clientY, started: false, over: null, ghost: null
+      };
+      document.addEventListener('pointermove', onMove, true);
+      document.addEventListener('pointerup', onUp, true);
+    });
+  }
+
   function repoStat(icono, label, value, hint) {
     return '<div class="card kpi"><div class="kicker">' + App.icon(icono) + ' ' + label + '</div>' +
       '<div class="kpi-value">' + value + '</div>' +
@@ -9230,18 +9485,37 @@ window.CITY_TOWERS_MODEL = null;
     });
   }
 
+  function paintViewSwitch() {
+    var host = document.getElementById('repo-view');
+    if (!host) return;
+    host.querySelectorAll('[data-vista]').forEach(function (btn) {
+      btn.classList.toggle('on', btn.getAttribute('data-vista') === REPO.vista);
+    });
+  }
+
   function paint() {
-    var tbody = document.getElementById('repo-rows');
-    if (!tbody) return;
-    tbody.innerHTML = rowsHtml();
+    var body = document.getElementById('repo-body');
+    if (!body) return;
+    body.innerHTML = REPO.vista === 'tablero' ? boardHtml() : listHtml();
     var stats = document.getElementById('repo-stats');
     if (stats) stats.innerHTML = statsHtml();
     paintTabs();
+    paintViewSwitch();
     var list = visibles();
     var count = document.getElementById('repo-count');
     if (count) {
       count.textContent = list.length + (list.length === 1 ? ' cliente' : ' clientes') +
         (repo().soloMiCartera ? ' en tu cartera' : '');
+    }
+    var bulk = document.getElementById('repo-bulk');
+    if (bulk) {
+      var selectionable = REPO.vista === 'lista';
+      bulk.style.display = selectionable && REPO.sel.length ? 'flex' : 'none';
+      var label = document.getElementById('repo-bulk-count');
+      if (label) {
+        label.textContent = REPO.sel.length +
+          (REPO.sel.length === 1 ? ' cliente seleccionado' : ' clientes seleccionados');
+      }
     }
     var all = document.getElementById('repo-all');
     if (all) {
@@ -9249,15 +9523,7 @@ window.CITY_TOWERS_MODEL = null;
       all.checked = list.length > 0 && sel === list.length;
       all.indeterminate = sel > 0 && sel < list.length;
     }
-    var bulk = document.getElementById('repo-bulk');
-    if (bulk) {
-      bulk.style.display = REPO.sel.length ? 'flex' : 'none';
-      var label = document.getElementById('repo-bulk-count');
-      if (label) {
-        label.textContent = REPO.sel.length +
-          (REPO.sel.length === 1 ? ' cliente seleccionado' : ' clientes seleccionados');
-      }
-    }
+    bindBoardDrag();
   }
 
   function teamCheckboxes(team, selected) {
@@ -9479,6 +9745,7 @@ window.CITY_TOWERS_MODEL = null;
       var puede = d.puedeAsignar;
       var editable = App.can('edit');
       var s = d.stats || {};
+      if (!puede) REPO.vista = 'lista';
       var teamOptions = (d.equipo || []).map(function (u) {
         return { value: u.id, label: u.nombre || u.id };
       });
@@ -9492,7 +9759,7 @@ window.CITY_TOWERS_MODEL = null;
             '</div>' +
             '<h2>Clientes</h2>' +
             '<p>' + (puede
-              ? 'Toda la base de clientes en un solo lugar: separa los ya trabajados de los que están en frío y asigna cartera.'
+              ? 'Reparte la cartera arrastrando clientes a la columna de cada comercial, separa los ya trabajados de los que están en frío y ajusta la gestión de cada uno.'
               : 'Estos son los clientes que tienes asignados.') + '</p>' +
           '</div>' +
           '<div class="spacer"></div>' +
@@ -9505,13 +9772,23 @@ window.CITY_TOWERS_MODEL = null;
         '</div>' +
         '<div class="grid grid-4" id="repo-stats" style="margin-bottom:16px">' + statsHtml() + '</div>' +
         '<div class="card">' +
-          '<div class="chip-toggle repo-tabs" id="repo-tabs">' +
-            '<button type="button" class="' + (REPO.tab === 'todos' ? 'on' : '') + '" data-act="repo-tab" data-tab="todos">' +
-              App.icon('groups') + 'Todos <span class="repo-tab-n">' + (s.total || 0) + '</span></button>' +
-            '<button type="button" class="' + (REPO.tab === 'trabajados' ? 'on' : '') + '" data-act="repo-tab" data-tab="trabajados">' +
-              App.icon('handshake') + 'Ya trabajados <span class="repo-tab-n">' + (s.trabajados || 0) + '</span></button>' +
-            '<button type="button" class="' + (REPO.tab === 'frios' ? 'on' : '') + '" data-act="repo-tab" data-tab="frios">' +
-              App.icon('ac_unit') + 'En frío <span class="repo-tab-n">' + (s.frios || 0) + '</span></button>' +
+          '<div class="repo-head-bar">' +
+            '<div class="chip-toggle repo-tabs" id="repo-tabs">' +
+              '<button type="button" class="' + (REPO.tab === 'todos' ? 'on' : '') + '" data-act="repo-tab" data-tab="todos">' +
+                App.icon('groups') + 'Todos <span class="repo-tab-n">' + (s.total || 0) + '</span></button>' +
+              '<button type="button" class="' + (REPO.tab === 'trabajados' ? 'on' : '') + '" data-act="repo-tab" data-tab="trabajados">' +
+                App.icon('handshake') + 'Ya trabajados <span class="repo-tab-n">' + (s.trabajados || 0) + '</span></button>' +
+              '<button type="button" class="' + (REPO.tab === 'frios' ? 'on' : '') + '" data-act="repo-tab" data-tab="frios">' +
+                App.icon('ac_unit') + 'En frío <span class="repo-tab-n">' + (s.frios || 0) + '</span></button>' +
+            '</div>' +
+            (puede
+              ? '<div class="chip-toggle repo-view" id="repo-view">' +
+                '<button type="button" class="' + (REPO.vista === 'lista' ? 'on' : '') + '" data-act="repo-vista" data-vista="lista">' +
+                  App.icon('table_rows') + 'Lista</button>' +
+                '<button type="button" class="' + (REPO.vista === 'tablero' ? 'on' : '') + '" data-act="repo-vista" data-vista="tablero">' +
+                  App.icon('view_kanban') + 'Tablero</button>' +
+                '</div>'
+              : '') +
           '</div>' +
           '<div class="repo-toolbar">' +
             '<label class="repo-search">' + App.icon('search') +
@@ -9546,11 +9823,7 @@ window.CITY_TOWERS_MODEL = null;
               : '') +
             '<button class="btn btn-ghost btn-sm" data-act="repo-clear-sel">' + App.icon('close') + 'Limpiar</button>' +
           '</div>' +
-          '<div class="table-wrap"><table class="data"><thead><tr>' +
-            '<th class="repo-check"><input type="checkbox" id="repo-all" data-act="repo-all" aria-label="Seleccionar todos"></th>' +
-            '<th>Cliente</th><th>Contacto</th><th>Ubicación</th><th>Cartera</th>' +
-            '<th>ARR</th><th>Salud</th><th>Gestión</th><th class="right">Acciones</th>' +
-          '</tr></thead><tbody id="repo-rows">' + rowsHtml() + '</tbody></table></div>' +
+          '<div id="repo-body">' + (REPO.vista === 'tablero' && puede ? boardHtml() : listHtml()) + '</div>' +
         '</div>';
     });
   };
@@ -9586,6 +9859,13 @@ window.CITY_TOWERS_MODEL = null;
 
   App.on('repo-filter', function (el) { REPO.filtro = el.value; paint(); });
   App.on('repo-tab', function (el) { REPO.tab = el.getAttribute('data-tab') || 'todos'; paint(); });
+  App.on('repo-vista', function (el) {
+    var vista = el.getAttribute('data-vista') === 'tablero' ? 'tablero' : 'lista';
+    if (vista === REPO.vista) return;
+    REPO.vista = vista;
+    REPO.sel = [];
+    paint();
+  });
   App.on('repo-comercial', function (el) { REPO.comercial = el.value; paint(); });
   App.on('repo-clear-sel', function () { REPO.sel = []; paint(); });
   App.on('repo-open', function (el) { App.go('account', el.getAttribute('data-id')); });

@@ -947,11 +947,12 @@ function clientsRepo(payload, session) {
   };
 }
 
-/** Asigna o retira clientes de la cartera de uno o varios comerciales. */
+/** Asigna, mueve o retira clientes de la cartera de uno o varios comerciales. */
 function clientAssign(payload, session) {
   const actor = session && session.user;
   const p = payload || {};
-  const accion = ['asignar', 'quitar', 'reemplazar'].indexOf(String(p.accion || 'asignar')) >= 0
+  const acciones = ['asignar', 'quitar', 'reemplazar', 'mover'];
+  const accion = acciones.indexOf(String(p.accion || 'asignar')) >= 0
     ? String(p.accion || 'asignar')
     : 'asignar';
   const accountIds = [...new Set(
@@ -960,9 +961,13 @@ function clientAssign(payload, session) {
   const userIds = [...new Set(
     (Array.isArray(p.userIds) ? p.userIds : (p.userId ? [p.userId] : [])).map((v) => String(v || '')).filter(Boolean)
   )];
+  // En "mover" se indica de qué comercial se retira el cliente.
+  const quitarIds = [...new Set(
+    (Array.isArray(p.quitarIds) ? p.quitarIds : (p.quitarId ? [p.quitarId] : [])).map((v) => String(v || '')).filter(Boolean)
+  )];
   if (!accountIds.length) throw new Error('Selecciona al menos un cliente');
   // "reemplazar" sin comerciales equivale a dejar el cliente sin cartera.
-  if (accion === 'asignar' && !userIds.length) throw new Error('Selecciona al menos un comercial');
+  if ((accion === 'asignar' || accion === 'mover') && !userIds.length) throw new Error('Selecciona al menos un comercial');
 
   const team = new Map(assignableUsers().map((u) => [String(u.id), u]));
   for (const id of userIds) {
@@ -993,6 +998,12 @@ function clientAssign(payload, session) {
           if (addAssignment(accountId, team.get(userId), actor)) asignados += 1;
           else sinCambios += 1;
         }
+        if (accion === 'mover') {
+          for (const userId of quitarIds) {
+            if (userIds.indexOf(userId) >= 0) continue;
+            if (removeAssignment(accountId, userId, actor)) retirados += 1;
+          }
+        }
       }
       syncPrimaryOwner(accountId);
     }
@@ -1002,7 +1013,8 @@ function clientAssign(payload, session) {
     throw err;
   }
 
-  ops.logAudit(actor, accion === 'quitar' ? 'retirar' : 'asignar', 'cartera',
+  const verbo = accion === 'quitar' ? 'retirar' : accion === 'mover' ? 'mover' : 'asignar';
+  ops.logAudit(actor, verbo, 'cartera',
     accountIds.length === 1 ? accountIds[0] : `${accountIds.length} clientes`,
     `${asignados} asignados · ${retirados} retirados`);
 
