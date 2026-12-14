@@ -11295,6 +11295,7 @@ window.CITY_TOWERS_MODEL = null;
 
   function agDetalle(m) {
     var d = AGENDA.datos || {};
+    var puedeBorrar = d.puedeBorrar || String(m.creadoPorId) === String(d.yo || '');
     var personas = (m.asistentes || []).map(agPersona).join(', ');
     App.modal({
       title: m.titulo,
@@ -11334,7 +11335,7 @@ window.CITY_TOWERS_MODEL = null;
         '</div>' +
       '</div>',
       footer: (d.puedeEditar
-        ? '<button class="btn btn-danger" data-act="ag-del" data-id="' + App.esc(m.id) + '">' + App.icon('delete') + 'Eliminar</button>' +
+        ? (puedeBorrar ? '<button class="btn btn-danger" data-act="ag-del" data-id="' + App.esc(m.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
           '<button class="btn btn-ghost" data-act="ag-editar" data-id="' + App.esc(m.id) + '">' + App.icon('edit') + 'Editar</button>'
         : '') +
         '<button class="btn btn-primary" data-act="close-modal">Cerrar</button>'

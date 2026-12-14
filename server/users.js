@@ -746,7 +746,7 @@ const METHOD_RULES = {
   clientsHistory: ['clients'],
   agendaData: ['agenda'],
   saveMeeting: ['agenda', 'edit'],
-  deleteMeeting: ['agenda', 'delete'],
+  deleteMeeting: ['agenda'],
   accountMeetings: { any: ['account', 'agenda'] },
   projectsData: ['projects'],
   saveProject: ['projects', 'edit'],

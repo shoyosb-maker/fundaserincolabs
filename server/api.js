@@ -1332,11 +1332,17 @@ function saveMeeting(payload, session) {
 }
 
 function deleteMeeting(payload, session) {
+  const actor = session && session.user;
   const p = payload || {};
   const row = db.prepare('SELECT * FROM meetings WHERE id = ? AND is_demo = ?').get(String(p.id || ''), envFlag());
   if (!row) errorValidacion('Reunión no encontrada');
+  if (!puedeEliminar(actor, row, 'agenda')) {
+    const err = new Error('Solo quien creó la reunión o un administrador puede eliminarla');
+    err.status = 403;
+    throw err;
+  }
   db.prepare('DELETE FROM meetings WHERE id = ?').run(row.id);
-  ops.logAudit(session && session.user, 'eliminar', 'reunion', row.id, `${row.fecha} ${row.hora} · ${row.titulo}`);
+  ops.logAudit(actor, 'eliminar', 'reunion', row.id, `${row.fecha} ${row.hora} · ${row.titulo}`);
   return { ok: true, id: row.id };
 }
 
