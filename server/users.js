@@ -73,6 +73,7 @@ const SECTIONS = [
   { key: 'pipeline', label: 'Pipeline', icon: 'view_kanban' },
   { key: 'clients', label: 'Clientes', icon: 'groups' },
   { key: 'account', label: 'Cuentas 360°', icon: 'domain' },
+  { key: 'agenda', label: 'Agenda', icon: 'calendar_month' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
   { key: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread' },
   { key: 'chats', label: 'Conversaciones', icon: 'forum' },
@@ -148,28 +149,28 @@ const ROLES = [
     key: 'gerente',
     label: 'Gerente comercial',
     description: 'Administra toda la base de clientes: reparte cartera, ve todos los clientes, informes e importación.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'quotes', 'chats', 'inbox',
       'analytics', 'reports', 'imports', 'automations', 'ia', 'edit', 'assign', 'ai', 'email']
   },
   {
     key: 'ventas',
     label: 'Ventas',
-    description: 'Pipeline, clientes, cuentas, cotizaciones, conversaciones y correo.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'quotes', 'chats', 'inbox',
+    description: 'Pipeline, clientes, cuentas, agenda, cotizaciones, conversaciones y correo.',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'quotes', 'chats', 'inbox',
       'analytics', 'reports', 'ia', 'edit', 'ai', 'email']
   },
   {
     key: 'operaciones',
     label: 'Operaciones',
-    description: 'Clientes, cotizaciones, importación, informes y automatizaciones.',
-    permissions: ['dashboard', 'clients', 'quotes', 'analytics', 'reports', 'imports', 'automations',
+    description: 'Clientes, agenda, cotizaciones, importación, informes y automatizaciones.',
+    permissions: ['dashboard', 'clients', 'agenda', 'quotes', 'analytics', 'reports', 'imports', 'automations',
       'ia', 'edit', 'delete']
   },
   {
     key: 'lectura',
     label: 'Solo lectura',
     description: 'Consulta de las pantallas principales, sin cambios ni envíos.',
-    permissions: ['dashboard', 'pipeline', 'account', 'quotes', 'analytics', 'reports']
+    permissions: ['dashboard', 'pipeline', 'account', 'agenda', 'quotes', 'analytics', 'reports']
   }
 ];
 
@@ -739,6 +740,10 @@ const METHOD_RULES = {
   clientAssign: ['clients', 'assign'],
   clientGestion: ['clients', 'edit'],
   clientsHistory: ['clients'],
+  agendaData: ['agenda'],
+  saveMeeting: ['agenda', 'edit'],
+  deleteMeeting: ['agenda', 'delete'],
+  accountMeetings: { any: ['account', 'agenda'] },
   updateAccountOwner: ['account', 'edit'],
 
   realDashboardData: ['dashboard'],
@@ -871,6 +876,33 @@ function ensureClientsSection() {
 }
 
 ensureClientsSection();
+
+/**
+ * La agenda de reuniones llegó después. Quien ya trabaja la base de clientes
+ * recibe la sección nueva (solo se agrega; nunca se quita nada) y los permisos
+ * de rol guardados se actualizan igual.
+ */
+function ensureAgendaSection() {
+  const rows = db.prepare('SELECT id, permisos FROM users').all();
+  for (const row of rows) {
+    const permisos = parsePermissions(row.permisos);
+    if (permisos.agenda || !permisos.clients) continue;
+    permisos.agenda = true;
+    db.prepare('UPDATE users SET permisos = ? WHERE id = ?').run(JSON.stringify(permisos), row.id);
+  }
+  try {
+    for (const row of db.prepare('SELECT role, permisos FROM role_permissions').all()) {
+      const permisos = parsePermissions(row.permisos);
+      if (permisos.agenda || !permisos.clients) continue;
+      permisos.agenda = true;
+      db.prepare('UPDATE role_permissions SET permisos = ? WHERE role = ?').run(JSON.stringify(permisos), row.role);
+    }
+  } catch (err) {
+    /* La tabla de permisos por rol puede no existir en bases antiguas. */
+  }
+}
+
+ensureAgendaSection();
 
 module.exports = {
   SECTIONS,

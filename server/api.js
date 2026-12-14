@@ -1024,7 +1024,6 @@ function clientAssign(payload, session) {
 
 /** Estados de gestión comercial de un cliente. */
 const GESTION_ESTADOS = new Set(['frio', 'trabajado']);
-
 /**
  * Marca el cliente como "en frío" o "ya trabajado" y guarda la descripción de
  * lo que se ha hablado con él. Escribir la descripción lo pasa a trabajado,
@@ -1108,6 +1107,258 @@ function clientsHistory(payload, session) {
       retiradoPor: row.removed_por || '',
       activo: !row.removed_at
     }))
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Agenda: reuniones con clientes                                      */
+/* ------------------------------------------------------------------ */
+
+const MEETING_TIPOS = new Set(['reunion', 'llamada', 'visita', 'demo', 'seguimiento']);
+const MEETING_PROVEEDORES = new Set(['meet', 'teams', 'zoom', 'telefono', 'presencial', 'otro']);
+const MEETING_ESTADOS = new Set(['programada', 'realizada', 'cancelada']);
+
+/** Error de validación de la agenda (400 en la API, no 500). */
+function errorAgenda(mensaje) {
+  const err = new Error(mensaje);
+  err.status = 400;
+  throw err;
+}
+
+/** Fecha local `YYYY-MM-DD` real (descarta 2026-02-31 y similares). */
+function fechaISOValida(valor) {
+  const f = String(valor || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return '';
+  const partes = f.split('-').map(Number);
+  const dt = new Date(partes[0], partes[1] - 1, partes[2]);
+  if (dt.getFullYear() !== partes[0] || dt.getMonth() !== partes[1] - 1 || dt.getDate() !== partes[2]) return '';
+  return f;
+}
+
+/** Hora local `HH:mm`, acepta 9:00 y la deja como 09:00. */
+function horaValida(valor) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(valor || '').trim());
+  if (!m) return '';
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return '';
+  return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+}
+
+function hoyLocalISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function finDeReunion(hora, duracion) {
+  const partes = String(hora || '09:00').split(':').map(Number);
+  const total = (partes[0] * 60 + partes[1] + (Number(duracion) || 0)) % (24 * 60);
+  return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+}
+
+function asistentesDe(texto) {
+  try {
+    const lista = JSON.parse(String(texto || '[]'));
+    return Array.isArray(lista) ? lista.filter((a) => a && (a.id || a.email)) : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+/**
+ * Asistentes normalizados: usuarios activos del CRM por id y correos externos.
+ * Se guardan con nombre y correo para que la invitación se pueda copiar.
+ */
+function normalizarAsistentes(lista) {
+  const salida = [];
+  const vistos = new Set();
+  for (const bruto of (Array.isArray(lista) ? lista : [])) {
+    const a = bruto || {};
+    const id = String(a.id || '').trim();
+    if (id) {
+      if (vistos.has('u:' + id)) continue;
+      const row = db.prepare('SELECT id, nombre, email FROM users WHERE id = ?').get(id);
+      if (!row) continue;
+      vistos.add('u:' + id);
+      salida.push({ tipo: 'usuario', id: row.id, nombre: row.nombre || '', email: row.email || '' });
+      continue;
+    }
+    const email = String(a.email || '').trim().toLowerCase().slice(0, 160);
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) continue;
+    if (vistos.has('e:' + email)) continue;
+    vistos.add('e:' + email);
+    salida.push({ tipo: 'externo', id: '', nombre: String(a.nombre || '').trim().slice(0, 80), email });
+  }
+  return salida.slice(0, 40);
+}
+
+/** El gerente comercial (o el super usuario) ve toda la agenda. */
+function verTodaLaAgenda(actor) {
+  if (!actor) return false;
+  if (actor.super) return true;
+  return users.canAccess(actor, ['assign']);
+}
+
+/** Usuarios activos que se pueden invitar a una reunión. */
+function equipoAgenda() {
+  return db.prepare('SELECT id, nombre, email FROM users WHERE activo = 1 ORDER BY nombre COLLATE NOCASE')
+    .all()
+    .map((u) => ({ id: u.id, nombre: u.nombre || '', email: u.email || '' }));
+}
+
+function meetingPublic(row, actor) {
+  const asistentes = asistentesDe(row.asistentes);
+  const duracion = Number(row.duracion) || 30;
+  const yoId = String((actor && actor.id) || '');
+  return {
+    id: row.id,
+    titulo: row.titulo,
+    tipo: row.tipo,
+    cuentaId: row.account_id || '',
+    cuenta: row.cuenta || '',
+    fecha: row.fecha,
+    hora: row.hora,
+    duracion,
+    fin: finDeReunion(row.hora, duracion),
+    proveedor: row.proveedor || '',
+    enlace: row.enlace || '',
+    descripcion: row.descripcion || '',
+    asistentes,
+    estado: row.estado || 'programada',
+    creadoPor: row.creado_por || '',
+    creadoPorId: row.creado_por_id || '',
+    creado: row.creado || '',
+    actualizado: row.actualizado || '',
+    mia: Boolean(yoId) && (String(row.creado_por_id) === yoId || asistentes.some((a) => String(a.id) === yoId))
+  };
+}
+
+/** Reuniones del rango pedido, con el equipo y los clientes para el formulario. */
+function agendaData(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const hoy = hoyLocalISO();
+  const desde = fechaISOValida(p.desde) || hoy;
+  const hasta = fechaISOValida(p.hasta) || desde;
+  const verTodo = verTodaLaAgenda(actor);
+  const miCartera = onlyOwnPortfolio(session) ? new Set(assignedAccountIds(actor && actor.id)) : null;
+  const yoId = String((actor && actor.id) || '');
+
+  const rows = db.prepare('SELECT * FROM meetings WHERE fecha >= ? AND fecha <= ? AND is_demo = ? ORDER BY fecha, hora, id')
+    .all(desde, hasta, envFlag());
+
+  const reuniones = rows.filter((row) => {
+    if (verTodo) return true;
+    if (String(row.creado_por_id) === yoId) return true;
+    if (asistentesDe(row.asistentes).some((a) => String(a.id) === yoId)) return true;
+    return Boolean(miCartera && row.account_id && miCartera.has(String(row.account_id)));
+  }).map((row) => meetingPublic(row, actor));
+
+  return {
+    ok: true,
+    hoy,
+    desde,
+    hasta,
+    yo: yoId,
+    verTodo,
+    reuniones,
+    equipo: equipoAgenda(),
+    clientes: visibleAccountRows(session).map((a) => ({ id: a.id, nombre: a.nombre, ciudad: a.ciudad || '' })),
+    puedeEditar: users.canAccess(actor, ['agenda', 'edit']),
+    puedeBorrar: users.canAccess(actor, ['agenda', 'delete'])
+  };
+}
+
+/** Crea o actualiza una reunión de la agenda. */
+function saveMeeting(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const idPedido = String(p.id || '').trim();
+  const previa = idPedido
+    ? db.prepare('SELECT * FROM meetings WHERE id = ? AND is_demo = ?').get(idPedido, envFlag())
+    : null;
+  if (idPedido && !previa) errorAgenda('Reunión no encontrada');
+
+  const titulo = String(p.titulo || '').trim().slice(0, 140);
+  if (titulo.length < 3) errorAgenda('Escribe sobre qué va a ser la reunión');
+  const fecha = fechaISOValida(p.fecha);
+  if (!fecha) errorAgenda('Elige una fecha válida para la reunión');
+  const hora = horaValida(p.hora);
+  if (!hora) errorAgenda('Elige la hora en la que empieza la reunión');
+  const duracion = Math.min(600, Math.max(5, num(p.duracion) || 30));
+  const tipo = MEETING_TIPOS.has(String(p.tipo)) ? String(p.tipo) : 'reunion';
+  const proveedor = MEETING_PROVEEDORES.has(String(p.proveedor)) ? String(p.proveedor) : '';
+  const enlace = String(p.enlace || '').trim().slice(0, 500);
+  if (enlace && !/^https?:\/\/\S+$/i.test(enlace)) {
+    errorAgenda('El enlace de la reunión debe empezar por http:// o https://');
+  }
+  const descripcion = String(p.descripcion || '').trim().slice(0, 4000);
+  const asistentes = normalizarAsistentes(p.asistentes);
+  const estado = MEETING_ESTADOS.has(String(p.estado)) ? String(p.estado) : 'programada';
+
+  const accountId = String(p.accountId || p.account_id || '').trim();
+  let cuenta = '';
+  if (accountId) {
+    const visibles = new Set(visibleAccountRows(session).map((a) => String(a.id)));
+    if (!visibles.has(accountId)) errorAgenda('Ese cliente no está en tu cartera');
+    const acc = db.prepare('SELECT nombre FROM accounts WHERE id = ?').get(accountId);
+    if (!acc) errorAgenda('Cliente no encontrado');
+    cuenta = acc.nombre || '';
+  }
+
+  const now = nowIso();
+  const id = previa ? previa.id : 'MTG-' + Date.now().toString(36).toUpperCase() +
+    Math.random().toString(36).slice(2, 6).toUpperCase();
+  const quien = String((actor && (actor.nombre || actor.usuario)) || '');
+
+  if (previa) {
+    db.prepare(`UPDATE meetings SET titulo = ?, tipo = ?, account_id = ?, cuenta = ?, fecha = ?, hora = ?,
+                  duracion = ?, proveedor = ?, enlace = ?, descripcion = ?, asistentes = ?, estado = ?, actualizado = ?
+                WHERE id = ?`)
+      .run(titulo, tipo, accountId, cuenta, fecha, hora, duracion, proveedor, enlace, descripcion,
+        JSON.stringify(asistentes), estado, now, previa.id);
+  } else {
+    db.prepare(`INSERT INTO meetings (id, titulo, tipo, account_id, cuenta, fecha, hora, duracion,
+                  proveedor, enlace, descripcion, asistentes, estado, creado_por_id, creado_por,
+                  creado, actualizado, is_demo)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, titulo, tipo, accountId, cuenta, fecha, hora, duracion, proveedor, enlace, descripcion,
+        JSON.stringify(asistentes), estado, String((actor && actor.id) || ''), quien, now, now, envFlag());
+  }
+
+  ops.logAudit(actor, previa ? 'editar' : 'crear', 'reunion', id, `${fecha} ${hora} · ${titulo}`);
+  const row = db.prepare('SELECT * FROM meetings WHERE id = ?').get(id);
+  return { ok: true, id, reunion: meetingPublic(row, actor) };
+}
+
+function deleteMeeting(payload, session) {
+  const p = payload || {};
+  const row = db.prepare('SELECT * FROM meetings WHERE id = ? AND is_demo = ?').get(String(p.id || ''), envFlag());
+  if (!row) errorAgenda('Reunión no encontrada');
+  db.prepare('DELETE FROM meetings WHERE id = ?').run(row.id);
+  ops.logAudit(session && session.user, 'eliminar', 'reunion', row.id, `${row.fecha} ${row.hora} · ${row.titulo}`);
+  return { ok: true, id: row.id };
+}
+
+/** Próximas reuniones de un cliente, para la ficha de Cuentas 360°. */
+function accountMeetings(payload, session) {
+  const p = payload || {};
+  const accountId = String(p.accountId || p.id || '');
+  if (!accountId) errorAgenda('Falta el cliente');
+  const visible = visibleAccountRows(session).some((a) => String(a.id) === accountId);
+  if (!visible) errorAgenda('Ese cliente no está en tu cartera');
+  const hoy = hoyLocalISO();
+  const reuniones = db.prepare('SELECT * FROM meetings WHERE account_id = ? AND is_demo = ? ORDER BY fecha DESC, hora DESC')
+    .all(accountId, envFlag())
+    .map((row) => meetingPublic(row, session && session.user));
+  const proximas = reuniones
+    .filter((m) => m.fecha >= hoy && m.estado === 'programada')
+    .sort((a, b) => String(a.fecha + a.hora).localeCompare(String(b.fecha + b.hora)));
+  return {
+    ok: true,
+    proximas: proximas.slice(0, 6),
+    total: reuniones.length,
+    ultima: reuniones.filter((m) => m.fecha < hoy || m.estado === 'realizada')[0] || null
   };
 }
 
@@ -7176,6 +7427,10 @@ module.exports = {
   clientAssign,
   clientGestion,
   clientsHistory,
+  agendaData,
+  saveMeeting,
+  deleteMeeting,
+  accountMeetings,
   realDashboardData,
   realTeamData,
   realMemberProfile,

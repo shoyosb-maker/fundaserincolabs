@@ -377,6 +377,32 @@ CREATE INDEX IF NOT EXISTS idx_assign_account ON account_assignments(account_id)
 CREATE INDEX IF NOT EXISTS idx_assign_user ON account_assignments(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_assign_activa
   ON account_assignments(account_id, user_id) WHERE removed_at = '';
+
+-- Agenda: reuniones con clientes (la videollamada se guarda como enlace).
+-- Fecha y hora se guardan como texto local (YYYY-MM-DD y HH:mm) para que el
+-- calendario no se desplace por zonas horarias.
+CREATE TABLE IF NOT EXISTS meetings (
+  id            TEXT PRIMARY KEY,
+  titulo        TEXT NOT NULL,
+  tipo          TEXT NOT NULL DEFAULT 'reunion',
+  account_id    TEXT NOT NULL DEFAULT '',
+  cuenta        TEXT NOT NULL DEFAULT '',
+  fecha         TEXT NOT NULL,
+  hora          TEXT NOT NULL,
+  duracion      INTEGER NOT NULL DEFAULT 30,
+  proveedor     TEXT NOT NULL DEFAULT '',
+  enlace        TEXT NOT NULL DEFAULT '',
+  descripcion   TEXT NOT NULL DEFAULT '',
+  asistentes    TEXT NOT NULL DEFAULT '[]',
+  estado        TEXT NOT NULL DEFAULT 'programada',
+  creado_por_id TEXT NOT NULL DEFAULT '',
+  creado_por    TEXT NOT NULL DEFAULT '',
+  creado        TEXT NOT NULL,
+  actualizado   TEXT NOT NULL,
+  is_demo       INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_meetings_fecha ON meetings(fecha);
+CREATE INDEX IF NOT EXISTS idx_meetings_account ON meetings(account_id);
 `);
 
 /**
