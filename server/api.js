@@ -430,11 +430,14 @@ const MAX_STATE_BYTES = 2 * 1024 * 1024;
 
 function statesData(payload, session) {
   const actor = session && session.user;
+  const alcance = alcanceCartera(session);
   const sections = {};
   for (const row of db.prepare('SELECT key, value FROM app_state').all()) {
     if (!users.canStateKey(actor, row.key)) continue;
     try {
-      sections[row.key] = JSON.parse(row.value);
+      const valor = JSON.parse(row.value);
+      // El tablero de pipeline se entrega recortado a la cartera del comercial.
+      sections[row.key] = row.key === 'pipelineData' ? pipelineFiltrado(valor, alcance) : valor;
     } catch (err) {
       console.error('Estado inválido en ' + row.key + ': ' + err.message);
     }
@@ -451,9 +454,14 @@ function saveState(payload, session) {
     denied.status = 403;
     throw denied;
   }
+  let valor = p.value;
+  if (key === 'pipelineData') {
+    const alcance = alcanceCartera(session);
+    if (alcance) valor = pipelineFusionado(sectionOf('pipelineData'), p.value, alcance);
+  }
   let json;
   try {
-    json = JSON.stringify(p.value);
+    json = JSON.stringify(valor);
   } catch (err) {
     throw new Error('No se pudo serializar la sección');
   }
@@ -807,6 +815,97 @@ function visibleAccountRows(session) {
   if (!onlyOwnPortfolio(session)) return rows;
   const mine = new Set(assignedAccountIds(session.user.id));
   return rows.filter((row) => mine.has(String(row.id)));
+}
+
+/**
+ * Alcance de cartera de la sesión. Devuelve null cuando la persona ve todo
+ * (gerente comercial, administradores) y un objeto con los ids y nombres de
+ * sus clientes cuando es un comercial que solo trabaja su cartera.
+ */
+function alcanceCartera(session) {
+  if (!onlyOwnPortfolio(session)) return null;
+  const ids = new Set(assignedAccountIds(session.user.id));
+  const nombres = new Set();
+  for (const row of db.prepare('SELECT id, nombre FROM accounts' + realOnly()).all()) {
+    if (ids.has(String(row.id))) nombres.add(normKey(row.nombre));
+  }
+  return { ids, nombres, userId: String(session.user.id) };
+}
+
+/** ¿La oportunidad pertenece a un cliente que la persona puede ver? */
+function dealEnAlcance(deal, alcance) {
+  if (!alcance) return true;
+  if (!deal) return false;
+  const id = String(deal.accountId || '');
+  if (id && alcance.ids.has(id)) return true;
+  const nombre = normKey(deal.cuenta || '');
+  return Boolean(nombre) && alcance.nombres.has(nombre);
+}
+
+/** Copia del tablero de pipeline solo con las oportunidades de la cartera. */
+function pipelineFiltrado(data, alcance) {
+  if (!alcance || !data || typeof data !== 'object') return data;
+  const copia = JSON.parse(JSON.stringify(data));
+  if (Array.isArray(copia.stages)) {
+    copia.stages.forEach((stage) => {
+      if (Array.isArray(stage.deals)) stage.deals = stage.deals.filter((d) => dealEnAlcance(d, alcance));
+    });
+  }
+  return copia;
+}
+
+/**
+ * Al guardar el tablero desde la vista filtrada, se mezcla con lo guardado:
+ * el comercial solo puede cambiar, mover, agregar o quitar sus propias
+ * oportunidades; las de los demás quedan intactas.
+ */
+function pipelineFusionado(guardado, entrante, alcance) {
+  const base = JSON.parse(JSON.stringify(guardado && typeof guardado === 'object' ? guardado : {}));
+  const nuevo = entrante && typeof entrante === 'object' ? entrante : {};
+
+  const etapaBase = new Map();
+  (base.stages || []).forEach((s) => (s.deals || []).forEach((d) => etapaBase.set(String(d.id), String(s.id))));
+  const etapaNueva = new Map();
+  (nuevo.stages || []).forEach((s) => (s.deals || []).forEach((d) => {
+    etapaNueva.set(String(d.id), { deal: d, etapa: String(s.id) });
+  }));
+
+  const porEtapa = new Map();
+  const bucket = (id) => {
+    const key = String(id);
+    if (!porEtapa.has(key)) porEtapa.set(key, { ajenas: [], propias: [] });
+    return porEtapa.get(key);
+  };
+
+  (base.stages || []).forEach((stage) => {
+    const b = bucket(stage.id);
+    (stage.deals || []).forEach((deal) => {
+      const id = String(deal.id);
+      if (!dealEnAlcance(deal, alcance)) { b.ajenas.push(deal); return; }
+      const entrada = etapaNueva.get(id);
+      if (!entrada) return; // el comercial la quitó
+      if (String(entrada.etapa) !== String(stage.id)) return; // se movió: la pone el pase siguiente
+      b.propias.push(entrada.deal);
+    });
+  });
+
+  etapaNueva.forEach((entrada, id) => {
+    if (!etapaBase.has(id)) { bucket(entrada.etapa).propias.push(entrada.deal); return; } // nueva
+    if (String(etapaBase.get(id)) !== entrada.etapa) bucket(entrada.etapa).propias.push(entrada.deal); // movida
+  });
+
+  (base.stages || []).forEach((stage) => {
+    const b = bucket(stage.id);
+    stage.deals = b.ajenas.concat(b.propias);
+  });
+
+  (nuevo.stages || []).forEach((stage) => {
+    if ((base.stages || []).some((s) => String(s.id) === String(stage.id))) return;
+    base.stages = base.stages || [];
+    base.stages.push(stage);
+  });
+
+  return base;
 }
 
 function assignmentId() {
@@ -1827,6 +1926,18 @@ function quoteItems(quoteId) {
     }));
 }
 
+/** Una cotizaci?n solo se puede ver o tocar si el cliente est? en la cartera. */
+function exigirCotizacionVisible(quote, session) {
+  const alcance = alcanceCartera(session);
+  if (!alcance || !quote) return;
+  const id = String(quote.account_id || '');
+  if (id && alcance.ids.has(id)) return;
+  if (alcance.nombres.has(normKey(quote.cuenta || ''))) return;
+  const err = new Error('Esa cotizaci?n no pertenece a tus clientes');
+  err.status = 403;
+  throw err;
+}
+
 function quoteView(row) {
   const items = quoteItems(row.id);
   const subtotal = round2(items.reduce((sum, it) => sum + it.subtotal, 0));
@@ -1875,8 +1986,10 @@ function accountEmailFor(row) {
   return (acc && String(acc.email || '').trim()) || '';
 }
 
-function quotesData() {
-  const rows = db.prepare('SELECT * FROM quotes' + realOnly() + ' ORDER BY created_at DESC').all();
+function quotesData(payload, session) {
+  const alcance = alcanceCartera(session);
+  const rows = db.prepare('SELECT * FROM quotes' + realOnly() + ' ORDER BY created_at DESC').all()
+    .filter((row) => !alcance || alcance.ids.has(String(row.account_id || '')) || alcance.nombres.has(normKey(row.cuenta || '')));
   return {
     quotes: rows.map((q) => {
       const view = quoteView(q);
@@ -1901,16 +2014,25 @@ function findQuote(id) {
   return row;
 }
 
-function quoteDetail(payload) {
+function quoteDetail(payload, session) {
   const id = String((payload && payload.id) || payload || '');
   const row = findQuote(id);
   if (!row) throw new Error('Cotización no encontrada');
+  exigirCotizacionVisible(row, session);
   return quoteView(row);
 }
 
-function createQuote(payload) {
+function createQuote(payload, session) {
   const p = payload || {};
   const account = p.accountId ? envRow('accounts', p.accountId, 'Cuenta') : null;
+  if (account) {
+    const alcance = alcanceCartera(session);
+    if (alcance && !alcance.ids.has(String(account.id))) {
+      const err = new Error('Ese cliente no est? en tu cartera');
+      err.status = 403;
+      throw err;
+    }
+  }
   const cuenta = text(p.cuenta || (account ? account.nombre : ''), 200);
   if (!cuenta) throw new Error('Selecciona o escribe el cliente de la cotización');
 
@@ -1931,9 +2053,10 @@ function createQuote(payload) {
   return { ok: true, quote: quoteView(db.prepare('SELECT * FROM quotes WHERE id = ?').get(id)) };
 }
 
-function addQuoteItem(payload) {
+function addQuoteItem(payload, session) {
   const p = payload || {};
   const quote = envRow('quotes', p.quoteId, 'Cotización');
+  exigirCotizacionVisible(quote, session);
   const concepto = text(p.concepto || p.descripcion || p.detalle, 200);
   if (!concepto) throw new Error('Escribe el concepto de la línea');
   const count = Number(db.prepare('SELECT COUNT(*) AS n FROM quote_items WHERE quote_id = ?').get(quote.id).n);
@@ -1952,9 +2075,10 @@ function addQuoteItem(payload) {
   return { ok: true, quote: quoteView(db.prepare('SELECT * FROM quotes WHERE id = ?').get(quote.id)) };
 }
 
-function saveQuote(payload) {
+function saveQuote(payload, session) {
   const p = payload || {};
   const quote = envRow('quotes', p.id, 'Cotización');
+  exigirCotizacionVisible(quote, session);
 
   const sets = [];
   const values = [];
@@ -2002,6 +2126,7 @@ function escapeHtml(value) {
 async function sendQuote(payload, session) {
   const p = payload || {};
   const quote = envRow('quotes', p.id, 'Cotización');
+  exigirCotizacionVisible(quote, session);
   const view = quoteView(db.prepare('SELECT * FROM quotes WHERE id = ?').get(quote.id));
   const destino = emailer.emailsOf(p.email || p.para || view.email_cliente || view.account.email)[0] || '';
   if (!destino) throw new Error('Escribe el correo del cliente para enviar la cotización');
@@ -2103,19 +2228,21 @@ async function sendQuote(payload, session) {
 }
 
 /** Devuelve una cotización enviada a borrador (por si se envió a quien no era). */
-function quoteDraft(payload) {
+function quoteDraft(payload, session) {
   const p = payload || {};
   const quote = envRow('quotes', p.id, 'Cotización');
+  exigirCotizacionVisible(quote, session);
   db.prepare("UPDATE quotes SET estado = 'borrador', updated_at = ? WHERE id = ?").run(nowIso(), quote.id);
   return { ok: true, quote: quoteView(db.prepare('SELECT * FROM quotes WHERE id = ?').get(quote.id)) };
 }
 
 /* Borra la cotización y sus conceptos (quote_items tiene ON DELETE CASCADE y
    además se limpian a mano por si la base viene de una versión anterior). */
-function deleteQuote(payload) {
+function deleteQuote(payload, session) {
   const p = payload || {};
   const id = String(p.id || p.quoteId || '');
   const quote = envRow('quotes', id, 'Cotización');
+  exigirCotizacionVisible(quote, session);
   db.prepare('DELETE FROM quote_items WHERE quote_id = ?').run(quote.id);
   db.prepare('DELETE FROM quotes WHERE id = ?').run(quote.id);
   return { ok: true, eliminada: quote.id, numero: quote.numero, cuenta: quote.cuenta };
@@ -2201,11 +2328,20 @@ function sellerRoster() {
  * comercial asignado, y el pipeline abierto alimenta la proyeccion. Las metas
  * vienen de Equipo y metas (teamData) y el responsable de accounts.owner_id.
  */
-function buildAnalytics() {
-  const accounts = db.prepare('SELECT * FROM accounts' + realOnly()).all();
+function buildAnalytics(session) {
+  const alcance = alcanceCartera(session);
+  const accounts = visibleAccountRows(session);
 
   // El equipo sale de Usuarios; la cuenta asignada resuelve el comercial.
   const roster = sellerRoster();
+  if (alcance) {
+    const yo = String((session && session.user && (session.user.nombre || session.user.usuario)) || '');
+    for (const key of Object.keys(roster)) {
+      const coincide = String(roster[key].id || '') === alcance.userId ||
+        (yo && normKey(roster[key].nombre) === normKey(yo));
+      if (!coincide) delete roster[key];
+    }
+  }
   const userByName = {};
   Object.keys(roster).forEach((key) => {
     if (roster[key].user) userByName[normKey(roster[key].nombre)] = roster[key];
@@ -2250,7 +2386,7 @@ function buildAnalytics() {
   // Todo usuario activo aparece aunque todavia no tenga cartera.
   Object.keys(roster).forEach((key) => { if (roster[key].sales) touchSeller(roster[key].nombre, roster[key].id); });
 
-  const deals = pipelineDeals();
+  const deals = pipelineDeals(session);
   const openDeals = deals.filter((d) => !d.won && !d.lost);
   const openByAccount = {};
   openDeals.forEach((d) => {
@@ -2447,8 +2583,8 @@ function moneyShort(value) {
   return '$' + round2(n);
 }
 
-function analyticsData() {
-  return buildAnalytics().analytics;
+function analyticsData(payload, session) {
+  return buildAnalytics(session).analytics;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2465,7 +2601,8 @@ const STAGE_NAMES = {
   perdido: 'Perdida'
 };
 
-function pipelineDeals() {
+function pipelineDeals(session) {
+  const alcance = alcanceCartera(session);
   const data = sectionOf('pipelineData');
   const stages = Array.isArray(data.stages) ? data.stages : [];
   const out = [];
@@ -2475,6 +2612,7 @@ function pipelineDeals() {
     const won = /ganad|cerrad|won|exito|exitosa/.test(key);
     const lost = /perdid|lost|cancel/.test(key);
     (stage.deals || []).forEach((deal) => {
+      if (!dealEnAlcance(deal, alcance)) return;
       out.push(Object.assign({}, deal, {
         etapa: stage.id,
         etapaNombre: name,
@@ -2492,10 +2630,10 @@ function probabilityOf(deal) {
   return Math.max(0, Math.min(100, num(value)));
 }
 
-function realDashboardData() {
-  const analytics = buildAnalytics().analytics;
-  const accounts = db.prepare('SELECT * FROM accounts' + realOnly()).all();
-  const allDeals = pipelineDeals();
+function realDashboardData(payload, session) {
+  const analytics = buildAnalytics(session).analytics;
+  const accounts = visibleAccountRows(session);
+  const allDeals = pipelineDeals(session);
   const openDeals = allDeals.filter((d) => !d.won && !d.lost);
   const closedDeals = allDeals.filter((d) => d.won || d.lost);
   const wonDeals = closedDeals.filter((d) => d.won);
@@ -2630,8 +2768,8 @@ function realDashboardData() {
   };
 }
 
-function citySalesData() {
-  return buildAnalytics().citySales;
+function citySalesData(payload, session) {
+  return buildAnalytics(session).citySales;
 }
 
 /* Buscador global en modo real: cuentas, oportunidades y cotizaciones. */
@@ -2641,6 +2779,7 @@ function realGlobalSearch(payload, session) {
   const empty = { accounts: [], deals: [], contacts: [], quotes: [] };
   if (!needle) return empty;
   const actor = session && session.user;
+  const sesion = session;
   const matches = function (value) { return normKey(value).indexOf(needle) !== -1; };
   const accountsOut = [];
   const dealsOut = [];
@@ -2648,7 +2787,7 @@ function realGlobalSearch(payload, session) {
   const quotesOut = [];
 
   if (users.canAccess(actor, ['account'])) {
-    const accounts = db.prepare('SELECT * FROM accounts' + realOnly()).all();
+    const accounts = visibleAccountRows(session);
     accounts.forEach((a) => {
       if (matches([a.nombre, a.industria, a.ciudad, a.estado, a.contacto, a.email, a.tax_id, a.telefono].join(' '))) {
         accountsOut.push({
@@ -2664,7 +2803,7 @@ function realGlobalSearch(payload, session) {
   }
 
   if (users.canAccess(actor, ['pipeline'])) {
-    pipelineDeals().forEach((d) => {
+    pipelineDeals(sesion).forEach((d) => {
       if (!d.accountId) return;
       if (matches([d.cuenta, d.owner].join(' '))) {
         dealsOut.push({ id: d.accountId, nombre: d.cuenta || 'Oportunidad', meta: d.etapaNombre + ' · ' + moneyShort(d.valor) });
@@ -2673,7 +2812,10 @@ function realGlobalSearch(payload, session) {
   }
 
   if (users.canAccess(actor, ['quotes'])) {
-    db.prepare('SELECT * FROM quotes' + realOnly() + ' ORDER BY created_at DESC').all().forEach((row) => {
+    const alcance = alcanceCartera(session);
+    db.prepare('SELECT * FROM quotes' + realOnly() + ' ORDER BY created_at DESC').all()
+      .filter((row) => !alcance || alcance.ids.has(String(row.account_id || '')) || alcance.nombres.has(normKey(row.cuenta || '')))
+      .forEach((row) => {
       const v = quoteView(row);
       if (matches(v.numero + ' ' + v.cuenta)) {
         quotesOut.push({ id: v.id, nombre: v.numero, meta: v.cuenta + ' · ' + moneyShort(v.total) });
@@ -2778,11 +2920,11 @@ function saveUserQuotas(payload) {
 }
 
 /* Equipo real: usuarios activos del CRM con su cartera y pipeline. */
-function realTeamData() {
-  const analytics = buildAnalytics().analytics;
+function realTeamData(payload, session) {
+  const analytics = buildAnalytics(session).analytics;
   const usersById = {};
   users.listUsers().forEach((u) => { usersById[u.id] = u; });
-  const openDeals = pipelineDeals().filter((d) => !d.won && !d.lost);
+  const openDeals = pipelineDeals(session).filter((d) => !d.won && !d.lost);
   const openByOwner = {};
   openDeals.forEach((d) => {
     const key = normKey(d.owner || '');
@@ -2839,13 +2981,22 @@ function ownerIdentity(account) {
   return { id: '', nombre: account.owner || '' };
 }
 
-function realMemberProfile(payload) {
+function realMemberProfile(payload, session) {
   const p = payload || {};
   const targetId = String(p.id || '');
   const targetName = normKey(p.nombre || '');
   if (!targetId && !targetName) throw new Error('Falta el comercial');
 
-  const accounts = db.prepare('SELECT * FROM accounts' + realOnly()).all();
+  const alcance = alcanceCartera(session);
+  const accounts = visibleAccountRows(session);
+  if (alcance) {
+    const propio = (targetId && targetId === alcance.userId) || (!targetId && normKey(p.nombre || '') === normKey(session.user.nombre || ''));
+    if (!propio) {
+      const err = new Error('Solo puedes ver tu propia ficha de equipo');
+      err.status = 403;
+      throw err;
+    }
+  }
   const mineAccounts = accounts.filter((a) => {
     const owner = ownerIdentity(a);
     return (targetId && owner.id === targetId) || (!targetId && targetName && normKey(owner.nombre) === targetName);
@@ -2853,13 +3004,13 @@ function realMemberProfile(payload) {
   const accountIds = new Set(mineAccounts.map((a) => a.id));
   const accountNames = new Set(mineAccounts.map((a) => normKey(a.nombre)));
   const memberName = normKey(p.nombre || '');
-  const mineDeals = pipelineDeals().filter((d) => {
+  const mineDeals = pipelineDeals(session).filter((d) => {
     const byOwner = targetId ? false : memberName && normKey(d.owner) === memberName;
     return byOwner || (d.accountId && accountIds.has(d.accountId)) || accountNames.has(normKey(d.cuenta));
   });
   const openDeals = mineDeals.filter((d) => !d.won && !d.lost);
 
-  const team = realTeamData();
+  const team = realTeamData(payload, session);
   const member = team.members.find((m) => (targetId && m.id === targetId) || (!targetId && normKey(m.nombre) === targetName))
     || { id: targetId, nombre: p.nombre || 'Comercial', rol: '', avatar: '—', area: 'ventas', areaLabel: 'Ventas', meta: 0, logrado: 0, pct: 0, pedidos: 0, ciudades: 0, abiertas: 0 };
 
@@ -6221,26 +6372,27 @@ function quoteSnapshot(row) {
   };
 }
 
-function quoteToolCreate(args) {
+function quoteToolCreate(args, sesion) {
   const res = createQuote({
     cuenta: args.cuenta,
     accountId: args.account_id,
     firmante: args.firmante,
     email: args.email
-  });
+  }, sesion);
   const id = res.quote.id;
   const patch = {};
   ['descuento', 'envio', 'moneda'].forEach((field) => {
     if (args[field] !== undefined && args[field] !== '') patch[field] = args[field];
   });
-  if (Object.keys(patch).length) saveQuote(Object.assign({ id }, patch));
+  if (Object.keys(patch).length) saveQuote(Object.assign({ id }, patch), sesion);
   const row = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
   return { ok: true, cotizacion: quoteSnapshot(row), aviso: 'La cotización se crea sin líneas: agrega conceptos con agregar_concepto_cotizacion.' };
 }
 
-function quoteToolAddItem(args) {
+function quoteToolAddItem(args, sesion) {
   const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(String(args.cotizacion_id || ''));
   if (!quote) return { ok: false, error: 'Cotización no encontrada' };
+  exigirCotizacionVisible(quote, sesion);
   if (args.pedido_id) {
     addQuoteItem({ quoteId: quote.id, orderId: args.pedido_id });
   } else {
@@ -6264,12 +6416,13 @@ function quoteToolState(args, actor) {
   }
   const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(String(args.id || ''));
   if (!quote) return { ok: false, error: 'Cotización no encontrada' };
+  exigirCotizacionVisible(quote, { user: actor });
   if (estado === 'enviada') {
-    return sendQuote({ id: quote.id, email: args.email }, actor)
+    return sendQuote({ id: quote.id, email: args.email }, { user: actor })
       .then((res) => ({ ok: true, cotizacion: quoteSnapshot(db.prepare('SELECT * FROM quotes WHERE id = ?').get(res.quote.id)), aviso: res.aviso }))
       .catch((err) => ({ ok: false, error: String((err && err.message) || err) }));
   }
-  return quoteDraft({ id: quote.id }).then((res) => ({
+  return quoteDraft({ id: quote.id }, { user: actor }).then((res) => ({
     ok: true,
     cotizacion: quoteSnapshot(db.prepare('SELECT * FROM quotes WHERE id = ?').get(res.quote.id))
   }));
@@ -6493,12 +6646,15 @@ async function executeAiTool(name, args, actor) {
   if (rule !== undefined && !users.canAccess(actor, rule)) {
     return { ok: false, error: 'Tu usuario no tiene permiso para esa acción' };
   }
+  const sesion = actor ? { user: actor } : undefined;
   switch (name) {
     case 'resumen_negocio': {
-      const quotes = db.prepare('SELECT * FROM quotes' + realOnly()).all().map(quoteView);
-      const accounts = accountsList();
-      const analytics = buildAnalytics().analytics;
-      const deals = pipelineDeals();
+      const alcance = alcanceCartera(sesion);
+      const quotes = db.prepare('SELECT * FROM quotes' + realOnly()).all().map(quoteView)
+        .filter((q) => !alcance || alcance.ids.has(String(q.accountId || '')) || alcance.nombres.has(normKey(q.cuenta || '')));
+      const accounts = accountsList(a, sesion);
+      const analytics = buildAnalytics(sesion).analytics;
+      const deals = pipelineDeals(sesion);
       return {
         ok: true,
         clientes: {
@@ -6521,7 +6677,9 @@ async function executeAiTool(name, args, actor) {
       const limite = Math.min(60, Math.max(1, num(a.limite) || 20));
       const cuentas = normKey(a.cuenta);
       const estado = normKey(a.estado);
+      const alcance = alcanceCartera(sesion);
       const rows = db.prepare('SELECT * FROM quotes' + realOnly() + ' ORDER BY created_at DESC').all()
+        .filter((q) => !alcance || alcance.ids.has(String(q.account_id || '')) || alcance.nombres.has(normKey(q.cuenta || '')))
         .filter((q) => !cuentas || normKey(q.cuenta).indexOf(cuentas) !== -1)
         .filter((q) => !estado || normKey(q.estado) === estado)
         .slice(0, limite)
@@ -6534,7 +6692,7 @@ async function executeAiTool(name, args, actor) {
     case 'listar_cuentas': {
       const limite = Math.min(200, Math.max(1, num(a.limite) || 30));
       const q = normKey(a.q);
-      const rows = accountsList()
+      const rows = accountsList(a, sesion)
         .filter((c) => !q || normKey([c.nombre, c.industria, c.ciudad, c.contacto].join(' ')).indexOf(q) !== -1)
         .slice(0, limite)
         .map((c) => ({
@@ -6678,9 +6836,9 @@ async function executeAiTool(name, args, actor) {
       return accountToolUpdate(a);
 
     case 'crear_cotizacion':
-      return quoteToolCreate(a);
+      return quoteToolCreate(a, sesion);
     case 'agregar_concepto_cotizacion':
-      return quoteToolAddItem(a);
+      return quoteToolAddItem(a, sesion);
     case 'actualizar_cotizacion': {
       const patch = { id: a.id };
       ['descuento', 'envio', 'moneda', 'validez', 'firmante', 'cuenta'].forEach((field) => {
@@ -6904,7 +7062,7 @@ async function executeAiTool(name, args, actor) {
     }
 
     case 'listar_equipo': {
-      const board = buildAnalytics().analytics;
+      const board = buildAnalytics(sesion).analytics;
       return {
         ok: true,
         fuente: 'inventario',
@@ -6924,7 +7082,7 @@ async function executeAiTool(name, args, actor) {
       if (!meta) return { ok: false, error: 'Indica la nueva meta (mayor a cero)' };
       const key = String(a.id || '').toUpperCase();
       const nombre = normKey(a.nombre);
-      const board = buildAnalytics().analytics;
+      const board = buildAnalytics(sesion).analytics;
       const target = board.sellers.find((m) => String(m.id || '').toUpperCase() === key)
         || (nombre ? board.sellers.find((m) => normKey(m.nombre).indexOf(nombre) !== -1) : null);
       if (!target) return { ok: false, error: 'No encontré a esa persona en el equipo' };
@@ -7266,8 +7424,10 @@ function health() {
 /* Informes, auditoría, CSV, plantillas y recuperación                 */
 /* ------------------------------------------------------------------ */
 
-function reportsData(payload) {
-  return ops.clientsReport(payload, realMode());
+function reportsData(payload, session) {
+  const alcance = alcanceCartera(session);
+  const extra = alcance ? Object.assign({}, payload || {}, { cuentaIds: [...alcance.ids] }) : payload;
+  return ops.clientsReport(extra, realMode());
 }
 
 function auditData(payload) {

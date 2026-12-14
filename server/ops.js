@@ -98,6 +98,14 @@ function clientsReport(payload, realMode) {
   if (p.ciudad) { where.push('ciudad = ?'); args.push(String(p.ciudad)); }
   if (p.owner) { where.push('(owner LIKE ? OR owner_id = ?)'); args.push('%' + p.owner + '%', String(p.owner)); }
   if (p.cliente) { where.push('(nombre LIKE ? OR id = ?)'); args.push('%' + p.cliente + '%', String(p.cliente)); }
+  if (Array.isArray(p.cuentaIds)) {
+    if (!p.cuentaIds.length) {
+      where.push('1 = 0');
+    } else {
+      where.push('id IN (' + p.cuentaIds.map(() => '?').join(', ') + ')');
+      p.cuentaIds.forEach((id) => args.push(String(id)));
+    }
+  }
   const desde = dateOnly(p.desde);
   const hasta = dateOnly(p.hasta);
   if (desde) { where.push('substr(created_at,1,10) >= ?'); args.push(desde); }

@@ -14477,7 +14477,11 @@ window.CITY_TOWERS_MODEL = null;
   Views.reports = function () {
     return App.api('reportsData', {}).then(function (d) {
       lgReportState.csv = d.csv || '';
-      return '<div class="page-head"><div><h2>Informes</h2><p>Cartera de clientes por departamento, ciudad y comercial · exportación CSV</p></div>' +
+      return '<div class="page-head"><div><h2>Informes</h2><p>' +
+        (App.can('assign')
+          ? 'Cartera de clientes por departamento, ciudad y comercial · exportación CSV'
+          : 'Tu cartera por departamento, ciudad y comercial · exportación CSV') +
+        '</p></div>' +
         '<div class="spacer"></div><div class="page-actions">' +
         '<button class="btn btn-ghost" data-act="report-csv">' + App.icon('download') + 'CSV</button>' +
         '<button class="btn btn-ghost" data-act="report-print">' + App.icon('print') + 'PDF</button></div></div>' +
