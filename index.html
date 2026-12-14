@@ -904,6 +904,9 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 }
 #sala-audio { display: none; }
 body.sala-abierta #lgcrm-local-pill { display: none; }
+/* Con la sala abierta, los diálogos y avisos van por encima del video. */
+body.sala-abierta .modal-wrap { z-index: 340; }
+body.sala-abierta .toasts { z-index: 350; bottom: 88px; }
 .sala-espera {
   flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
   padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .05);
@@ -18757,6 +18760,7 @@ window.CITY_TOWERS_MODEL = null;
       botones.push(pieBoton('pantalla', 'screen_share', pantalla ? 'Dejar de compartir' : 'Compartir pantalla', !pantalla));
     }
     if (datos && datos.moderador) {
+      botones.push(pieBoton('invitar', 'person_add', 'Invitar a un externo', true));
       botones.push('<button type="button" class="sala-ctrl peligro" data-sala="terminar" title="Terminar la reunión para todos">' +
         icon('stop_circle') + ' Terminar</button>');
     }
@@ -18767,6 +18771,7 @@ window.CITY_TOWERS_MODEL = null;
         if (accion === 'micro') alternarMicro();
         else if (accion === 'camara') alternarCamara();
         else if (accion === 'pantalla') alternarPantalla();
+        else if (accion === 'invitar') abrirInvitar(datos.reunion.id);
         else if (accion === 'terminar') terminar();
       });
     });
@@ -19188,21 +19193,24 @@ window.CITY_TOWERS_MODEL = null;
     return undefined;
   });
 
-  App.on('sala-invitar', (el) => {
-    const id = idDe(el);
+  function abrirInvitar(meetingId) {
     App.modal({
       title: 'Invitar a un externo',
       size: 'sm',
       body: '<div class="flex-col" style="gap:12px">' +
         '<div class="banner info" style="align-items:flex-start">' + icon('info') +
-          '<div>Se crea un <b>usuario temporal</b> que solo entra a la sala de esta reunión. Caduca cuando pulses <b>Terminar reunión</b>.</div></div>' +
+          '<div>Se crea un <b>usuario temporal</b> que solo entra a la sala de esta reunión. Caduca cuando pulses <b>Terminar</b>.</div></div>' +
         '<form id="sala-inv-form" class="flex-col" style="gap:10px">' +
           '<label class="field"><span>Nombre del invitado</span><input name="nombre" placeholder="Ej. Juan Pérez" required></label>' +
           '<label class="field"><span>Correo (opcional)</span><input name="email" type="email" placeholder="juan@empresa.com"></label>' +
         '</form></div>',
       footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
-        '<button class="btn btn-primary" data-act="sala-invitar-crear" data-id="' + esc(id) + '">' + icon('person_add') + 'Crear acceso</button>'
+        '<button class="btn btn-primary" data-act="sala-invitar-crear" data-id="' + esc(meetingId) + '">' + icon('person_add') + 'Crear acceso</button>'
     });
+  }
+
+  App.on('sala-invitar', (el) => {
+    abrirInvitar(idDe(el));
     return undefined;
   });
 
@@ -19291,10 +19299,20 @@ window.CITY_TOWERS_MODEL = null;
   });
 
   /* ---------------------------------------------------------------- */
-  /* Pantalla del invitado (#/sala)                                    */
+  /* Pantalla de la sala (#/sala)                                      */
   /* ---------------------------------------------------------------- */
 
-  Views.sala = function () {
+  function hoyLocalISO() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function horaLocal() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function vistaInvitado() {
     const user = (App.state.boot && App.state.boot.user) || {};
     const reunionId = user.reunionId || '';
     setTimeout(() => {
@@ -19302,16 +19320,106 @@ window.CITY_TOWERS_MODEL = null;
       autoAbierto = true;
       entrar(reunionId).then(() => { autoAbierto = false; });
     }, 500);
-    return '<div class="page-head"><div><h1 class="page-title">Sala de reuniones</h1>' +
-        '<p class="page-sub">Tu acceso es temporal: se cierra cuando el anfitrión termina la reunión.</p></div></div>' +
+    return '<div class="page-head"><div><h2>Sala de reuniones</h2>' +
+        '<p>Tu acceso es temporal: se cierra cuando el anfitrión termina la reunión.</p></div></div>' +
       '<div class="card"><div class="flex-col" style="gap:12px;align-items:flex-start">' +
-        '<p class="small" style="margin:0">Cuando la sala esté abierta, entra desde aquí. Si el anfitrión aún no la inició, ' +
+        '<p class="small" style="margin:0">Cuando la sala esté abierta entra desde aquí. Si el anfitrión aún no la inició, ' +
           'verás un aviso y entrarás automáticamente en cuanto la abra.</p>' +
         (reunionId
           ? '<button class="btn btn-primary" data-act="sala-entrar" data-id="' + esc(reunionId) + '">' + icon('videocam') + 'Entrar a la sala</button>'
           : '<div class="banner warn">Tu usuario no tiene una reunión asignada.</div>') +
       '</div></div>';
+  }
+
+  function vistaEquipo() {
+    return App.api('agendaData', { desde: hoyLocalISO(), hasta: hoyLocalISO() })
+      .catch(() => null)
+      .then((datos) => {
+        const reuniones = ((datos && datos.reuniones) || []).filter((m) => m.estado !== 'cancelada');
+        const filas = reuniones.map((m) => {
+          const etiqueta = m.salaEstado === 'abierta'
+            ? App.badge('Abierta', 'success', 'sensors')
+            : (m.salaEstado === 'cerrada' ? App.badge('Terminada', 'neutral', 'stop_circle') : App.badge('Sin iniciar', 'neutral', 'schedule'));
+          const accion = m.salaEstado === 'abierta'
+            ? '<button class="btn btn-primary btn-sm" data-act="sala-entrar" data-id="' + esc(m.id) + '">' + icon('videocam') + 'Entrar</button>'
+            : '<button class="btn btn-ghost btn-sm" data-act="sala-iniciar" data-id="' + esc(m.id) + '">' + icon('play_arrow') + 'Iniciar</button>';
+          return '<div class="list-row"><span class="grow"><b class="small">' + esc(m.titulo) + '</b>' +
+            '<div class="xs muted">' + esc(m.hora + ' · ' + m.duracion + ' min') +
+            (m.salaCerrada ? ' · terminó ' + esc(new Date(m.salaCerrada).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })) : '') +
+            '</div></span><span class="flex" style="gap:6px;align-items:center">' + etiqueta + accion + '</span></div>';
+        }).join('');
+
+        return '<div class="page-head"><div><h2>Sala de reuniones</h2>' +
+            '<p>Crea una sala de prueba y comparte el acceso con quien quieras invitar.</p></div>' +
+            '<div class="spacer"></div>' +
+            '<div class="page-actions">' +
+              '<button class="btn btn-ghost" data-act="go-agenda">' + icon('calendar_month') + 'Ir a la agenda</button>' +
+            '</div></div>' +
+          '<div class="grid grid-2" style="gap:14px;align-items:start">' +
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Reunión rápida</h3>' +
+                '<p class="card-sub">Se crea en la agenda de hoy y abre la sala al instante</p></div>' +
+                App.badge('Prueba', 'secondary', 'science') + '</div>' +
+              '<form id="sala-form-quick" class="flex-col" style="gap:12px">' +
+                '<label class="field"><span>Sobre qué va a ser la reunión</span>' +
+                  '<input name="titulo" placeholder="Ej. Prueba de la sala con el equipo" maxlength="140"></label>' +
+                '<label class="field"><span>Duración</span>' +
+                  '<select name="duracion"><option value="15">15 minutos</option><option value="30" selected>30 minutos</option>' +
+                  '<option value="45">45 minutos</option><option value="60">60 minutos</option></select></label>' +
+              '</form>' +
+              '<div class="flex" style="gap:8px;margin-top:12px;flex-wrap:wrap">' +
+                '<button class="btn btn-primary" data-act="sala-crear">' + icon('videocam') + 'Crear sala y entrar</button>' +
+              '</div>' +
+              '<div class="xs muted" style="margin-top:10px">Si dejas el nombre vacío se usa “Sala rápida” con la fecha y la hora. ' +
+                'Dentro de la sala el botón <b>Invitar</b> crea el usuario temporal para un externo.</div>' +
+            '</div>' +
+            '<div class="card">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Salas de hoy</h3>' +
+                '<p class="card-sub">Las reuniones de hoy con su estado</p></div></div>' +
+              (filas || '<div class="empty" style="padding:18px">' + icon('event_available') +
+                '<div class="small">Hoy no hay reuniones. Crea una con <b>Reunión rápida</b>.</div></div>') +
+            '</div>' +
+          '</div>';
+      });
+  }
+
+  Views.sala = function () {
+    const user = (App.state.boot && App.state.boot.user) || {};
+    return user.invitado ? vistaInvitado() : vistaEquipo();
   };
+
+  App.on('sala-crear', (el) => {
+    const form = document.getElementById('sala-form-quick');
+    if (!form) return undefined;
+    const v = App.formValues(form);
+    const titulo = String(v.titulo || '').trim();
+    el.disabled = true;
+    return App.api('saveMeeting', {
+      titulo: titulo || 'Sala rápida',
+      tipo: 'reunion',
+      fecha: hoyLocalISO(),
+      hora: horaLocal(),
+      duracion: Number(v.duracion) || 30,
+      proveedor: '',
+      enlace: '',
+      descripcion: 'Sala creada desde el CRM para probar la videoconferencia.',
+      asistentes: [],
+      estado: 'programada'
+    }).then((res) => App.api('iniciarSala', { meetingId: res.id }).then(() => res.id))
+      .then((id) => {
+        avisar('Sala creada y abierta', 'ok', 5000);
+        return entrar(id);
+      })
+      .catch((err) => {
+        el.disabled = false;
+        avisar(err.message || 'No se pudo crear la sala', 'err', 9000);
+      });
+  });
+
+  App.on('go-agenda', () => {
+    if (App.go) App.go('agenda');
+    return undefined;
+  });
 })();
 </script>
 </body></html>
