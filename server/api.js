@@ -1882,6 +1882,64 @@ function invitarExterno(payload, session) {
   return Object.assign({ ok: true, reunion: meetingPublic(row, actor) }, res);
 }
 
+/** Equipo del CRM al que un moderador puede invitar a la reunión. */
+function invitablesReunion(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!esModeradorSala(row, actor)) {
+    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede invitar');
+    err.status = 403;
+    throw err;
+  }
+  const ya = new Set(asistentesDe(row.asistentes).map((a) => String(a.id || '')).filter(Boolean));
+  // El organizador ya está dentro de la reunión: no hace falta invitarlo.
+  const excluidos = new Set([String(actor.id || ''), String(row.creado_por_id || '')]);
+  const equipo = db.prepare(
+    "SELECT id, nombre, usuario, rol, email FROM users WHERE activo = 1 AND rol <> 'invitado' ORDER BY nombre COLLATE NOCASE"
+  ).all()
+    .filter((u) => !excluidos.has(String(u.id)))
+    .map((u) => ({
+      id: u.id,
+      nombre: u.nombre || u.usuario,
+      rol: u.rol,
+      rolLabel: users.roleLabel(u.rol),
+      yaInvitado: ya.has(String(u.id))
+    }));
+  return { ok: true, equipo };
+}
+
+/**
+ * Invita a un compañero del CRM a la reunión: queda como asistente y entra
+ * con su propio usuario (no necesita credenciales temporales).
+ */
+function invitarColaborador(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!esModeradorSala(row, actor)) {
+    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede invitar');
+    err.status = 403;
+    throw err;
+  }
+  const u = db.prepare('SELECT id, nombre, usuario, email, rol, activo FROM users WHERE id = ?').get(String(p.userId || ''));
+  if (!u || !u.activo || String(u.rol) === 'invitado') {
+    errorValidacion('Ese usuario del CRM no está disponible para invitar');
+  }
+  const asistentes = asistentesDe(row.asistentes);
+  const yaEstaba = asistentes.some((a) => String(a.id) === String(u.id));
+  if (!yaEstaba) {
+    asistentes.push({ tipo: 'usuario', id: u.id, nombre: u.nombre || '', email: u.email || '' });
+    db.prepare('UPDATE meetings SET asistentes = ?, actualizado = ? WHERE id = ?')
+      .run(JSON.stringify(asistentes), nowIso(), row.id);
+    ops.logAudit(actor, 'invitar', 'reunion', row.id, 'colaborador · ' + (u.nombre || u.usuario));
+  }
+  const fresca = db.prepare('SELECT * FROM meetings WHERE id = ?').get(row.id);
+  return { ok: true, yaEstaba, invitado: { id: u.id, nombre: u.nombre || u.usuario }, reunion: meetingPublic(fresca, actor) };
+}
+
 /** Invitados, asistencia y estado de la sala (se consulta en vivo). */
 async function salaEstado(payload, session) {
   const actor = session && session.user;
@@ -1938,6 +1996,24 @@ async function salaEstado(payload, session) {
   });
 
   const miFila = asistencia.find((a) => String(a.userId) === String(actor.id) && !a.salio);
+
+  // Compañeros del CRM invitados a la reunión (los que no son invitados externos).
+  const idsEquipo = asistentesDe(row.asistentes).map((a) => String(a.id || '')).filter(Boolean);
+  const filasEquipo = idsEquipo.length
+    ? db.prepare(`SELECT id, nombre, rol FROM users WHERE id IN (${idsEquipo.map(() => '?').join(',')})`).all(...idsEquipo)
+    : [];
+  const porIdEquipo = new Map(filasEquipo.map((u) => [String(u.id), u]));
+  const equipo = idsEquipo.map((id) => {
+    const u = porIdEquipo.get(id) || {};
+    return {
+      id,
+      nombre: u.nombre || '',
+      rol: u.rol || '',
+      rolLabel: u.rol ? users.roleLabel(u.rol) : '',
+      dentro: Boolean(dentro.has(identidadSala({ id: id })))
+    };
+  });
+
   return {
     ok: true,
     reunion: meetingPublic(row, actor),
@@ -1949,6 +2025,7 @@ async function salaEstado(payload, session) {
     admitido: invitado ? Boolean(miFila && miFila.admitido) : true,
     dentro: conectados.map((x) => ({ identidad: x.identity, nombre: x.name || x.identity })),
     invitados,
+    equipo,
     asistencia
   };
 }
@@ -8459,6 +8536,8 @@ module.exports = {
   iniciarSala,
   terminarSala,
   invitarExterno,
+  invitablesReunion,
+  invitarColaborador,
   admitirInvitado,
   expulsarParticipante,
   registrarAsistencia,

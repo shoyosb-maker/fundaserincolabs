@@ -944,6 +944,22 @@ body.sala-abierta .toasts { z-index: 350; bottom: 88px; }
   border-radius: 999px; background: rgba(145, 205, 255, .14); border: 1px solid rgba(145, 205, 255, .28);
 }
 .sala-espera .btn-sm { padding: 2px 10px; }
+
+/* Diálogo de invitar: compañero del CRM o invitado externo. */
+.sala-inv-tabs {
+  display: flex; gap: 4px; padding: 4px; border-radius: 12px;
+  background: var(--high, rgba(255, 255, 255, .04)); border: 1px solid var(--outline-variant);
+}
+.sala-inv-tab {
+  flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 10px; border-radius: 9px; border: 0; background: transparent;
+  color: var(--on-surface-variant); font: inherit; font-size: 12.5px; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.sala-inv-tab .ms { font-size: 17px; }
+.sala-inv-tab:hover { color: var(--on-surface); }
+.sala-inv-tab.on { background: rgba(var(--primary-rgb), .16); color: var(--primary); font-weight: 600; }
+#sala-inv-equipo[hidden], #sala-inv-externo[hidden] { display: none !important; }
 @media (max-width: 700px) {
   .sala-capa { padding: 10px; }
   .sala-grid { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
@@ -3696,7 +3712,7 @@ var SERVER_METHODS = {
   clientsRepo: 1, clientAssign: 1, clientGestion: 1, clientsHistory: 1,
   agendaData: 1, saveMeeting: 1, deleteMeeting: 1, accountMeetings: 1,
   salaConfigData: 1, saveSalaConfig: 1, probarSala: 1, salaData: 1, salaEstado: 1, salasAbiertas: 1,
-  iniciarSala: 1, terminarSala: 1, invitarExterno: 1, admitirInvitado: 1,
+  iniciarSala: 1, terminarSala: 1, invitarExterno: 1, invitablesReunion: 1, invitarColaborador: 1, admitirInvitado: 1,
   expulsarParticipante: 1, registrarAsistencia: 1,
   projectsData: 1, saveProject: 1, deleteProject: 1,
   libraryData: 1, saveLibraryItem: 1, deleteLibraryItem: 1,
@@ -5895,10 +5911,11 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'El gerente comercial ve la agenda de todo el equipo; cada comercial ve la suya y la de sus clientes.'
         ] },
         { type: 'list', title: 'Sala de reuniones del CRM', items: [
-          'En la reunión pulsa <b>Iniciar sala</b> (solo quien la organiza o el gerente comercial). Se abre la videoconferencia dentro del CRM, sin salir a Meet.',
-          'Los del equipo entran con su usuario. Los externos se invitan con <b>Invitar externo</b>: el CRM crea un <b>usuario y contraseña temporal</b> que solo sirve para esa reunión.',
+          'En la reunión pulsa <b>Iniciar sala</b> (quien la organiza, el gerente comercial o el super usuario). Se abre la videoconferencia dentro del CRM, sin salir a Meet.',
+          'El botón <b>Invitar</b> (en la sala o en el detalle de la reunión) abre dos opciones: <b>Compañero del CRM</b>, que entra con su propio usuario porque queda invitado a la reunión, o <b>Invitado externo</b>, que recibe un <b>usuario y contraseña temporal</b> que solo sirve para esa reunión.',
+          'Pueden invitar quien organiza la reunión, el <b>gerente comercial</b> y el super usuario; los comerciales invitados entran con su cuenta al abrirse la sala.',
+          'El invitado externo espera en la <b>sala de espera</b> hasta que un moderador pulse <b>Admitir</b>. Mientras espera no ve ni escucha nada.',
           'Mientras la sala está abierta, <b>todo el equipo la ve</b> en Sala de reuniones y puede entrar sin que lo inviten; al terminarla desaparece de la lista.',
-          'El invitado espera en la <b>sala de espera</b> hasta que un moderador pulse <b>Admitir</b>. Mientras espera no ve ni escucha nada.',
           'Dentro de la sala: cámara, micrófono, compartir pantalla, el tiempo transcurrido y el <b>chat</b>, que se abre en una ventana encima del video y avisa con un contador cuando llega un mensaje.',
           '<b>Terminar</b> corta la reunión para todos en ese instante y <b>revoca el acceso de los invitados</b>: ya no pueden volver a entrar, ni con la pestaña abierta.',
           'El enlace de Meet o Teams sigue ahí como <b>respaldo</b> por si el video falla.'
@@ -11604,7 +11621,7 @@ window.CITY_TOWERS_MODEL = null;
       }
       if (res.moderador) {
         botones.push('<button class="btn btn-ghost btn-sm" data-act="sala-invitar" data-id="' + App.esc(id) + '">' +
-          App.icon('person_add') + 'Invitar externo</button>');
+          App.icon('person_add') + 'Invitar</button>');
         if (abierta) {
           botones.push('<button class="btn btn-danger btn-sm" data-act="sala-terminar" data-id="' + App.esc(id) + '">' +
             App.icon('stop_circle') + 'Terminar</button>');
@@ -11615,6 +11632,15 @@ window.CITY_TOWERS_MODEL = null;
         html += '<div class="xs muted">' + (res.moderador
           ? 'Abre la sala cuando vayas a empezar: los invitados esperan hasta ese momento.'
           : 'Cuando el anfitrión abra la sala podrás entrar desde aquí.') + '</div>';
+      }
+      var equipo = res.equipo || [];
+      if (equipo.length) {
+        html += '<div><div class="gd-kicker" style="margin-bottom:6px">Invitados del equipo</div>' +
+          '<div class="flex-col" style="gap:4px">' + equipo.map(function (u) {
+            return '<div class="list-row"><span class="grow"><b class="small">' + App.esc(u.nombre || 'Usuario') + '</b>' +
+              (u.rolLabel ? ' <span class="xs muted">· ' + App.esc(u.rolLabel) + '</span>' : '') + '</span>' +
+              (u.dentro ? App.badge('En la sala', 'success', 'videocam') : App.badge('Invitado', 'neutral', 'mail')) + '</div>';
+          }).join('') + '</div></div>';
       }
       var invitados = res.invitados || [];
       if (invitados.length) {
@@ -19333,46 +19359,120 @@ window.CITY_TOWERS_MODEL = null;
 
   function abrirInvitar(meetingId) {
     App.modal({
-      title: 'Invitar a un externo',
+      title: 'Invitar a la reunión',
       size: 'sm',
       body: '<div class="flex-col" style="gap:12px">' +
-        '<div class="banner info" style="align-items:flex-start">' + icon('info') +
-          '<div>Se crea un <b>usuario temporal</b> que solo entra a la sala de esta reunión. Caduca cuando pulses <b>Terminar</b>.</div></div>' +
-        '<form id="sala-inv-form" class="flex-col" style="gap:10px">' +
-          '<label class="field"><span>Nombre del invitado</span><input name="nombre" placeholder="Ej. Juan Pérez" required></label>' +
-          '<label class="field"><span>Correo (opcional)</span><input name="email" type="email" placeholder="juan@empresa.com"></label>' +
-        '</form></div>',
+        '<div class="sala-inv-tabs" role="tablist">' +
+          '<button type="button" class="sala-inv-tab on" data-inv="equipo">' + icon('groups') + 'Compañero del CRM</button>' +
+          '<button type="button" class="sala-inv-tab" data-inv="externo">' + icon('person_add') + 'Invitado externo</button>' +
+        '</div>' +
+        '<div id="sala-inv-equipo" class="flex-col" style="gap:10px">' +
+          '<div class="banner info" style="align-items:flex-start">' + icon('info') +
+            '<div>Entra con su propio <b>usuario del CRM</b>, sin claves temporales. Queda invitado a la reunión y la ve en su agenda.</div></div>' +
+          '<label class="field"><span>¿A quién invitas?</span>' +
+            '<select id="sala-inv-user" name="userId"><option value="">Cargando el equipo…</option></select></label>' +
+        '</div>' +
+        '<div id="sala-inv-externo" class="flex-col" style="gap:10px" hidden>' +
+          '<div class="banner info" style="align-items:flex-start">' + icon('info') +
+            '<div>Se crea un <b>usuario temporal</b> que solo entra a la sala de esta reunión. Caduca cuando pulses <b>Terminar</b>.</div></div>' +
+          '<form id="sala-inv-form" class="flex-col" style="gap:10px">' +
+            '<label class="field"><span>Nombre del invitado</span><input name="nombre" placeholder="Ej. Juan Pérez" required></label>' +
+            '<label class="field"><span>Correo (opcional)</span><input name="email" type="email" placeholder="juan@empresa.com"></label>' +
+          '</form>' +
+        '</div>' +
+      '</div>',
       footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
-        '<button class="btn btn-primary" data-act="sala-invitar-crear" data-id="' + esc(meetingId) + '">' + icon('person_add') + 'Crear acceso</button>'
+        '<button class="btn btn-primary" id="sala-inv-ok">' + icon('person_add') + 'Invitar compañero</button>'
+    });
+
+    const cuerpo = document.getElementById('modal-body');
+    const ok = document.getElementById('sala-inv-ok');
+    const equipoBox = document.getElementById('sala-inv-equipo');
+    const externoBox = document.getElementById('sala-inv-externo');
+    const sel = document.getElementById('sala-inv-user');
+    if (!cuerpo || !ok) return;
+    let modo = 'equipo';
+    let hayEquipo = false;
+
+    const cambiar = (nuevo) => {
+      modo = nuevo === 'externo' ? 'externo' : 'equipo';
+      if (equipoBox) equipoBox.hidden = modo !== 'equipo';
+      if (externoBox) externoBox.hidden = modo !== 'externo';
+      cuerpo.querySelectorAll('.sala-inv-tab').forEach((b) => {
+        b.classList.toggle('on', b.getAttribute('data-inv') === modo);
+      });
+      ok.innerHTML = icon('person_add') + (modo === 'equipo' ? 'Invitar compañero' : 'Crear acceso');
+      ok.disabled = modo === 'equipo' && !hayEquipo;
+    };
+    cuerpo.querySelectorAll('.sala-inv-tab').forEach((b) => {
+      b.addEventListener('click', () => cambiar(b.getAttribute('data-inv')));
+    });
+
+    App.api('invitablesReunion', { meetingId: meetingId }).then((res) => {
+      if (!sel) return;
+      const lista = (res && res.equipo) || [];
+      if (!lista.length) {
+        sel.innerHTML = '<option value="">No hay otros usuarios en el CRM</option>';
+        hayEquipo = false;
+        if (modo === 'equipo') ok.disabled = true;
+        return;
+      }
+      sel.innerHTML = lista.map((u) =>
+        '<option value="' + esc(u.id) + '"' + (u.yaInvitado ? ' disabled' : '') + '>' +
+        esc(u.nombre) + ' · ' + esc(u.rolLabel) + (u.yaInvitado ? ' (ya invitado)' : '') + '</option>').join('');
+      const primero = lista.filter((u) => !u.yaInvitado)[0];
+      hayEquipo = Boolean(primero);
+      if (primero) sel.value = primero.id;
+      ok.disabled = modo === 'equipo' && !hayEquipo;
+    }).catch((err) => {
+      if (sel) sel.innerHTML = '<option value="">' + esc(err.message || 'No se pudo cargar el equipo') + '</option>';
+    });
+
+    ok.addEventListener('click', () => {
+      if (modo === 'equipo') {
+        const userId = sel ? sel.value : '';
+        if (!userId) { avisar('Elige a quién invitar de la lista', 'warn'); return; }
+        ok.disabled = true;
+        App.api('invitarColaborador', { meetingId: meetingId, userId: userId }).then((res) => {
+          const nombre = (res.invitado && res.invitado.nombre) || 'El compañero';
+          avisar(res.yaEstaba
+            ? nombre + ' ya estaba invitado a esta reunión'
+            : 'Invitado: ' + nombre + ' ya puede entrar con su usuario', 'ok', 7000);
+          App.closeModal();
+          if (typeof App.agPanelSala === 'function') App.agPanelSala(meetingId);
+        }).catch((err) => {
+          ok.disabled = false;
+          avisar(err.message || 'No se pudo invitar al compañero', 'err', 8000);
+        });
+        return;
+      }
+      const form = document.getElementById('sala-inv-form');
+      if (!form) return;
+      const v = App.formValues(form);
+      if (!String(v.nombre || '').trim()) { avisar('Escribe el nombre del invitado', 'warn'); return; }
+      ok.disabled = true;
+      App.api('invitarExterno', { meetingId: meetingId, nombre: v.nombre, email: v.email })
+        .then((res) => {
+          ultimaCredencial = {
+            nombre: res.credenciales.nombre,
+            usuario: res.credenciales.usuario,
+            password: res.credenciales.password,
+            reunion: res.reunion.titulo,
+            hasta: res.invitado.acceso_hasta
+          };
+          mostrarCredenciales();
+          if (typeof App.agPanelSala === 'function') App.agPanelSala(meetingId);
+        })
+        .catch((err) => {
+          ok.disabled = false;
+          avisar(err.message || 'No se pudo invitar al externo', 'err', 8000);
+        });
     });
   }
 
   App.on('sala-invitar', (el) => {
     abrirInvitar(idDe(el));
     return undefined;
-  });
-
-  App.on('sala-invitar-crear', (el) => {
-    const form = document.getElementById('sala-inv-form');
-    if (!form) return undefined;
-    const v = App.formValues(form);
-    el.disabled = true;
-    return App.api('invitarExterno', { meetingId: idDe(el), nombre: v.nombre, email: v.email })
-      .then((res) => {
-        ultimaCredencial = {
-          nombre: res.credenciales.nombre,
-          usuario: res.credenciales.usuario,
-          password: res.credenciales.password,
-          reunion: res.reunion.titulo,
-          hasta: res.invitado.acceso_hasta
-        };
-        mostrarCredenciales();
-        if (typeof App.agPanelSala === 'function') App.agPanelSala(idDe(el));
-      })
-      .catch((err) => {
-        el.disabled = false;
-        avisar(err.message || 'No se pudo invitar al externo', 'err', 8000);
-      });
   });
 
   function mostrarCredenciales() {

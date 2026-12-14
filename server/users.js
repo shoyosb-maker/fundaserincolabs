@@ -879,6 +879,8 @@ const METHOD_RULES = {
   iniciarSala: { any: ['sala', 'agenda'] },
   terminarSala: { any: ['sala', 'agenda'] },
   invitarExterno: { any: ['sala', 'agenda'] },
+  invitablesReunion: { any: ['sala', 'agenda'] },
+  invitarColaborador: { any: ['sala', 'agenda'] },
   admitirInvitado: { any: ['sala', 'agenda'] },
   expulsarParticipante: { any: ['sala', 'agenda'] },
   registrarAsistencia: { any: ['sala', 'agenda'] },
