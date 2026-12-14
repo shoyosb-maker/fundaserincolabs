@@ -92,6 +92,8 @@ function sessionFrom(req) {
   if (!token) return null;
   const row = users.findById(token.u);
   if (!row || !row.activo) return null;
+  // Los invitados de una reunión pierden la sesión en cuanto termina.
+  if (users.accesoVencido(row)) return null;
   return { u: token.u, exp: token.exp, user: users.toPublic(row) };
 }
 
@@ -268,7 +270,16 @@ const server = http.createServer(async (req, res) => {
       }
       const usuario = String((payload && (payload.usuario || payload.user)) || '').trim();
       const password = String((payload && payload.password) || '');
-      const row = users.authenticate(usuario, password);
+      let row;
+      try {
+        row = users.authenticate(usuario, password);
+      } catch (err) {
+        if (err && err.vencido) {
+          console.warn(`Login de invitado vencido desde ${ip} (${usuario || 'sin usuario'})`);
+          return json(res, 401, { error: err.message, vencido: true });
+        }
+        throw err;
+      }
       if (!row) {
         console.warn(`Login fallido desde ${ip} (${usuario || 'sin usuario'})`);
         return json(res, 401, { error: 'Usuario o contraseña incorrectos' });

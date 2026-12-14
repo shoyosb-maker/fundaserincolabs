@@ -649,6 +649,9 @@ function bootstrap(payload, session) {
       rol: publicUser.rolLabel || 'Colaborador',
       rolKey: publicUser.rol || 'lectura',
       super: Boolean(publicUser.super),
+      invitado: Boolean(publicUser.invitado),
+      reunionId: publicUser.reunionId || '',
+      acceso_hasta: publicUser.acceso_hasta || '',
       permisos: publicUser.permisos || {},
       debe_cambiar: Boolean(publicUser.debe_cambiar),
       pass_provisional: Boolean(publicUser.temporal),
@@ -1300,7 +1303,7 @@ function verTodaLaAgenda(actor) {
 
 /** Usuarios activos que se pueden invitar a una reunión. */
 function equipoAgenda() {
-  return db.prepare('SELECT id, nombre, email FROM users WHERE activo = 1 ORDER BY nombre COLLATE NOCASE')
+  return db.prepare("SELECT id, nombre, email FROM users WHERE activo = 1 AND rol <> 'invitado' ORDER BY nombre COLLATE NOCASE")
     .all()
     .map((u) => ({ id: u.id, nombre: u.nombre || '', email: u.email || '' }));
 }
@@ -1324,6 +1327,10 @@ function meetingPublic(row, actor) {
     descripcion: row.descripcion || '',
     asistentes,
     estado: row.estado || 'programada',
+    salaEstado: row.sala_estado || '',
+    salaAbierta: row.sala_abierta || '',
+    salaCerrada: row.sala_cerrada || '',
+    salaPor: row.sala_por || '',
     creadoPor: row.creado_por || '',
     creadoPorId: row.creado_por_id || '',
     creado: row.creado || '',
@@ -1468,11 +1475,550 @@ function accountMeetings(payload, session) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Sala de reuniones (LiveKit)                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Configuración del motor de video. Las variables de entorno mandan; si no
+ * existen se usan los valores guardados desde Ajustes. El secreto nunca sale
+ * de aquí: al navegador solo viaja un token firmado por reunión.
+ */
+function livekitConfig() {
+  const s = rawSettings();
+  const url = String(process.env.LIVEKIT_URL || s.livekit_url || '').trim();
+  const key = String(process.env.LIVEKIT_API_KEY || s.livekit_key || '').trim();
+  const secret = String(process.env.LIVEKIT_API_SECRET || s.livekit_secret || '').trim();
+  return {
+    url, key, secret,
+    listo: Boolean(url && key && secret),
+    origen: process.env.LIVEKIT_API_SECRET ? 'entorno' : (s.livekit_secret ? 'crm' : '')
+  };
+}
+
+function maskSecret(value) {
+  const v = String(value || '');
+  if (!v) return '';
+  if (v.length <= 4) return '••••';
+  return '••••••' + v.slice(-4);
+}
+
+function salaConfigData() {
+  const cfg = livekitConfig();
+  return {
+    ok: true,
+    url: cfg.url,
+    key: cfg.key,
+    keyMasked: maskSecret(cfg.key),
+    secretSet: Boolean(cfg.secret),
+    secretMasked: maskSecret(cfg.secret),
+    listo: cfg.listo,
+    origen: cfg.origen
+  };
+}
+
+function saveSalaConfig(payload) {
+  const p = payload || {};
+  const url = String(p.url || '').trim();
+  if (url && !/^wss?:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(url)) {
+    errorValidacion('La URL de la sala debe empezar por wss:// (por ejemplo wss://tu-proyecto.livekit.cloud)');
+  }
+  const key = String(p.key || '').trim();
+  if (key && !/^[A-Za-z0-9]{8,64}$/.test(key)) errorValidacion('La API Key de LiveKit no tiene un formato válido');
+  const secret = String(p.secret || '').trim();
+  if (secret && secret.length < 24) errorValidacion('El secreto de LiveKit parece incompleto');
+  const borrar = p.clear === true || String(p.clear) === 'true';
+
+  if (borrar) {
+    for (const k of ['livekit_url', 'livekit_key', 'livekit_secret']) {
+      db.prepare('DELETE FROM settings WHERE key = ?').run(k);
+    }
+    return salaConfigData();
+  }
+  if (url) putSetting('livekit_url', url.replace(/\/+$/, ''));
+  if (key) putSetting('livekit_key', key);
+  // Igual que la contraseña de Gmail: vacío nunca borra el secreto guardado.
+  if (secret) putSetting('livekit_secret', secret);
+  putSetting('livekit_updated', nowIso());
+  return salaConfigData();
+}
+
+function base64urlJson(obj) {
+  return Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
+}
+
+/** Firma un JWT HS256 como los que espera LiveKit. */
+function jwtLiveKit(claims) {
+  const cfg = livekitConfig();
+  const head = base64urlJson({ alg: 'HS256', typ: 'JWT' });
+  const body = base64urlJson(claims);
+  const datos = head + '.' + body;
+  const firma = crypto.createHmac('sha256', cfg.secret).update(datos).digest('base64url');
+  return datos + '.' + firma;
+}
+
+function tokenServidorSala(room) {
+  const cfg = livekitConfig();
+  const ahora = Math.floor(Date.now() / 1000);
+  return jwtLiveKit({
+    iss: cfg.key,
+    sub: 'crm-sala',
+    jti: crypto.randomUUID(),
+    nbf: ahora - 10,
+    exp: ahora + 300,
+    // Las operaciones sobre participantes exigen el permiso ligado a la sala.
+    video: room
+      ? { room, roomAdmin: true, roomList: true, roomCreate: true }
+      : { roomAdmin: true, roomList: true, roomCreate: true }
+  });
+}
+
+/** Token de una persona para entrar a una sala concreta. */
+function tokenDeSala(actor, row, puedeEntrar, moderador) {
+  const cfg = livekitConfig();
+  const ahora = Math.floor(Date.now() / 1000);
+  const invitado = String(actor.rol) === 'invitado';
+  const permite = Boolean(puedeEntrar);
+  return jwtLiveKit({
+    iss: cfg.key,
+    sub: identidadSala(actor),
+    jti: crypto.randomUUID(),
+    nbf: ahora - 10,
+    exp: ahora + 6 * 60 * 60,
+    name: String(actor.nombre || actor.usuario || 'Invitado').slice(0, 60),
+    metadata: JSON.stringify({ rol: actor.rol || '', reunion: row.id, moderador: Boolean(moderador) }),
+    video: {
+      roomJoin: true,
+      room: salaDeReunion(row),
+      canPublish: permite,
+      canSubscribe: permite,
+      canPublishData: true,
+      roomAdmin: Boolean(moderador),
+      roomRecord: false
+    }
+  });
+}
+
+function identidadSala(actor) {
+  return 'u-' + String((actor && actor.id) || '');
+}
+
+function salaDeReunion(row) {
+  return 'crm-' + String(row.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+}
+
+function livekitHttp() {
+  return String(livekitConfig().url || '').replace(/^ws/, 'http').replace(/\/+$/, '');
+}
+
+/** Llamada a la API de administración de LiveKit (Twirp). */
+async function livekitCall(metodo, cuerpo) {
+  const cfg = livekitConfig();
+  if (!cfg.listo) {
+    const err = new Error('La sala de reuniones no está configurada: faltan la URL o las llaves de LiveKit');
+    err.status = 400;
+    throw err;
+  }
+  const sala = cuerpo && cuerpo.room ? String(cuerpo.room) : '';
+  let res;
+  try {
+    res = await fetch(livekitHttp() + '/twirp/livekit.RoomService/' + metodo, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tokenServidorSala(sala) },
+      body: JSON.stringify(cuerpo || {})
+    });
+  } catch (err) {
+    const e = new Error('No se pudo hablar con el servidor de video: ' + err.message);
+    e.status = 502;
+    throw e;
+  }
+  const texto = await res.text();
+  if (!res.ok) {
+    let detalle = texto;
+    try {
+      const j = JSON.parse(texto);
+      detalle = j.msg || j.message || texto;
+    } catch (e) { /* respuesta no JSON */ }
+    const err = new Error(String(detalle || 'error de LiveKit').slice(0, 220));
+    err.status = 502;
+    err.livekit = true;
+    throw err;
+  }
+  try {
+    return texto ? JSON.parse(texto) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function reunionPorId(id) {
+  return db.prepare('SELECT * FROM meetings WHERE id = ? AND is_demo = ?').get(String(id || ''), envFlag()) || null;
+}
+
+/** Quién puede entrar a la sala de una reunión. */
+function puedeEntrarSala(row, actor) {
+  if (!actor) return false;
+  if (actor.super || verTodaLaAgenda(actor)) return true;
+  const yo = String(actor.id || '');
+  if (String(row.creado_por_id) === yo) return true;
+  if (asistentesDe(row.asistentes).some((a) => String(a.id) === yo)) return true;
+  if (String(actor.rol) === 'invitado') return String(actor.reunionId || '') === String(row.id);
+  if (row.account_id) return assignedAccountIds(yo).map(String).indexOf(String(row.account_id)) >= 0;
+  return false;
+}
+
+/** Quién puede iniciar, terminar, admitir y expulsar. */
+function esModeradorSala(row, actor) {
+  if (!actor) return false;
+  if (actor.super || verTodaLaAgenda(actor)) return true;
+  return String(row.creado_por_id) === String((actor && actor.id) || '');
+}
+
+/** Fecha/hora local de la reunión (fin + margen) en ISO para la caducidad. */
+function finDeReunionISO(row, margenMinutos) {
+  const partes = String(row.hora || '00:00').split(':');
+  const base = new Date(`${row.fecha}T${String(partes[0] || '00').padStart(2, '0')}:${String(partes[1] || '00').padStart(2, '0')}:00`);
+  if (Number.isNaN(base.getTime())) return '';
+  const fin = base.getTime() + ((Number(row.duracion) || 30) + (margenMinutos === undefined ? 120 : margenMinutos)) * 60000;
+  return new Date(fin).toISOString();
+}
+
+function asistenciaAbierta(meetingId, userId) {
+  return db.prepare(
+    "SELECT * FROM meeting_attendance WHERE meeting_id = ? AND user_id = ? AND salio = '' ORDER BY entro DESC LIMIT 1"
+  ).get(String(meetingId), String(userId)) || null;
+}
+
+/** Lo que necesita la sala en el navegador para entrar. */
+async function salaData(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!puedeEntrarSala(row, actor)) {
+    const err = new Error('No tienes acceso a la sala de esta reunión');
+    err.status = 403;
+    throw err;
+  }
+
+  const invitado = String(actor.rol) === 'invitado';
+  const moderador = esModeradorSala(row, actor);
+  const estado = String(row.sala_estado || '');
+  const reunion = meetingPublic(row, actor);
+
+  if (estado !== 'abierta') {
+    return {
+      ok: true,
+      reunion,
+      sala: { id: salaDeReunion(row), estado },
+      esperando: true,
+      moderador,
+      invitado,
+      motivo: estado === 'cerrada'
+        ? 'Esta reunión ya terminó.'
+        : (invitado ? 'La sala todavía no está abierta. Espera a que el anfitrión la inicie.' : 'La sala está cerrada. Pulsa Iniciar sala para abrirla.')
+    };
+  }
+
+  const cfg = livekitConfig();
+  if (!cfg.listo) errorValidacion('La sala de reuniones no está configurada en Ajustes');
+
+  // El invitado entra en modo espera: sin ver ni oír hasta que lo admitan.
+  const yaAdmitido = invitado
+    ? Boolean((db.prepare(
+      "SELECT admitido FROM meeting_attendance WHERE meeting_id = ? AND user_id = ? AND salio = '' ORDER BY entro DESC LIMIT 1"
+    ).get(String(row.id), String(actor.id)) || {}).admitido)
+    : true;
+
+  return {
+    ok: true,
+    reunion,
+    sala: { id: salaDeReunion(row), estado, abierta: row.sala_abierta || '' },
+    esperando: false,
+    url: cfg.url,
+    token: tokenDeSala(actor, row, yaAdmitido, moderador),
+    identidad: identidadSala(actor),
+    nombre: actor.nombre || actor.usuario || 'Invitado',
+    moderador,
+    invitado,
+    admitido: yaAdmitido,
+    yo: String(actor.id || '')
+  };
+}
+
+/** Abre la sala de una reunión (solo moderadores). */
+async function iniciarSala(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!esModeradorSala(row, actor)) {
+    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede abrir la sala');
+    err.status = 403;
+    throw err;
+  }
+  // Valida credenciales y conexión antes de abrir la sala.
+  await livekitCall('ListRooms', {});
+
+  const now = nowIso();
+  const quien = String(actor.nombre || actor.usuario || '');
+  db.prepare('UPDATE meetings SET sala_estado = ?, sala_abierta = ?, sala_cerrada = ?, sala_por = ?, actualizado = ? WHERE id = ?')
+    .run('abierta', now, '', quien, now, row.id);
+  ops.logAudit(actor, 'abrir_sala', 'reunion', row.id, row.titulo);
+  return salaData({ meetingId: row.id }, session);
+}
+
+/** Termina la reunión: cierra la sala para todos y revoca a los invitados. */
+async function terminarSala(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!esModeradorSala(row, actor)) {
+    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede terminarla');
+    err.status = 403;
+    throw err;
+  }
+
+  let desconectados = false;
+  let avisoCierre = '';
+  if (livekitConfig().listo) {
+    try {
+      await livekitCall('DeleteRoom', { room: salaDeReunion(row) });
+      desconectados = true;
+    } catch (err) {
+      // Si la sala no existía (nadie llegó a entrar) no es un error real.
+      if (!/not ?found|no existe|does not exist|no encontrad|empty/i.test(err.message || '')) {
+        avisoCierre = 'No se pudo desconectar a los participantes del servidor de video: ' + err.message;
+      } else {
+        desconectados = true;
+      }
+    }
+  }
+
+  const now = nowIso();
+  const fin = String(actor.nombre || actor.usuario || '');
+  db.prepare('UPDATE meetings SET sala_estado = ?, sala_cerrada = ?, sala_por = ?, actualizado = ? WHERE id = ?')
+    .run('cerrada', now, fin, now, row.id);
+  // Cierra la asistencia de quienes seguían dentro.
+  db.prepare(`UPDATE meeting_attendance SET salio = ?,
+                segundos = CAST((julianday(?) - julianday(entro)) * 86400 AS INTEGER)
+              WHERE meeting_id = ? AND salio = ''`).run(now, now, row.id);
+  // Y corta el acceso de los invitados de esta reunión en el acto.
+  const revocados = users.revocarInvitadosDeReunion(row.id);
+
+  ops.logAudit(actor, 'terminar_sala', 'reunion', row.id, `invitados revocados: ${revocados}`);
+  return {
+    ok: true,
+    estado: 'cerrada',
+    revocados,
+    desconectados,
+    advertencia: avisoCierre,
+    mensaje: 'Reunión terminada. La sala quedó cerrada y los invitados ya no pueden entrar.' +
+      (avisoCierre ? ' (Aviso: no se pudo cerrar la conexión de video de quienes estaban dentro.)' : '')
+  };
+}
+
+/** Crea la cuenta temporal de un invitado externo para esta reunión. */
+function invitarExterno(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!esModeradorSala(row, actor)) {
+    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede invitar externos');
+    err.status = 403;
+    throw err;
+  }
+  const limite = String(row.sala_estado || '') === 'cerrada'
+    ? finDeReunionISO(row, 0)
+    : finDeReunionISO(row, 120);
+  const res = users.crearInvitadoDeReunion({
+    nombre: p.nombre,
+    email: p.email,
+    reunionId: row.id,
+    accesoHasta: limite,
+    usuario: p.usuario
+  });
+  ops.logAudit(actor, 'invitar', 'reunion', row.id, (p.nombre || '') + ' · ' + (p.email || 'sin correo'));
+  return Object.assign({ ok: true, reunion: meetingPublic(row, actor) }, res);
+}
+
+/** Invitados, asistencia y estado de la sala (se consulta en vivo). */
+async function salaEstado(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!puedeEntrarSala(row, actor)) {
+    const err = new Error('No tienes acceso a esta sala');
+    err.status = 403;
+    throw err;
+  }
+  const moderador = esModeradorSala(row, actor);
+  const invitado = String(actor.rol) === 'invitado';
+
+  let conectados = [];
+  if (livekitConfig().listo && String(row.sala_estado || '') === 'abierta') {
+    try {
+      const res = await livekitCall('ListParticipants', { room: salaDeReunion(row) });
+      conectados = (res && res.participants) || [];
+    } catch (err) {
+      conectados = [];
+    }
+  }
+  const dentro = new Map(conectados.map((x) => [String(x.identity || ''), x]));
+
+  const asistencia = db.prepare('SELECT * FROM meeting_attendance WHERE meeting_id = ? ORDER BY entro DESC LIMIT 60')
+    .all(row.id)
+    .map((a) => ({
+      id: a.id,
+      userId: a.user_id,
+      nombre: a.nombre,
+      rol: a.rol,
+      entro: a.entro,
+      salio: a.salio,
+      segundos: Number(a.segundos) || 0,
+      admitido: Boolean(a.admitido),
+      dentro: Boolean(a.user_id && dentro.has(identidadSala({ id: a.user_id })))
+    }));
+
+  const invitados = users.invitadosDeReunion(row.id).map((inv) => {
+    const fila = asistencia.find((a) => String(a.userId) === String(inv.id) && !a.salio) ||
+      asistencia.find((a) => String(a.userId) === String(inv.id));
+    return {
+      id: inv.id,
+      nombre: inv.nombre,
+      usuario: inv.usuario,
+      email: inv.email,
+      estado: inv.estado,
+      acceso_hasta: inv.acceso_hasta,
+      admitido: Boolean(fila && fila.admitido),
+      dentro: Boolean(fila && fila.dentro)
+    };
+  });
+
+  const miFila = asistencia.find((a) => String(a.userId) === String(actor.id) && !a.salio);
+  return {
+    ok: true,
+    reunion: meetingPublic(row, actor),
+    estado: String(row.sala_estado || ''),
+    abierta: row.sala_abierta || '',
+    cerrada: row.sala_cerrada || '',
+    moderador,
+    invitado,
+    admitido: invitado ? Boolean(miFila && miFila.admitido) : true,
+    dentro: conectados.map((x) => ({ identidad: x.identity, nombre: x.name || x.identity })),
+    invitados,
+    asistencia
+  };
+}
+
+/** El invitado (o el equipo) avisa que entró o salió de la sala. */
+function registrarAsistencia(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!puedeEntrarSala(row, actor)) {
+    const err = new Error('No tienes acceso a esta sala');
+    err.status = 403;
+    throw err;
+  }
+  const now = nowIso();
+  const invitado = String(actor.rol) === 'invitado';
+  if (String(p.accion || 'entrar') === 'salir') {
+    const abierta = asistenciaAbierta(row.id, actor.id);
+    if (abierta) {
+      db.prepare(`UPDATE meeting_attendance SET salio = ?,
+                    segundos = CAST((julianday(?) - julianday(entro)) * 86400 AS INTEGER) WHERE id = ?`)
+        .run(now, now, abierta.id);
+    }
+    return { ok: true, dentro: false };
+  }
+  if (asistenciaAbierta(row.id, actor.id)) return { ok: true, dentro: true };
+  const id = 'ATT-' + Date.now().toString(36).toUpperCase() + crypto.randomInt(10, 99);
+  db.prepare(`INSERT INTO meeting_attendance (id, meeting_id, user_id, nombre, rol, entro, salio, segundos, admitido, is_demo)
+              VALUES (?, ?, ?, ?, ?, ?, '', 0, ?, ?)`)
+    .run(id, row.id, String(actor.id || ''), String(actor.nombre || actor.usuario || ''),
+      String(actor.rol || ''), now, invitado ? 0 : 1, envFlag());
+  return { ok: true, dentro: true, admitido: !invitado };
+}
+
+/** El moderador deja entrar a un invitado que está esperando. */
+async function admitirInvitado(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!esModeradorSala(row, actor)) {
+    const err = new Error('Solo el moderador puede admitir invitados');
+    err.status = 403;
+    throw err;
+  }
+  const objetivo = db.prepare('SELECT * FROM users WHERE id = ?').get(String(p.userId || p.identity || '').replace(/^u-/, ''));
+  if (!objetivo) errorValidacion('Invitado no encontrado');
+  const identity = identidadSala(objetivo);
+  await livekitCall('UpdateParticipant', {
+    room: salaDeReunion(row),
+    identity,
+    permission: { canSubscribe: true, canPublish: true, canPublishData: true }
+  });
+  db.prepare(`UPDATE meeting_attendance SET admitido = 1
+              WHERE meeting_id = ? AND user_id = ? AND salio = ''`).run(row.id, objetivo.id);
+  ops.logAudit(actor, 'admitir', 'reunion', row.id, objetivo.nombre || objetivo.usuario);
+  return { ok: true, admitido: identity };
+}
+
+/** El moderador saca a alguien de la sala. */
+async function expulsarParticipante(payload, session) {
+  const actor = session && session.user;
+  const p = payload || {};
+  const row = reunionPorId(p.meetingId || p.id);
+  if (!row) errorValidacion('Reunión no encontrada');
+  if (!esModeradorSala(row, actor)) {
+    const err = new Error('Solo el moderador puede sacar a alguien de la sala');
+    err.status = 403;
+    throw err;
+  }
+  const identity = String(p.identity || p.userId || '');
+  if (!identity) errorValidacion('Falta la persona a sacar');
+  try {
+    await livekitCall('RemoveParticipant', { room: salaDeReunion(row), identity });
+  } catch (err) {
+    if (!/not ?found|no existe|does not exist|no encontrad/i.test(err.message || '')) throw err;
+  }
+  const now = nowIso();
+  db.prepare(`UPDATE meeting_attendance SET salio = ?,
+                segundos = CAST((julianday(?) - julianday(entro)) * 86400 AS INTEGER)
+              WHERE meeting_id = ? AND user_id = ? AND salio = ''`)
+    .run(now, now, row.id, identity.replace(/^u-/, ''));
+  ops.logAudit(actor, 'expulsar', 'reunion', row.id, identity);
+  return { ok: true };
+}
+
+/** Prueba de conexión con LiveKit desde Ajustes. */
+async function probarSala() {
+  const cfg = livekitConfig();
+  if (!cfg.listo) errorValidacion('Faltan la URL, la API Key o el secreto de LiveKit');
+  const res = await livekitCall('ListRooms', {});
+  const salas = (res && res.rooms) || [];
+  return {
+    ok: true,
+    url: cfg.url,
+    salas: salas.length,
+    mensaje: salas.length
+      ? 'Conexión correcta. Ahora mismo hay ' + salas.length + ' sala(s) abierta(s).'
+      : 'Conexión correcta con LiveKit. Todavía no hay salas abiertas.'
+  };
+}
+
+
+
+/* ------------------------------------------------------------------ */
 /* Proyectos realizados y material de apoyo                            */
 /* ------------------------------------------------------------------ */
 
-const LIBRARY_CATEGORIAS = [
-  'Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
+const LIBRARY_CATEGORIAS = [  'Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
   'Procesos internos', 'Plantillas', 'Capacitación', 'Otro'
 ];
 const LIBRARY_TIPOS = new Set(['guia', 'documento', 'video', 'enlace', 'plantilla']);
@@ -6539,7 +7085,10 @@ function chatDeleteMessage(payload) {
  * la cartera de clientes.
  * Es solo lectura y se consulta en sondeo desde la barra superior.
  */
-function notificacionesData(payload) {
+function notificacionesData(payload, session) {
+  const actor = session && session.user;
+  // Los invitados de una reunión solo ven la sala: no tienen avisos del CRM.
+  if (actor && String(actor.rol) === 'invitado') return { ok: true, items: [], total: 0 };
   const a = payload || {};
   const limite = Math.min(40, Math.max(5, num(a.limite) || 20));
   const items = [];
@@ -7859,6 +8408,17 @@ module.exports = {
   saveMeeting,
   deleteMeeting,
   accountMeetings,
+  salaConfigData,
+  saveSalaConfig,
+  probarSala,
+  salaData,
+  salaEstado,
+  iniciarSala,
+  terminarSala,
+  invitarExterno,
+  admitirInvitado,
+  expulsarParticipante,
+  registrarAsistencia,
   projectsData,
   saveProject,
   deleteProject,

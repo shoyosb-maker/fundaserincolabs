@@ -451,6 +451,36 @@ CREATE TABLE IF NOT EXISTS library_items (
 /* Los proyectos que ya existían se registraron como realizados. */
 ensureColumn('projects', 'estado', "estado TEXT NOT NULL DEFAULT 'finalizado'");
 
+/* ------------------------------------------------------------------ */
+/* Sala de reuniones: estado de la sala y asistencias                  */
+/* ------------------------------------------------------------------ */
+
+ensureColumn('meetings', 'sala_estado', "sala_estado TEXT NOT NULL DEFAULT ''");
+ensureColumn('meetings', 'sala_abierta', "sala_abierta TEXT NOT NULL DEFAULT ''");
+ensureColumn('meetings', 'sala_cerrada', "sala_cerrada TEXT NOT NULL DEFAULT ''");
+ensureColumn('meetings', 'sala_por', "sala_por TEXT NOT NULL DEFAULT ''");
+
+/* Invitados: cuentas atadas a una reunión que caducan al terminarla. */
+ensureColumn('users', 'acceso_hasta', "acceso_hasta TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'reunion_id', "reunion_id TEXT NOT NULL DEFAULT ''");
+
+db.exec(`
+-- Quién entró a la sala de una reunión y cuánto estuvo.
+CREATE TABLE IF NOT EXISTS meeting_attendance (
+  id          TEXT PRIMARY KEY,
+  meeting_id  TEXT NOT NULL,
+  user_id     TEXT NOT NULL DEFAULT '',
+  nombre      TEXT NOT NULL DEFAULT '',
+  rol         TEXT NOT NULL DEFAULT 'asistente',
+  entro       TEXT NOT NULL,
+  salio       TEXT NOT NULL DEFAULT '',
+  segundos    INTEGER NOT NULL DEFAULT 0,
+  admitido    INTEGER NOT NULL DEFAULT 0,
+  is_demo     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_attendance_meeting ON meeting_attendance(meeting_id);
+`);
+
 /**
  * El CRM dejó de usar la operación logística (pedidos, envíos, bodega y
  * tracking USPS): se eliminan esas tablas y sus archivos al arrancar.

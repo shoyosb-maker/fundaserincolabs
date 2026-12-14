@@ -831,6 +831,95 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .theme-fondo-txt { min-width: 0; display: flex; flex-direction: column; }
 .theme-fondo-txt b { font-size: 12px; font-weight: 600; }
 .theme-fondo-txt span { font-size: 10.5px; color: var(--on-surface-variant); line-height: 1.35; }
+
+/* ---------------------------------------------- */
+/* Sala de reuniones (videoconferencia)           */
+/* ---------------------------------------------- */
+.sala-capa {
+  position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column;
+  gap: 10px; padding: 14px 16px; background: #05070b; color: #f2f4f8;
+}
+.sala-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.sala-punto { width: 9px; height: 9px; border-radius: 50%; background: #ef5b5b; box-shadow: 0 0 0 4px rgba(239, 91, 91, .16); }
+.sala-punto.off { background: #7c8794; box-shadow: none; }
+.sala-titulo { font-family: var(--font-display, inherit); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sala-sub { font-size: 11.5px; color: #9aa6b4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sala-tiempo { font-variant-numeric: tabular-nums; font-size: 12px; color: #9aa6b4; margin-right: 4px; }
+.sala-capa .btn-icon { color: #e6ebf2; }
+.sala-aviso {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  border-radius: 12px; background: rgba(145, 205, 255, .12); border: 1px solid rgba(145, 205, 255, .28); font-size: 12.5px;
+}
+.sala-aviso.warn { background: rgba(255, 176, 96, .12); border-color: rgba(255, 176, 96, .3); }
+.sala-aviso.err { background: rgba(239, 91, 91, .14); border-color: rgba(239, 91, 91, .34); }
+.sala-grid {
+  flex: 1 1 auto; min-height: 0; display: grid; gap: 10px; overflow: auto;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+.sala-grid.sola { grid-template-columns: minmax(0, 1120px); justify-content: center; }
+.sala-grid[hidden] { display: none; }
+.sala-tile {
+  position: relative; border-radius: 14px; overflow: hidden; background: #0d1117;
+  min-height: 140px; border: 1px solid rgba(255, 255, 255, .06);
+}
+.sala-tile.hablando { border-color: rgba(145, 205, 255, .8); box-shadow: 0 0 0 2px rgba(145, 205, 255, .25); }
+.sala-tile video { width: 100%; height: 100%; object-fit: cover; display: block; background: #0d1117; }
+.sala-tile.espejo video { transform: scaleX(-1); }
+.sala-tile.avatar { display: grid; place-items: center; }
+.sala-avatar {
+  width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(145, 205, 255, .16); color: #dbe9f7; font-size: 26px; font-weight: 600; letter-spacing: .02em;
+}
+.sala-nombre {
+  position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 8px;
+  border-radius: 999px; background: rgba(5, 7, 11, .66); font-size: 11.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(6px);
+}
+.sala-mudo { position: absolute; right: 8px; bottom: 8px; color: #ffb0a0; display: flex; }
+.sala-pie { flex: 0 0 auto; display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sala-ctrl {
+  width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16);
+  background: rgba(255, 255, 255, .07); color: #f2f4f8; display: grid; place-items: center; cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.sala-ctrl:hover { background: rgba(255, 255, 255, .14); }
+.sala-ctrl.off { background: rgba(239, 91, 91, .22); border-color: rgba(239, 91, 91, .5); color: #ffd9d4; }
+.sala-ctrl.peligro {
+  width: auto; padding: 0 16px; border-radius: 999px; background: #c0392b; border-color: #c0392b;
+  display: inline-flex; align-items: center; gap: 8px; font-size: 13px;
+}
+.sala-ctrl .ms { font-size: 21px; }
+.sala-chat {
+  flex: 0 0 auto; max-height: 34vh; overflow: auto; display: flex; flex-direction: column; gap: 6px;
+  padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, .04);
+}
+.sala-chat[hidden] { display: none; }
+.sala-chat .linea { font-size: 12.5px; line-height: 1.45; }
+.sala-chat .linea b { color: #9fd0ff; }
+.sala-chat form { display: flex; gap: 8px; margin-top: 4px; }
+.sala-chat input {
+  flex: 1; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 10px; padding: 8px 10px; color: #f2f4f8; font: inherit; font-size: 12.5px;
+}
+#sala-audio { display: none; }
+body.sala-abierta #lgcrm-local-pill { display: none; }
+.sala-espera {
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .1); font-size: 12px;
+}
+.sala-espera[hidden] { display: none; }
+.sala-espera .chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px;
+  border-radius: 999px; background: rgba(145, 205, 255, .14); border: 1px solid rgba(145, 205, 255, .28);
+}
+.sala-espera .btn-sm { padding: 2px 10px; }
+@media (max-width: 700px) {
+  .sala-capa { padding: 10px; }
+  .sala-grid { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+  .sala-ctrl { width: 42px; height: 42px; }
+}
 .theme-preset {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer;
   border: 1px solid var(--outline-variant); border-radius: 14px;
@@ -3565,6 +3654,9 @@ var SERVER_METHODS = {
   assignableUsers: 1, updateAccountOwner: 1, demoData: 1, setAccountsDemo: 1,
   clientsRepo: 1, clientAssign: 1, clientGestion: 1, clientsHistory: 1,
   agendaData: 1, saveMeeting: 1, deleteMeeting: 1, accountMeetings: 1,
+  salaConfigData: 1, saveSalaConfig: 1, probarSala: 1, salaData: 1, salaEstado: 1,
+  iniciarSala: 1, terminarSala: 1, invitarExterno: 1, admitirInvitado: 1,
+  expulsarParticipante: 1, registrarAsistencia: 1,
   projectsData: 1, saveProject: 1, deleteProject: 1,
   libraryData: 1, saveLibraryItem: 1, deleteLibraryItem: 1,
   quotesData: 1, quoteDetail: 1, createQuote: 1, addQuoteItem: 1, saveQuote: 1, sendQuote: 1, quoteDraft: 1, deleteQuote: 1,
@@ -4247,6 +4339,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     clients:     { title: 'Clientes', sub: 'Repositorio de clientes y cartera de comerciales' },
     account:     { title: 'Cuentas 360°', sub: 'Vista 360° del cliente' },
     agenda:      { title: 'Agenda', sub: 'Reuniones con clientes, calendario y videollamadas' },
+    sala:        { title: 'Sala de reuniones', sub: 'Videoconferencia dentro del CRM' },
     projects:    { title: 'Proyectos', sub: 'Vigentes, por hacer y realizados' },
     library:     { title: 'Material de apoyo', sub: 'Guías y documentos para el equipo comercial' },
     inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
@@ -4268,6 +4361,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     { id: 'clients', label: 'Clientes', icon: 'groups' },
     { id: 'account', label: 'Cuentas 360°', icon: 'domain' },
     { id: 'agenda', label: 'Agenda', icon: 'calendar_month' },
+    { id: 'sala', label: 'Sala de reuniones', icon: 'videocam' },
     { id: 'projects', label: 'Proyectos', icon: 'workspaces' },
     { id: 'library', label: 'Material de apoyo', icon: 'library_books' },
     { id: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
@@ -4285,8 +4379,9 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
   function parseHash() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
     var parts = raw.split('/').filter(Boolean);
-    var name = parts[0] || 'dashboard';
-    if (!ROUTES[name]) name = 'dashboard';
+    var invitado = Boolean(state.boot && state.boot.user && state.boot.user.invitado);
+    var name = parts[0] || (invitado ? 'sala' : 'dashboard');
+    if (!ROUTES[name]) name = invitado ? 'sala' : 'dashboard';
     return { name: name, params: { id: parts[1] ? decodeURIComponent(parts[1]) : '' } };
   }
 
@@ -5711,6 +5806,14 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           '<b>Copiar invitación</b> arma el texto con fecha, enlace y asistentes para pegarlo en WhatsApp o correo.',
           'El gerente comercial ve la agenda de todo el equipo; cada comercial ve la suya y la de sus clientes.'
         ] },
+        { type: 'list', title: 'Sala de reuniones del CRM', items: [
+          'En la reunión pulsa <b>Iniciar sala</b> (solo quien la organiza o el gerente comercial). Se abre la videoconferencia dentro del CRM, sin salir a Meet.',
+          'Los del equipo entran con su usuario. Los externos se invitan con <b>Invitar externo</b>: el CRM crea un <b>usuario y contraseña temporal</b> que solo sirve para esa reunión.',
+          'El invitado espera en la <b>sala de espera</b> hasta que un moderador pulse <b>Admitir</b>. Mientras espera no ve ni escucha nada.',
+          'Dentro de la sala: cámara, micrófono, compartir pantalla, chat del equipo y el tiempo transcurrido.',
+          '<b>Terminar</b> corta la reunión para todos en ese instante y <b>revoca el acceso de los invitados</b>: ya no pueden volver a entrar, ni con la pestaña abierta.',
+          'El enlace de Meet o Teams sigue ahí como <b>respaldo</b> por si el video falla.'
+        ] },
         { type: 'tip', text: 'Las próximas reuniones del cliente también aparecen en su ficha de Cuentas 360°.' }
       ],
       quick: [{ route: 'clients', label: 'Ir a Clientes' }, { route: 'account', label: 'Abrir Cuentas 360°' }]
@@ -6105,6 +6208,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         { type: 'terms', title: 'Qué controla cada bloque', items: [
           ['Marca', 'Nombre, monograma, etiqueta y nombre del remitente de los correos.'],
           ['Apariencia', 'Cada persona elige su estilo con el botón de la paleta (arriba a la derecha): paletas, colores, tipografía, radio de las tarjetas y el <b>fondo de pantalla</b> — el video de la finca, la imagen fija o sin fondo. Se guarda en su usuario, no cambia el de los demás.'],
+          ['Sala de reuniones', 'Aquí se pegan la URL, la API Key y el secreto de LiveKit que mueven la videoconferencia del CRM. El secreto queda cifrado en el servidor y el botón <b>Probar conexión</b> confirma que responde.'],
           ['Acceso', 'Los usuarios y sus permisos se administran en la pantalla Usuarios. Aquí queda la lista de correos de referencia.'],
           ['Modo de operación', 'Simulación guarda los eventos del webhook como prueba; Real los procesa en vivo.'],
           ['Webhooks de Meta', 'Callback URL, Verify token y App Secret: lo que Meta necesita para entregar mensajes. Su tarjeta tiene una guía para conectar y probar sin salir del CRM.'],
@@ -11373,6 +11477,97 @@ window.CITY_TOWERS_MODEL = null;
     return undefined;
   });
 
+  function agBadgeSala(estado) {
+    if (estado === 'abierta') return App.badge('Abierta', 'success', 'sensors');
+    if (estado === 'cerrada') return App.badge('Terminada', 'neutral', 'stop_circle');
+    return App.badge('Sin iniciar', 'neutral', 'schedule');
+  }
+
+  function agHora(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function agMinutosSala(seg) {
+    var s = Number(seg) || 0;
+    if (!s) return '—';
+    return Math.max(1, Math.round(s / 60)) + ' min';
+  }
+
+  /** Panel de la sala dentro del detalle de una reunión. */
+  function agPanelSala(id) {
+    var panel = document.getElementById('ag-sala-panel');
+    if (!panel) return;
+    panel.innerHTML = '<div class="xs muted">' + App.icon('progress_activity') + ' Consultando la sala…</div>';
+    App.api('salaEstado', { meetingId: id }).then(function (res) {
+      var cont = document.getElementById('ag-sala-panel');
+      if (!cont) return;
+      var abierta = res.estado === 'abierta';
+      var botones = [];
+      if (abierta) {
+        botones.push('<button class="btn btn-primary btn-sm" data-act="sala-entrar" data-id="' + App.esc(id) + '">' +
+          App.icon('videocam') + 'Entrar a la sala</button>');
+      } else if (res.moderador) {
+        botones.push('<button class="btn btn-primary btn-sm" data-act="sala-iniciar" data-id="' + App.esc(id) + '">' +
+          App.icon('play_arrow') + 'Iniciar sala</button>');
+      }
+      if (res.moderador) {
+        botones.push('<button class="btn btn-ghost btn-sm" data-act="sala-invitar" data-id="' + App.esc(id) + '">' +
+          App.icon('person_add') + 'Invitar externo</button>');
+        if (abierta) {
+          botones.push('<button class="btn btn-danger btn-sm" data-act="sala-terminar" data-id="' + App.esc(id) + '">' +
+            App.icon('stop_circle') + 'Terminar</button>');
+        }
+      }
+      var html = '<div class="flex" style="gap:6px;flex-wrap:wrap">' + botones.join('') + '</div>';
+      if (!abierta) {
+        html += '<div class="xs muted">' + (res.moderador
+          ? 'Abre la sala cuando vayas a empezar: los invitados esperan hasta ese momento.'
+          : 'Cuando el anfitrión abra la sala podrás entrar desde aquí.') + '</div>';
+      }
+      var invitados = res.invitados || [];
+      if (invitados.length) {
+        html += '<div><div class="gd-kicker" style="margin-bottom:6px">Invitados externos</div>' +
+          '<div class="flex-col" style="gap:6px">' + invitados.map(function (inv) {
+            var estado = inv.dentro
+              ? App.badge('En la sala', 'success', 'videocam')
+              : (inv.estado === 'revocado' ? App.badge('Acceso cerrado', 'neutral', 'lock') : App.badge('Sin entrar', 'neutral', 'schedule'));
+            var acciones = '';
+            if (res.moderador && inv.dentro && !inv.admitido) {
+              acciones += '<button class="btn btn-primary btn-sm" data-act="sala-admitir" data-id="' + App.esc(id) +
+                '" data-user="' + App.esc(inv.id) + '">Admitir</button>';
+            }
+            if (res.moderador && inv.dentro && inv.admitido) {
+              acciones += '<button class="btn btn-ghost btn-sm" data-act="sala-expulsar" data-id="' + App.esc(id) +
+                '" data-identity="u-' + App.esc(inv.id) + '">' + App.icon('person_remove') + 'Sacar</button>';
+            }
+            return '<div class="list-row"><span class="grow"><b class="small">' + App.esc(inv.nombre) + '</b>' +
+              '<div class="xs muted mono">' + App.esc(inv.usuario) + (inv.email ? ' · ' + App.esc(inv.email) : '') + '</div></span>' +
+              '<span class="flex" style="gap:6px;align-items:center">' + estado + acciones + '</span></div>';
+          }).join('') + '</div></div>';
+      }
+      var asistencia = (res.asistencia || []).filter(function (a) { return Boolean(a.entro); }).slice(0, 6);
+      if (asistencia.length) {
+        html += '<div><div class="gd-kicker" style="margin-bottom:6px">Asistencia</div>' +
+          '<div class="flex-col" style="gap:4px">' + asistencia.map(function (a) {
+            return '<div class="list-row"><span class="grow small">' + App.esc(a.nombre) + '</span>' +
+              '<span class="xs muted mono">' + agHora(a.entro) + ' · ' +
+              (a.salio ? agMinutosSala(a.segundos) : 'en la sala') + '</span></div>';
+          }).join('') + '</div></div>';
+      }
+      cont.innerHTML = html;
+    }).catch(function (err) {
+      var cont = document.getElementById('ag-sala-panel');
+      if (!cont) return;
+      cont.innerHTML = '<div class="xs" style="color:var(--error)">' + App.esc(err.message || 'No se pudo consultar la sala') + '</div>' +
+        '<div class="xs muted">Revisa Ajustes → Sala de reuniones.</div>';
+    });
+  }
+
+  App.agPanelSala = agPanelSala;
+
   function agDetalle(m) {
     var d = AGENDA.datos || {};
     var puedeBorrar = d.puedeBorrar || String(m.creadoPorId) === String(d.yo || '');
@@ -11390,12 +11585,15 @@ window.CITY_TOWERS_MODEL = null;
         '<div class="list-row"><span class="muted small grow">' + App.icon('calendar_month') + ' Fecha y hora</span>' +
           '<span class="small strong">' + App.esc(agFechaLarga(m.fecha)) + ' · ' + App.esc(m.hora + ' – ' + agFinDe(m)) +
           ' <span class="xs muted">(' + m.duracion + ' min)</span></span></div>' +
-        '<div class="list-row"><span class="muted small grow">' + App.icon('videocam') + ' Videollamada</span>' +
+        '<div class="list-row"><span class="muted small grow">' + App.icon('open_in_new') + ' Enlace de respaldo</span>' +
           (m.enlace
             ? '<a class="btn btn-ghost btn-sm" href="' + App.esc(m.enlace) + '" target="_blank" rel="noopener">' +
-              App.icon('open_in_new') + 'Unirse' + (m.proveedor && AG_PROVEEDORES[m.proveedor] ? ' · ' + App.esc(AG_PROVEEDORES[m.proveedor]) : '') + '</a>'
+              App.icon('open_in_new') + 'Abrir' + (m.proveedor && AG_PROVEEDORES[m.proveedor] ? ' · ' + App.esc(AG_PROVEEDORES[m.proveedor]) : '') + '</a>'
             : '<span class="small muted">' + App.esc(m.proveedor && AG_PROVEEDORES[m.proveedor] ? AG_PROVEEDORES[m.proveedor] : 'Sin enlace') + '</span>') +
         '</div>' +
+        '<div class="list-row"><span class="muted small grow">' + App.icon('videocam') + ' Sala del CRM</span>' +
+          agBadgeSala(m.salaEstado) + '</div>' +
+        '<div id="ag-sala-panel" class="flex-col" style="gap:10px"></div>' +
         '<div class="list-row"><span class="muted small grow">' + App.icon('group') + ' Asistentes</span>' +
           '<span class="small" style="text-align:right;max-width:60%">' + App.esc(personas || 'Sin asistentes') + '</span></div>' +
         (m.descripcion
@@ -11420,6 +11618,7 @@ window.CITY_TOWERS_MODEL = null;
         : '') +
         '<button class="btn btn-primary" data-act="close-modal">Cerrar</button>'
     });
+    agPanelSala(m.id);
   }
 
   App.on('ag-open', function (el) {
@@ -16592,7 +16791,8 @@ window.CITY_TOWERS_MODEL = null;
       App.api('settingsData'),
       App.api('emailConfig').catch(function () { return null; }),
       App.api('aiConfig').catch(function () { return null; }),
-      App.api('demoData').catch(function () { return null; })
+      App.api('demoData').catch(function () { return null; }),
+      App.api('salaConfigData').catch(function () { return null; })
     ]).then(function (res) {
       var data = res[0];
       var s = data.settings;
@@ -16600,6 +16800,7 @@ window.CITY_TOWERS_MODEL = null;
       var t = data.triggers;
       var demo = res[3] || null;
       var aiData = res[2] || null;
+      var sala = res[4] || { url: '', keyMasked: '', secretSet: false, listo: false };
       data.ai = aiData;
       var aiConectados = Object.keys(s.ai_keys || {}).filter(function (k) { return s.ai_keys[k]; }).length;
       function aiProviderOptions(selected, st, info, solo) {
@@ -16809,6 +17010,40 @@ window.CITY_TOWERS_MODEL = null;
               '</div>' +
               (email.updated ? '<div class="xs muted" style="margin-top:8px">Actualizado ' + App.esc(App.dateShort(email.updated)) + ' ' + App.esc(App.timeShort(email.updated)) + '</div>' : '') +
               guideBtn('conexionCorreo') +
+            '</div>' +
+
+            '<div class="card" id="sala-settings">' +
+              '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Sala de reuniones</h3>' +
+                '<p class="card-sub">Videoconferencia dentro del CRM (motor LiveKit)</p></div>' +
+                (sala.listo ? App.badge('Conectada', 'success', 'videocam') : App.badge('Sin configurar', 'warn', 'key_off')) + '</div>' +
+              '<div class="banner ' + (sala.listo ? 'good' : 'info') + '" style="margin-bottom:12px;align-items:flex-start">' + App.icon('info') +
+                '<div>Pega aquí la <b>URL</b>, la <b>API Key</b> y el <b>secreto</b> de tu proyecto de LiveKit. ' +
+                  'El secreto se guarda en el servidor y <b>nunca</b> vuelve al navegador: solo se usa para firmar el permiso de entrada a cada sala.' +
+                  '<div class="xs muted" style="margin-top:3px">Los invitados externos entran con usuario y contraseña temporal que caduca al terminar la reunión.</div>' +
+                '</div></div>' +
+              '<div id="sala-form" class="flex-col" style="gap:12px">' +
+                '<label class="field"><span>URL del WebSocket</span>' +
+                  '<input type="text" name="sala_url" autocomplete="off" spellcheck="false" value="' + App.esc(sala.url || '') + '" placeholder="wss://tu-proyecto.livekit.cloud"></label>' +
+                '<label class="field"><span>API Key</span>' +
+                  '<input type="text" name="sala_key" autocomplete="off" spellcheck="false" value="" placeholder="' +
+                    (sala.keyMasked ? App.esc(sala.keyMasked) + ' (guardada, deja vacío para conservarla)' : 'APIxxxxxxxxxxxx') + '"></label>' +
+                '<label class="field"><span>API Secret</span>' +
+                  '<input type="password" name="sala_secret" autocomplete="off" value="" placeholder="' +
+                    (sala.secretSet ? '•••••• guardado (deja vacío para conservarlo)' : 'el secreto del proyecto') + '"></label>' +
+              '</div>' +
+              '<div class="xs muted" style="margin-top:8px">' +
+                (sala.secretSet
+                  ? App.icon('verified') + ' Credenciales guardadas' + (sala.origen === 'entorno' ? ' (definidas en el servidor)' : '') +
+                    (sala.origen === 'entorno' ? ': los campos de arriba no se usan mientras existan las variables LIVEKIT_*.' : '.')
+                  : App.icon('key_off') + ' Falta el secreto: la sala no puede abrirse.') +
+              '</div>' +
+              '<div class="flex wrap" style="gap:8px;margin-top:10px">' +
+                '<button type="button" class="btn btn-primary btn-sm" data-act="save-sala"' + (localMode ? ' disabled' : '') + '>' +
+                  App.icon('save') + 'Guardar sala</button>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-act="test-sala"' + (sala.listo ? '' : ' disabled') + '>' +
+                  App.icon('bolt') + 'Probar conexión</button>' +
+                (sala.secretSet ? '<button type="button" class="btn btn-ghost btn-sm" data-act="clear-sala">' + App.icon('delete') + 'Quitar</button>' : '') +
+              '</div>' +
             '</div>' +
 
             '<div class="card">' +
@@ -17404,6 +17639,50 @@ window.CITY_TOWERS_MODEL = null;
   App.on('open-guide-topic', function (el) {
     var topic = el && el.getAttribute('data-topic');
     if (topic && typeof App.openGuideTopic === 'function') App.openGuideTopic(topic);
+  });
+
+  /* Sala de reuniones: credenciales del motor de video. */
+  App.on('save-sala', function (el) {
+    var form = document.getElementById('sala-form');
+    if (!form) return undefined;
+    var v = App.formValues(form);
+    el.disabled = true;
+    return App.api('saveSalaConfig', { url: v.sala_url, key: v.sala_key, secret: v.sala_secret })
+      .then(function (cfg) {
+        el.disabled = false;
+        App.toast(cfg && cfg.listo ? 'Sala de reuniones lista' : 'Datos guardados. Falta completar las credenciales.', cfg && cfg.listo ? 'ok' : 'warn', 6000);
+        App.render();
+      }).catch(function (err) {
+        el.disabled = false;
+        App.toast(err.message || 'No se pudo guardar la configuración de la sala', 'err', 8000);
+      });
+  });
+
+  App.on('test-sala', function (el) {
+    el.disabled = true;
+    var original = el.innerHTML;
+    el.innerHTML = App.icon('progress_activity') + 'Probando…';
+    return App.api('probarSala').then(function (res) {
+      el.disabled = false;
+      el.innerHTML = original;
+      App.toast(res.mensaje || 'Conexión correcta con LiveKit', 'ok', 8000);
+    }).catch(function (err) {
+      el.disabled = false;
+      el.innerHTML = original;
+      App.toast(err.message || 'No se pudo conectar con LiveKit', 'err', 9000);
+    });
+  });
+
+  App.on('clear-sala', function (el) {
+    App.confirm('Quitar la configuración de la sala',
+      'Se borran la URL, la clave y el secreto guardados. Las salas dejan de abrirse hasta que vuelvas a configurarlas.',
+      'Quitar', function () {
+        return App.api('saveSalaConfig', { clear: true }).then(function () {
+          App.toast('Configuración de la sala eliminada', 'ok');
+          App.render();
+        });
+      }, true);
+    return undefined;
   });
 
   App.on('save-settings', function (el) {
@@ -18335,6 +18614,704 @@ window.CITY_TOWERS_MODEL = null;
 
   if (!hayWebgl() || ahorro) sin3d();
   else vigilar();
+})();
+</script>
+<script type="module">
+/* ------------------------------------------------------------------------- */
+/* Sala de reuniones del CRM (LiveKit): video, audio, pantalla y moderación.  */
+/* ------------------------------------------------------------------------- */
+(() => {
+  const App = window.App;
+  if (!App) return;
+  const Views = (window.Views = window.Views || {});
+  const SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client@2/+esm';
+
+  let sdk = null;
+  let room = null;
+  let datos = null;
+  let capa = null;
+  let reloj = null;
+  let polling = null;
+  let audioBox = null;
+  let camara = false;
+  let micro = false;
+  let pantalla = false;
+  let ultimaCredencial = null;
+  let autoAbierto = false;
+  let inicio = 0;
+
+  const esc = (v) => (App.esc ? App.esc(v) : String(v == null ? '' : v));
+  const icon = (n) => (App.icon ? App.icon(n) : '');
+  const avisar = (m, t, ms) => { if (App.toast) App.toast(m, t, ms); };
+
+  function cargarSDK() {
+    if (sdk) return sdk;
+    return import(SDK_URL).then((m) => { sdk = m; return m; });
+  }
+
+  function mmss(seg) {
+    const total = Math.max(0, Math.floor(seg));
+    return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+  }
+
+  function iniciales(nombre) {
+    const partes = String(nombre || '?').trim().split(/\s+/).filter(Boolean);
+    if (!partes.length) return '?';
+    if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+    return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Capa visual de la sala                                            */
+  /* ---------------------------------------------------------------- */
+
+  function cerrarCapa() {
+    if (reloj) { clearInterval(reloj); reloj = null; }
+    if (capa && capa.parentNode) capa.parentNode.removeChild(capa);
+    capa = null;
+    audioBox = null;
+    document.body.classList.remove('sala-abierta');
+  }
+
+  function construirCapa(titulo, subtitulo) {
+    cerrarCapa();
+    capa = document.createElement('div');
+    capa.className = 'sala-capa';
+    capa.innerHTML =
+      '<div class="sala-head">' +
+        '<span class="sala-punto" id="sala-punto"></span>' +
+        '<div class="grow" style="min-width:0">' +
+          '<div class="sala-titulo">' + esc(titulo) + '</div>' +
+          '<div class="sala-sub" id="sala-sub">' + esc(subtitulo || 'Conectando…') + '</div>' +
+        '</div>' +
+        '<span class="sala-tiempo" id="sala-tiempo">00:00</span>' +
+        '<button type="button" class="btn btn-ghost btn-icon" data-sala="chat" title="Chat de la reunión">' + icon('chat') + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-icon" data-sala="salir" title="Salir de la sala">' + icon('logout') + '</button>' +
+      '</div>' +
+      '<div class="sala-aviso" id="sala-aviso" hidden></div>' +
+      '<div class="sala-espera" id="sala-espera" hidden></div>' +
+      '<div class="sala-grid sola" id="sala-grid"></div>' +
+      '<div class="sala-chat" id="sala-chat" hidden>' +
+        '<div id="sala-chat-lineas" class="flex-col" style="gap:6px"></div>' +
+        '<form id="sala-chat-form"><input name="texto" autocomplete="off" placeholder="Escribe un mensaje…"><button class="btn btn-ghost btn-sm" type="submit">' + icon('send') + '</button></form>' +
+      '</div>' +
+      '<div class="sala-pie" id="sala-pie"></div>' +
+      '<div id="sala-audio"></div>';
+    document.body.appendChild(capa);
+    document.body.classList.add('sala-abierta');
+    audioBox = capa.querySelector('#sala-audio');
+    inicio = Date.now();
+    reloj = setInterval(() => {
+      const el = capa && capa.querySelector('#sala-tiempo');
+      if (el) el.textContent = mmss((Date.now() - inicio) / 1000);
+    }, 1000);
+
+    capa.querySelector('[data-sala="salir"]').addEventListener('click', () => salir(false));
+    capa.querySelector('[data-sala="chat"]').addEventListener('click', () => {
+      const caja = capa.querySelector('#sala-chat');
+      caja.hidden = !caja.hidden;
+      if (!caja.hidden) {
+        const inp = caja.querySelector('input');
+        if (inp) inp.focus();
+      }
+    });
+    const form = capa.querySelector('#sala-chat-form');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = form.querySelector('input');
+      const texto = String(inp.value || '').trim().slice(0, 600);
+      if (!texto || !room) return;
+      enviarChat(texto);
+      inp.value = '';
+    });
+    return capa;
+  }
+
+  function aviso(texto, tipo) {
+    if (!capa) return;
+    const caja = capa.querySelector('#sala-aviso');
+    if (!caja) return;
+    caja.className = 'sala-aviso' + (tipo ? ' ' + tipo : '');
+    caja.innerHTML = icon(tipo === 'err' ? 'error' : tipo === 'warn' ? 'warning' : 'info') + '<div>' + esc(texto) + '</div>';
+    caja.hidden = false;
+  }
+
+  function ocultarAviso() {
+    const caja = capa && capa.querySelector('#sala-aviso');
+    if (caja) caja.hidden = true;
+  }
+
+  function pieBoton(accion, ico, titulo, activo, peligro) {
+    return '<button type="button" class="sala-ctrl' + (activo === false ? ' off' : '') + (peligro ? ' peligro' : '') +
+      '" data-sala="' + accion + '" title="' + esc(titulo) + '">' + icon(ico) + '</button>';
+  }
+
+  function pintarPie() {
+    if (!capa) return;
+    const pie = capa.querySelector('#sala-pie');
+    if (!pie) return;
+    const botones = [];
+    if (datos && datos.admitido !== false) {
+      botones.push(pieBoton('micro', micro ? 'mic' : 'mic_off', micro ? 'Silenciar micrófono' : 'Activar micrófono', micro));
+      botones.push(pieBoton('camara', camara ? 'videocam' : 'videocam_off', camara ? 'Apagar cámara' : 'Encender cámara', camara));
+      botones.push(pieBoton('pantalla', 'screen_share', pantalla ? 'Dejar de compartir' : 'Compartir pantalla', !pantalla));
+    }
+    if (datos && datos.moderador) {
+      botones.push('<button type="button" class="sala-ctrl peligro" data-sala="terminar" title="Terminar la reunión para todos">' +
+        icon('stop_circle') + ' Terminar</button>');
+    }
+    pie.innerHTML = botones.join('');
+    pie.querySelectorAll('[data-sala]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const accion = b.getAttribute('data-sala');
+        if (accion === 'micro') alternarMicro();
+        else if (accion === 'camara') alternarCamara();
+        else if (accion === 'pantalla') alternarPantalla();
+        else if (accion === 'terminar') terminar();
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Video de los participantes                                        */
+  /* ---------------------------------------------------------------- */
+
+  function pintar() {
+    if (!capa || !room || !sdk) return;
+    const { Track } = sdk;
+    const grid = capa.querySelector('#sala-grid');
+    if (!grid) return;
+    const partes = [room.localParticipant].concat(Array.from(room.remoteParticipants.values()));
+    grid.innerHTML = '';
+    grid.classList.toggle('sola', partes.length === 1);
+    const activos = (room.activeSpeakers || []).map((p) => p.identity);
+
+    partes.forEach((p) => {
+      const local = p === room.localParticipant;
+      const tile = document.createElement('div');
+      tile.className = 'sala-tile' + (activos.indexOf(p.identity) >= 0 ? ' hablando' : '');
+      const pubPantalla = p.getTrackPublication(Track.Source.ScreenShare);
+      const pubCamara = p.getTrackPublication(Track.Source.Camera);
+      const pub = (pubPantalla && pubPantalla.track) ? pubPantalla : (pubCamara && pubCamara.track ? pubCamara : null);
+      if (pub) {
+        const video = document.createElement('video');
+        video.autoplay = true;
+        video.playsInline = true;
+        video.muted = local;
+        pub.track.attach(video);
+        tile.appendChild(video);
+        if (local && pub.source === Track.Source.Camera) tile.classList.add('espejo');
+      } else {
+        tile.classList.add('avatar');
+        const bolita = document.createElement('div');
+        bolita.className = 'sala-avatar';
+        bolita.textContent = iniciales(p.name || p.identity);
+        tile.appendChild(bolita);
+      }
+      const nombre = document.createElement('span');
+      nombre.className = 'sala-nombre';
+      nombre.textContent = (p.name || p.identity) + (local ? ' (tú)' : '');
+      tile.appendChild(nombre);
+      if (!local && p.isMicrophoneEnabled === false) {
+        const mudo = document.createElement('span');
+        mudo.className = 'sala-mudo';
+        mudo.innerHTML = icon('mic_off');
+        tile.appendChild(mudo);
+      }
+      grid.appendChild(tile);
+    });
+
+    const sub = capa.querySelector('#sala-sub');
+    if (sub) {
+      const n = partes.length;
+      sub.textContent = n + (n === 1 ? ' persona en la sala' : ' personas en la sala') +
+        (datos && datos.invitado && datos.admitido === false ? ' · esperando admisión' : '');
+    }
+  }
+
+  function montarAudio(track) {
+    if (!audioBox) return;
+    const el = track.attach();
+    el.autoplay = true;
+    audioBox.appendChild(el);
+  }
+
+  function desmontarAudio(track) {
+    try { track.detach().forEach((el) => el.remove()); } catch (e) { /* ya quitado */ }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Chat de la reunión                                                */
+  /* ---------------------------------------------------------------- */
+
+  function enviarChat(texto) {
+    if (!room || !sdk) return;
+    const data = new TextEncoder().encode(JSON.stringify({ tipo: 'chat', texto }));
+    try {
+      room.localParticipant.publishData(data, { reliable: true });
+    } catch (e) { /* sin permiso de datos */ }
+    pintarChat((room.localParticipant.name || 'Tú'), texto, true);
+  }
+
+  function pintarChat(quien, texto, propio) {
+    if (!capa) return;
+    const caja = capa.querySelector('#sala-chat-lineas');
+    if (!caja) return;
+    const linea = document.createElement('div');
+    linea.className = 'linea';
+    linea.innerHTML = '<b>' + esc(quien) + (propio ? ' (tú)' : '') + ':</b> ' + esc(texto);
+    caja.appendChild(linea);
+    const scroller = capa.querySelector('#sala-chat');
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Conexión                                                          */
+  /* ---------------------------------------------------------------- */
+
+  function enlazarEventos(LK) {
+    const { RoomEvent, Track } = LK;
+    const on = (nombre, fn) => { if (nombre) room.on(nombre, fn); };
+    on(RoomEvent.ParticipantConnected, () => pintar());
+    on(RoomEvent.ParticipantDisconnected, () => pintar());
+    on(RoomEvent.LocalTrackPublished, () => pintar());
+    on(RoomEvent.LocalTrackUnpublished, () => pintar());
+    on(RoomEvent.TrackMuted, () => pintar());
+    on(RoomEvent.TrackUnmuted, () => pintar());
+    on(RoomEvent.ActiveSpeakersChanged, () => pintar());
+    on(RoomEvent.TrackSubscribed, (track, pub, participante) => {
+      if (track.kind === Track.Kind.Audio) montarAudio(track);
+      pintar();
+    });
+    on(RoomEvent.TrackUnsubscribed, (track) => {
+      if (track.kind === Track.Kind.Audio) desmontarAudio(track);
+      pintar();
+    });
+    on(RoomEvent.DataReceived, (payload, participante) => {
+      try {
+        const texto = new TextDecoder().decode(payload);
+        const msg = JSON.parse(texto);
+        if (msg && msg.tipo === 'chat' && msg.texto) {
+          pintarChat((participante && participante.name) || 'Alguien', String(msg.texto).slice(0, 600), false);
+        }
+      } catch (e) { /* mensaje que no es del chat */ }
+    });
+    on(RoomEvent.Disconnected, () => {
+      if (!capa) return;
+      aviso('Se cerró la conexión con la sala.', 'warn');
+      const punto = capa.querySelector('#sala-punto');
+      if (punto) punto.classList.add('off');
+      setTimeout(() => { if (capa) salir(true); }, 3000);
+    });
+  }
+
+  async function publicar() {
+    if (!room) return;
+    try {
+      await room.localParticipant.setCameraEnabled(true);
+      camara = true;
+    } catch (e) { camara = false; }
+    try {
+      await room.localParticipant.setMicrophoneEnabled(true);
+      micro = true;
+    } catch (e) { micro = false; }
+    if (!camara && !micro) {
+      aviso('No se pudo activar la cámara ni el micrófono. Revisa los permisos del navegador.', 'warn');
+    }
+    pintar();
+    pintarPie();
+  }
+
+  async function conectar() {
+    construirCapa(datos.reunion.titulo, 'Entrando a la sala…');
+    pintarPie();
+    let LK;
+    try {
+      LK = await cargarSDK();
+    } catch (e) {
+      aviso('No se pudo cargar el motor de video. Revisa la conexión a internet.', 'err');
+      return;
+    }
+    room = new LK.Room({ adaptiveStream: true, dynacast: true });
+    enlazarEventos(LK);
+    try {
+      await room.connect(datos.url, datos.token);
+    } catch (e) {
+      aviso('No se pudo entrar a la sala: ' + (e.message || 'error de conexión'), 'err');
+      return;
+    }
+    try {
+      await App.api('registrarAsistencia', { meetingId: datos.reunion.id, accion: 'entrar' });
+    } catch (e) { /* la asistencia no debe impedir la reunión */ }
+
+    if (datos.admitido === false) {
+      const cuadricula = capa.querySelector('#sala-grid');
+      if (cuadricula) cuadricula.hidden = true;
+      aviso('Estás en la sala de espera. El anfitrión te admitirá en un momento.', '');
+    } else {
+      await publicar();
+    }
+    pintar();
+    iniciarPolling();
+  }
+
+  function iniciarPolling() {
+    pararPolling();
+    polling = setInterval(async () => {
+      if (!datos || !datos.reunion) return;
+      let st = null;
+      try {
+        st = await App.api('salaEstado', { meetingId: datos.reunion.id });
+      } catch (e) {
+        if (/sesi[oó]n|expirad|401|no autoriz/i.test(e.message || '')) {
+          aviso('Tu acceso a esta sala terminó.', 'err');
+          setTimeout(() => salir(true), 1600);
+        }
+        return;
+      }
+      if (!capa) return;
+      if (st.estado === 'cerrada') {
+        pararPolling();
+        aviso('El anfitrión terminó la reunión. La sala quedó cerrada.', 'err');
+        setTimeout(() => salir(true), 2200);
+        return;
+      }
+      if (datos.moderador) pintarEsperaModerador(st);
+      if (datos.admitido === false && st.admitido) {
+        datos.admitido = true;
+        const cuadricula = capa.querySelector('#sala-grid');
+        if (cuadricula) cuadricula.hidden = false;
+        aviso('¡Ya estás dentro! Puedes activar tu cámara y micrófono.', '');
+        await publicar();
+        setTimeout(() => ocultarAviso(), 4000);
+      }
+    }, 4000);
+  }
+
+  /** El moderador ve quién está esperando y lo admite sin salir de la sala. */
+  function pintarEsperaModerador(st) {
+    if (!capa || !datos || !datos.moderador) return;
+    const caja = capa.querySelector('#sala-espera');
+    if (!caja) return;
+    const pendientes = (st.invitados || []).filter((i) => i.dentro && !i.admitido);
+    if (!pendientes.length) {
+      caja.hidden = true;
+      caja.innerHTML = '';
+      return;
+    }
+    caja.hidden = false;
+    caja.innerHTML = '<span class="xs">' + icon('hourglass_top') + ' En la sala de espera:</span>' +
+      pendientes.map((i) => '<span class="chip">' + esc(i.nombre) +
+        ' <button type="button" class="btn btn-primary btn-sm" data-admitir="' + esc(i.id) + '">Admitir</button></span>').join('');
+    caja.querySelectorAll('[data-admitir]').forEach((b) => {
+      b.addEventListener('click', () => {
+        b.disabled = true;
+        App.api('admitirInvitado', { meetingId: datos.reunion.id, userId: b.getAttribute('data-admitir') })
+          .then(() => avisar('Invitado admitido', 'ok'))
+          .catch((err) => {
+            b.disabled = false;
+            avisar(err.message || 'No se pudo admitir', 'err', 8000);
+          });
+      });
+    });
+  }
+
+  function pararPolling() {
+    if (polling) { clearInterval(polling); polling = null; }
+  }
+
+  async function entrar(meetingId) {
+    if (!meetingId) return;
+    if (capa) return;
+    let res = null;
+    try {
+      res = await App.api('salaData', { meetingId });
+    } catch (err) {
+      avisar(err.message || 'No se pudo abrir la sala', 'err', 8000);
+      return;
+    }
+    datos = res;
+    if (res.esperando) {
+      await esperarSala(meetingId, res.motivo);
+      return;
+    }
+    await conectar();
+  }
+
+  function esperarSala(meetingId, motivo) {
+    return new Promise((resolve) => {
+      construirCapa('Sala de reuniones', 'Esperando la sala');
+      aviso(motivo || 'La sala todavía no está abierta.', '');
+      capa.querySelector('#sala-sub').textContent = 'Esperando al anfitrión';
+      pintarPie();
+      const punto = capa.querySelector('#sala-punto');
+      if (punto) punto.classList.add('off');
+      let intentos = 0;
+      const timer = setInterval(async () => {
+        if (!capa) { clearInterval(timer); resolve(); return; }
+        if (intentos++ > 240) { clearInterval(timer); avisar('La sala no se abrió.', 'warn'); salir(true); resolve(); return; }
+        let res = null;
+        try {
+          res = await App.api('salaData', { meetingId });
+        } catch (err) {
+          clearInterval(timer);
+          if (err && /sesión|sesion|401/i.test(err.message || '')) {
+            avisar('Tu acceso terminó. Vuelve a iniciar sesión.', 'err', 9000);
+          }
+          resolve();
+          return;
+        }
+        if (!res.esperando) {
+          clearInterval(timer);
+          datos = res;
+          const titulo = res.reunion && res.reunion.titulo;
+          const subBoton = capa && capa.querySelector('#sala-sub');
+          if (subBoton) subBoton.textContent = 'Entrando…';
+          cerrarCapa();
+          if (titulo) datos.reunion = datos.reunion || res.reunion;
+          conectar().then(resolve);
+        }
+      }, 5000);
+    });
+  }
+
+  async function alternarMicro() {
+    if (!room) return;
+    micro = !micro;
+    try { await room.localParticipant.setMicrophoneEnabled(micro); } catch (e) { micro = !micro; }
+    pintar();
+    pintarPie();
+  }
+
+  async function alternarCamara() {
+    if (!room) return;
+    camara = !camara;
+    try { await room.localParticipant.setCameraEnabled(camara); } catch (e) { camara = !camara; }
+    pintar();
+    pintarPie();
+  }
+
+  async function alternarPantalla() {
+    if (!room) return;
+    pantalla = !pantalla;
+    try {
+      await room.localParticipant.setScreenShareEnabled(pantalla);
+    } catch (e) {
+      pantalla = false;
+      avisar('No se pudo compartir la pantalla', 'warn', 6000);
+    }
+    pintar();
+    pintarPie();
+  }
+
+  async function salir(automatico) {
+    pararPolling();
+    const id = datos && datos.reunion && datos.reunion.id;
+    if (room) {
+      try { room.disconnect(); } catch (e) { /* ya desconectado */ }
+      room = null;
+    }
+    if (id) {
+      try { await App.api('registrarAsistencia', { meetingId: id, accion: 'salir' }); } catch (e) { /* sin sesión */ }
+    }
+    datos = null;
+    cerrarCapa();
+    if (!automatico && App.render) App.render();
+  }
+
+  function terminar() {
+    if (!datos) return;
+    const reunionId = datos.reunion.id;
+    App.confirm(
+      'Terminar la reunión',
+      'Se cierra la sala para todos los que están dentro y los invitados de esta reunión pierden su acceso en el acto. No se puede deshacer.',
+      'Terminar',
+      () => App.api('terminarSala', { meetingId: reunionId }).then((res) => {
+        avisar(res.mensaje || 'Reunión terminada', 'ok', 8000);
+        salir(true);
+      }),
+      true
+    );
+  }
+
+  App.sala = {
+    abrir: (meetingId) => entrar(meetingId),
+    cerrar: () => salir(true),
+    activa: () => Boolean(capa)
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Acciones de la agenda                                             */
+  /* ---------------------------------------------------------------- */
+
+  function idDe(el) {
+    return el && el.getAttribute ? el.getAttribute('data-id') : '';
+  }
+
+  App.on('sala-entrar', (el) => {
+    const id = idDe(el);
+    if (App.closeModal) App.closeModal();
+    entrar(id);
+    return undefined;
+  });
+
+  App.on('sala-iniciar', (el) => {
+    const id = idDe(el);
+    el.disabled = true;
+    return App.api('iniciarSala', { meetingId: id }).then(() => {
+      avisar('Sala abierta. Ya pueden entrar los invitados.', 'ok', 6000);
+      if (App.closeModal) App.closeModal();
+      entrar(id);
+    }).catch((err) => {
+      el.disabled = false;
+      avisar(err.message || 'No se pudo abrir la sala', 'err', 9000);
+    });
+  });
+
+  App.on('sala-terminar', (el) => {
+    const id = idDe(el);
+    App.confirm('Terminar la reunión',
+      'Se cierra la sala para todos y los invitados de esta reunión pierden su acceso en el acto.',
+      'Terminar',
+      () => App.api('terminarSala', { meetingId: id }).then((res) => {
+        avisar(res.mensaje || 'Reunión terminada', 'ok', 8000);
+        if (App.closeModal) App.closeModal();
+        salir(true);
+      }),
+      true);
+    return undefined;
+  });
+
+  App.on('sala-refrescar', (el) => {
+    const id = idDe(el);
+    if (typeof App.agPanelSala === 'function') App.agPanelSala(id);
+    return undefined;
+  });
+
+  App.on('sala-invitar', (el) => {
+    const id = idDe(el);
+    App.modal({
+      title: 'Invitar a un externo',
+      size: 'sm',
+      body: '<div class="flex-col" style="gap:12px">' +
+        '<div class="banner info" style="align-items:flex-start">' + icon('info') +
+          '<div>Se crea un <b>usuario temporal</b> que solo entra a la sala de esta reunión. Caduca cuando pulses <b>Terminar reunión</b>.</div></div>' +
+        '<form id="sala-inv-form" class="flex-col" style="gap:10px">' +
+          '<label class="field"><span>Nombre del invitado</span><input name="nombre" placeholder="Ej. Juan Pérez" required></label>' +
+          '<label class="field"><span>Correo (opcional)</span><input name="email" type="email" placeholder="juan@empresa.com"></label>' +
+        '</form></div>',
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="sala-invitar-crear" data-id="' + esc(id) + '">' + icon('person_add') + 'Crear acceso</button>'
+    });
+    return undefined;
+  });
+
+  App.on('sala-invitar-crear', (el) => {
+    const form = document.getElementById('sala-inv-form');
+    if (!form) return undefined;
+    const v = App.formValues(form);
+    el.disabled = true;
+    return App.api('invitarExterno', { meetingId: idDe(el), nombre: v.nombre, email: v.email })
+      .then((res) => {
+        ultimaCredencial = {
+          nombre: res.credenciales.nombre,
+          usuario: res.credenciales.usuario,
+          password: res.credenciales.password,
+          reunion: res.reunion.titulo,
+          hasta: res.invitado.acceso_hasta
+        };
+        mostrarCredenciales();
+        if (typeof App.agPanelSala === 'function') App.agPanelSala(idDe(el));
+      })
+      .catch((err) => {
+        el.disabled = false;
+        avisar(err.message || 'No se pudo invitar al externo', 'err', 8000);
+      });
+  });
+
+  function mostrarCredenciales() {
+    const c = ultimaCredencial;
+    if (!c) return;
+    const hasta = c.hasta ? new Date(c.hasta) : null;
+    const vence = hasta && !isNaN(hasta.getTime())
+      ? hasta.toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+      : 'al terminar la reunión';
+    App.modal({
+      title: 'Acceso del invitado',
+      size: 'sm',
+      body: '<div class="flex-col" style="gap:12px">' +
+        '<div class="banner good" style="align-items:flex-start">' + icon('person_check') +
+          '<div>Comparte estos datos con <b>' + esc(c.nombre) + '</b>. Solo sirven para la reunión <b>' + esc(c.reunion) + '</b>.</div></div>' +
+        '<div class="list-row"><span class="muted small grow">Usuario</span><span class="mono strong">' + esc(c.usuario) + '</span></div>' +
+        '<div class="list-row"><span class="muted small grow">Contraseña</span><span class="mono strong">' + esc(c.password) + '</span></div>' +
+        '<div class="list-row"><span class="muted small grow">Entra en</span><span class="small">' + esc(location.origin) + '</span></div>' +
+        '<div class="list-row"><span class="muted small grow">Válido hasta</span><span class="small">' + esc(vence) + '</span></div>' +
+        '<div class="xs muted">Al pulsar <b>Terminar reunión</b> el acceso se revoca al instante.</div>' +
+      '</div>',
+      footer: '<button class="btn btn-ghost" data-act="sala-copiar-cred">' + icon('content_copy') + 'Copiar datos</button>' +
+        '<button class="btn btn-primary" data-act="close-modal">Listo</button>'
+    });
+  }
+
+  App.on('sala-copiar-cred', () => {
+    const c = ultimaCredencial;
+    if (!c) return undefined;
+    const texto = c.nombre + '\n' + 'Reunión: ' + c.reunion + '\n' +
+      'Entra en: ' + location.origin + '\nUsuario: ' + c.usuario + '\nContraseña: ' + c.password;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(() => avisar('Datos copiados', 'ok'));
+    } else {
+      avisar('No se pudo copiar; toma una foto de la pantalla', 'warn');
+    }
+    return undefined;
+  });
+
+  App.on('sala-admitir', (el) => {
+    const id = idDe(el);
+    el.disabled = true;
+    return App.api('admitirInvitado', { meetingId: id, userId: el.getAttribute('data-user') })
+      .then(() => {
+        avisar('Invitado admitido', 'ok');
+        if (typeof App.agPanelSala === 'function') App.agPanelSala(id);
+      })
+      .catch((err) => {
+        el.disabled = false;
+        avisar(err.message || 'No se pudo admitir', 'err', 8000);
+      });
+  });
+
+  App.on('sala-expulsar', (el) => {
+    const id = idDe(el);
+    return App.api('expulsarParticipante', { meetingId: id, identity: el.getAttribute('data-identity') })
+      .then(() => {
+        avisar('La persona salió de la sala', 'ok');
+        if (typeof App.agPanelSala === 'function') App.agPanelSala(id);
+      })
+      .catch((err) => avisar(err.message || 'No se pudo sacar a la persona', 'err', 8000));
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Pantalla del invitado (#/sala)                                    */
+  /* ---------------------------------------------------------------- */
+
+  Views.sala = function () {
+    const user = (App.state.boot && App.state.boot.user) || {};
+    const reunionId = user.reunionId || '';
+    setTimeout(() => {
+      if (autoAbierto || !reunionId) return;
+      autoAbierto = true;
+      entrar(reunionId).then(() => { autoAbierto = false; });
+    }, 500);
+    return '<div class="page-head"><div><h1 class="page-title">Sala de reuniones</h1>' +
+        '<p class="page-sub">Tu acceso es temporal: se cierra cuando el anfitrión termina la reunión.</p></div></div>' +
+      '<div class="card"><div class="flex-col" style="gap:12px;align-items:flex-start">' +
+        '<p class="small" style="margin:0">Cuando la sala esté abierta, entra desde aquí. Si el anfitrión aún no la inició, ' +
+          'verás un aviso y entrarás automáticamente en cuanto la abra.</p>' +
+        (reunionId
+          ? '<button class="btn btn-primary" data-act="sala-entrar" data-id="' + esc(reunionId) + '">' + icon('videocam') + 'Entrar a la sala</button>'
+          : '<div class="banner warn">Tu usuario no tiene una reunión asignada.</div>') +
+      '</div></div>';
+  };
 })();
 </script>
 </body></html>

@@ -74,6 +74,7 @@ const SECTIONS = [
   { key: 'clients', label: 'Clientes', icon: 'groups' },
   { key: 'account', label: 'Cuentas 360°', icon: 'domain' },
   { key: 'agenda', label: 'Agenda', icon: 'calendar_month' },
+  { key: 'sala', label: 'Sala de reuniones', icon: 'videocam' },
   { key: 'projects', label: 'Proyectos', icon: 'workspaces' },
   { key: 'library', label: 'Material de apoyo', icon: 'library_books' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
@@ -178,6 +179,13 @@ const ROLES = [
     description: 'Consulta de las pantallas principales, proyectos y material, sin cambios ni envíos.',
     permissions: ['dashboard', 'pipeline', 'account', 'agenda', 'projects', 'library', 'quotes',
       'analytics', 'reports']
+  },
+  {
+    key: 'invitado',
+    label: 'Invitado de una reunión',
+    description: 'Cuenta temporal para un externo: solo entra a la sala de la reunión y caduca al terminarla.',
+    permissions: ['sala'],
+    asignable: false
   }
 ];
 
@@ -216,6 +224,7 @@ function rolesCatalog() {
       key: role.key,
       label: role.label,
       description: role.description,
+      asignable: role.asignable !== false,
       permisos: permissionsObject(rolePermissions(role.key)),
       predeterminado: permissionsObject(role.permissions),
       usuarios,
@@ -352,6 +361,7 @@ function toPublic(row) {
   if (!row) return null;
   const rol = String(row.rol || 'lectura');
   const superUser = rol === 'super';
+  const invitado = rol === 'invitado';
   return {
     id: row.id,
     usuario: row.usuario,
@@ -360,6 +370,10 @@ function toPublic(row) {
     rol,
     rolLabel: roleLabel(rol),
     super: superUser,
+    invitado,
+    reunionId: row.reunion_id || '',
+    acceso_hasta: row.acceso_hasta || '',
+    accesoVencido: invitado ? accesoVencido(row) : false,
     activo: Boolean(row.activo),
     permisos: superUser ? permissionsObject(ALL_KEYS) : parsePermissions(row.permisos),
     debe_cambiar: Boolean(row.debe_cambiar),
@@ -372,6 +386,16 @@ function toPublic(row) {
       ? '/api/avatars/' + encodeURIComponent(row.id) + '?v=' + encodeURIComponent(row.actualizado || '')
       : initialsOf(row.nombre || row.usuario)
   };
+}
+
+/** Una cuenta de invitado deja de servir en cuanto pasa su fecha de acceso. */
+function accesoVencido(row) {
+  if (!row || String(row.rol) !== 'invitado') return false;
+  const hasta = String(row.acceso_hasta || '');
+  if (!hasta) return false;
+  const fin = Date.parse(hasta);
+  if (!Number.isFinite(fin)) return false;
+  return Date.now() > fin;
 }
 
 /** Tema guardado del usuario (JSON tolerante a datos viejos). */
@@ -422,7 +446,7 @@ function saveTheme(userId, payload) {
 }
 
 function listRows() {
-  return db.prepare('SELECT * FROM users ORDER BY rol = \'super\' DESC, nombre COLLATE NOCASE').all();
+  return db.prepare('SELECT * FROM users WHERE rol <> \'invitado\' ORDER BY rol = \'super\' DESC, nombre COLLATE NOCASE').all();
 }
 
 function listUsers() {
@@ -464,6 +488,12 @@ function authenticate(usuario, password) {
   }
   if (!verifyPassword(row.password_hash, password)) return null;
   if (!row.activo) return null;
+  if (String(row.rol) === 'invitado' && accesoVencido(row)) {
+    const err = new Error('Tu acceso a la sala terminó. Pide al anfitrión que te invite de nuevo.');
+    err.status = 401;
+    err.vencido = true;
+    throw err;
+  }
   return row;
 }
 
@@ -502,6 +532,9 @@ function createUser(payload) {
   const nombre = assertName(p.nombre || p.name);
   const password = assertPassword(p.password);
   const rol = ROLE_BY_KEY.has(String(p.rol)) ? String(p.rol) : 'lectura';
+  if (rol === 'invitado') {
+    throw new Error('Los invitados se crean desde la reunión, no desde Usuarios');
+  }
   const permisos = p.permisos === undefined ? permissionsObject(rolePermissions(rol)) : parsePermissions(p.permisos);
   // Por defecto la contraseña que pone el super usuario es provisional.
   const debeCambiar = !(p.debe_cambiar === false || String(p.debe_cambiar) === 'false');
@@ -670,6 +703,90 @@ function provisionalPassword(payload) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Invitados de una reunión (cuentas temporales)                       */
+/* ------------------------------------------------------------------ */
+
+/** Contraseña fácil de dictar por teléfono: AbCd-1234-e5F. */
+function passwordLegible() {
+  const mayus = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const minus = 'abcdefghijkmnopqrstuvwxyz';
+  const nums = '23456789';
+  const pick = (abc) => abc[crypto.randomInt(0, abc.length)];
+  return pick(mayus) + pick(minus) + pick(mayus) + pick(minus) + '-' +
+    String(crypto.randomInt(1000, 9999)) + '-' + pick(minus) + pick(nums) + pick(mayus);
+}
+
+function usuarioLibre(base) {
+  let candidato = String(base || 'invitado');
+  let n = 1;
+  while (rowByUsername(candidato)) {
+    n += 1;
+    candidato = base + String(n);
+  }
+  return candidato;
+}
+
+/**
+ * Crea la cuenta temporal de un invitado externo, atada a una reunión.
+ * Vale solo hasta que el moderador termine la reunión (o hasta `accesoHasta`).
+ */
+function crearInvitadoDeReunion(opts) {
+  const o = opts || {};
+  const nombre = assertName(o.nombre);
+  const reunionId = String(o.reunionId || '').trim();
+  if (!reunionId) throw new Error('Falta la reunión del invitado');
+  const email = String(o.email || '').trim().slice(0, 160);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('El correo del invitado no es válido');
+
+  const base = String(o.usuario || nombre)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 40) || 'invitado';
+  const usuario = usuarioLibre(email ? base + '.' + email.split('@')[0].slice(0, 20) : base);
+  assertUsername(usuario);
+
+  const password = passwordLegible();
+  const now = new Date().toISOString();
+  const id = 'INV-' + Date.now().toString(36).toUpperCase() + crypto.randomInt(10, 99);
+  const permisos = permissionsObject(rolePermissions('invitado'));
+
+  db.prepare(`INSERT INTO users (id, usuario, nombre, email, rol, password_hash, activo, permisos,
+                                 debe_cambiar, creado, actualizado, ultimo_acceso, pass_temporal,
+                                 acceso_hasta, reunion_id)
+              VALUES (?, ?, ?, ?, 'invitado', ?, 1, ?, 0, ?, ?, '', '', ?, ?)`)
+    .run(id, usuario, nombre, email, hashPassword(password), JSON.stringify(permisos),
+      now, now, String(o.accesoHasta || ''), reunionId);
+
+  return {
+    ok: true,
+    invitado: toPublic(rowById(id)),
+    credenciales: { usuario, password, nombre }
+  };
+}
+
+/** Corta el acceso de todos los invitados de una reunión (al terminarla). */
+function revocarInvitadosDeReunion(reunionId) {
+  const now = new Date().toISOString();
+  const cambios = db.prepare(
+    "UPDATE users SET acceso_hasta = ?, actualizado = ? WHERE rol = 'invitado' AND reunion_id = ?"
+  ).run(now, now, String(reunionId || '')).changes;
+  return Number(cambios) || 0;
+}
+
+/** Invitados (activos o no) de una reunión. */
+function invitadosDeReunion(reunionId) {
+  return db.prepare(
+    "SELECT * FROM users WHERE rol = 'invitado' AND reunion_id = ? ORDER BY creado"
+  ).all(String(reunionId || '')).map((row) => {
+    const pub = toPublic(row);
+    pub.estado = accesoVencido(row) ? 'revocado' : 'vigente';
+    return pub;
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* Autorización                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -753,6 +870,17 @@ const METHOD_RULES = {
   saveMeeting: ['agenda', 'edit'],
   deleteMeeting: ['agenda'],
   accountMeetings: { any: ['account', 'agenda'] },
+  salaConfigData: ['settings'],
+  saveSalaConfig: ['settings'],
+  probarSala: ['settings'],
+  salaData: { any: ['sala', 'agenda'] },
+  salaEstado: { any: ['sala', 'agenda'] },
+  iniciarSala: { any: ['sala', 'agenda'] },
+  terminarSala: { any: ['sala', 'agenda'] },
+  invitarExterno: { any: ['sala', 'agenda'] },
+  admitirInvitado: { any: ['sala', 'agenda'] },
+  expulsarParticipante: { any: ['sala', 'agenda'] },
+  registrarAsistencia: { any: ['sala', 'agenda'] },
   projectsData: ['projects'],
   saveProject: ['projects', 'edit'],
   deleteProject: ['projects'],
@@ -794,7 +922,7 @@ const METHOD_RULES = {
   clearWebhookEvents: { any: ['integrations', 'settings'] },
 
   chatsWebhookInfo: ['chats'],
-  notificacionesData: { any: ['chats', 'dashboard'] },
+  notificacionesData: { any: ['chats', 'dashboard', 'sala'] },
   chatArchive: ['chats', 'edit'],
   chatDelete: ['chats', 'delete'],
   chatDeleteMessage: ['chats', 'delete'],
@@ -977,6 +1105,10 @@ module.exports = {
   resetRole,
   provisionalPassword,
   changePassword,
+  crearInvitadoDeReunion,
+  revocarInvitadosDeReunion,
+  invitadosDeReunion,
+  accesoVencido,
   canAccess,
   canStateKey,
   canEditStateKey,
