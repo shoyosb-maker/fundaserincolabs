@@ -74,7 +74,7 @@ const SECTIONS = [
   { key: 'clients', label: 'Clientes', icon: 'groups' },
   { key: 'account', label: 'Cuentas 360°', icon: 'domain' },
   { key: 'agenda', label: 'Agenda', icon: 'calendar_month' },
-  { key: 'projects', label: 'Proyectos realizados', icon: 'workspaces' },
+  { key: 'projects', label: 'Proyectos', icon: 'workspaces' },
   { key: 'library', label: 'Material de apoyo', icon: 'library_books' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
   { key: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread' },

@@ -4211,7 +4211,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     clients:     { title: 'Clientes', sub: 'Repositorio de clientes y cartera de comerciales' },
     account:     { title: 'Cuentas 360°', sub: 'Vista 360° del cliente' },
     agenda:      { title: 'Agenda', sub: 'Reuniones con clientes, calendario y videollamadas' },
-    projects:    { title: 'Proyectos realizados', sub: 'Portafolio de casos de éxito para mostrar a los clientes' },
+    projects:    { title: 'Proyectos', sub: 'Vigentes, por hacer y realizados' },
     library:     { title: 'Material de apoyo', sub: 'Guías y documentos para el equipo comercial' },
     inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
     chats:       { title: 'Conversaciones', sub: 'Messenger, Instagram y WhatsApp' },
@@ -4232,7 +4232,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     { id: 'clients', label: 'Clientes', icon: 'groups' },
     { id: 'account', label: 'Cuentas 360°', icon: 'domain' },
     { id: 'agenda', label: 'Agenda', icon: 'calendar_month' },
-    { id: 'projects', label: 'Proyectos realizados', icon: 'workspaces' },
+    { id: 'projects', label: 'Proyectos', icon: 'workspaces' },
     { id: 'library', label: 'Material de apoyo', icon: 'library_books' },
     { id: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
     { id: 'reports', label: 'Informes', icon: 'summarize' },
@@ -5555,22 +5555,31 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
   var GUIDES = {
 
     projects: {
-      title: 'Proyectos realizados',
+      title: 'Proyectos',
       icon: 'workspaces',
-      intro: 'Es el portafolio de lo que la empresa ya entregó: casos reales con cliente, sector y resultados, listos para mostrar en una reunión.',
+      intro: 'Reúne los proyectos en un solo lugar: los que están por hacerse, los vigentes (en ejecución) y los ya realizados, con cliente y resultados.',
       blocks: [
         { type: 'steps', title: 'Registrar un proyecto', items: [
           'Pulsa <b>Nuevo proyecto</b> (arriba a la derecha).',
-          'Escribe el <b>nombre del proyecto</b> y elige el <b>cliente del CRM</b> si está en la base; si no, escribe el nombre a mano.',
-          'Completa <b>sector</b>, <b>fecha</b>, <b>ciudad</b> y <b>departamento</b>: sirven para filtrar por tipo de cliente y por zona.',
-          'Cuenta <b>qué se hizo</b> y agrega los <b>resultados</b> uno por línea (por ejemplo <i>+38% en ventas</i>).',
-          'Suma los <b>servicios entregados</b>, el valor del proyecto y un enlace al caso. Marca <b>Destacar en el portafolio</b> si quieres que aparezca primero.'
+          'Elige el <b>estado</b>: <b>Por hacer</b> si aún no arranca, <b>Vigente</b> si está en ejecución o <b>Realizado</b> si ya se entregó.',
+          'Escribe el <b>nombre del proyecto</b> y elige el <b>cliente del CRM</b> (o escríbelo a mano). El sector, la ciudad y el departamento se llenan solos.',
+          'Cuenta <b>qué se hizo</b> o qué se va a hacer, y agrega los <b>resultados</b> uno por línea cuando los tengas.',
+          'Suma los <b>servicios</b>, el valor del proyecto y un enlace. Marca <b>Destacar en el portafolio</b> si quieres que aparezca primero.'
+        ] },
+        { type: 'list', title: 'Los tres estados', items: [
+          '<b>Por hacer:</b> proyectos vendidos o aprobados que todavía no arrancan (aparecen en ámbar).',
+          '<b>Vigente:</b> los que están en ejecución ahora mismo (en azul).',
+          '<b>Realizado:</b> los ya entregados, que son la carta de presentación con otros clientes (en verde).'
+        ] },
+        { type: 'steps', title: 'Mover un proyecto de estado', items: [
+          'Usa las pestañas <b>Todos / Vigentes / Por hacer / Realizados</b> para ver cada grupo con su conteo.',
+          'Abre el proyecto y pulsa <b>Pasar a vigente</b>, <b>Pasar a por hacer</b> o <b>Pasar a realizado</b> según avance.',
+          'También puedes cambiarlo desde <b>Editar</b>, en el campo Estado.'
         ] },
         { type: 'list', title: 'Cómo se usa en una venta', items: [
-          'Busca por cliente, sector o servicio para encontrar el caso parecido al que estás trabajando.',
-          'Abre el proyecto y pulsa <b>Copiar ficha</b>: queda el texto con cliente, resultados y enlace para pegarlo en WhatsApp o en un correo.',
-          '<b>Copiar portafolio</b> copia todos los proyectos filtrados de una vez, ideal para mandar la experiencia al cliente.',
-          'El buscador y el filtro de sector se combinan con <b>Solo destacados</b> para armar una selección corta.'
+          'Filtra por <b>Solo destacados</b> para armar una selección corta de casos parecidos al cliente que estás visitando.',
+          'Abre un proyecto y pulsa <b>Copiar ficha</b>: queda el texto con cliente, estado, resultados y enlace.',
+          '<b>Copiar portafolio</b> copia todos los proyectos que estén en pantalla (con los filtros aplicados).'
         ] },
         { type: 'note', text: 'Los proyectos los ve todo el equipo con permiso de la sección. Solo quien lo creó, o un administrador con permiso de borrar, puede eliminar un proyecto.' }
       ],
@@ -11449,7 +11458,12 @@ window.CITY_TOWERS_MODEL = null;
   /* Proyectos realizados                                              */
   /* ---------------------------------------------------------------- */
 
-  var PROY = { datos: null, q: '', sector: '', soloDestacados: false };
+  var PROY = { datos: null, q: '', sector: '', estado: '', soloDestacados: false };
+  var PROY_ESTADOS = {
+    pendiente: { label: 'Por hacer', badge: 'warn', icon: 'schedule' },
+    vigente: { label: 'Vigente', badge: 'secondary', icon: 'play_circle' },
+    finalizado: { label: 'Realizado', badge: 'success', icon: 'task_alt' }
+  };
 
   /* Listas de <option> propias de este bloque. */
   function opcionesSelect(lista, actual) {
@@ -11469,6 +11483,7 @@ window.CITY_TOWERS_MODEL = null;
     var lista = (PROY.datos && PROY.datos.proyectos) || [];
     var q = String(PROY.q || '').toLowerCase();
     return lista.filter(function (p) {
+      if (PROY.estado && p.estado !== PROY.estado) return false;
       if (PROY.sector && p.sector !== PROY.sector) return false;
       if (PROY.soloDestacados && !p.destacado) return false;
       if (!q) return true;
@@ -11478,11 +11493,23 @@ window.CITY_TOWERS_MODEL = null;
     });
   }
 
+  function pjEstado(p) {
+    return PROY_ESTADOS[p && p.estado] || PROY_ESTADOS.vigente;
+  }
+
+  function pjBadgeEstado(p) {
+    var e = pjEstado(p);
+    return App.badge(e.label, e.badge, e.icon);
+  }
+
   function pjCard(p) {
     var lugar = [p.ciudad, p.departamento].filter(Boolean).join(', ');
     return '<article class="pj-card" data-act="pj-open" data-id="' + App.esc(p.id) + '">' +
       '<div class="pj-top">' +
-        '<span class="pj-sector">' + App.esc(p.sector || 'Proyecto') + '</span>' +
+        '<span class="flex" style="gap:6px;align-items:center;flex-wrap:wrap">' +
+          pjBadgeEstado(p) +
+          '<span class="pj-sector">' + App.esc(p.sector || 'Proyecto') + '</span>' +
+        '</span>' +
         '<span class="flex" style="gap:6px;align-items:center">' +
           (p.destacado ? '<span class="ms pj-star" title="Destacado">star</span>' : '') +
           (p.fecha ? App.badge(pjAnio(p.fecha), 'neutral') : '') +
@@ -11510,7 +11537,7 @@ window.CITY_TOWERS_MODEL = null;
     caja.innerHTML = lista.length
       ? lista.map(pjCard).join('')
       : '<div class="empty" style="grid-column:1/-1">' + App.icon('search_off') +
-        '<div style="margin-top:6px">' + (PROY.q || PROY.sector || PROY.soloDestacados
+        '<div style="margin-top:6px">' + (PROY.q || PROY.sector || PROY.soloDestacados || PROY.estado
           ? 'No hay proyectos que coincidan con el filtro.'
           : 'Todavía no hay proyectos registrados.') + '</div></div>';
     var cuenta = document.getElementById('pj-count');
@@ -11521,15 +11548,19 @@ window.CITY_TOWERS_MODEL = null;
     var d = PROY.datos || {};
     var s = d.stats || {};
     var sectores = d.sectores || [];
+    function tab(clave, etiqueta, icono, total) {
+      return '<button type="button" class="' + (PROY.estado === clave ? 'on' : '') + '" data-act="pj-estado" data-estado="' +
+        clave + '">' + App.icon(icono) + etiqueta + ' <span class="repo-tab-n">' + total + '</span></button>';
+    }
     return '' +
       '<div class="page-head">' +
         '<div>' +
           '<div class="flex" style="gap:8px;margin-bottom:6px">' +
-            App.badge('Portafolio', 'secondary', 'workspaces') +
-            App.badge('Casos de éxito', 'neutral', 'verified') +
+            App.badge('Proyectos', 'secondary', 'workspaces') +
+            App.badge(Number(s.vigentes || 0) + ' vigentes', 'neutral', 'play_circle') +
           '</div>' +
-          '<h2>Proyectos realizados</h2>' +
-          '<p>Los trabajos que ya se entregaron: qué se hizo, para quién y con qué resultados. Sirve para mostrarlos a los clientes.</p>' +
+          '<h2>Proyectos</h2>' +
+          '<p>Los proyectos vigentes, los que están por hacerse y los que ya se entregaron: para quién, qué se hizo y qué resultados dejó.</p>' +
         '</div>' +
         '<div class="spacer"></div>' +
         '<div class="page-actions">' +
@@ -11540,16 +11571,24 @@ window.CITY_TOWERS_MODEL = null;
         '</div>' +
       '</div>' +
       '<div class="grid grid-4" style="margin-bottom:16px">' +
-        '<div class="card kpi"><div class="kicker">' + App.icon('workspaces') + ' Proyectos</div>' +
-          '<div class="kpi-value">' + Number(s.total || 0) + '</div><div class="kpi-foot"><span>en el portafolio</span></div></div>' +
-        '<div class="card kpi"><div class="kicker">' + App.icon('category') + ' Sectores</div>' +
-          '<div class="kpi-value">' + Number(s.sectores || 0) + '</div><div class="kpi-foot"><span>tipos de cliente atendidos</span></div></div>' +
-        '<div class="card kpi"><div class="kicker">' + App.icon('star') + ' Destacados</div>' +
-          '<div class="kpi-value">' + Number(s.destacados || 0) + '</div><div class="kpi-foot"><span>para abrir conversaciones</span></div></div>' +
-        '<div class="card kpi"><div class="kicker">' + App.icon('payments') + ' Valor entregado</div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('play_circle') + ' Vigentes</div>' +
+          '<div class="kpi-value">' + Number(s.vigentes || 0) + '</div><div class="kpi-foot"><span>en ejecución ahora</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('schedule') + ' Por hacer</div>' +
+          '<div class="kpi-value">' + Number(s.pendientes || 0) + '</div><div class="kpi-foot"><span>pendientes de arrancar</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('task_alt') + ' Realizados</div>' +
+          '<div class="kpi-value">' + Number(s.finalizados || 0) + '</div><div class="kpi-foot"><span>ya entregados</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('payments') + ' Valor total</div>' +
           '<div class="kpi-value">' + App.money(Number(s.valor || 0), true) + '</div><div class="kpi-foot"><span>suma de los proyectos</span></div></div>' +
       '</div>' +
       '<div class="card">' +
+        '<div class="repo-head-bar">' +
+          '<div class="chip-toggle repo-tabs" id="pj-tabs">' +
+            tab('', 'Todos', 'workspaces', Number(s.total || 0)) +
+            tab('vigente', 'Vigentes', 'play_circle', Number(s.vigentes || 0)) +
+            tab('pendiente', 'Por hacer', 'schedule', Number(s.pendientes || 0)) +
+            tab('finalizado', 'Realizados', 'task_alt', Number(s.finalizados || 0)) +
+          '</div>' +
+        '</div>' +
         '<div class="repo-toolbar">' +
           '<label class="repo-search">' + App.icon('search') +
             '<input type="search" id="pj-q" placeholder="Buscar proyecto, cliente, sector o servicio" value="' + App.esc(PROY.q) + '">' +
@@ -11564,6 +11603,12 @@ window.CITY_TOWERS_MODEL = null;
         '<div class="pj-grid" id="pj-grid" style="margin-top:12px"></div>' +
       '</div>';
   }
+
+  App.on('pj-estado', function (el) {
+    PROY.estado = el.getAttribute('data-estado') || '';
+    App.render();
+    return undefined;
+  });
 
   Views.projects = function () {
     return App.api('projectsData').then(function (d) {
@@ -11601,6 +11646,7 @@ window.CITY_TOWERS_MODEL = null;
     return [
       p.titulo,
       [p.cliente, lugar].filter(Boolean).join(' · ') + (p.fecha ? ' · ' + pjAnio(p.fecha) : ''),
+      'Estado: ' + pjEstado(p).label,
       p.sector ? 'Sector: ' + p.sector : '',
       p.valor ? 'Valor del proyecto: ' + App.money(p.valor) : '',
       'Qué se hizo: ' + p.resumen,
@@ -11614,11 +11660,13 @@ window.CITY_TOWERS_MODEL = null;
     var d = PROY.datos || {};
     var puedeBorrar = d.puedeBorrar || String(p.creadoPorId) === String(d.yo || '');
     var lugar = [p.ciudad, p.departamento].filter(Boolean).join(', ');
+    var otrosEstados = Object.keys(PROY_ESTADOS).filter(function (k) { return k !== p.estado; });
     App.modal({
       title: p.titulo,
       size: 'md',
       body: '<div class="flex-col" style="gap:12px">' +
         '<div class="flex" style="gap:6px;flex-wrap:wrap">' +
+          pjBadgeEstado(p) +
           App.badge(p.sector || 'Proyecto', 'secondary', 'workspaces') +
           (p.destacado ? App.badge('Destacado', 'success', 'star') : '') +
           (p.fecha ? App.badge(pjAnio(p.fecha), 'neutral', 'event') : '') +
@@ -11647,8 +11695,17 @@ window.CITY_TOWERS_MODEL = null;
             App.icon('open_in_new') + 'Ver caso completo</a>'
           : '') +
         '<div class="xs muted">Registrado por ' + App.esc(p.creadoPor || '—') + '</div>' +
-        '<div><button class="btn btn-ghost btn-sm" data-act="pj-copy" data-id="' + App.esc(p.id) + '">' +
-          App.icon('content_copy') + 'Copiar ficha</button></div>' +
+        '<div class="flex" style="gap:6px;flex-wrap:wrap">' +
+          '<button class="btn btn-ghost btn-sm" data-act="pj-copy" data-id="' + App.esc(p.id) + '">' +
+            App.icon('content_copy') + 'Copiar ficha</button>' +
+          (d.puedeEditar
+            ? otrosEstados.map(function (k) {
+              var e = PROY_ESTADOS[k];
+              return '<button class="btn btn-ghost btn-sm" data-act="pj-cambiar-estado" data-id="' + App.esc(p.id) +
+                '" data-estado="' + k + '">' + App.icon(e.icon) + 'Pasar a ' + e.label.toLowerCase() + '</button>';
+            }).join('')
+            : '') +
+        '</div>' +
       '</div>',
       footer: (d.puedeEditar
         ? (puedeBorrar ? '<button class="btn btn-danger" data-act="pj-del" data-id="' + App.esc(p.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
@@ -11667,6 +11724,11 @@ window.CITY_TOWERS_MODEL = null;
         '<input name="titulo" maxlength="140" required value="' + App.esc(pr.titulo || '') +
         '" placeholder="Ej. Digitalización del proceso comercial"></label>' +
       '<div class="ag-form-grid">' +
+        '<label class="field"><span>Estado</span><select name="estado">' +
+          Object.keys(PROY_ESTADOS).map(function (k) {
+            return '<option value="' + k + '"' + ((pr.estado || 'vigente') === k ? ' selected' : '') + '>' +
+              PROY_ESTADOS[k].label + '</option>';
+          }).join('') + '</select></label>' +
         '<label class="field"><span>Cliente del CRM (opcional)</span><select name="accountId" data-act="pj-cliente">' +
           opcionesSelect([{ value: '', label: 'Escribir el cliente a mano' }].concat(clientes.map(function (c) {
             return { value: c.id, label: c.nombre };
@@ -11723,6 +11785,38 @@ window.CITY_TOWERS_MODEL = null;
     return undefined;
   });
 
+  /** Cambia solo el estado (por hacer / vigente / realizado). */
+  App.on('pj-cambiar-estado', function (el) {
+    var p = pjPorId(el.getAttribute('data-id'));
+    var estado = el.getAttribute('data-estado');
+    if (!p || !PROY_ESTADOS[estado]) return undefined;
+    el.disabled = true;
+    return App.api('saveProject', {
+      id: p.id,
+      titulo: p.titulo,
+      accountId: p.cuentaId,
+      cliente: p.cliente,
+      sector: p.sector,
+      fecha: p.fecha,
+      ciudad: p.ciudad,
+      departamento: p.departamento,
+      valor: p.valor,
+      enlace: p.enlace,
+      resumen: p.resumen,
+      resultados: (p.resultados || []).join('\n'),
+      servicios: (p.servicios || []).join(', '),
+      destacado: p.destacado,
+      estado: estado
+    }).then(function () {
+      App.closeModal();
+      App.toast('Proyecto ahora está ' + (estado === 'pendiente' ? 'por hacer' : estado === 'vigente' ? 'vigente' : 'realizado'), 'ok');
+      App.render();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo cambiar el estado', 'err', 6000);
+    });
+  });
+
   App.on('pj-cliente', function (el) {
     var form = document.getElementById('pj-form');
     var d = PROY.datos || {};
@@ -11749,6 +11843,7 @@ window.CITY_TOWERS_MODEL = null;
       cliente: v.cliente,
       sector: v.sector,
       fecha: v.fecha,
+      estado: v.estado,
       ciudad: v.ciudad,
       departamento: v.departamento,
       valor: v.valor,

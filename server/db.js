@@ -414,6 +414,7 @@ CREATE TABLE IF NOT EXISTS projects (
   ciudad        TEXT NOT NULL DEFAULT '',
   departamento  TEXT NOT NULL DEFAULT '',
   fecha         TEXT NOT NULL DEFAULT '',
+  estado        TEXT NOT NULL DEFAULT 'vigente',
   resumen       TEXT NOT NULL DEFAULT '',
   resultados    TEXT NOT NULL DEFAULT '',
   servicios     TEXT NOT NULL DEFAULT '',
@@ -446,6 +447,9 @@ CREATE TABLE IF NOT EXISTS library_items (
   is_demo       INTEGER NOT NULL DEFAULT 0
 );
 `);
+
+/* Los proyectos que ya existían se registraron como realizados. */
+ensureColumn('projects', 'estado', "estado TEXT NOT NULL DEFAULT 'finalizado'");
 
 /**
  * El CRM dejó de usar la operación logística (pedidos, envíos, bodega y

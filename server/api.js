@@ -1371,6 +1371,8 @@ const LIBRARY_CATEGORIAS = [
   'Procesos internos', 'Plantillas', 'Capacitación', 'Otro'
 ];
 const LIBRARY_TIPOS = new Set(['guia', 'documento', 'video', 'enlace', 'plantilla']);
+/* Estados del proyecto: por hacer, vigente (en curso) o finalizado. */
+const PROJECT_ESTADOS = new Set(['pendiente', 'vigente', 'finalizado']);
 
 /** Etiquetas y servicios: lista separada por comas, punto y coma o líneas. */
 function listaEtiquetas(valor) {
@@ -1391,6 +1393,7 @@ function projectPublic(row) {
     ciudad: row.ciudad || '',
     departamento: row.departamento || '',
     fecha: row.fecha || '',
+    estado: PROJECT_ESTADOS.has(String(row.estado)) ? String(row.estado) : 'vigente',
     resumen: row.resumen || '',
     resultados: String(row.resultados || '').split('\n').map((s) => s.trim()).filter(Boolean),
     servicios: listaEtiquetas(row.servicios),
@@ -1430,19 +1433,24 @@ function puedeEliminar(actor, row, seccion) {
   return users.canAccess(actor, [seccion, 'delete']);
 }
 
-/** Cartera de proyectos realizados (portafolio compartido con todo el equipo). */
+/** Proyectos: por hacer, vigentes y realizados (portafolio compartido). */
 function projectsData(payload, session) {
   const actor = session && session.user;
-  const filas = db.prepare('SELECT * FROM projects' + realOnly() +
-    ' ORDER BY destacado DESC, fecha DESC, titulo COLLATE NOCASE').all();
+  const filas = db.prepare("SELECT * FROM projects" + realOnly() +
+    " ORDER BY CASE estado WHEN 'vigente' THEN 0 WHEN 'pendiente' THEN 1 ELSE 2 END," +
+    ' destacado DESC, fecha DESC, titulo COLLATE NOCASE').all();
   const proyectos = filas.map(projectPublic);
   const sectores = [...new Set(proyectos.map((p) => p.sector).filter(Boolean))].sort();
+  const porEstado = (estado) => proyectos.filter((p) => p.estado === estado).length;
   return {
     ok: true,
     proyectos,
     sectores,
     stats: {
       total: proyectos.length,
+      vigentes: porEstado('vigente'),
+      pendientes: porEstado('pendiente'),
+      finalizados: porEstado('finalizado'),
       sectores: sectores.length,
       destacados: proyectos.filter((p) => p.destacado).length,
       valor: proyectos.reduce((suma, p) => suma + (Number(p.valor) || 0), 0)
@@ -1491,24 +1499,28 @@ function saveProject(payload, session) {
   }
   const valor = Math.max(0, Math.min(999999999, Math.round(num(p.valor))));
   const destacado = !(p.destacado === false || String(p.destacado) === 'false');
+  const estadoPedido = String(p.estado || '');
+  const estado = PROJECT_ESTADOS.has(estadoPedido)
+    ? estadoPedido
+    : (previa && PROJECT_ESTADOS.has(String(previa.estado)) ? String(previa.estado) : 'vigente');
 
   const now = nowIso();
   const id = previa ? previa.id : 'PRY-' + Date.now().toString(36).toUpperCase() +
     Math.random().toString(36).slice(2, 6).toUpperCase();
   const valores = [
-    titulo, cliente, accountId, text(p.sector, 80), ciudad, departamento, fecha, resumen,
+    titulo, cliente, accountId, text(p.sector, 80), ciudad, departamento, fecha, estado, resumen,
     text(p.resultados, 4000), listaEtiquetas(p.servicios).join(', '), valor, enlace, destacado ? 1 : 0
   ];
   if (previa) {
     db.prepare(`UPDATE projects SET titulo = ?, cliente = ?, account_id = ?, sector = ?, ciudad = ?,
-                  departamento = ?, fecha = ?, resumen = ?, resultados = ?, servicios = ?, valor = ?,
-                  enlace = ?, destacado = ?, actualizado = ? WHERE id = ?`)
+                  departamento = ?, fecha = ?, estado = ?, resumen = ?, resultados = ?, servicios = ?,
+                  valor = ?, enlace = ?, destacado = ?, actualizado = ? WHERE id = ?`)
       .run(...valores, now, previa.id);
   } else {
     db.prepare(`INSERT INTO projects (id, titulo, cliente, account_id, sector, ciudad, departamento,
-                  fecha, resumen, resultados, servicios, valor, enlace, destacado, creado_por_id,
+                  fecha, estado, resumen, resultados, servicios, valor, enlace, destacado, creado_por_id,
                   creado_por, creado, actualizado, is_demo)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, ...valores, String((actor && actor.id) || ''),
         String((actor && (actor.nombre || actor.usuario)) || ''), now, now, envFlag());
   }
