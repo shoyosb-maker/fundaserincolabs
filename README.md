@@ -77,7 +77,7 @@ DB_PATH=/var/lib/fundaserinco/crm.db node tools/importar-base-maestra.js libro.j
 | `Revision_celulares` y `Revision_clientes` | `accounts.alertas`: celular por confirmar por prefijo 606 retirado y posibles duplicados con NIT distinto. La ficha 360° los muestra como aviso. |
 | `Prospectos_Eje_2020` | Los 300 del directorio: los que ya existen en la base solo reciben la etiqueta `Directorio Eje Cafetero 2020`; los demás entran como cuentas `PRO-EJE-###` con clasificación «Prospecto de directorio empresarial». |
 
-En **Clientes** la clasificación se ve en cada fila y se filtra por *Tipo de relación*, *Clasificación de cuenta* (A-D) y *Estado del cliente*, además de la búsqueda y los filtros de cartera existentes. La ficha 360° muestra el bloque **Datos de la base maestra**, los contactos ampliados y la pestaña **Conversaciones**. La carga queda registrada en `import_jobs` (`IMP-BASE-MAESTRA`) y en `audit_log`.
+En **Clientes** la clasificación se ve en cada fila y se filtra por *Tipo de relación*, *Clasificación de cuenta* (A-D) y *Estado del cliente*, además de la búsqueda y los filtros de cartera existentes. También hay filtro de **ubicación**: por departamento y por ciudad (la lista de ciudades se ajusta al departamento elegido y agrupa variantes de mayúsculas, tildes y códigos postales; incluye «Sin departamento» y «Sin ciudad»). La ficha 360° muestra el bloque **Datos de la base maestra**, los contactos ampliados y la pestaña **Conversaciones**. La carga queda registrada en `import_jobs` (`IMP-BASE-MAESTRA`) y en `audit_log`.
 
 ## Configuración
 

@@ -9742,7 +9742,8 @@ window.CITY_TOWERS_MODEL = null;
   'use strict';
 
   /* Repositorio de clientes: base completa y cartera de cada comercial. */
-  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', vista: 'lista', comercial: '', sel: [], pendientes: [], clase: '', relacion: '', estadoCli: '', limite: 120 };
+  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', vista: 'lista', comercial: '', sel: [], pendientes: [], clase: '', relacion: '', estadoCli: '', depto: '', ciudad: '', limite: 120 };
+  var UBIC_SIN = '__sin__';
   var REPO_PAGE = 120;
   var GESTION_ORIGEN = { id: '', estado: 'frio', notas: '' };
 
@@ -9799,6 +9800,73 @@ window.CITY_TOWERS_MODEL = null;
     }));
   }
 
+  function normUbic(valor) {
+    return String(valor || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  /* Clave de ciudad tolerante a la suciedad de la fuente: quita códigos
+     postales iniciales, signos sueltos y puntuación final ("-Cali", "76001 Cali"). */
+  function claveCiudad(valor) {
+    return normUbic(valor)
+      .replace(/^[^a-z0-9]+/, '')
+      .replace(/^\d{2,6}\s*[-–]?\s*/, '')
+      .replace(/[^a-z0-9]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function etiquetaUbic(valor) {
+    var s = String(valor || '').trim().replace(/\s+/g, ' ');
+    if (s && s === s.toUpperCase()) {
+      s = s.toLowerCase().replace(/(^|[\s(/-])([a-záéíóúüñ])/g, function (m, sep, letra) { return sep + letra.toUpperCase(); });
+    }
+    return s;
+  }
+
+  /* Catálogo de departamentos o ciudades con su conteo. Agrupa variantes de
+     mayúsculas y tildes (BOGOTA / Bogotá / Bogotá) en una sola opción. */
+  function catalogoUbicacion(campo, deptoKey) {
+    var grupos = {};
+    var sin = 0;
+    (repo().clientes || []).forEach(function (c) {
+      if (deptoKey) {
+        var dep = normUbic(c.estado);
+        if (deptoKey === UBIC_SIN) { if (dep) return; }
+        else if (dep !== deptoKey) return;
+      }
+      var raw = String(c[campo] || '').trim();
+      var key = campo === 'ciudad' ? claveCiudad(raw) : normUbic(raw);
+      if (!key) { sin += 1; return; }
+      if (!grupos[key]) grupos[key] = { key: key, total: 0, variantes: {} };
+      grupos[key].total += 1;
+      grupos[key].variantes[raw] = (grupos[key].variantes[raw] || 0) + 1;
+    });
+    var items = Object.keys(grupos).map(function (k) {
+      var g = grupos[k];
+      var mejor = Object.keys(g.variantes).sort(function (a, b) { return g.variantes[b] - g.variantes[a] || a.localeCompare(b, 'es'); })[0];
+      return { key: g.key, label: etiquetaUbic(mejor), total: g.total };
+    }).sort(function (a, b) { return a.label.localeCompare(b.label, 'es'); });
+    return { items: items, sin: sin };
+  }
+
+  function deptoOptions() {
+    var cat = catalogoUbicacion('estado', '');
+    var opciones = [{ value: '', label: 'Departamento: todos' }].concat(cat.items.map(function (x) {
+      return { value: x.key, label: x.label + ' (' + x.total + ')' };
+    }));
+    if (cat.sin) opciones.push({ value: UBIC_SIN, label: 'Sin departamento (' + cat.sin + ')' });
+    return opciones;
+  }
+
+  function ciudadOptions() {
+    var cat = catalogoUbicacion('ciudad', REPO.depto);
+    var opciones = [{ value: '', label: 'Ciudad: todas' }].concat(cat.items.map(function (x) {
+      return { value: x.key, label: x.label + ' (' + x.total + ')' };
+    }));
+    if (cat.sin) opciones.push({ value: UBIC_SIN, label: 'Sin ciudad (' + cat.sin + ')' });
+    return opciones;
+  }
+
   function moreHtml(total) {
     var shown = Math.min(total, REPO.limite);
     if (total <= shown) return '';
@@ -9825,6 +9893,16 @@ window.CITY_TOWERS_MODEL = null;
       var est = String(c.estadoCliente || '');
       if (REPO.estadoCli === 'sin') { if (est) return false; }
       else if (est.indexOf(REPO.estadoCli) < 0) return false;
+    }
+    if (REPO.depto) {
+      var dep = normUbic(c.estado);
+      if (REPO.depto === UBIC_SIN) { if (dep) return false; }
+      else if (dep !== REPO.depto) return false;
+    }
+    if (REPO.ciudad) {
+      var ciu = claveCiudad(c.ciudad);
+      if (REPO.ciudad === UBIC_SIN) { if (ciu) return false; }
+      else if (ciu !== REPO.ciudad) return false;
     }
     var q = String(REPO.q || '').trim().toLowerCase();
     if (!q) return true;
@@ -9876,7 +9954,7 @@ window.CITY_TOWERS_MODEL = null;
       }
     return '<tr><td colspan="10"><div class="empty">' + App.icon('groups') +
         '<div>No hay clientes con ese filtro</div>' +
-        '<div class="xs muted" style="margin-top:6px">Prueba con otra sección, otro comercial o limpia la búsqueda.</div></div></td></tr>';
+        '<div class="xs muted" style="margin-top:6px">Prueba con otra sección, otro comercial, otra ubicación o limpia la búsqueda.</div></div></td></tr>';
     }
     return list.map(function (c) {
       var picked = REPO.sel.indexOf(c.id) >= 0;
@@ -10404,6 +10482,8 @@ window.CITY_TOWERS_MODEL = null;
     REPO.clase = '';
     REPO.relacion = '';
     REPO.estadoCli = '';
+    REPO.depto = '';
+    REPO.ciudad = '';
     REPO.limite = REPO_PAGE;
     REPO.sel = [];
     return refresh().then(function (d) {
@@ -10464,6 +10544,8 @@ window.CITY_TOWERS_MODEL = null;
               { value: 'sin', label: 'Sin asignar' },
               { value: 'asignados', label: 'Con comercial' }
             ], 'todos') + '</select>' +
+            '<select data-act="repo-depto" title="Filtrar por departamento">' + selectOptions(deptoOptions(), REPO.depto) + '</select>' +
+            '<select data-act="repo-ciudad" title="Filtrar por ciudad">' + selectOptions(ciudadOptions(), REPO.ciudad) + '</select>' +
             '<select data-act="repo-relacion" title="Tipo de relación / cliente">' + selectOptions(relacionOptions(), REPO.relacion) + '</select>' +
             '<select data-act="repo-clase" title="Clasificación de cuenta">' + selectOptions([
               { value: '', label: 'Clasificación: todas' },
@@ -10554,6 +10636,17 @@ window.CITY_TOWERS_MODEL = null;
   App.on('repo-clase', function (el) { REPO.clase = el.value; REPO.limite = REPO_PAGE; paint(); });
   App.on('repo-relacion', function (el) { REPO.relacion = el.value; REPO.limite = REPO_PAGE; paint(); });
   App.on('repo-estado', function (el) { REPO.estadoCli = el.value; REPO.limite = REPO_PAGE; paint(); });
+  App.on('repo-depto', function (el) {
+    REPO.depto = el.value;
+    REPO.limite = REPO_PAGE;
+    // Las ciudades disponibles dependen del departamento elegido.
+    var disponibles = ciudadOptions();
+    if (!disponibles.some(function (o) { return o.value === REPO.ciudad; })) REPO.ciudad = '';
+    var sel = document.querySelector('select[data-act="repo-ciudad"]');
+    if (sel) sel.innerHTML = selectOptions(disponibles, REPO.ciudad);
+    paint();
+  });
+  App.on('repo-ciudad', function (el) { REPO.ciudad = el.value; REPO.limite = REPO_PAGE; paint(); });
   App.on('repo-more', function () { REPO.limite += REPO_PAGE; paint(); });
   App.on('repo-clear-sel', function () { REPO.sel = []; paint(); });
   App.on('repo-open', function (el) { App.go('account', el.getAttribute('data-id')); });
