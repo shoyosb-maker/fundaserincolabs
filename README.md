@@ -60,6 +60,14 @@ node tools\importar-base-maestra.js "Base_Maestra_Clientes_Consolidada_FINAL.xls
 
 El importador lee el libro con `tools/leer-xlsx.py` (requiere Python + `openpyxl` solo para esta herramienta; el servidor sigue sin dependencias) y respeta `DB_PATH` si se define. Es idempotente: si se vuelve a ejecutar refresca los datos de la maestra, pero **no** pisa la gestión comercial hecha en el CRM (estado frío/ya trabajado, notas, cartera, etiquetas propias).
 
+Si el servidor no tiene `openpyxl`, se extrae el libro en local y se importa el JSON resultante (no requiere Python en el servidor):
+
+```powershell
+python tools\leer-xlsx.py "Base_Maestra_Clientes_Consolidada_FINAL.xlsx" > libro.json
+# subir libro.json por scp y, en el servidor:
+DB_PATH=/var/lib/fundaserinco/crm.db node tools/importar-base-maestra.js libro.json
+```
+
 | Hoja del Excel | Destino en el CRM |
 | --- | --- |
 | `Base_maestra` | `accounts` con `id = ID cliente` (CLI-...). La columna «Clasificación de cuenta» (A-D) va a `clasificacion`; «Tipo de relación / cliente» a `tipo_relacion`; «Estado(s)» a `estado_cliente`; además `sitio_web`, `ciudades`/`departamentos`, `celulares`, `correos`, `telefonos_originales`, `responsable_historico`, `ultimo_contacto`, `variantes_nombre`, `ids_origen`, `datos_tecnicos`, `fuentes`, `num_origenes` y `num_conversaciones`. Las cuentas con «Resumen de observaciones / conversaciones» entran como **Ya trabajado** con ese texto en `notas`. Cada dirección consolidada queda como fila en `account_addresses`. |

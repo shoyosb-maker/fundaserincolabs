@@ -5,6 +5,7 @@
  *
  * Uso:
  *   node tools/importar-base-maestra.js "Base_Maestra_Clientes_Consolidada_FINAL.xlsx"
+ *   node tools/importar-base-maestra.js libro.json   (JSON de tools/leer-xlsx.py)
  *
  * Lee el libro con tools/leer-xlsx.py (requiere Python + openpyxl) y escribe en
  * la misma base SQLite del servidor (DB_PATH o server/data/crm.db):
@@ -79,6 +80,16 @@ function fechaValida(raw) {
 
 function leerLibro(archivo) {
   if (!fs.existsSync(archivo)) throw new Error('No se encontró el archivo: ' + archivo);
+  // También acepta el JSON que produce tools/leer-xlsx.py, útil cuando el
+  // servidor no tiene openpyxl: se extrae en local, se sube el JSON y se importa.
+  if (/\.json$/i.test(archivo)) {
+    const buf = fs.readFileSync(archivo);
+    // Acepta UTF-8 (con o sin BOM) y UTF-16LE, que es lo que escribe `>` en PowerShell 5.
+    const texto = (buf[0] === 0xFF && buf[1] === 0xFE)
+      ? buf.slice(2).toString('utf16le')
+      : buf.toString('utf8').replace(/^\uFEFF/, '');
+    return JSON.parse(texto);
+  }
   const extractor = path.join(__dirname, 'leer-xlsx.py');
   let salida = spawnSync('python', [extractor, archivo], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
   if (salida.error && salida.error.code === 'ENOENT') {
