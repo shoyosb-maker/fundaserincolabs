@@ -838,6 +838,8 @@ const METHOD_RULES = {
   aiExtractDocument: ['ia'],
   aiUsageData: { any: ['ia', 'settings', 'analytics'] },
   aiSaveLimit: { any: ['ia', 'settings', 'edit'] },
+  aiMarketStudyData: { any: ['ia', 'analytics'] },
+  aiMarketStudyRun: ['ia', 'edit'],
 
   quotesData: ['quotes'],
   quoteDetail: ['quotes'],

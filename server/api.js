@@ -8662,6 +8662,19 @@ function aiUsageData() {
   return { usage: insights.usage(), ready: insights.aiReady(), audit: insights.auditList(50) };
 }
 
+function aiMarketStudyData() {
+  return insights.marketStudyData();
+}
+
+/** Genera (con la API de IA configurada) el estudio de mercado de la cartera actual. */
+async function aiMarketStudyRun(payload, session) {
+  const res = await insights.marketStudy(payload, session, { demo: !realMode() });
+  const e = (res && res.estudio) || {};
+  ops.logAudit(session && session.user, 'generar', 'estudio_mercado', e.id || '',
+    e.generadoConIA ? 'IA ' + (e.proveedor || '') + '/' + (e.modelo || '') : 'determinista (' + (e.motivo || '') + ')');
+  return res;
+}
+
 function aiSaveLimit(payload, session) {
   const limite = Math.max(0, Math.round(num(payload && payload.limite)));
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
@@ -8716,6 +8729,8 @@ module.exports = {
   aiExtractDocument,
   aiUsageData,
   aiSaveLimit,
+  aiMarketStudyData,
+  aiMarketStudyRun,
   analyticsData,
   citySales: citySalesData,
   saveUserQuotas,

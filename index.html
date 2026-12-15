@@ -3729,7 +3729,7 @@ var SERVER_METHODS = {
   notificacionesData: 1,
   chatArchive: 1, chatDelete: 1, chatDeleteMessage: 1,
   aiPriorityPanel: 1, aiSaveScoring: 1, aiClientSummary: 1, aiDailyBrief: 1,
-  aiExtractDocument: 1, aiUsageData: 1, aiSaveLimit: 1,
+  aiExtractDocument: 1, aiUsageData: 1, aiSaveLimit: 1, aiMarketStudyData: 1, aiMarketStudyRun: 1,
   statesData: 1, saveState: 1,
   createAttachment: 1, deleteAttachment: 1, attachmentsFor: 1,
   webhookInfo: 1, webhookSelfTest: 1, clearWebhookEvents: 1, metaTestConnection: 1, waEmbeddedSignup: 1,
@@ -15644,16 +15644,112 @@ window.CITY_TOWERS_MODEL = null;
       '<span class="mono xs">' + pct + '</span></div>';
   }
 
+  /* ---------- Estudio de mercado de la cartera (IA) ---------- */
+
+  function aiInlineMd(texto) {
+    return App.esc(texto)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<span class="mono">$1</span>');
+  }
+
+  function aiMarkdownHtml(md) {
+    var lines = String(md || '').replace(/\r/g, '').split('\n');
+    var html = '';
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) { html += '<div style="height:6px"></div>'; return; }
+      if (/^-{3,}$/.test(line)) { html += '<div style="height:1px;background:var(--outline-variant);margin:12px 0"></div>'; return; }
+      var h = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (h) {
+        var nivel = h[1].length;
+        var estilo = nivel <= 2
+          ? 'font-family:var(--font-display);font-size:16px;font-weight:600;margin:18px 0 8px;color:var(--on-surface)'
+          : 'font-size:12.5px;font-weight:600;margin:14px 0 6px;color:var(--primary)';
+        html += '<div style="' + estilo + '">' + aiInlineMd(h[2]) + '</div>';
+        return;
+      }
+      var bullet = /^[-*•]\s+(.*)$/.exec(line);
+      if (bullet) {
+        html += '<div style="display:flex;gap:8px;margin:4px 0"><span style="color:var(--primary);line-height:1.55">•</span>' +
+          '<span class="small" style="line-height:1.55;flex:1">' + aiInlineMd(bullet[1]) + '</span></div>';
+        return;
+      }
+      var num = /^(\d+[.)])\s+(.*)$/.exec(line);
+      if (num) {
+        html += '<div style="display:flex;gap:8px;margin:4px 0"><span class="mono xs" style="color:var(--primary);line-height:1.7;min-width:18px">' + App.esc(num[1]) + '</span>' +
+          '<span class="small" style="line-height:1.55;flex:1">' + aiInlineMd(num[2]) + '</span></div>';
+        return;
+      }
+      html += '<p class="small" style="line-height:1.6;margin:6px 0">' + aiInlineMd(line) + '</p>';
+    });
+    return html;
+  }
+
+  function aiCantidad(n) {
+    return Math.round(Number(n) || 0).toLocaleString('es-CO');
+  }
+
+  function aiMarketStats(ctx) {
+    if (!ctx || !ctx.totalClientes) return '';
+    var cob = ctx.coberturaDatos || {};
+    var mini = function (label, value, sub) {
+      return '<div style="flex:1;min-width:130px;padding:10px 12px;border:1px solid var(--outline-variant);border-radius:var(--radius);background:rgba(255,255,255,.02)">' +
+        '<div class="xs muted">' + label + '</div><div class="mono" style="font-size:18px;margin-top:2px">' + App.esc(value) + '</div>' +
+        (sub ? '<div class="xs muted">' + App.esc(sub) + '</div>' : '') + '</div>';
+    };
+    return '<div class="flex wrap" style="gap:8px;margin-bottom:12px">' +
+      mini('Clientes analizados', aiCantidad(ctx.totalClientes), 'entorno ' + (ctx.entorno || 'real')) +
+      mini('Ya trabajados', aiCantidad((ctx.gestion || {}).trabajados || 0), ((ctx.gestion || {}).porcentajeTrabajados || 0) + '% de la base') +
+      mini('Con industria', aiCantidad((cob.conIndustria || {}).cantidad || 0), ((cob.conIndustria || {}).porcentaje || 0) + '% de la base') +
+      mini('Con teléfono', aiCantidad((cob.conTelefono || {}).cantidad || 0), ((cob.conTelefono || {}).porcentaje || 0) + '% de la base') +
+      mini('Interacciones', aiCantidad(((ctx.actividadComercial || {}).totalInteracciones) || 0), 'históricas importadas') +
+      '</div>';
+  }
+
+  function aiMarketBodyHtml(estudio) {
+    if (!estudio) {
+      return '<div class="empty" style="padding:24px 10px">' + App.icon('travel_explore') +
+        '<div>Aún no hay un estudio de mercado generado.</div>' +
+        '<div class="xs muted" style="margin-top:6px;max-width:580px;margin-left:auto;margin-right:auto;line-height:1.55">' +
+        'Al generarlo, la IA analiza la composición de la cartera, los sectores, las ubicaciones, la contactabilidad y la actividad comercial, y propone focos de mercado. Solo se envían datos agregados, sin teléfonos ni correos.</div></div>';
+    }
+    var aviso = '';
+    if (!estudio.generadoConIA) {
+      var motivos = {
+        sin_proveedor: 'No hay proveedor de IA configurado; se muestra un análisis determinista de los datos.',
+        limite: 'Se alcanzó el límite mensual de tokens de IA; se muestra el análisis determinista.',
+        error: 'La API de IA no respondió correctamente; se muestra el análisis determinista.',
+        respuesta_vacia: 'La IA devolvió una respuesta vacía; se muestra el análisis determinista.',
+        sin_datos: 'No hay clientes en este entorno para analizar.'
+      };
+      var msg = motivos[estudio.motivo] || ('No se usó IA (' + (estudio.motivo || 'sin proveedor') + '); se muestra el análisis determinista.');
+      aviso = '<div class="banner warn" style="align-items:flex-start;margin-bottom:12px">' + App.icon('warning') +
+        '<div class="small" style="line-height:1.5">' + App.esc(msg) +
+        (estudio.error ? '<div class="xs" style="margin-top:4px;opacity:.85;word-break:break-word">' + App.esc(estudio.error) + '</div>' : '') +
+        '</div></div>';
+    }
+    var meta = App.badge(estudio.generadoConIA
+      ? 'Generado con IA · ' + (estudio.proveedor || 'IA') + (estudio.modelo ? ' / ' + estudio.modelo : '')
+      : 'Análisis determinista', estudio.generadoConIA ? 'success' : 'warn', estudio.generadoConIA ? 'auto_awesome' : 'science');
+    var info = '<div class="flex wrap" style="gap:8px;align-items:center;margin-bottom:10px">' + meta +
+      '<span class="xs muted">' + App.esc(App.dateLong(estudio.creado) + ' ' + App.timeShort(estudio.creado)) +
+      (estudio.creadoPor ? ' · ' + App.esc(estudio.creadoPor) : '') + '</span></div>';
+    return info + aiMarketStats(estudio.contexto) + aviso +
+      '<div class="ai-market-report">' + aiMarkdownHtml(estudio.informe) + '</div>';
+  }
+
   Views.ia = function () {
     return Promise.all([
       App.api('aiPriorityPanel', { limite: 12 }),
       App.api('aiUsageData'),
-      App.api('accountsList').catch(function () { return []; })
+      App.api('accountsList').catch(function () { return []; }),
+      App.api('aiMarketStudyData').catch(function () { return { estudio: null, listo: false }; })
     ]).then(function (res) {
       var panel = res[0] || { top: [], weights: {} };
       var usage = (res[1] && res[1].usage) || {};
       var ready = res[1] && res[1].ready;
       var accounts = res[2] || [];
+      var estudioMercado = (res[3] && res[3].estudio) || null;
       var w = panel.weights || {};
       var rows = (panel.top || []).map(function (d) {
         return '<tr><td><div class="small strong">' + App.esc(d.cuenta) + '</div><div class="xs muted">' + App.esc(d.owner || '') + '</div></td>' +
@@ -15667,7 +15763,7 @@ window.CITY_TOWERS_MODEL = null;
         return '<option value="' + App.esc(a.id) + '">' + App.esc(a.nombre) + '</option>';
       }).join('');
       return '<div class="page-head"><div><h2>Inteligencia artificial</h2>' +
-          '<p>Prioriza oportunidades, resume historiales y extrae datos de documentos</p></div>' +
+          '<p>Prioriza oportunidades, resume historiales, hace estudio de mercado y extrae datos de documentos</p></div>' +
           '<div class="spacer"></div><div class="page-actions">' +
           (ready ? App.badge('Proveedor IA listo', 'success', 'auto_awesome') : App.badge('Sin proveedor IA (modo determinista)', 'warn', 'science')) +
           '</div></div>' +
@@ -15677,6 +15773,26 @@ window.CITY_TOWERS_MODEL = null;
           '<div class="card kpi"><div class="kicker">Alta prioridad</div><div class="kpi-value">' + (panel.altaPrioridad || 0) + '</div></div>' +
           '<div class="card kpi"><div class="kicker">Tokens del mes</div><div class="kpi-value">' + (usage.tokens || 0) + '</div>' +
             '<div class="kpi-foot"><span>' + (usage.limite ? 'límite ' + usage.limite : 'sin límite') + '</span></div></div>' +
+        '</div>' +
+
+        '<div class="card" style="margin-bottom:16px" id="ai-market-card">' +
+          '<div class="card-head" style="margin-bottom:10px;align-items:flex-start;gap:12px;flex-wrap:wrap">' +
+            '<div><h3 class="card-title">' + App.icon('travel_explore') + ' Estudio de mercado de la cartera</h3>' +
+              '<p class="card-sub">Análisis con la API de IA configurada: composición, sectores, regiones, contactabilidad y focos comerciales</p></div>' +
+            '<div class="spacer"></div>' +
+            '<div class="flex wrap" style="gap:8px;align-items:center">' +
+              (ready ? App.badge('IA lista', 'success', 'auto_awesome') : App.badge('Sin proveedor IA', 'warn', 'science')) +
+              (App.can('edit')
+                ? '<button class="btn btn-primary btn-sm" id="ai-market-btn" data-act="ai-market-run">' + App.icon('auto_awesome') + (estudioMercado ? ' Actualizar estudio' : ' Generar estudio') + '</button>'
+                : '') +
+            '</div>' +
+          '</div>' +
+          '<div id="ai-market-status" class="xs muted" style="margin-bottom:8px">' +
+            (estudioMercado
+              ? 'Último estudio: ' + App.esc(App.dateLong(estudioMercado.creado) + ' ' + App.timeShort(estudioMercado.creado)) + (estudioMercado.generadoConIA ? ' · con IA' : ' · sin IA')
+              : (ready ? 'Pulsa Generar estudio para que la IA analice la cartera actual.' : 'Configura la API de IA en Ajustes para usar el modelo; mientras tanto se generará un análisis automático de los datos.')) +
+          '</div>' +
+          '<div id="ai-market-body">' + aiMarketBodyHtml(estudioMercado) + '</div>' +
         '</div>' +
 
         '<div class="card" style="margin-bottom:16px"><div class="card-title" style="margin-bottom:10px">' + App.icon('leaderboard') + ' Oportunidades priorizadas</div>' +
@@ -15761,6 +15877,33 @@ window.CITY_TOWERS_MODEL = null;
       if (out) out.textContent = JSON.stringify(r.datos, null, 2);
       el.disabled = false;
     }).catch(function (err) { el.disabled = false; App.toast(err.message, 'err'); });
+  });
+
+  App.on('ai-market-run', function (el) {
+    el.disabled = true;
+    var etiquetaOriginal = el.innerHTML;
+    el.innerHTML = App.icon('hourglass_top') + ' Analizando cartera…';
+    var status = document.getElementById('ai-market-status');
+    if (status) status.textContent = 'La IA está analizando los datos agregados de la cartera. Esto puede tardar unos segundos…';
+    return App.api('aiMarketStudyRun', {}).then(function (r) {
+      var est = r && r.estudio;
+      var body = document.getElementById('ai-market-body');
+      if (body) body.innerHTML = aiMarketBodyHtml(est);
+      el.disabled = false;
+      el.innerHTML = App.icon('autorenew') + ' Actualizar estudio';
+      if (status) {
+        status.textContent = est
+          ? 'Último estudio: ' + App.dateLong(est.creado) + ' ' + App.timeShort(est.creado) + (est.generadoConIA ? ' · con IA' : ' · sin IA')
+          : '';
+      }
+      if (est && est.generadoConIA) App.toast('Estudio de mercado generado con IA', 'ok');
+      else App.toast('Estudio generado con análisis determinista de los datos', 'warn');
+    }).catch(function (err) {
+      el.disabled = false;
+      el.innerHTML = etiquetaOriginal;
+      if (status) status.textContent = '';
+      App.toast(err.message || 'No se pudo generar el estudio de mercado', 'err');
+    });
   });
 
   Views.integrations = function () {

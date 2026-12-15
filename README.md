@@ -79,6 +79,15 @@ DB_PATH=/var/lib/fundaserinco/crm.db node tools/importar-base-maestra.js libro.j
 
 En **Clientes** la clasificación se ve en cada fila y se filtra por *Tipo de relación*, *Clasificación de cuenta* (A-D) y *Estado del cliente*, además de la búsqueda y los filtros de cartera existentes. También hay filtro de **ubicación**: por departamento y por ciudad (la lista de ciudades se ajusta al departamento elegido y agrupa variantes de mayúsculas, tildes y códigos postales; incluye «Sin departamento» y «Sin ciudad»). Al hacer clic sobre un cliente se abre un **modal** con su información (datos del CRM, base maestra, contactos y conversaciones recientes) y el botón **Editar datos** (permiso `clients` + `edit`, método `updateAccount`) permite modificar nombre, tipo, NIT, industria, contacto, teléfono, correo, sitio web, ciudad, departamento, dirección, clasificación A-D, estado, tipo de relación y etiquetas; los cambios quedan en `audit_log` y sincronizan las listas de la base maestra (celulares, correos, ciudades, departamentos) y la dirección principal. La ficha 360° muestra el bloque **Datos de la base maestra**, los contactos ampliados y la pestaña **Conversaciones**. La carga queda registrada en `import_jobs` (`IMP-BASE-MAESTRA`) y en `audit_log`.
 
+## Estudio de mercado con IA
+
+En la sección **IA**, la tarjeta **Estudio de mercado de la cartera** analiza los clientes del entorno activo (real o simulación) con la API de IA configurada en Ajustes (`ai_provider` y su clave; por defecto DeepSeek).
+
+- El servidor agrega en `server/insights.js` (`buildMarketContext`): tamaño y composición de la cartera (frío/ya trabajado, clasificación A‑D, estados), tipos de relación, industrias, ubicación por departamento y ciudad (normalizando mayúsculas y tildes), cobertura de datos de contacto, contactos y calidad del celular, actividad comercial histórica, alertas, prospectos del directorio Eje Cafetero, oportunidades y cotizaciones abiertas.
+- Solo se envían **datos agregados** al modelo (sin teléfonos, correos ni nombres). El informe en Markdown se guarda en `app_state` (`ai_market_study`) y se muestra con el botón **Actualizar estudio** para regenerarlo.
+- Métodos RPC: `aiMarketStudyData` (último estudio guardado) y `aiMarketStudyRun` (genera; requiere permisos `ia` + `edit`). Cada llamada a la IA queda en `ai_audit` con su consumo de tokens y la generación en `audit_log`.
+- Si no hay proveedor configurado, se alcanzó el límite mensual o la API falla, se genera igualmente un **análisis determinista** con los mismos agregados y la pantalla lo indica con un aviso; al corregir el proveedor basta pulsar **Actualizar estudio**.
+
 ## Configuración
 
 - `server/seed/brand.json`: nombre, monograma, etapas de pipeline, flujos y canales. Solo se lee si la base está vacía.
