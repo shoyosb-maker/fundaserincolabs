@@ -624,6 +624,19 @@ CREATE TABLE IF NOT EXISTS account_interactions (
   created_at           TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_interactions_account ON account_interactions(account_id);
+
+-- Pipeline de clientes actuales: cada cuenta de la base puede ir avanzando de
+-- etapa comercial (sin gestión por defecto) con su siguiente acción y notas.
+CREATE TABLE IF NOT EXISTS client_pipeline (
+  account_id       TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  etapa            TEXT NOT NULL DEFAULT 'sin_gestion',
+  siguiente_accion TEXT NOT NULL DEFAULT '',
+  notas            TEXT NOT NULL DEFAULT '',
+  valor            REAL NOT NULL DEFAULT 0,
+  updated_at       TEXT NOT NULL,
+  updated_by       TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_client_pipeline_etapa ON client_pipeline(etapa);
 `);
 
 module.exports = { db, DB_PATH };

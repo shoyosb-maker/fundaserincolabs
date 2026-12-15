@@ -7042,6 +7042,235 @@ function pipelineLocate(stages, id) {
   return null;
 }
 
+/* ------------------------------------------------------------------ */
+/* Pipeline de clientes actuales (cuentas reales de la base)           */
+/* ------------------------------------------------------------------ */
+
+const CLIENT_PIPELINE_STAGES = [
+  { id: 'sin_gestion', name: 'Sin gestión', color: '#8E9099', conv: 0, hint: 'Clientes de la base sin seguimiento en este pipeline' },
+  { id: 'contactado', name: 'Contactado', color: '#5DE6FF', conv: 20, hint: 'Se logró contacto con el cliente' },
+  { id: 'interesado', name: 'Interesado', color: '#56E5A9', conv: 40, hint: 'El cliente muestra interés en una solución' },
+  { id: 'propuesta', name: 'Propuesta / Cotización', color: '#FFB598', conv: 60, hint: 'Se presentó propuesta o cotización' },
+  { id: 'negociacion', name: 'Negociación', color: '#91CDFF', conv: 80, hint: 'Se revisan condiciones y cierre' },
+  { id: 'ganado', name: 'Ganado', color: '#56E5A9', conv: 100, hint: 'Oportunidad ganada' },
+  { id: 'perdido', name: 'Perdido', color: '#FFB4AB', conv: 0, hint: 'Oportunidad perdida o sin interés' }
+];
+
+function clientPipelineStage(id) {
+  const key = String(id || '').trim();
+  return CLIENT_PIPELINE_STAGES.find((s) => s.id === key) || null;
+}
+
+/** Clientes visibles para la sesión con su etapa y seguimiento del pipeline. */
+function clientPipelineRows(session) {
+  const rows = visibleAccountRows(session);
+  let cpRows = [];
+  try { cpRows = db.prepare('SELECT * FROM client_pipeline').all(); } catch (err) { cpRows = []; }
+  const cpMap = new Map(cpRows.map((r) => [String(r.account_id), r]));
+  return rows.map((a) => {
+    const cp = cpMap.get(String(a.id)) || {};
+    const etapa = clientPipelineStage(cp.etapa) ? cp.etapa : 'sin_gestion';
+    return {
+      id: a.id,
+      nombre: a.nombre || '',
+      taxId: a.tax_id || '',
+      industria: a.industria || '',
+      clasificacion: a.clasificacion || '',
+      tipoRelacion: a.tipo_relacion || '',
+      estadoCliente: a.estado_cliente || '',
+      ciudad: a.ciudad || '',
+      estado: a.estado || '',
+      contacto: a.contacto || '',
+      telefono: a.telefono || '',
+      email: a.email || '',
+      owner: a.owner || '',
+      ownerId: a.owner_id || '',
+      gestion: a.gestion === 'trabajado' ? 'trabajado' : 'frio',
+      etapa,
+      siguienteAccion: cp.siguiente_accion || '',
+      notas: cp.notas || '',
+      valor: Number(cp.valor) || 0,
+      actualizado: cp.updated_at || '',
+      actualizadoPor: cp.updated_by || ''
+    };
+  });
+}
+
+/** Lista detallada paginada del pipeline de clientes (sin tarjetas Kanban). */
+function clientPipelineData(payload, session) {
+  const p = payload || {};
+  const todos = clientPipelineRows(session);
+  const counts = {};
+  CLIENT_PIPELINE_STAGES.forEach((s) => { counts[s.id] = 0; });
+  todos.forEach((c) => { counts[c.etapa] = (counts[c.etapa] || 0) + 1; });
+  const etapas = CLIENT_PIPELINE_STAGES.map((s) => Object.assign({}, s, { cantidad: counts[s.id] || 0 }));
+
+  const etapaFiltro = String(p.etapa || '').trim();
+  const q = normKey(p.q || '');
+  const filtrados = todos.filter((c) => {
+    if (etapaFiltro && etapaFiltro !== 'todas' && c.etapa !== etapaFiltro) return false;
+    if (!q) return true;
+    const blob = normKey([c.nombre, c.taxId, c.contacto, c.telefono, c.email, c.ciudad, c.estado,
+      c.industria, c.clasificacion, c.tipoRelacion, c.estadoCliente, c.owner, c.siguienteAccion, c.notas,
+      c.gestion === 'trabajado' ? 'trabajado' : 'frio'].join(' '));
+    return blob.indexOf(q) >= 0;
+  });
+  filtrados.sort((a, b) => {
+    const ua = a.actualizado || '';
+    const ub = b.actualizado || '';
+    if (ua !== ub) return ub.localeCompare(ua);
+    return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es');
+  });
+
+  const limite = Math.min(100, Math.max(10, Math.round(num(p.limite) || 50)));
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / limite));
+  const pagina = Math.min(totalPaginas, Math.max(1, Math.round(num(p.pagina) || 1)));
+  const inicio = (pagina - 1) * limite;
+  const clientes = filtrados.slice(inicio, inicio + limite);
+  return {
+    ok: true,
+    etapas,
+    stats: {
+      total: todos.length,
+      conSeguimiento: todos.filter((c) => Boolean(c.actualizado)).length,
+      ganados: counts.ganado || 0,
+      sinGestion: counts.sin_gestion || 0
+    },
+    clientes,
+    totalFiltrado: filtrados.length,
+    pagina,
+    limite,
+    totalPaginas,
+    filtros: { etapa: etapaFiltro || 'todas', q: String(p.q || '') }
+  };
+}
+
+/** Mueve un cliente de etapa y/o guarda su seguimiento (siguiente acción, notas, valor). */
+function clientPipelineMove(payload, session) {
+  const p = payload || {};
+  const id = String(p.accountId || p.id || '').trim();
+  if (!id) throw new Error('Falta el cliente');
+  const account = envRow('accounts', id, 'Cliente');
+  if (onlyOwnPortfolio(session) && assignedAccountIds(session.user.id).indexOf(String(account.id)) === -1) {
+    throw new Error('No tienes acceso a este cliente: no está en tu cartera');
+  }
+  const prev = db.prepare('SELECT * FROM client_pipeline WHERE account_id = ?').get(account.id) || {};
+  let etapa = prev.etapa && clientPipelineStage(prev.etapa) ? prev.etapa : 'sin_gestion';
+  if (p.etapa !== undefined) {
+    const stage = clientPipelineStage(p.etapa);
+    if (!stage) throw new Error('Etapa del pipeline no válida');
+    etapa = stage.id;
+  }
+  const leer = (camel, snake) => (p[camel] !== undefined ? p[camel] : p[snake]);
+  const siguienteAccion = (p.siguienteAccion !== undefined || p.siguiente_accion !== undefined)
+    ? text(leer('siguienteAccion', 'siguiente_accion'), 300)
+    : String(prev.siguiente_accion || '');
+  const notas = p.notas !== undefined ? text(p.notas, 4000) : String(prev.notas || '');
+  const valor = p.valor !== undefined ? Math.max(0, num(p.valor)) : (Number(prev.valor) || 0);
+  const quien = ops.actorLabel(session && session.user) || 'Sistema';
+  const now = nowIso();
+  db.prepare(`INSERT INTO client_pipeline (account_id, etapa, siguiente_accion, notas, valor, updated_at, updated_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET etapa = excluded.etapa, siguiente_accion = excluded.siguiente_accion,
+        notas = excluded.notas, valor = excluded.valor, updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
+    .run(account.id, etapa, siguienteAccion, notas, valor, now, quien);
+  const stage = clientPipelineStage(etapa);
+  const cambio = Boolean(prev.etapa) && prev.etapa !== etapa;
+  ops.logAudit(session && session.user, cambio ? 'mover' : 'editar', 'pipeline_clientes', account.id,
+    `${account.nombre} → ${stage.name}`);
+  return { ok: true, accountId: account.id, etapa, etapaNombre: stage.name, actualizado: now, actualizadoPor: quien };
+}
+
+/* ---------- Pipeline de redes / nuevas oportunidades (servidor) ---------- */
+
+function pipelineBoard(session) {
+  const { stages } = pipelineState();
+  const outStages = stages.map((st) => ({
+    id: st.id,
+    name: st.name || STAGE_NAMES[st.id] || st.id,
+    conv: num(st.conv),
+    color: st.color || '#91CDFF',
+    deals: (Array.isArray(st.deals) ? st.deals : []).map((d) => {
+      const prob = d.probabilidad !== undefined ? num(d.probabilidad) : num(st.conv);
+      return Object.assign({}, d, {
+        valor: num(d.valor),
+        probabilidad: prob,
+        score: d.score !== undefined ? num(d.score) : Math.min(100, Math.max(0, prob)),
+        flujo: d.flujo || '',
+        etapa: st.id,
+        accountId: d.accountId || ''
+      });
+    })
+  }));
+  const deals = [];
+  outStages.forEach((s) => s.deals.forEach((d) => deals.push(d)));
+  const alcance = alcanceCartera(session);
+  let board = { stages: outStages };
+  if (alcance) board = pipelineFiltrado(board, alcance);
+  const visibles = [];
+  (board.stages || []).forEach((s) => (s.deals || []).forEach((d) => visibles.push(d)));
+  board.total = round2(visibles.reduce((sum, d) => sum + num(d.valor), 0));
+  board.totalWeighted = round2(visibles.reduce((sum, d) => sum + num(d.valor) * num(d.probabilidad) / 100, 0));
+  board.count = visibles.length;
+  return board;
+}
+
+function pipelineDataRpc(payload, session) {
+  return pipelineBoard(session);
+}
+
+function saveDeal(payload, session) {
+  const p = payload || {};
+  const cuenta = text(p.cuenta, 200);
+  if (cuenta.length < 2) throw new Error('Escribe la cuenta del prospecto');
+  const valor = Math.max(0, num(p.valor));
+  if (!(valor > 0)) throw new Error('Escribe el valor estimado');
+  const { stages } = pipelineState();
+  const stage = (p.etapa && pipelineStageFind(stages, p.etapa)) || stages[0];
+  if (!stage) throw new Error('No hay etapas configuradas en el pipeline');
+  if (!Array.isArray(stage.deals)) stage.deals = [];
+  const actor = session && session.user;
+  const deal = {
+    id: pipelineNextDealId(stages),
+    cuenta,
+    accountId: String(p.accountId || ''),
+    contacto: text(p.contacto, 160),
+    valor: round2(valor),
+    score: Math.max(0, Math.min(100, num(stage.conv) || 60)),
+    probabilidad: num(stage.conv),
+    flujo: text(p.flujo, 80),
+    owner: text(p.owner, 120) || String((actor && (actor.nombre || actor.usuario)) || ''),
+    etapa: stage.id,
+    siguiente_accion: text(p.siguiente_accion, 300),
+    cierre_estimado: text(p.cierre_estimado, 40) || new Date(Date.now() + 30 * 86400000).toISOString(),
+    dias: 1,
+    origen: text(p.origen, 80) || 'Manual'
+  };
+  stage.deals.unshift(deal);
+  pipelinePersist(stages);
+  ops.logAudit(actor, 'crear', 'oportunidad', deal.id, `${cuenta} · ${stage.name}`);
+  return { ok: true, deal };
+}
+
+function moveDeal(payload, session) {
+  const p = payload || {};
+  const { stages } = pipelineState();
+  const found = pipelineLocate(stages, p.id);
+  if (!found) throw new Error('Oportunidad no encontrada');
+  const target = pipelineStageFind(stages, p.etapa);
+  if (!target) throw new Error('Etapa no válida');
+  if (String(found.stage.id) !== String(target.id)) {
+    found.stage.deals.splice(found.index, 1);
+    if (!Array.isArray(target.deals)) target.deals = [];
+    target.deals.unshift(found.deal);
+  }
+  found.deal.etapa = target.id;
+  found.deal.probabilidad = num(target.conv) || num(found.deal.probabilidad);
+  pipelinePersist(stages);
+  ops.logAudit(session && session.user, 'mover', 'oportunidad', String(found.deal.id), `${found.deal.cuenta || ''} → ${target.name}`);
+  return { ok: true, etapaNombre: target.name, deal: found.deal };
+}
+
 function pipelineToolList(args) {
   const { stages } = pipelineState();
   const limite = Math.min(100, Math.max(1, num(args.limite) || 20));
@@ -8276,6 +8505,7 @@ function saveUserTheme(payload, session) {
 
 function clearData() {
   db.exec('DELETE FROM account_assignments');
+  db.exec('DELETE FROM client_pipeline');
   db.exec('DELETE FROM account_interactions');
   db.exec('DELETE FROM account_contacts');
   db.exec('DELETE FROM quote_items');
@@ -8731,6 +8961,11 @@ module.exports = {
   aiSaveLimit,
   aiMarketStudyData,
   aiMarketStudyRun,
+  pipelineData: pipelineDataRpc,
+  saveDeal,
+  moveDeal,
+  clientPipelineData,
+  clientPipelineMove,
   analyticsData,
   citySales: citySalesData,
   saveUserQuotas,

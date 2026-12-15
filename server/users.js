@@ -840,6 +840,10 @@ const METHOD_RULES = {
   aiSaveLimit: { any: ['ia', 'settings', 'edit'] },
   aiMarketStudyData: { any: ['ia', 'analytics'] },
   aiMarketStudyRun: ['ia', 'edit'],
+  saveDeal: ['pipeline', 'edit'],
+  moveDeal: ['pipeline', 'edit'],
+  clientPipelineData: ['pipeline'],
+  clientPipelineMove: ['pipeline', 'edit'],
 
   quotesData: ['quotes'],
   quoteDetail: ['quotes'],

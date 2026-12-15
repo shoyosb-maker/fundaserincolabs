@@ -3730,6 +3730,7 @@ var SERVER_METHODS = {
   chatArchive: 1, chatDelete: 1, chatDeleteMessage: 1,
   aiPriorityPanel: 1, aiSaveScoring: 1, aiClientSummary: 1, aiDailyBrief: 1,
   aiExtractDocument: 1, aiUsageData: 1, aiSaveLimit: 1, aiMarketStudyData: 1, aiMarketStudyRun: 1,
+  pipelineData: 1, saveDeal: 1, moveDeal: 1, clientPipelineData: 1, clientPipelineMove: 1,
   statesData: 1, saveState: 1,
   createAttachment: 1, deleteAttachment: 1, attachmentsFor: 1,
   webhookInfo: 1, webhookSelfTest: 1, clearWebhookEvents: 1, metaTestConnection: 1, waEmbeddedSignup: 1,
@@ -9541,71 +9542,279 @@ window.CITY_TOWERS_MODEL = null;
   'use strict';
 
   var flowFilter = 'all';
+  var pipelineTab = 'clientes';
+  try {
+    var savedPipelineTab = localStorage.getItem('lgcrm.pipeline.tab');
+    if (savedPipelineTab === 'redes' || savedPipelineTab === 'clientes') pipelineTab = savedPipelineTab;
+  } catch (e) {}
+  var CP = { etapa: 'todas', q: '', pagina: 1, limite: 50, data: null, timer: null };
+
+  function pipelineTabsHtml() {
+    function tabBtn(id, icon, label) {
+      return '<button type="button" class="' + (pipelineTab === id ? 'on' : '') + '" data-act="pipeline-tab" data-tab="' + id + '">' +
+        App.icon(icon) + label + '</button>';
+    }
+    return '<div class="card" style="margin-bottom:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+      '<div class="chip-toggle">' + tabBtn('redes', 'share', 'Redes') + tabBtn('clientes', 'groups', 'Clientes actuales') + '</div>' +
+      '<div class="xs muted" style="margin-left:auto">' +
+        (pipelineTab === 'redes'
+          ? 'Oportunidades nuevas que llegan por redes y canales digitales.'
+          : 'Pipeline comercial sobre los clientes que ya están en la base de datos.') +
+      '</div></div>';
+  }
 
   Views.pipeline = function () {
-    return App.api('pipelineData').then(function (data) {
-      var stages = data.stages.map(function (stage) {
-        var deals = stage.deals.filter(function (d) {
-          return flowFilter === 'all' || d.flujo === flowFilter;
-        });
-        var total = deals.reduce(function (s, d) { return s + d.valor; }, 0);
-        var weighted = deals.reduce(function (s, d) { return s + d.valor * d.probabilidad / 100; }, 0);
-
-        var cards = deals.map(function (d) {
-          return '<article class="deal-card" draggable="true" data-id="' + App.esc(d.id) + '" data-act="deal-open">' +
-            '<div class="top"><span class="name">' + App.esc(d.cuenta) + '</span>' +
-              '<span class="score ' + App.scoreClass(d.score) + '">' + d.score + '%</span></div>' +
-            '<div class="meta">' + App.icon('person') + '<span class="truncate">' + App.esc(d.contacto || 'Sin contacto') + '</span>' +
-              '<span class="muted">·</span><span class="truncate">' + App.esc(d.flujo) + '</span></div>' +
-            '<div class="value">' + App.money(d.valor) + '</div>' +
-            '<div class="next">' + App.esc(d.siguiente_accion || 'Sin siguiente acción definida') + '</div>' +
-            '<div class="meta" style="justify-content:space-between;margin-top:8px">' +
-              '<span>' + App.icon('schedule') + ' ' + App.rel(d.cierre_estimado) + '</span>' +
-              '<span class="xs">' + App.esc(d.owner || '') + '</span></div>' +
-          '</article>';
-        }).join('');
-
-        return '<div class="kanban-col" data-stage="' + App.esc(stage.id) + '">' +
-          '<div class="kanban-head">' +
-            '<span class="kanban-dot" style="background:' + stage.color + '"></span>' +
-            '<span class="name">' + App.esc(stage.name) + '</span>' +
-            '<span class="count">(' + deals.length + ')</span>' +
-            '<span class="conv">Conv. ' + stage.conv + '%</span>' +
-          '</div>' +
-          '<div class="kanban-total">' + App.money(total) + ' · pond. ' + App.money(weighted) + '</div>' +
-          (deals.length ? cards : '<div class="empty" style="padding:26px 10px;font-size:12px">Sin oportunidades</div>') +
-        '</div>';
-      }).join('');
-
-      var totalWeighted = 0, totalCount = 0;
-      data.stages.forEach(function (stage) {
-        stage.deals.forEach(function (d) {
-          if (flowFilter !== 'all' && d.flujo !== flowFilter) return;
-          totalWeighted += d.valor * d.probabilidad / 100;
-          totalCount++;
-        });
+    if (pipelineTab === 'clientes') {
+      return loadClientPipeline().then(function (data) {
+        return pipelineTabsHtml() + clientPipelinePageHtml(data);
+      }).catch(function (err) {
+        return pipelineTabsHtml() + '<div class="card"><div class="empty">' + App.icon('error') +
+          '<div>No se pudo cargar el pipeline de clientes: ' + App.esc(err.message || 'error de conexión') + '</div></div></div>';
       });
-
-      function chip(value, label) {
-        return '<button class="' + (flowFilter === value ? 'on' : '') + '" data-act="flow-filter" data-flow="' + App.esc(value) + '">' +
-          App.esc(label) + '</button>';
-      }
-
-      return '' +
-        '<div class="page-head">' +
-          '<div><h2>Pipeline de oportunidades</h2>' +
-            '<p><span class="mono strong">' + App.money(totalWeighted) + '</span> ponderado · ' + totalCount + ' oportunidades abiertas</p></div>' +
-          '<div class="spacer"></div>' +
-          '<div class="page-actions">' +
-            '<div class="chip-toggle">' + chip('all', 'Todos') + chip('B2B Ciclo Largo', 'B2B') + chip('Alto Volumen', 'Alto Volumen') + '</div>' +
-            (App.can('edit') ? '<button class="btn btn-primary" data-act="open-new-deal">' + App.icon('add') + 'Nueva oportunidad</button>' : '') +
-          '</div>' +
-        '</div>' +
-        '<div class="banner info" style="margin-bottom:16px">' + App.icon('touch_app') +
-          '<span>Arrastra una tarjeta a otra columna para cambiar la etapa, o haz clic para ver el detalle.</span></div>' +
-        '<div class="kanban">' + stages + '</div>';
+    }
+    return App.api('pipelineData').then(function (data) {
+      return pipelineTabsHtml() + redesPipelineHtml(data || { stages: [] });
+    }).catch(function (err) {
+      return pipelineTabsHtml() + '<div class="card"><div class="empty">' + App.icon('error') +
+        '<div>No se pudo cargar el pipeline de redes: ' + App.esc(err.message || 'error de conexión') + '</div></div></div>';
     });
   };
+
+  function redesPipelineHtml(data) {
+    var stagesSrc = Array.isArray(data.stages) ? data.stages : [];
+    var stages = stagesSrc.map(function (stage) {
+      var stageDeals = Array.isArray(stage.deals) ? stage.deals : [];
+      var deals = stageDeals.filter(function (d) {
+        return flowFilter === 'all' || d.flujo === flowFilter;
+      });
+      var total = deals.reduce(function (s, d) { return s + (Number(d.valor) || 0); }, 0);
+      var weighted = deals.reduce(function (s, d) { return s + (Number(d.valor) || 0) * (Number(d.probabilidad) || 0) / 100; }, 0);
+
+      var cards = deals.map(function (d) {
+        return '<article class="deal-card" draggable="true" data-id="' + App.esc(d.id) + '" data-act="deal-open">' +
+          '<div class="top"><span class="name">' + App.esc(d.cuenta) + '</span>' +
+            '<span class="score ' + App.scoreClass(d.score) + '">' + d.score + '%</span></div>' +
+          '<div class="meta">' + App.icon('person') + '<span class="truncate">' + App.esc(d.contacto || 'Sin contacto') + '</span>' +
+            '<span class="muted">·</span><span class="truncate">' + App.esc(d.flujo || 'Redes') + '</span></div>' +
+          '<div class="value">' + App.money(d.valor) + '</div>' +
+          '<div class="next">' + App.esc(d.siguiente_accion || 'Sin siguiente acción definida') + '</div>' +
+          '<div class="meta" style="justify-content:space-between;margin-top:8px">' +
+            '<span>' + App.icon('schedule') + ' ' + App.rel(d.cierre_estimado) + '</span>' +
+            '<span class="xs">' + App.esc(d.owner || '') + '</span></div>' +
+        '</article>';
+      }).join('');
+
+      return '<div class="kanban-col" data-stage="' + App.esc(stage.id) + '">' +
+        '<div class="kanban-head">' +
+          '<span class="kanban-dot" style="background:' + App.esc(stage.color || '#91CDFF') + '"></span>' +
+          '<span class="name">' + App.esc(stage.name) + '</span>' +
+          '<span class="count">(' + deals.length + ')</span>' +
+          '<span class="conv">Conv. ' + (Number(stage.conv) || 0) + '%</span>' +
+        '</div>' +
+        '<div class="kanban-total">' + App.money(total) + ' · pond. ' + App.money(weighted) + '</div>' +
+        (deals.length ? cards : '<div class="empty" style="padding:26px 10px;font-size:12px">Sin oportunidades</div>') +
+      '</div>';
+    }).join('');
+
+    var totalWeighted = 0, totalCount = 0;
+    stagesSrc.forEach(function (stage) {
+      (stage.deals || []).forEach(function (d) {
+        if (flowFilter !== 'all' && d.flujo !== flowFilter) return;
+        totalWeighted += (Number(d.valor) || 0) * (Number(d.probabilidad) || 0) / 100;
+        totalCount++;
+      });
+    });
+
+    function chip(value, label) {
+      return '<button class="' + (flowFilter === value ? 'on' : '') + '" data-act="flow-filter" data-flow="' + App.esc(value) + '">' +
+        App.esc(label) + '</button>';
+    }
+    var flows = (App.state.boot && Array.isArray(App.state.boot.flows) && App.state.boot.flows.length)
+      ? App.state.boot.flows : ['Proyecto integral', 'Servicio recurrente'];
+    var chips = chip('all', 'Todos') + flows.map(function (f) { return chip(f, f); }).join('');
+
+    return '' +
+      '<div class="page-head">' +
+        '<div><h2>Pipeline de redes</h2>' +
+          '<p><span class="mono strong">' + App.money(totalWeighted) + '</span> ponderado · ' + totalCount + ' oportunidades abiertas de redes y canales digitales</p></div>' +
+        '<div class="spacer"></div>' +
+        '<div class="page-actions">' +
+          '<div class="chip-toggle">' + chips + '</div>' +
+          (App.can('edit') ? '<button class="btn btn-primary" data-act="open-new-deal">' + App.icon('add') + ' Nueva oportunidad</button>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="banner info" style="margin-bottom:16px">' + App.icon('touch_app') +
+        '<span>Arrastra una tarjeta a otra columna para cambiar la etapa, o haz clic para ver el detalle.</span></div>' +
+      (stages ? '<div class="kanban">' + stages + '</div>' : '<div class="card"><div class="empty">Sin etapas configuradas</div></div>');
+  }
+
+  /* ---------- Pipeline de clientes actuales: lista detallada paginada ---------- */
+
+  function cpCantidad(n) { return (Number(n) || 0).toLocaleString('es-CO'); }
+
+  function loadClientPipeline() {
+    return App.api('clientPipelineData', { etapa: CP.etapa, q: CP.q, pagina: CP.pagina, limite: CP.limite }).then(function (data) {
+      CP.data = data || { etapas: [], clientes: [], stats: {} };
+      CP.pagina = CP.data.pagina || 1;
+      return CP.data;
+    });
+  }
+
+  function cpEtapaInfo(data, id) {
+    var lista = (data && data.etapas) || [];
+    for (var i = 0; i < lista.length; i++) if (lista[i].id === id) return lista[i];
+    return { id: id, name: id, color: '#8E9099', conv: 0 };
+  }
+
+  function cpMini(label, value) {
+    return '<div style="flex:1;min-width:140px;padding:10px 12px;border:1px solid var(--outline-variant);border-radius:var(--radius);background:rgba(255,255,255,.02)">' +
+      '<div class="xs muted">' + label + '</div><div class="mono" style="font-size:20px;margin-top:2px">' + App.esc(value) + '</div></div>';
+  }
+
+  function cpChip(id, nombre, cantidad, color) {
+    var activo = (CP.etapa || 'todas') === id;
+    return '<button type="button" class="btn btn-sm ' + (activo ? 'btn-primary' : 'btn-ghost') + '" data-act="cp-etapa" data-etapa="' + App.esc(id) + '"' +
+      ' style="display:inline-flex;align-items:center;gap:6px;margin:3px">' +
+      '<span style="width:8px;height:8px;border-radius:99px;background:' + App.esc(color || '#8E9099') + ';display:inline-block"></span>' +
+      App.esc(nombre) + ' <span class="mono xs" style="opacity:.8">' + cpCantidad(cantidad) + '</span></button>';
+  }
+
+  function clientPipelineBodyHtml(data) {
+    data = data || {};
+    var etapas = data.etapas || [];
+    var stats = data.stats || {};
+    var clientes = data.clientes || [];
+    var puede = App.can('edit');
+
+    var resumen = '<div class="flex wrap" style="gap:8px;margin-bottom:12px">' +
+      cpMini('Clientes en la base', cpCantidad(stats.total)) +
+      cpMini('Con seguimiento', cpCantidad(stats.conSeguimiento)) +
+      cpMini('Ganados', cpCantidad(stats.ganados)) +
+      cpMini('Sin gestión', cpCantidad(stats.sinGestion)) +
+      '</div>';
+
+    var chips = '<div class="flex wrap" style="gap:2px;margin-bottom:12px">' +
+      cpChip('todas', 'Todas', stats.total, '#8E9099') +
+      etapas.map(function (e) { return cpChip(e.id, e.name, e.cantidad, e.color); }).join('') +
+      '</div>';
+
+    var rows;
+    if (!clientes.length) {
+      rows = '<tr><td colspan="8"><div class="empty">' + App.icon('groups') +
+        '<div>No hay clientes con ese filtro</div><div class="xs muted" style="margin-top:6px">Prueba con otra etapa o limpia la búsqueda.</div></div></td></tr>';
+    } else {
+      rows = clientes.map(function (c) {
+        var etapa = cpEtapaInfo(data, c.etapa);
+        var etapaControl = puede
+          ? '<select data-act="cp-stage" data-id="' + App.esc(c.id) + '" title="Cambiar etapa del pipeline" style="width:auto;min-width:165px">' +
+              etapas.map(function (e) {
+                return '<option value="' + App.esc(e.id) + '"' + (e.id === c.etapa ? ' selected' : '') + '>' + App.esc(e.name) + '</option>';
+              }).join('') + '</select>'
+          : App.badge(etapa.name, 'neutral');
+        var clasif = '';
+        if (c.industria) clasif += '<span class="badge secondary">' + App.esc(c.industria) + '</span>';
+        if (c.clasificacion) clasif += '<span class="badge neutral">Clase ' + App.esc(c.clasificacion) + '</span>';
+        var primeraCat = String(c.tipoRelacion || '').split(';').map(function (s) { return s.trim(); }).filter(Boolean)[0];
+        if (primeraCat) clasif += '<span class="xs muted">' + App.esc(primeraCat) + '</span>';
+        var seg = '';
+        if (c.siguienteAccion) seg += '<div class="small truncate" title="' + App.esc(c.siguienteAccion) + '">' + App.icon('flag') + ' ' + App.esc(c.siguienteAccion) + '</div>';
+        if (c.valor) seg += '<div class="xs mono">' + App.money(c.valor) + '</div>';
+        if (c.notas) seg += '<div class="xs muted truncate" title="' + App.esc(c.notas) + '">' + App.esc(c.notas) + '</div>';
+        if (c.actualizado) seg += '<div class="xs muted">' + App.esc(App.dateShort(c.actualizado) + ' ' + App.timeShort(c.actualizado)) + (c.actualizadoPor ? ' · ' + App.esc(c.actualizadoPor) : '') + '</div>';
+        if (!seg) seg = '<span class="xs muted">Sin seguimiento</span>';
+
+        return '<tr data-act="cp-open" data-id="' + App.esc(c.id) + '" style="cursor:pointer" title="Ver información del cliente">' +
+          '<td><div class="repo-client"><span class="small strong truncate" title="' + App.esc(c.nombre) + '">' + App.esc(c.nombre) + '</span>' +
+            '<span class="xs muted truncate">' + App.esc([c.taxId ? 'NIT ' + c.taxId : '', c.estadoCliente].filter(Boolean).join(' · ') || 'Sin NIT') + '</span></div></td>' +
+          '<td><div class="flex" style="gap:6px;align-items:center">' +
+            '<span style="width:8px;height:8px;border-radius:99px;background:' + App.esc(etapa.color || '#8E9099') + ';flex:0 0 8px"></span>' + etapaControl + '</div></td>' +
+          '<td><div class="repo-client"><span class="small">' + App.esc(c.contacto || '—') + '</span>' +
+            '<span class="xs muted">' + App.esc(c.telefono || c.email || '') + '</span></div></td>' +
+          '<td class="small">' + App.esc([c.ciudad, c.estado].filter(Boolean).join(', ') || '—') + '</td>' +
+          '<td><div style="display:flex;flex-wrap:wrap;gap:4px;max-width:230px">' + (clasif || '<span class="xs muted">—</span>') + '</div></td>' +
+          '<td>' + (c.owner ? '<span class="badge secondary">' + App.icon('person') + App.esc(c.owner) + '</span>' : '<span class="badge warn">Sin asignar</span>') + '</td>' +
+          '<td>' + seg + '</td>' +
+          '<td><div class="flex" style="gap:2px;justify-content:flex-end">' +
+            (puede ? '<button class="btn btn-ghost btn-icon" data-act="cp-edit" data-id="' + App.esc(c.id) + '" title="Seguimiento y etapa">' + App.icon('edit_note') + '</button>' : '') +
+            '<button class="btn btn-ghost btn-icon" data-act="cp-view" data-id="' + App.esc(c.id) + '" title="Ver información del cliente">' + App.icon('visibility') + '</button>' +
+            '<button class="btn btn-ghost btn-icon" data-act="cp-ficha" data-id="' + App.esc(c.id) + '" title="Abrir ficha 360°">' + App.icon('open_in_new') + '</button>' +
+          '</div></td></tr>';
+      }).join('');
+    }
+
+    var desde = (data.totalFiltrado && clientes.length) ? (data.pagina - 1) * data.limite + 1 : 0;
+    var hasta = Math.min(data.totalFiltrado || 0, (data.pagina || 1) * (data.limite || 50));
+    var paginacion = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 4px 2px">' +
+      '<span class="xs muted">Mostrando ' + cpCantidad(desde) + '–' + cpCantidad(hasta) + ' de ' + cpCantidad(data.totalFiltrado || 0) + ' clientes' +
+        (stats.total && data.totalFiltrado !== stats.total ? ' (filtrado de ' + cpCantidad(stats.total) + ')' : '') + '</span>' +
+      '<div class="flex" style="gap:6px;align-items:center">' +
+        '<button class="btn btn-ghost btn-sm" data-act="cp-page" data-page="' + ((data.pagina || 1) - 1) + '"' + ((data.pagina || 1) <= 1 ? ' disabled' : '') + '>' + App.icon('chevron_left') + 'Anterior</button>' +
+        '<span class="xs muted">Página ' + cpCantidad(data.pagina || 1) + ' de ' + cpCantidad(data.totalPaginas || 1) + '</span>' +
+        '<button class="btn btn-ghost btn-sm" data-act="cp-page" data-page="' + ((data.pagina || 1) + 1) + '"' + ((data.pagina || 1) >= (data.totalPaginas || 1) ? ' disabled' : '') + '>Siguiente' + App.icon('chevron_right') + '</button>' +
+      '</div></div>';
+
+    return resumen + chips +
+      '<div class="table-wrap"><table class="data"><thead><tr>' +
+        '<th>Cliente</th><th>Etapa</th><th>Contacto</th><th>Ubicación</th><th>Clasificación</th><th>Cartera</th><th>Seguimiento</th><th class="right">Acciones</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>' + paginacion;
+  }
+
+  function clientPipelinePageHtml(data) {
+    var total = ((data.stats || {}).total) || 0;
+    return '<div class="page-head"><div><h2>Pipeline de clientes actuales</h2>' +
+        '<p>Clientes que ya están en la base, clasificados por etapa comercial · vista en lista detallada y paginada para trabajar sin saturar el tablero</p></div></div>' +
+      '<div class="card">' +
+        '<div class="repo-toolbar" style="margin-bottom:12px">' +
+          '<label class="repo-search">' + App.icon('search') +
+            '<input type="search" id="cp-q" placeholder="Buscar cliente, contacto, ciudad, industria, etapa o seguimiento" value="' + App.esc(CP.q) + '">' +
+          '</label>' +
+          '<span class="xs muted" id="cp-count">' + cpCantidad(total) + ' clientes en la base</span>' +
+        '</div>' +
+        '<div id="cp-root">' + clientPipelineBodyHtml(data) + '</div>' +
+      '</div>';
+  }
+
+  function reloadClientPipeline() {
+    if (!document.getElementById('cp-root')) return Promise.resolve();
+    return loadClientPipeline().then(function (data) {
+      var root = document.getElementById('cp-root');
+      if (root) root.innerHTML = clientPipelineBodyHtml(data);
+      var count = document.getElementById('cp-count');
+      if (count) count.textContent = cpCantidad((data.stats || {}).total) + ' clientes en la base';
+    }).catch(function (err) {
+      App.toast(err.message || 'No se pudo actualizar el pipeline de clientes', 'err');
+    });
+  }
+
+  function findCpCliente(id) {
+    var lista = (CP.data && CP.data.clientes) || [];
+    for (var i = 0; i < lista.length; i++) if (lista[i].id === id) return lista[i];
+    return null;
+  }
+
+  function openClientPipelineEdit(id) {
+    var c = findCpCliente(id);
+    if (!c) { App.toast('No se encontró el cliente en la página actual', 'warn'); return; }
+    var etapas = (CP.data && CP.data.etapas) || [];
+    var opts = etapas.map(function (e) {
+      return '<option value="' + App.esc(e.id) + '"' + (e.id === c.etapa ? ' selected' : '') + '>' + App.esc(e.name) + '</option>';
+    }).join('');
+    App.modal({
+      title: 'Seguimiento · ' + c.nombre,
+      body: '<form id="cp-edit-form" class="flex-col" style="gap:12px" onsubmit="return false">' +
+        '<div class="banner info" style="align-items:flex-start">' + App.icon('info') +
+          '<span>Registra la etapa del pipeline de este cliente y su siguiente paso comercial. Es independiente de la gestión frío/ya trabajado.</span></div>' +
+        '<label class="field"><span>Etapa del pipeline</span><select name="etapa">' + opts + '</select></label>' +
+        '<div class="ship-two">' +
+          '<label class="field"><span>Siguiente acción</span><input name="siguienteAccion" maxlength="300" value="' + App.esc(c.siguienteAccion || '') + '" placeholder="Ej. Llamar para agendar visita"></label>' +
+          '<label class="field"><span>Valor estimado de la oportunidad</span><input name="valor" type="number" min="0" step="1000" value="' + (Number(c.valor) || 0) + '"></label>' +
+        '</div>' +
+        '<label class="field"><span>Notas del seguimiento</span><textarea name="notas" rows="5" maxlength="4000" placeholder="Detalle de la conversación, acuerdos, objeciones…">' + App.esc(c.notas || '') + '</textarea></label>' +
+      '</form>',
+      footer: '<button class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+        '<button class="btn btn-primary" data-act="cp-save" data-id="' + App.esc(c.id) + '">' + App.icon('save') + ' Guardar seguimiento</button>'
+    });
+  }
 
   App.after.pipeline = function () {
     var cards = document.querySelectorAll('.deal-card');
@@ -9640,6 +9849,15 @@ window.CITY_TOWERS_MODEL = null;
           }).catch(function (err) { App.toast(err.message, 'err'); });
         });
       })(cols[c]);
+    }
+    var cpq = document.getElementById('cp-q');
+    if (cpq) {
+      cpq.addEventListener('input', function () {
+        CP.q = cpq.value;
+        CP.pagina = 1;
+        if (CP.timer) clearTimeout(CP.timer);
+        CP.timer = setTimeout(function () { reloadClientPipeline(); }, 300);
+      });
     }
   };
 
@@ -9732,6 +9950,83 @@ window.CITY_TOWERS_MODEL = null;
     }).catch(function (err) {
       el.disabled = false;
       App.toast(err.message, 'err');
+    });
+  });
+
+  /* ---------- Pipeline de clientes actuales: acciones ---------- */
+
+  App.on('pipeline-tab', function (el) {
+    var tab = el.getAttribute('data-tab') === 'redes' ? 'redes' : 'clientes';
+    if (tab === pipelineTab) return;
+    pipelineTab = tab;
+    try { localStorage.setItem('lgcrm.pipeline.tab', tab); } catch (e) {}
+    App.render();
+  });
+
+  App.on('cp-etapa', function (el) {
+    CP.etapa = el.getAttribute('data-etapa') || 'todas';
+    CP.pagina = 1;
+    return reloadClientPipeline();
+  });
+
+  App.on('cp-page', function (el) {
+    var page = Number(el.getAttribute('data-page')) || 1;
+    if (page < 1) return;
+    CP.pagina = page;
+    return reloadClientPipeline().then(function () {
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+    });
+  });
+
+  App.on('cp-open', function (el, event) {
+    if (event && event.target && event.target.closest && event.target.closest('button, input, select, a, label')) return;
+    if (typeof App.openClientModal === 'function') return App.openClientModal(el.getAttribute('data-id'));
+  });
+
+  App.on('cp-view', function (el) {
+    if (typeof App.openClientModal === 'function') return App.openClientModal(el.getAttribute('data-id'));
+  });
+
+  App.on('cp-ficha', function (el) {
+    App.go('account', el.getAttribute('data-id'));
+  });
+
+  App.on('cp-edit', function (el) {
+    openClientPipelineEdit(el.getAttribute('data-id'));
+  });
+
+  App.on('cp-stage', function (el) {
+    var id = el.getAttribute('data-id');
+    var etapa = el.value;
+    el.disabled = true;
+    return App.api('clientPipelineMove', { accountId: id, etapa: etapa }).then(function (res) {
+      App.toast('Cliente movido a ' + res.etapaNombre, 'ok');
+      return reloadClientPipeline();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo cambiar la etapa', 'err');
+      return reloadClientPipeline();
+    });
+  });
+
+  App.on('cp-save', function (el) {
+    var form = document.getElementById('cp-edit-form');
+    var values = App.formValues(form || document);
+    var id = el.getAttribute('data-id');
+    el.disabled = true;
+    return App.api('clientPipelineMove', {
+      accountId: id,
+      etapa: values.etapa,
+      siguienteAccion: values.siguienteAccion,
+      notas: values.notas,
+      valor: Number(values.valor) || 0
+    }).then(function (res) {
+      App.closeModal();
+      App.toast('Seguimiento guardado · ' + res.etapaNombre, 'ok');
+      return reloadClientPipeline();
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo guardar el seguimiento', 'err');
     });
   });
 })();
