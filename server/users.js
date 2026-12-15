@@ -860,6 +860,7 @@ const METHOD_RULES = {
   setOperationMode: ['data'],
 
   createAccount: ['account', 'edit'],
+  updateAccount: ['clients', 'edit'],
   accountDetail: ['account'],
   assignableUsers: { any: ['account', 'analytics', 'clients'] },
   clientsRepo: ['clients'],

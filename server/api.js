@@ -2601,6 +2601,140 @@ function createAccount(payload, session) {
   };
 }
 
+/** Reemplaza un valor dentro de una lista separada por «; » conservando los demás. */
+function sincronizarLista(actual, valorAnterior, valorNuevo) {
+  const items = String(actual || '').split(';').map((s) => s.trim()).filter(Boolean);
+  const viejo = String(valorAnterior || '').trim();
+  const nuevo = String(valorNuevo || '').trim();
+  if (!items.length) return nuevo;
+  const i = viejo ? items.indexOf(viejo) : -1;
+  if (i >= 0) {
+    if (nuevo) items[i] = nuevo; else items.splice(i, 1);
+    return items.join('; ');
+  }
+  if (!nuevo) return items.join('; ');
+  if (items.indexOf(nuevo) >= 0) return items.join('; ');
+  if (items.length === 1) return nuevo;
+  return [nuevo].concat(items).join('; ');
+}
+
+/**
+ * Edita los datos del cliente desde el CRM. Solo toca los campos enviados;
+ * mantiene sincronizadas las listas de la base maestra (celulares, correos,
+ * ciudades, departamentos) y la dirección principal.
+ */
+function updateAccount(payload, session) {
+  const p = payload || {};
+  const row = envRow('accounts', p.id || p.accountId, 'Cliente');
+  if (onlyOwnPortfolio(session) && assignedAccountIds(session.user.id).indexOf(String(row.id)) === -1) {
+    throw new Error('No tienes acceso a este cliente: no está en tu cartera');
+  }
+  const tiene = (camel, snake) => p[camel] !== undefined || (snake && p[snake] !== undefined);
+  const leer = (camel, snake) => (p[camel] !== undefined ? p[camel] : p[snake]);
+
+  const upd = {};
+  const poner = (col, valor) => {
+    const antes = row[col] === undefined || row[col] === null ? '' : String(row[col]);
+    const despues = valor === undefined || valor === null ? '' : String(valor);
+    if (antes !== despues) upd[col] = despues;
+  };
+
+  if (tiene('nombre')) {
+    const nombre = text(p.nombre, 200);
+    if (nombre.length < 2) throw new Error('Escribe el nombre del cliente');
+    poner('nombre', nombre);
+  }
+  if (tiene('tipo')) poner('tipo', String(p.tipo).toLowerCase() === 'persona' ? 'persona' : 'empresa');
+  if (tiene('taxId', 'tax_id')) poner('tax_id', text(leer('taxId', 'tax_id'), 60));
+  if (tiene('industria')) poner('industria', text(p.industria, 120));
+  if (tiene('sitioWeb', 'sitio_web')) poner('sitio_web', text(leer('sitioWeb', 'sitio_web'), 300));
+  if (tiene('estadoCliente', 'estado_cliente')) poner('estado_cliente', text(leer('estadoCliente', 'estado_cliente'), 60));
+  if (tiene('clasificacion')) {
+    const clase = text(p.clasificacion, 1).toUpperCase();
+    if (clase && 'ABCD'.indexOf(clase) < 0) throw new Error('La clasificación debe ser A, B, C o D');
+    poner('clasificacion', clase);
+  }
+  if (tiene('tipoRelacion', 'tipo_relacion')) {
+    const relacion = String(leer('tipoRelacion', 'tipo_relacion') || '').split(';').map((s) => s.trim()).filter(Boolean).join('; ');
+    poner('tipo_relacion', text(relacion, 300));
+  }
+  if (tiene('contacto')) poner('contacto', text(p.contacto, 160));
+  if (tiene('tags')) {
+    const tags = String(p.tags || '').split(',').map((s) => s.trim()).filter(Boolean).join(', ');
+    poner('tags', text(tags, 300));
+  }
+  if (tiene('direccion')) poner('direccion', text(p.direccion, 400));
+
+  let cambiarDireccion = null;
+  if (tiene('direccion') && upd.direccion !== undefined) cambiarDireccion = upd.direccion;
+
+  if (tiene('telefono')) {
+    const nuevo = text(p.telefono, 40);
+    poner('telefono', nuevo);
+    if (upd.telefono !== undefined) {
+      const celulares = sincronizarLista(row.celulares, row.telefono, nuevo);
+      if (celulares !== String(row.celulares || '')) upd.celulares = celulares;
+    }
+  }
+  if (tiene('email')) {
+    const nuevo = text(p.email, 160);
+    poner('email', nuevo);
+    if (upd.email !== undefined) {
+      const correos = sincronizarLista(row.correos, row.email, nuevo);
+      if (correos !== String(row.correos || '')) upd.correos = correos;
+    }
+  }
+  if (tiene('ciudad')) {
+    const nueva = text(p.ciudad, 120);
+    poner('ciudad', nueva);
+    if (upd.ciudad !== undefined) {
+      const lista = String(row.ciudades || '').split(';').map((s) => s.trim()).filter(Boolean);
+      if (lista.length <= 1) poner('ciudades', nueva);
+    }
+  }
+  if (tiene('estado')) {
+    const nuevo = text(p.estado, 60);
+    poner('estado', nuevo);
+    if (upd.estado !== undefined) {
+      const lista = String(row.departamentos || '').split(';').map((s) => s.trim()).filter(Boolean);
+      if (lista.length <= 1) poner('departamentos', nuevo);
+    }
+  }
+
+  const cambios = Object.keys(upd);
+  if (!cambios.length && cambiarDireccion === null) {
+    return { ok: true, id: row.id, cambios: [] };
+  }
+
+  db.exec('BEGIN');
+  try {
+    if (cambios.length) {
+      db.prepare(`UPDATE accounts SET ${cambios.map((c) => c + ' = ?').join(', ')} WHERE id = ?`)
+        .run(...cambios.map((c) => upd[c]), row.id);
+    }
+    if (cambiarDireccion !== null) {
+      const principal = db.prepare('SELECT id FROM account_addresses WHERE account_id = ? ORDER BY predeterminada DESC, created_at, id LIMIT 1').get(row.id);
+      if (principal) {
+        db.prepare('UPDATE account_addresses SET linea1 = ? WHERE id = ?').run(cambiarDireccion, principal.id);
+      } else if (cambiarDireccion) {
+        db.prepare(`INSERT INTO account_addresses (id, account_id, tipo, etiqueta, linea1, linea2, ciudad, estado, zip, pais, predeterminada, created_at)
+          VALUES (?, ?, 'envio', 'Principal', ?, '', ?, ?, ?, 'Colombia', 1, ?)`)
+          .run('ADR-' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 90 + 10), row.id,
+            cambiarDireccion, upd.ciudad !== undefined ? upd.ciudad : (row.ciudad || ''),
+            upd.estado !== undefined ? upd.estado : (row.estado || ''), row.zip || '', nowIso());
+      }
+      if (cambios.indexOf('direccion') < 0) cambios.push('direccion');
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  ops.logAudit(session && session.user, 'editar', 'cuenta', row.id, 'Datos actualizados: ' + cambios.join(', '));
+  return { ok: true, id: row.id, cambios };
+}
+
 /* Direcciones múltiples del cliente (envío, facturación, bodega). */
 function addressesFor(accountId) {
   return db.prepare('SELECT * FROM account_addresses WHERE account_id = ? ORDER BY predeterminada DESC, created_at')
@@ -8592,6 +8726,7 @@ module.exports = {
   statesData,
   saveState,
   createAccount,
+  updateAccount,
   accountDetail,
   assignableUsers,
   updateAccountOwner,

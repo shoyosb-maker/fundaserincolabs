@@ -3733,7 +3733,7 @@ var SERVER_METHODS = {
   statesData: 1, saveState: 1,
   createAttachment: 1, deleteAttachment: 1, attachmentsFor: 1,
   webhookInfo: 1, webhookSelfTest: 1, clearWebhookEvents: 1, metaTestConnection: 1, waEmbeddedSignup: 1,
-  setOperationMode: 1, createAccount: 1, accountDetail: 1,
+  setOperationMode: 1, createAccount: 1, updateAccount: 1, accountDetail: 1,
   aiConfig: 1, aiAgent: 1, aiTest: 1, aiSaveConfig: 1,
   emailData: 1, emailConfig: 1, emailSaveConfig: 1, emailTest: 1, emailSend: 1, emailDraft: 1,
   inboxData: 1, saveDraft: 1, sendDraft: 1, discardDraft: 1, approveAllDrafts: 1, processEmailQueue: 1,
@@ -9761,6 +9761,12 @@ window.CITY_TOWERS_MODEL = null;
     });
   }
 
+  /* Permite que el modal de cliente (script de la ficha 360°) refresque la lista tras editar. */
+  App.repoClientesRefresh = function () {
+    if (!document.getElementById('repo-body')) return Promise.resolve();
+    return refresh().then(function () { paint(); });
+  };
+
   function categoriasDe(c) {
     if (c.categorias && c.categorias.length) return c.categorias;
     return String(c.tipoRelacion || '').split(';').map(function (s) { return s.trim(); }).filter(Boolean);
@@ -9959,7 +9965,7 @@ window.CITY_TOWERS_MODEL = null;
     return list.map(function (c) {
       var picked = REPO.sel.indexOf(c.id) >= 0;
       var salud = c.salud >= 85 ? 'success' : c.salud >= 70 ? 'warn' : 'danger';
-      return '<tr>' +
+      return '<tr data-act="repo-view" data-id="' + App.esc(c.id) + '" style="cursor:pointer" title="Ver información del cliente">' +
         '<td class="repo-check">' + (puede
           ? '<input type="checkbox" data-act="repo-toggle" data-id="' + App.esc(c.id) + '"' +
             (picked ? ' checked' : '') + ' aria-label="Seleccionar ' + App.esc(c.nombre) + '">'
@@ -10650,6 +10656,11 @@ window.CITY_TOWERS_MODEL = null;
   App.on('repo-more', function () { REPO.limite += REPO_PAGE; paint(); });
   App.on('repo-clear-sel', function () { REPO.sel = []; paint(); });
   App.on('repo-open', function (el) { App.go('account', el.getAttribute('data-id')); });
+  App.on('repo-view', function (el, event) {
+    // Los botones, casillas y enlaces de la fila siguen haciendo lo suyo.
+    if (event && event.target && event.target.closest && event.target.closest('button, input, select, a, label')) return;
+    if (typeof App.openClientModal === 'function') return App.openClientModal(el.getAttribute('data-id'));
+  });
   App.on('repo-assign', function (el) { openAssign([el.getAttribute('data-id')]); });
   App.on('repo-gestion', function (el) { return openGestion(el.getAttribute('data-id')); });
   App.on('repo-history', function (el) { return openHistory(el.getAttribute('data-id')); });
@@ -10917,6 +10928,213 @@ window.CITY_TOWERS_MODEL = null;
       '</div>';
     }).join('');
   }
+
+  /* ---------------------------------------------------------------- */
+  /* Modal de cliente (vista rápida + edición de datos desde Clientes)  */
+  /* ---------------------------------------------------------------- */
+
+  var CLIENTE_MODAL = { id: '', data: null };
+
+  function puedeEditarCliente() {
+    return App.can('edit') && App.can('clients');
+  }
+
+  function opcionesCliente(lista, actual, etiquetaVacio) {
+    var vals = lista.slice();
+    if (actual && vals.indexOf(actual) < 0) vals.push(actual);
+    return vals.map(function (v) {
+      var label = v === '' ? (etiquetaVacio || 'Sin definir') : v;
+      return '<option value="' + App.esc(v) + '"' + (v === actual ? ' selected' : '') + '>' + App.esc(label) + '</option>';
+    }).join('');
+  }
+
+  function modalClienteVista(data) {
+    var a = data.account || {};
+    var contacts = data.contacts || [];
+    var interacciones = data.interacciones || [];
+    var esMaestra = Boolean(a.fuentes || a.tipoRelacion || a.clasificacion || a.celulares || a.correos || a.estadoCliente);
+    var catClase = a.clasificacion === 'A' ? 'success' : a.clasificacion === 'B' ? 'secondary' : a.clasificacion === 'C' ? 'warn' : 'neutral';
+
+    var badges = '<div class="flex wrap" style="gap:6px">' +
+      (a.gestion === 'trabajado' ? App.badge('Ya trabajado', 'success', 'handshake') : App.badge('En frío', 'neutral', 'ac_unit')) +
+      (a.clasificacion ? App.badge('Clase ' + a.clasificacion, catClase, 'grade') : '') +
+      (a.estadoCliente ? App.badge(a.estadoCliente, a.estadoCliente === 'Activo' ? 'success' : a.estadoCliente.indexOf('Bloqueado') >= 0 ? 'danger' : 'warn', 'verified_user') : '') +
+      App.badge(a.tipo === 'persona' ? 'Persona natural' : 'Empresa', 'neutral', 'business') +
+      '</div>';
+
+    var resumen = '<div class="grid grid-2" style="gap:0 18px">' +
+      datosFila('Contacto principal', App.esc(a.contacto)) +
+      datosFila('Teléfono', App.esc(a.telefono)) +
+      datosFila('Correo', App.esc(a.email)) +
+      datosFila('Ubicación', App.esc([a.ciudad, a.estado].filter(Boolean).join(', '))) +
+      datosFila('Dirección', listaValores(a.direccion)) +
+      datosFila('Propietario CRM', App.esc(a.owner || 'Sin asignar')) +
+      (!esMaestra
+        ? datosFila('Industria', App.esc(a.industria)) + datosFila('NIT / identificación', App.esc(a.taxId)) + datosFila('Sitio web', listaValores(a.sitioWeb, true))
+        : '') +
+      '</div>';
+
+    var gestion = String(a.notas || '').trim()
+      ? '<div><div class="small strong" style="margin-bottom:6px">' + App.icon('edit_note') + ' Gestión comercial</div>' +
+          '<div class="small" style="white-space:pre-line;line-height:1.55">' + App.esc(a.notas) + '</div>' +
+          (a.notasAt
+            ? '<div class="xs muted" style="margin-top:4px">Actualizado ' + App.esc(App.dateShort(a.notasAt) + ' ' + App.timeShort(a.notasAt)) + (a.notasPor ? ' · ' + App.esc(a.notasPor) : '') + '</div>'
+            : (a.notasPor ? '<div class="xs muted" style="margin-top:4px">' + App.esc(a.notasPor) + '</div>' : '')) +
+        '</div>'
+      : '';
+
+    var contactosHtml = '';
+    if (contacts.length) {
+      contactosHtml = '<div><div class="small strong" style="margin-bottom:6px">' + App.icon('group') + ' Contactos (' + contacts.length + ')</div>' +
+        contacts.slice(0, 12).map(function (c) {
+          var nombre = c.nombre || 'Contacto sin nombre';
+          var detalle = [c.cargo, c.ciudad, c.responsable].filter(Boolean).join(' · ');
+          var linea = [c.celulares || c.celular, c.emails || c.email].filter(Boolean).join(' · ');
+          return '<div class="list-row" style="align-items:flex-start">' + App.avatar(nombre, 'sm') +
+            '<div class="grow" style="min-width:0"><div class="small strong truncate">' + App.esc(nombre) + '</div>' +
+            (detalle ? '<div class="xs muted truncate">' + App.esc(detalle) + '</div>' : '') +
+            (linea ? '<div class="xs muted" style="word-break:break-word">' + App.esc(linea) + '</div>' : '') +
+            '</div></div>';
+        }).join('') +
+        (contacts.length > 12 ? '<div class="xs muted" style="padding:4px 0">… y ' + (contacts.length - 12) + ' contactos más en la ficha 360°</div>' : '') +
+        '</div>';
+    }
+
+    var convHtml = '';
+    if (interacciones.length) {
+      var ultimas = interacciones.slice(0, 3);
+      convHtml = '<div><div class="small strong" style="margin-bottom:6px">' + App.icon('forum') + ' Conversaciones (' + interacciones.length + ')</div>' +
+        '<div class="timeline">' + conversacionesHtml(ultimas) + '</div>' +
+        (interacciones.length > ultimas.length ? '<div class="xs muted" style="margin-top:6px">… y ' + (interacciones.length - ultimas.length) + ' conversaciones más en la ficha 360°</div>' : '') +
+        '</div>';
+    }
+
+    return '<div class="flex-col" style="gap:14px">' +
+      badges +
+      (esMaestra ? masterCardHtml(a) : '') +
+      '<div><div class="small strong" style="margin-bottom:6px">' + App.icon('badge') + ' Datos del cliente</div>' + resumen + '</div>' +
+      gestion + contactosHtml + convHtml +
+      '</div>';
+  }
+
+  function modalClienteEdicion(a) {
+    var clases = ['', 'A', 'B', 'C', 'D'].map(function (v) {
+      return '<option value="' + v + '"' + ((a.clasificacion || '') === v ? ' selected' : '') + '>' + (v ? 'Clase ' + v : 'Sin clasificación A-D') + '</option>';
+    }).join('');
+    var estados = opcionesCliente(['', 'Activo', 'Obsoleto', 'Bloqueado', 'En preparación'], a.estadoCliente || '', 'Sin estado');
+    return '<form id="client-edit-form" class="flex-col" style="gap:12px" onsubmit="return false">' +
+      '<div class="banner info" style="align-items:flex-start">' + App.icon('info') +
+        '<span>Edita los datos del cliente. La gestión comercial (frío/ya trabajado y notas) se cambia con el botón de gestión en la lista o en la ficha 360°.</span></div>' +
+      '<div class="ship-two">' +
+        '<label class="field"><span>Nombre del cliente / empresa</span>' +
+          '<input name="nombre" value="' + App.esc(a.nombre || '') + '" maxlength="200" required></label>' +
+        '<label class="field"><span>Tipo</span><select name="tipo">' +
+          '<option value="empresa"' + (a.tipo !== 'persona' ? ' selected' : '') + '>Empresa</option>' +
+          '<option value="persona"' + (a.tipo === 'persona' ? ' selected' : '') + '>Persona natural</option></select></label>' +
+      '</div>' +
+      '<div class="ship-two">' +
+        '<label class="field"><span>NIT / identificación</span>' +
+          '<input name="taxId" value="' + App.esc(a.taxId || '') + '" maxlength="60"></label>' +
+        '<label class="field"><span>Industria / sector</span>' +
+          '<input name="industria" value="' + App.esc(a.industria || '') + '" maxlength="120"></label>' +
+      '</div>' +
+      '<div class="ship-two">' +
+        '<label class="field"><span>Contacto principal</span>' +
+          '<input name="contacto" value="' + App.esc(a.contacto || '') + '" maxlength="160"></label>' +
+        '<label class="field"><span>Teléfono</span>' +
+          '<input name="telefono" value="' + App.esc(a.telefono || '') + '" maxlength="40"></label>' +
+      '</div>' +
+      '<div class="ship-two">' +
+        '<label class="field"><span>Correo</span>' +
+          '<input name="email" type="text" value="' + App.esc(a.email || '') + '" maxlength="160"></label>' +
+        '<label class="field"><span>Sitio web</span>' +
+          '<input name="sitioWeb" value="' + App.esc(a.sitioWeb || '') + '" maxlength="300" placeholder="https://…"></label>' +
+      '</div>' +
+      '<div class="ship-two">' +
+        '<label class="field"><span>Ciudad</span>' +
+          '<input name="ciudad" value="' + App.esc(a.ciudad || '') + '" maxlength="120"></label>' +
+        '<label class="field"><span>Departamento</span>' +
+          '<input name="estado" value="' + App.esc(a.estado || '') + '" maxlength="60" placeholder="Ej. Risaralda"></label>' +
+      '</div>' +
+      '<label class="field"><span>Dirección</span>' +
+        '<input name="direccion" value="' + App.esc(a.direccion || '') + '" maxlength="400"></label>' +
+      '<div class="ship-two">' +
+        '<label class="field"><span>Clasificación de cuenta</span><select name="clasificacion">' + clases + '</select></label>' +
+        '<label class="field"><span>Estado del cliente</span><select name="estadoCliente">' + estados + '</select></label>' +
+      '</div>' +
+      '<div class="ship-two">' +
+        '<label class="field"><span>Tipo de relación / cliente</span>' +
+          '<input name="tipoRelacion" value="' + App.esc(a.tipoRelacion || '') + '" maxlength="300" placeholder="Ej. Clientes; Cuenta CRM COEM"></label>' +
+        '<label class="field"><span>Etiquetas</span>' +
+          '<input name="tags" value="' + App.esc(a.tags || '') + '" maxlength="300" placeholder="Separadas por coma"></label>' +
+      '</div>' +
+      '</form>';
+  }
+
+  function pintarModalClienteVista(data) {
+    var a = data.account || {};
+    var footer = '<button class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+      (puedeEditarCliente()
+        ? '<button class="btn btn-ghost" data-act="client-edit" data-id="' + App.esc(a.id) + '">' + App.icon('edit') + 'Editar datos</button>'
+        : '') +
+      '<button class="btn btn-primary" data-act="client-ficha" data-id="' + App.esc(a.id) + '">' + App.icon('open_in_new') + 'Abrir ficha 360°</button>';
+    App.modal({ title: a.nombre || 'Cliente', size: 'lg', body: modalClienteVista(data), footer: footer });
+  }
+
+  function pintarModalClienteEdicion(a) {
+    var footer = '<button class="btn btn-ghost" data-act="client-edit-cancel">' + App.icon('arrow_back') + 'Volver</button>' +
+      '<button class="btn btn-primary" data-act="client-save" data-id="' + App.esc(a.id) + '">' + App.icon('save') + 'Guardar cambios</button>';
+    App.modal({ title: 'Editar datos · ' + (a.nombre || ''), size: 'lg', body: modalClienteEdicion(a), footer: footer });
+  }
+
+  function abrirModalCliente(id, opts) {
+    opts = opts || {};
+    return App.api('accountDetail', { id: id }).then(function (data) {
+      if (!data || !data.account) throw new Error('Cliente no encontrado');
+      CLIENTE_MODAL = { id: id, data: data };
+      if (opts.editar) pintarModalClienteEdicion(data.account);
+      else pintarModalClienteVista(data);
+      return data;
+    }).catch(function (err) {
+      App.toast(err.message || 'No se pudo cargar la información del cliente', 'err');
+    });
+  }
+
+  App.openClientModal = abrirModalCliente;
+
+  App.on('client-edit', function () {
+    if (!CLIENTE_MODAL.data) return;
+    pintarModalClienteEdicion(CLIENTE_MODAL.data.account);
+  });
+
+  App.on('client-edit-cancel', function () {
+    if (CLIENTE_MODAL.data) pintarModalClienteVista(CLIENTE_MODAL.data);
+  });
+
+  App.on('client-ficha', function (el) {
+    var id = el.getAttribute('data-id');
+    App.closeModal();
+    App.go('account', id);
+  });
+
+  App.on('client-save', function (el) {
+    var form = document.getElementById('client-edit-form');
+    var values = App.formValues(form || document);
+    var id = el.getAttribute('data-id');
+    if (!String(values.nombre || '').trim()) { App.toast('Escribe el nombre del cliente', 'warn'); return; }
+    el.disabled = true;
+    return App.api('updateAccount', Object.assign({ id: id }, values)).then(function (res) {
+      var cambios = (res && res.cambios) || [];
+      App.toast(cambios.length
+        ? 'Datos actualizados (' + cambios.length + (cambios.length === 1 ? ' campo)' : ' campos)')
+        : 'Sin cambios', cambios.length ? 'ok' : 'info');
+      var refrescar = typeof App.repoClientesRefresh === 'function' ? App.repoClientesRefresh() : Promise.resolve();
+      return Promise.resolve(refrescar).then(function () { return abrirModalCliente(id); });
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudieron guardar los cambios', 'err');
+    });
+  });
 
   Views.account = function (params) {
     var wanted = params && params.id;
