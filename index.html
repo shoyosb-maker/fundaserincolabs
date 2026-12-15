@@ -9742,7 +9742,7 @@ window.CITY_TOWERS_MODEL = null;
   'use strict';
 
   /* Repositorio de clientes: base completa y cartera de cada comercial. */
-  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', vista: 'lista', comercial: '', sel: [], pendientes: [], clase: '', relacion: '', estadoCli: '', depto: '', ciudad: '', limite: 120 };
+  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', vista: 'lista', comercial: '', sel: [], pendientes: [], clase: '', relacion: '', estadoCli: '', depto: '', ciudad: '', industria: '', limite: 120 };
   var UBIC_SIN = '__sin__';
   var REPO_PAGE = 120;
   var GESTION_ORIGEN = { id: '', estado: 'frio', notas: '' };
@@ -9775,6 +9775,9 @@ window.CITY_TOWERS_MODEL = null;
   function clasificacionBadges(c) {
     var cats = categoriasDe(c);
     var html = '';
+    if (c.industria) {
+      html += '<span class="badge secondary" title="Industria / sector">' + App.esc(c.industria) + '</span>';
+    }
     if (c.clasificacion) {
       var tono = c.clasificacion === 'A' ? 'success' : c.clasificacion === 'B' ? 'secondary' : c.clasificacion === 'C' ? 'warn' : 'neutral';
       html += '<span class="badge ' + tono + '" title="Clasificación de cuenta">Clase ' + App.esc(c.clasificacion) + '</span>';
@@ -9873,6 +9876,30 @@ window.CITY_TOWERS_MODEL = null;
     return opciones;
   }
 
+  /* Clasificación por industria: agrupa variantes de mayúsculas/tildes y cuenta cuántos clientes hay en cada sector. */
+  function industriaOptions() {
+    var grupos = {};
+    var sin = 0;
+    (repo().clientes || []).forEach(function (c) {
+      var raw = String(c.industria || '').trim();
+      var key = normUbic(raw);
+      if (!key) { sin += 1; return; }
+      if (!grupos[key]) grupos[key] = { key: key, total: 0, variantes: {} };
+      grupos[key].total += 1;
+      grupos[key].variantes[raw] = (grupos[key].variantes[raw] || 0) + 1;
+    });
+    var items = Object.keys(grupos).map(function (k) {
+      var g = grupos[k];
+      var mejor = Object.keys(g.variantes).sort(function (a, b) { return g.variantes[b] - g.variantes[a] || a.localeCompare(b, 'es'); })[0];
+      return { key: g.key, label: mejor, total: g.total };
+    }).sort(function (a, b) { return b.total - a.total || a.label.localeCompare(b.label, 'es'); });
+    var opciones = [{ value: '', label: 'Industria: todas' }].concat(items.map(function (x) {
+      return { value: x.key, label: x.label + ' (' + x.total + ')' };
+    }));
+    if (sin) opciones.push({ value: UBIC_SIN, label: 'Sin industria (' + sin + ')' });
+    return opciones;
+  }
+
   function moreHtml(total) {
     var shown = Math.min(total, REPO.limite);
     if (total <= shown) return '';
@@ -9909,6 +9936,11 @@ window.CITY_TOWERS_MODEL = null;
       var ciu = claveCiudad(c.ciudad);
       if (REPO.ciudad === UBIC_SIN) { if (ciu) return false; }
       else if (ciu !== REPO.ciudad) return false;
+    }
+    if (REPO.industria) {
+      var ind = normUbic(c.industria);
+      if (REPO.industria === UBIC_SIN) { if (ind) return false; }
+      else if (ind !== REPO.industria) return false;
     }
     var q = String(REPO.q || '').trim().toLowerCase();
     if (!q) return true;
@@ -10490,6 +10522,7 @@ window.CITY_TOWERS_MODEL = null;
     REPO.estadoCli = '';
     REPO.depto = '';
     REPO.ciudad = '';
+    REPO.industria = '';
     REPO.limite = REPO_PAGE;
     REPO.sel = [];
     return refresh().then(function (d) {
@@ -10552,6 +10585,7 @@ window.CITY_TOWERS_MODEL = null;
             ], 'todos') + '</select>' +
             '<select data-act="repo-depto" title="Filtrar por departamento">' + selectOptions(deptoOptions(), REPO.depto) + '</select>' +
             '<select data-act="repo-ciudad" title="Filtrar por ciudad">' + selectOptions(ciudadOptions(), REPO.ciudad) + '</select>' +
+            '<select data-act="repo-industria" title="Filtrar por industria / sector">' + selectOptions(industriaOptions(), REPO.industria) + '</select>' +
             '<select data-act="repo-relacion" title="Tipo de relación / cliente">' + selectOptions(relacionOptions(), REPO.relacion) + '</select>' +
             '<select data-act="repo-clase" title="Clasificación de cuenta">' + selectOptions([
               { value: '', label: 'Clasificación: todas' },
@@ -10653,6 +10687,7 @@ window.CITY_TOWERS_MODEL = null;
     paint();
   });
   App.on('repo-ciudad', function (el) { REPO.ciudad = el.value; REPO.limite = REPO_PAGE; paint(); });
+  App.on('repo-industria', function (el) { REPO.industria = el.value; REPO.limite = REPO_PAGE; paint(); });
   App.on('repo-more', function () { REPO.limite += REPO_PAGE; paint(); });
   App.on('repo-clear-sel', function () { REPO.sel = []; paint(); });
   App.on('repo-open', function (el) { App.go('account', el.getAttribute('data-id')); });
