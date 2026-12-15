@@ -679,6 +679,33 @@ function bootstrap(payload, session) {
 /* Cuentas                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Contactos de la base maestra asociados a una cuenta. */
+function contactosDeCuenta(accountId) {
+  return db.prepare('SELECT * FROM account_contacts WHERE account_id = ? ORDER BY id').all(String(accountId))
+    .map((r) => {
+      const celulares = String(r.celulares || '').split(';').map((s) => s.trim()).filter(Boolean);
+      const correos = String(r.correos || '').split(';').map((s) => s.trim()).filter(Boolean);
+      return {
+        id: r.id, nombre: r.nombre || '', cargo: r.cargo || '', rol_comite: '', postura: 'Neutral',
+        email: correos[0] || '', emails: r.correos || '', celular: celulares[0] || '', celulares: r.celulares || '',
+        telefonos: r.telefonos || '', ciudad: r.ciudad || '', responsable: r.responsable || '',
+        observaciones: r.observaciones || '', calidadCelular: r.calidad_celular || '', fuentes: r.fuentes || '',
+        numOrigenes: Number(r.num_origenes) || 1
+      };
+    });
+}
+
+/** Conversaciones y gestiones históricas de una cuenta (más recientes primero). */
+function interaccionesDeCuenta(accountId) {
+  return db.prepare(`SELECT * FROM account_interactions WHERE account_id = ?
+      ORDER BY CASE WHEN fecha = '' THEN 1 ELSE 0 END, fecha DESC, id DESC`).all(String(accountId))
+    .map((r) => ({
+      id: r.id, contacto: r.contacto || '', fecha: r.fecha || '', fechaOriginal: r.fecha_original || '',
+      tipo: r.tipo || '', detalle: r.detalle || '', proximoPaso: r.proximo_paso || '', prioridad: r.prioridad || '',
+      cuentaConversacion: Boolean(r.cuenta_conversacion), fuentes: r.fuentes || ''
+    }));
+}
+
 /* Ficha 360° de una cuenta real (sin datos de ejemplo). */
 function accountDetail(payload, session) {
   const p = payload || {};
@@ -696,6 +723,16 @@ function accountDetail(payload, session) {
       return { id: view.id, numero: view.numero, estado: view.estado, total: view.total };
     });
 
+  const filaContactos = contactosDeCuenta(row.id);
+  const interacciones = interaccionesDeCuenta(row.id);
+  const contacts = filaContactos.length
+    ? filaContactos
+    : (row.contacto ? [{
+        id: '', nombre: row.contacto, cargo: '', rol_comite: 'Principal', postura: 'Neutral',
+        email: row.email || '', emails: '', celular: row.telefono || '', celulares: '', telefonos: '',
+        ciudad: '', responsable: '', observaciones: '', calidadCelular: '', fuentes: '', numOrigenes: 1
+      }] : []);
+
   return {
     ok: true,
     account: {
@@ -709,6 +746,7 @@ function accountDetail(payload, session) {
       riesgo: row.riesgo || 'Medio',
       owner: row.owner || '',
       ownerId: row.owner_id || '',
+      direccion: row.direccion || '',
       ciudad: row.ciudad || '',
       estado: row.estado || '',
       zip: row.zip || '',
@@ -721,7 +759,27 @@ function accountDetail(payload, session) {
       notas: row.notas || '',
       notasAt: row.notas_at || '',
       notasPor: row.notas_por || '',
-      gestion: row.gestion === 'trabajado' ? 'trabajado' : 'frio'
+      gestion: row.gestion === 'trabajado' ? 'trabajado' : 'frio',
+      clasificacion: row.clasificacion || '',
+      tipoRelacion: row.tipo_relacion || '',
+      categorias: String(row.tipo_relacion || '').split(';').map((s) => s.trim()).filter(Boolean),
+      estadoCliente: row.estado_cliente || '',
+      sitioWeb: row.sitio_web || '',
+      ciudades: row.ciudades || '',
+      departamentos: row.departamentos || '',
+      celulares: row.celulares || '',
+      correos: row.correos || '',
+      telefonosOriginales: row.telefonos_originales || '',
+      responsableHistorico: row.responsable_historico || '',
+      ultimoContacto: row.ultimo_contacto || '',
+      variantesNombre: row.variantes_nombre || '',
+      idsOrigen: row.ids_origen || '',
+      datosTecnicos: row.datos_tecnicos || '',
+      fuentes: row.fuentes || '',
+      numOrigenes: Number(row.num_origenes) || 0,
+      numConversaciones: Number(row.num_conversaciones) || 0,
+      criterioConsolidacion: row.criterio_consolidacion || '',
+      alertas: row.alertas || ''
     },
     direcciones: addressesFor(row.id),
     stats: {
@@ -732,9 +790,8 @@ function accountDetail(payload, session) {
       score: Number(row.salud) || 0
     },
     deals: [],
-    contacts: row.contacto
-      ? [{ nombre: row.contacto, cargo: '', rol_comite: 'Principal', email: '', postura: 'Neutral' }]
-      : [],
+    contacts,
+    interacciones,
     activities: [],
     quotes,
     copilot: '',
@@ -767,7 +824,10 @@ function accountsList(payload, session) {
       tipo: a.tipo || 'empresa',
       tags: a.tags || '',
       notas: a.notas || '',
-      gestion: a.gestion === 'trabajado' ? 'trabajado' : 'frio'
+      gestion: a.gestion === 'trabajado' ? 'trabajado' : 'frio',
+      clasificacion: a.clasificacion || '',
+      tipoRelacion: a.tipo_relacion || '',
+      estadoCliente: a.estado_cliente || ''
     }));
 }
 
@@ -1041,6 +1101,20 @@ function clientsRepo(payload, session) {
       gestion: a.gestion === 'trabajado' ? 'trabajado' : 'frio',
       tags: a.tags || '',
       created_at: a.created_at || '',
+      // Datos de clasificación de la base maestra (vacíos en cuentas creadas a mano).
+      taxId: a.tax_id || '',
+      clasificacion: a.clasificacion || '',
+      tipoRelacion: a.tipo_relacion || '',
+      categorias: String(a.tipo_relacion || '').split(';').map((s) => s.trim()).filter(Boolean),
+      estadoCliente: a.estado_cliente || '',
+      sitioWeb: a.sitio_web || '',
+      celulares: a.celulares || '',
+      correos: a.correos || '',
+      responsable: a.responsable_historico || '',
+      ultimoContacto: a.ultimo_contacto || '',
+      numConversaciones: Number(a.num_conversaciones) || 0,
+      fuentes: a.fuentes || '',
+      alertas: a.alertas || '',
       owners,
       sinAsignar: owners.length === 0
     };
@@ -8068,6 +8142,8 @@ function saveUserTheme(payload, session) {
 
 function clearData() {
   db.exec('DELETE FROM account_assignments');
+  db.exec('DELETE FROM account_interactions');
+  db.exec('DELETE FROM account_contacts');
   db.exec('DELETE FROM quote_items');
   db.exec('DELETE FROM quotes');
   db.exec('DELETE FROM account_addresses');

@@ -9742,7 +9742,8 @@ window.CITY_TOWERS_MODEL = null;
   'use strict';
 
   /* Repositorio de clientes: base completa y cartera de cada comercial. */
-  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', vista: 'lista', comercial: '', sel: [], pendientes: [] };
+  var REPO = { data: null, q: '', filtro: 'todos', tab: 'todos', vista: 'lista', comercial: '', sel: [], pendientes: [], clase: '', relacion: '', estadoCli: '', limite: 120 };
+  var REPO_PAGE = 120;
   var GESTION_ORIGEN = { id: '', estado: 'frio', notas: '' };
 
   function repo() {
@@ -9759,6 +9760,55 @@ window.CITY_TOWERS_MODEL = null;
     });
   }
 
+  function categoriasDe(c) {
+    if (c.categorias && c.categorias.length) return c.categorias;
+    return String(c.tipoRelacion || '').split(';').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function clasificacionBadges(c) {
+    var cats = categoriasDe(c);
+    var html = '';
+    if (c.clasificacion) {
+      var tono = c.clasificacion === 'A' ? 'success' : c.clasificacion === 'B' ? 'secondary' : c.clasificacion === 'C' ? 'warn' : 'neutral';
+      html += '<span class="badge ' + tono + '" title="Clasificación de cuenta">Clase ' + App.esc(c.clasificacion) + '</span>';
+    }
+    cats.slice(0, 2).forEach(function (cat) {
+      html += '<span class="badge neutral" title="Tipo de relación / cliente">' + App.esc(cat) + '</span>';
+    });
+    if (cats.length > 2) {
+      html += '<span class="badge neutral" title="' + App.esc(cats.slice(2).join('; ')) + '">+' + (cats.length - 2) + ' más</span>';
+    }
+    return html;
+  }
+
+  function clasificacionCell(c) {
+    var badges = clasificacionBadges(c);
+    var estado = c.estadoCliente ? '<span class="xs muted">' + App.esc(c.estadoCliente) + '</span>' : '';
+    if (!badges && !estado) return '<span class="xs muted">—</span>';
+    return '<div style="display:flex;flex-wrap:wrap;gap:4px;max-width:250px">' + badges + estado + '</div>';
+  }
+
+  function relacionOptions() {
+    var counts = {};
+    (repo().clientes || []).forEach(function (c) {
+      categoriasDe(c).forEach(function (cat) { counts[cat] = (counts[cat] || 0) + 1; });
+    });
+    var cats = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b, 'es'); });
+    return [{ value: '', label: 'Tipo de relación: todos' }].concat(cats.map(function (cat) {
+      return { value: cat, label: cat + ' (' + counts[cat] + ')' };
+    }));
+  }
+
+  function moreHtml(total) {
+    var shown = Math.min(total, REPO.limite);
+    if (total <= shown) return '';
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 4px 2px">' +
+      '<span class="xs muted">Mostrando ' + shown + ' de ' + total + ' clientes</span>' +
+      '<button class="btn btn-ghost btn-sm" data-act="repo-more">' + App.icon('expand_more') +
+        'Mostrar ' + Math.min(REPO_PAGE, total - shown) + ' más</button>' +
+      '</div>';
+  }
+
   function matches(c) {
     if (REPO.tab === 'trabajados' && c.gestion !== 'trabajado') return false;
     if (REPO.tab === 'frios' && c.gestion === 'trabajado') return false;
@@ -9768,9 +9818,19 @@ window.CITY_TOWERS_MODEL = null;
       var tiene = c.owners.some(function (o) { return o.id === REPO.comercial; });
       if (!tiene) return false;
     }
+    if (REPO.clase === 'sin') { if (c.clasificacion) return false; }
+    else if (REPO.clase && c.clasificacion !== REPO.clase) return false;
+    if (REPO.relacion && categoriasDe(c).indexOf(REPO.relacion) < 0) return false;
+    if (REPO.estadoCli) {
+      var est = String(c.estadoCliente || '');
+      if (REPO.estadoCli === 'sin') { if (est) return false; }
+      else if (est.indexOf(REPO.estadoCli) < 0) return false;
+    }
     var q = String(REPO.q || '').trim().toLowerCase();
     if (!q) return true;
     var blob = [c.nombre, c.contacto, c.ciudad, c.estado, c.email, c.telefono, c.industria, c.notas,
+      c.taxId, c.clasificacion, c.tipoRelacion, c.estadoCliente, c.responsable, c.celulares, c.correos,
+      c.sitioWeb, c.tags, c.fuentes,
       c.owners.map(function (o) { return o.nombre; }).join(' ')].join(' ').toLowerCase();
     return blob.indexOf(q) >= 0;
   }
@@ -9803,17 +9863,18 @@ window.CITY_TOWERS_MODEL = null;
   function rowsHtml() {
     var puede = repo().puedeAsignar;
     var editable = App.can('edit');
-    var list = visibles();
-    if (!list.length) {
+    var todos = visibles();
+    var list = todos.slice(0, REPO.limite);
+    if (!todos.length) {
       if (!(repo().clientes || []).length) {
-        return '<tr><td colspan="9"><div class="empty">' + App.icon('groups') +
+      return '<tr><td colspan="10"><div class="empty">' + App.icon('groups') +
           '<div>Todavía no hay clientes en ' + (repo().soloMiCartera ? 'tu cartera' : 'la base') + '</div>' +
           '<div class="xs muted" style="margin-top:6px">' +
             (editable ? 'Crea el primero con <b>Nuevo cliente</b>.'
               : 'El gerente comercial se encarga de asignarte cartera.') +
           '</div></div></td></tr>';
       }
-      return '<tr><td colspan="9"><div class="empty">' + App.icon('groups') +
+    return '<tr><td colspan="10"><div class="empty">' + App.icon('groups') +
         '<div>No hay clientes con ese filtro</div>' +
         '<div class="xs muted" style="margin-top:6px">Prueba con otra sección, otro comercial o limpia la búsqueda.</div></div></td></tr>';
     }
@@ -9831,6 +9892,7 @@ window.CITY_TOWERS_MODEL = null;
         '<td><div class="repo-client"><span class="small">' + App.esc(c.contacto || '—') + '</span>' +
           '<span class="xs muted">' + App.esc(c.telefono || c.email || '') + '</span></div></td>' +
         '<td class="small">' + App.esc([c.ciudad, c.estado].filter(Boolean).join(', ') || '—') + '</td>' +
+      '<td>' + clasificacionCell(c) + '</td>' +
         '<td>' + ownerChips(c) + '</td>' +
         '<td class="mono small">' + App.money(c.arr, true) + '</td>' +
         '<td>' + App.badge(c.salud + '/100', salud, 'monitor_heart') + '</td>' +
@@ -9849,11 +9911,12 @@ window.CITY_TOWERS_MODEL = null;
   }
 
   function listHtml() {
+    var total = visibles().length;
     return '<div class="table-wrap"><table class="data"><thead><tr>' +
       '<th class="repo-check"><input type="checkbox" id="repo-all" data-act="repo-all" aria-label="Seleccionar todos"></th>' +
-      '<th>Cliente</th><th>Contacto</th><th>Ubicación</th><th>Cartera</th>' +
+    '<th>Cliente</th><th>Contacto</th><th>Ubicación</th><th>Clasificación</th><th>Cartera</th>' +
       '<th>ARR</th><th>Salud</th><th>Gestión</th><th class="right">Acciones</th>' +
-    '</tr></thead><tbody id="repo-rows">' + rowsHtml() + '</tbody></table></div>';
+    '</tr></thead><tbody id="repo-rows">' + rowsHtml() + '</tbody></table></div>' + moreHtml(total);
   }
 
   /* ---------- Tablero: una columna por comercial, clientes arrastrables ---------- */
@@ -9867,7 +9930,7 @@ window.CITY_TOWERS_MODEL = null;
       byKey[col.key] = col;
       cols.push(col);
     });
-    visibles().forEach(function (c) {
+    visibles().slice(0, REPO.limite).forEach(function (c) {
       if (!c.owners.length) { cols[0].clientes.push(c); return; }
       c.owners.forEach(function (o) {
         var key = String(o.id || '');
@@ -9923,7 +9986,7 @@ window.CITY_TOWERS_MODEL = null;
               '</div>') +
         '</div>' +
       '</section>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' + moreHtml(visibles().length);
   }
 
   /* Arrastrar y soltar: mover un cliente de una columna a otra. */
@@ -10338,6 +10401,10 @@ window.CITY_TOWERS_MODEL = null;
     REPO.filtro = 'todos';
     REPO.tab = 'todos';
     REPO.comercial = '';
+    REPO.clase = '';
+    REPO.relacion = '';
+    REPO.estadoCli = '';
+    REPO.limite = REPO_PAGE;
     REPO.sel = [];
     return refresh().then(function (d) {
       var puede = d.puedeAsignar;
@@ -10397,6 +10464,23 @@ window.CITY_TOWERS_MODEL = null;
               { value: 'sin', label: 'Sin asignar' },
               { value: 'asignados', label: 'Con comercial' }
             ], 'todos') + '</select>' +
+            '<select data-act="repo-relacion" title="Tipo de relación / cliente">' + selectOptions(relacionOptions(), REPO.relacion) + '</select>' +
+            '<select data-act="repo-clase" title="Clasificación de cuenta">' + selectOptions([
+              { value: '', label: 'Clasificación: todas' },
+              { value: 'A', label: 'Clase A' },
+              { value: 'B', label: 'Clase B' },
+              { value: 'C', label: 'Clase C' },
+              { value: 'D', label: 'Clase D' },
+              { value: 'sin', label: 'Sin clasificación A-D' }
+            ], REPO.clase) + '</select>' +
+            '<select data-act="repo-estado" title="Estado del cliente">' + selectOptions([
+              { value: '', label: 'Estado: todos' },
+              { value: 'Activo', label: 'Activo' },
+              { value: 'Obsoleto', label: 'Obsoleto' },
+              { value: 'Bloqueado', label: 'Bloqueado' },
+              { value: 'En preparación', label: 'En preparación' },
+              { value: 'sin', label: 'Sin estado' }
+            ], REPO.estadoCli) + '</select>' +
             (puede && teamOptions.length
               ? '<select data-act="repo-comercial">' + selectOptions(
                   [{ value: '', label: 'Todos los comerciales' }].concat(teamOptions), '') + '</select>'
@@ -10432,6 +10516,7 @@ window.CITY_TOWERS_MODEL = null;
     if (q) {
       q.addEventListener('input', function () {
         REPO.q = q.value;
+        REPO.limite = REPO_PAGE;
         paint();
       });
     }
@@ -10455,16 +10540,21 @@ window.CITY_TOWERS_MODEL = null;
     paint();
   });
 
-  App.on('repo-filter', function (el) { REPO.filtro = el.value; paint(); });
-  App.on('repo-tab', function (el) { REPO.tab = el.getAttribute('data-tab') || 'todos'; paint(); });
+  App.on('repo-filter', function (el) { REPO.filtro = el.value; REPO.limite = REPO_PAGE; paint(); });
+  App.on('repo-tab', function (el) { REPO.tab = el.getAttribute('data-tab') || 'todos'; REPO.limite = REPO_PAGE; paint(); });
   App.on('repo-vista', function (el) {
     var vista = el.getAttribute('data-vista') === 'tablero' ? 'tablero' : 'lista';
     if (vista === REPO.vista) return;
     REPO.vista = vista;
     REPO.sel = [];
+    REPO.limite = REPO_PAGE;
     paint();
   });
-  App.on('repo-comercial', function (el) { REPO.comercial = el.value; paint(); });
+  App.on('repo-comercial', function (el) { REPO.comercial = el.value; REPO.limite = REPO_PAGE; paint(); });
+  App.on('repo-clase', function (el) { REPO.clase = el.value; REPO.limite = REPO_PAGE; paint(); });
+  App.on('repo-relacion', function (el) { REPO.relacion = el.value; REPO.limite = REPO_PAGE; paint(); });
+  App.on('repo-estado', function (el) { REPO.estadoCli = el.value; REPO.limite = REPO_PAGE; paint(); });
+  App.on('repo-more', function () { REPO.limite += REPO_PAGE; paint(); });
   App.on('repo-clear-sel', function () { REPO.sel = []; paint(); });
   App.on('repo-open', function (el) { App.go('account', el.getAttribute('data-id')); });
   App.on('repo-assign', function (el) { openAssign([el.getAttribute('data-id')]); });
@@ -10615,15 +10705,159 @@ window.CITY_TOWERS_MODEL = null;
     llamada: 'call', nota: 'sticky_note_2'
   };
 
+  /* ---------- Datos de la base maestra en la ficha 360° ---------- */
+
+  function listaValores(raw, esLink) {
+    var partes = String(raw || '').split(';').map(function (s) { return s.trim(); }).filter(Boolean);
+    return partes.map(function (p) {
+      if (esLink && /^https?:\/\//i.test(p)) {
+        return '<a href="' + App.esc(p) + '" target="_blank" rel="noopener" style="color:var(--primary);word-break:break-all">' + App.esc(p) + '</a>';
+      }
+      return '<span>' + App.esc(p) + '</span>';
+    }).join('<br>');
+  }
+
+  function chipsValores(raw, variante) {
+    var partes = String(raw || '').split(';').map(function (s) { return s.trim(); }).filter(Boolean);
+    return '<div class="flex wrap" style="gap:4px">' + partes.map(function (p) {
+      return App.badge(p, variante || 'neutral');
+    }).join('') + '</div>';
+  }
+
+  function datosFila(label, valor) {
+    if (!valor) return '';
+    return '<div class="list-row" style="align-items:flex-start">' +
+      '<span class="xs muted" style="flex:0 0 178px;min-width:178px">' + App.esc(label) + '</span>' +
+      '<span class="small grow" style="min-width:0;word-break:break-word">' + valor + '</span></div>';
+  }
+
+  function masterCardHtml(a) {
+    var filas = '';
+    filas += datosFila('Tipo de relación / cliente', a.categorias && a.categorias.length
+      ? '<div class="flex wrap" style="gap:4px">' + a.categorias.map(function (c) { return App.badge(c, 'secondary', 'label'); }).join('') + '</div>'
+      : App.esc(a.tipoRelacion || ''));
+    filas += datosFila('Clasificación de cuenta', a.clasificacion
+      ? App.badge('Clase ' + a.clasificacion, a.clasificacion === 'A' ? 'success' : a.clasificacion === 'B' ? 'secondary' : a.clasificacion === 'C' ? 'warn' : 'neutral', 'grade')
+      : '<span class="xs muted">Sin clasificación A-D</span>');
+    filas += datosFila('Estado del cliente', App.esc(a.estadoCliente));
+    filas += datosFila('NIT / identificación', App.esc(a.taxId));
+    filas += datosFila('Sitio web', listaValores(a.sitioWeb, true));
+    filas += datosFila('Industria', App.esc(a.industria));
+    filas += datosFila('Ciudad(es)', listaValores(a.ciudades));
+    filas += datosFila('Departamento(s)', listaValores(a.departamentos));
+    filas += datosFila('Celulares normalizados', chipsValores(a.celulares, 'success'));
+    filas += datosFila('Correos electrónicos', listaValores(a.correos));
+    filas += datosFila('Teléfonos originales', listaValores(a.telefonosOriginales));
+    filas += datosFila('Responsable(s) interno(s)', listaValores(a.responsableHistorico));
+    filas += datosFila('Último contacto registrado', a.ultimoContacto ? App.esc(App.dateLong(a.ultimoContacto)) : '');
+    filas += datosFila('Conversaciones registradas', a.numConversaciones ? String(a.numConversaciones) : '');
+    filas += datosFila('Etiquetas', chipsValores(a.tags, 'secondary'));
+    filas += datosFila('Variantes del nombre', listaValores(a.variantesNombre));
+    filas += datosFila('IDs de origen', listaValores(a.idsOrigen));
+    filas += datosFila('Datos técnicos / adicionales', listaValores(a.datosTecnicos));
+    filas += datosFila('Registros origen', a.numOrigenes ? String(a.numOrigenes) : '');
+    filas += datosFila('Criterio de consolidación', App.esc(a.criterioConsolidacion));
+    filas += datosFila('Fuentes de información', listaValores(a.fuentes));
+
+    var alertas = String(a.alertas || '').split(' | ').map(function (s) { return s.trim(); }).filter(Boolean);
+    var alertasHtml = alertas.length
+      ? '<div class="banner warn" style="align-items:flex-start;margin-bottom:10px">' + App.icon('warning') +
+          '<div class="small" style="line-height:1.55">' + alertas.map(function (x) { return App.esc(x); }).join('<br>') + '</div></div>'
+      : '';
+    return '<div class="card" style="margin-bottom:16px">' +
+      '<div class="card-head" style="margin-bottom:8px">' +
+        '<div><div class="small strong">' + App.icon('database') + ' Datos de la base maestra</div>' +
+          '<span class="xs muted">Información consolidada del cliente, sus contactos y conversaciones históricas</span></div>' +
+        App.badge(a.id, 'neutral', 'tag') +
+      '</div>' + alertasHtml +
+      '<div class="grid grid-2" style="gap:0 18px">' + filas + '</div>' +
+      '</div>';
+  }
+
+  function masterKpis(a, data, interacciones) {
+    var contar = function (raw) {
+      return String(raw || '').split(';').map(function (s) { return s.trim(); }).filter(Boolean).length;
+    };
+    var kpi = function (icono, titulo, valor, pie) {
+      return '<div class="card kpi"><div class="kicker">' + App.icon(icono) + titulo + '</div>' +
+        '<div class="kpi-value">' + valor + '</div><div class="kpi-foot"><span>' + pie + '</span></div></div>';
+    };
+    return kpi('group', 'Contactos', data.contacts.length, 'vinculados a la cuenta') +
+      kpi('forum', 'Conversaciones', interacciones.length, 'históricas importadas') +
+      kpi('smartphone', 'Celulares', contar(a.celulares), 'normalizados') +
+      kpi('mail', 'Correos', contar(a.correos), 'registrados');
+  }
+
+  function iconoInteraccion(tipo) {
+    var t = String(tipo || '').toLowerCase();
+    if (t.indexOf('llamada') >= 0) return 'call';
+    if (t.indexOf('correo') >= 0 || t.indexOf('cotizaci') >= 0) return 'mail';
+    if (t.indexOf('agenda') >= 0 || t.indexOf('visita') >= 0 || t.indexOf('reuni') >= 0) return 'event';
+    if (t.indexOf('oportunidad') >= 0) return 'trending_up';
+    if (t.indexOf('próximo') >= 0 || t.indexOf('proximo') >= 0) return 'flag';
+    return 'sticky_note_2';
+  }
+
+  function fechaInteraccion(it) {
+    var original = String(it.fechaOriginal || '').replace(/ 00:00:00/g, '').trim();
+    var texto = it.fecha ? App.dateLong(it.fecha) : '';
+    if (!texto) return original;
+    if (original && original !== it.fecha) return texto + ' · fechas en fuente: ' + original;
+    return texto;
+  }
+
+  function conversacionesHtml(interacciones) {
+    return interacciones.map(function (it) {
+      var fecha = fechaInteraccion(it);
+      return '<div class="tl-item">' +
+        '<span class="tl-icon">' + App.icon(iconoInteraccion(it.tipo)) + '</span>' +
+        '<div class="tl-title">' + App.esc(it.tipo || 'Interacción') +
+          (fecha ? '<span class="tl-when">' + App.esc(fecha) + '</span>' : '') + '</div>' +
+        (it.contacto ? '<div class="xs muted" style="margin-top:2px">' + App.icon('person') + ' ' + App.esc(it.contacto) + '</div>' : '') +
+        (it.detalle ? '<div class="tl-body" style="white-space:pre-line">' + App.esc(it.detalle) + '</div>' : '') +
+        (it.proximoPaso ? '<div class="xs" style="margin-top:6px">' + App.icon('flag') + ' <b>Próximo paso:</b> ' + App.esc(it.proximoPaso) + '</div>' : '') +
+        '<div class="flex wrap" style="gap:6px;margin-top:6px">' +
+          (it.prioridad ? App.badge('Prioridad ' + it.prioridad, it.prioridad === 'ALTA' ? 'danger' : 'warn', 'priority_high') : '') +
+          (it.cuentaConversacion ? App.badge('Cuenta como conversación', 'secondary', 'forum') : App.badge('No cuenta como conversación', 'neutral', 'forum')) +
+          (it.fuentes ? App.badge(it.fuentes, 'neutral', 'source') : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
   Views.account = function (params) {
-    return Promise.all([
-      App.api('accountsList'),
-      resolveAccount(params),
-      App.api('assignableUsers').catch(function () { return []; })
-    ]).then(function (res) {
-      var accounts = res[0];
-      var data = res[1];
-      var owners = res[2] || [];
+    var wanted = params && params.id;
+    return App.api('accountsList').then(function (accounts) {
+      var list = accounts || [];
+      var target = null;
+      for (var i = 0; i < list.length; i++) {
+        if (!wanted || list[i].id === wanted) { target = list[i]; break; }
+      }
+      if (!target) target = list[0];
+      if (!target) return { accounts: list, data: null, owners: [] };
+      return Promise.all([
+        App.api('accountDetail', { id: target.id }).catch(function () { return null; }),
+        App.api('assignableUsers').catch(function () { return []; })
+      ]).then(function (res) {
+        var full = res[0];
+        var owners = res[1] || [];
+        if (!full) return { accounts: list, data: null, owners: owners };
+        // La ficha del servidor manda; el bloque local solo aporta los extras de IA.
+        return App.api('accountData', target.id).then(function (extra) {
+          if (extra && extra.account) {
+            full.copilot = full.copilot || extra.copilot || '';
+            full.summary = full.summary || extra.summary || '';
+            full.stats = Object.assign({}, extra.stats || {}, full.stats || {});
+            if (!(full.activities || []).length && extra.activities) full.activities = extra.activities;
+            if (!(full.deals || []).length && extra.deals) full.deals = extra.deals;
+          }
+          return { accounts: list, data: full, owners: owners };
+        }).catch(function () { return { accounts: list, data: full, owners: owners }; });
+      });
+    }).then(function (bundle) {
+      var accounts = bundle.accounts;
+      var data = bundle.data;
+      var owners = bundle.owners;
       if (!data) {
         return '<div class="empty">' + App.icon('domain') +
           '<div>No hay cuentas todavía.</div>' +
@@ -10637,6 +10871,8 @@ window.CITY_TOWERS_MODEL = null;
       var st = data.stats;
       var riskBadge = a.riesgo === 'alto' ? 'danger' : a.riesgo === 'medio' ? 'warn' : 'success';
       var healthBadge = a.salud >= 85 ? 'success' : a.salud >= 70 ? 'warn' : 'danger';
+      var esMaestra = Boolean(a.fuentes || a.tipoRelacion || a.clasificacion || a.celulares || a.correos || a.estadoCliente);
+      var interacciones = data.interacciones || [];
 
       var timeline = data.activities.map(function (act) {
         var ico = TIPO_ICON[act.tipo] || 'circle';
@@ -10650,12 +10886,26 @@ window.CITY_TOWERS_MODEL = null;
         '</div>';
       }).join('');
 
+      var convList = conversacionesHtml(interacciones);
+
       var contacts = data.contacts.map(function (c) {
-        var postura = c.postura === 'A favor' ? 'success' : c.postura === 'En contra' ? 'danger' : 'warn';
-        return '<div class="list-row">' + App.avatar(c.nombre) +
-          '<div class="grow" style="min-width:0"><div class="small strong truncate">' + App.esc(c.nombre) + '</div>' +
-          '<div class="xs muted truncate">' + App.esc(c.cargo) + ' · ' + App.esc(c.rol_comite) + '</div></div>' +
-          '<div class="xs muted nowrap" style="text-align:right">' + App.esc(c.email) + '</div>' +
+        var nombre = c.nombre || 'Contacto sin nombre';
+        var postura = c.postura === 'A favor' ? 'success' : c.postura === 'En contra' ? 'danger' : 'neutral';
+        var detalle = [c.cargo, c.ciudad, c.responsable].filter(Boolean).join(' · ');
+        var celulares = c.celulares || c.celular || '';
+        var correos = c.emails || c.email || '';
+        var telOriginales = c.telefonos || '';
+        var calidad = String(c.calidadCelular || '');
+        var tonoCalidad = calidad.indexOf('10 dígitos') >= 0 ? 'success' : (!calidad || calidad === 'Sin dato de celular') ? 'neutral' : 'warn';
+        return '<div class="list-row" style="align-items:flex-start">' + App.avatar(nombre) +
+          '<div class="grow" style="min-width:0"><div class="small strong truncate">' + App.esc(nombre) + '</div>' +
+          (detalle ? '<div class="xs muted truncate">' + App.esc(detalle) + '</div>' : '') +
+          (celulares ? '<div class="xs mono" style="margin-top:3px">' + App.icon('call') + ' ' + App.esc(celulares) + '</div>' : '') +
+          (correos ? '<div class="xs muted" style="margin-top:2px;word-break:break-all">' + App.icon('mail') + ' ' + App.esc(correos) + '</div>' : '') +
+          (telOriginales ? '<div class="xs muted" style="margin-top:2px">' + App.icon('call') + ' Original: ' + App.esc(telOriginales) + '</div>' : '') +
+          (c.observaciones ? '<div class="xs" style="margin-top:5px;line-height:1.5;white-space:pre-line">' + App.icon('sticky_note_2') + ' ' + App.esc(c.observaciones) + '</div>' : '') +
+          (calidad ? '<div style="margin-top:5px">' + App.badge(calidad, tonoCalidad, 'smartphone') + '</div>' : '') +
+          '</div>' +
           App.badge(c.postura, postura) + '</div>';
       }).join('');
 
@@ -10718,13 +10968,21 @@ window.CITY_TOWERS_MODEL = null;
           : '') +
         '</div>';
 
+      var masterCard = esMaestra ? masterCardHtml(a) : '';
+
       return '' +
         '<div class="page-head">' +
           '<div>' +
-            '<div class="flex" style="gap:8px;margin-bottom:6px">' +
+            '<div class="flex wrap" style="gap:8px;margin-bottom:6px">' +
               App.badge('Cuenta 360°', 'secondary', 'domain') +
-              App.badge('Riesgo ' + a.riesgo, riskBadge, 'flag') +
-              App.badge('Salud ' + a.salud + '/100', healthBadge, 'monitor_heart') +
+              (esMaestra
+                ? (a.clasificacion
+                    ? App.badge('Clase ' + a.clasificacion, a.clasificacion === 'A' ? 'success' : a.clasificacion === 'B' ? 'secondary' : a.clasificacion === 'C' ? 'warn' : 'neutral', 'grade')
+                    : '') +
+                  (a.estadoCliente ? App.badge(a.estadoCliente, a.estadoCliente === 'Activo' ? 'success' : a.estadoCliente.indexOf('Bloqueado') >= 0 ? 'danger' : 'warn', 'verified_user') : '') +
+                  (a.tags ? App.badge(a.tags, 'secondary', 'sell') : '')
+                : App.badge('Riesgo ' + a.riesgo, riskBadge, 'flag') +
+                  App.badge('Salud ' + a.salud + '/100', healthBadge, 'monitor_heart')) +
             '</div>' +
             '<h2>' + App.esc(a.nombre) + '</h2>' +
             '<p>' + App.esc([a.industria, a.tamano, [a.ciudad, a.estado].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || 'Cuenta sin datos de ubicación') + '</p>' +
@@ -10746,51 +11004,66 @@ window.CITY_TOWERS_MODEL = null;
         '</div>' +
 
         addrCard +
+        masterCard +
         gestionCard +
         '<div id="acct-agenda"' +
           (App.canRoute('agenda') ? ' data-id="' + App.esc(a.id) + '"' : ' style="display:none"') + '></div>' +
 
-        '<div class="grid grid-4" style="margin-bottom:16px">' +
-          '<div class="card kpi"><div class="kicker">' + App.icon('payments') + 'ARR contratado</div>' +
-            '<div class="kpi-value">' + App.money(st.arr) + '</div>' +
-            '<div class="kpi-foot">' +
-              (App.can('assign')
-                ? '<span>Comercial</span><select style="width:auto;max-width:150px" data-act="assign-owner" data-id="' + App.esc(a.id) + '">' +
-                    '<option value="">Sin asignar</option>' +
-                    owners.map(function (u) {
-                      return '<option value="' + App.esc(u.id) + '"' + (u.id === a.ownerId ? ' selected' : '') + '>' + App.esc(u.nombre) + '</option>';
-                    }).join('') +
-                  '</select>'
-                : '<span>Comercial: ' + App.esc(a.owner || 'Sin asignar') + '</span>') +
-            '</div></div>' +
-          '<div class="card kpi"><div class="kicker">' + App.icon('auto_awesome') + 'Probabilidad de cierre IA</div>' +
-            '<div class="kpi-value">' + st.probability + '%</div>' +
-            '<div class="kpi-foot"><span>Score ' + st.score + '%</span></div></div>' +
-          '<div class="card kpi"><div class="kicker">' + App.icon('sentiment_satisfied') + 'Sentimiento</div>' +
-            '<div class="kpi-value" style="font-size:24px">' + App.esc(st.sentiment) + '</div>' +
-            '<div class="kpi-foot"><span>' + data.contacts.length + ' contactos vinculados</span></div></div>' +
-          '<div class="card kpi"><div class="kicker">' + App.icon('event_available') + 'Firma estimada</div>' +
-            '<div class="kpi-value" style="font-size:24px">' + App.dateShort(st.signatureDate) + '</div>' +
-            '<div class="kpi-foot"><span>' + App.dateLong(st.signatureDate) + '</span></div></div>' +
-        '</div>' +
+        (esMaestra
+          ? '<div class="grid grid-4" style="margin-bottom:16px">' + masterKpis(a, data, interacciones) + '</div>'
+          : '<div class="grid grid-4" style="margin-bottom:16px">' +
+              '<div class="card kpi"><div class="kicker">' + App.icon('payments') + 'ARR contratado</div>' +
+                '<div class="kpi-value">' + App.money(st.arr) + '</div>' +
+                '<div class="kpi-foot">' +
+                  (App.can('assign')
+                    ? '<span>Comercial</span><select style="width:auto;max-width:150px" data-act="assign-owner" data-id="' + App.esc(a.id) + '">' +
+                        '<option value="">Sin asignar</option>' +
+                        owners.map(function (u) {
+                          return '<option value="' + App.esc(u.id) + '"' + (u.id === a.ownerId ? ' selected' : '') + '>' + App.esc(u.nombre) + '</option>';
+                        }).join('') +
+                      '</select>'
+                    : '<span>Comercial: ' + App.esc(a.owner || 'Sin asignar') + '</span>') +
+                '</div></div>' +
+              '<div class="card kpi"><div class="kicker">' + App.icon('auto_awesome') + 'Probabilidad de cierre IA</div>' +
+                '<div class="kpi-value">' + st.probability + '%</div>' +
+                '<div class="kpi-foot"><span>Score ' + st.score + '%</span></div></div>' +
+              '<div class="card kpi"><div class="kicker">' + App.icon('sentiment_satisfied') + 'Sentimiento</div>' +
+                '<div class="kpi-value" style="font-size:24px">' + App.esc(st.sentiment) + '</div>' +
+                '<div class="kpi-foot"><span>' + data.contacts.length + ' contactos vinculados</span></div></div>' +
+              '<div class="card kpi"><div class="kicker">' + App.icon('event_available') + 'Firma estimada</div>' +
+                '<div class="kpi-value" style="font-size:24px">' + App.dateShort(st.signatureDate) + '</div>' +
+                '<div class="kpi-foot"><span>' + App.dateLong(st.signatureDate) + '</span></div></div>' +
+            '</div>') +
 
         '<div class="grid grid-2-1">' +
           '<div class="card">' +
             '<div class="tabbar">' +
               '<button class="on" data-act="account-tab" data-tab="activity">Resumen y actividad</button>' +
               '<button data-act="account-tab" data-tab="contacts">Contactos (' + data.contacts.length + ')</button>' +
+              ((esMaestra || interacciones.length)
+                ? '<button data-act="account-tab" data-tab="conversaciones">Conversaciones (' + interacciones.length + ')</button>'
+                : '') +
               '<button data-act="account-tab" data-tab="deals">Oportunidades (' + data.deals.length + ')</button>' +
             '</div>' +
             '<div id="tab-activity">' +
               '<div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">Línea de tiempo omnicanal</h3>' +
                 '<p class="card-sub">' + data.activities.length + ' eventos registrados</p></div>' +
                 App.badge('En vivo', 'success', 'sensors') + '</div>' +
-              (timeline ? '<div class="timeline">' + timeline + '</div>' : '<div class="empty">Sin actividad</div>') +
+              (timeline ? '<div class="timeline">' + timeline + '</div>'
+                : '<div class="empty">' + (interacciones.length
+                    ? 'Sin actividad registrada en el CRM. Hay ' + interacciones.length + ' conversaciones históricas en la pestaña Conversaciones.'
+                    : 'Sin actividad') + '</div>') +
             '</div>' +
             '<div id="tab-contacts" style="display:none">' +
-              '<div class="card-head" style="margin-bottom:6px"><div><h3 class="card-title">Comité de compra</h3>' +
+              '<div class="card-head" style="margin-bottom:6px"><div><h3 class="card-title">' + (esMaestra ? 'Contactos de la cuenta' : 'Comité de compra') + '</h3>' +
                 '<p class="card-sub">Directorio completo de ' + data.contacts.length + ' contactos</p></div></div>' +
               (contacts || '<div class="empty">Sin contactos</div>') +
+            '</div>' +
+            '<div id="tab-conversaciones" style="display:none">' +
+              '<div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">Conversaciones y gestiones históricas</h3>' +
+                '<p class="card-sub">' + interacciones.length + ' registros consolidados de la base maestra</p></div>' +
+                (interacciones.length ? App.badge('Histórico', 'neutral', 'history') : '') + '</div>' +
+              (convList ? '<div class="timeline">' + convList + '</div>' : '<div class="empty">Sin conversaciones registradas</div>') +
             '</div>' +
             '<div id="tab-deals" style="display:none">' +
               '<div class="card-head" style="margin-bottom:6px"><div><h3 class="card-title">Oportunidades</h3>' +
@@ -10817,31 +11090,6 @@ window.CITY_TOWERS_MODEL = null;
         '</div>';
     });
   };
-
-  function resolveAccount(params) {
-    var wanted = params && params.id;
-    return App.api('accountsList').then(function (list) {
-      if (!list || !list.length) return null;
-      var target = null;
-      for (var i = 0; i < list.length; i++) {
-        if (!wanted || list[i].id === wanted) { target = list[i]; break; }
-      }
-      if (!target) target = list[0];
-      // La ficha del servidor manda; el bloque local solo aporta los extras de IA.
-      return App.api('accountDetail', { id: target.id }).then(function (full) {
-        if (!full) return null;
-        return App.api('accountData', target.id).then(function (extra) {
-          if (!extra || !extra.account) return full;
-          full.copilot = full.copilot || extra.copilot || '';
-          full.summary = full.summary || extra.summary || '';
-          full.stats = Object.assign({}, extra.stats || {}, full.stats || {});
-          if (!(full.activities || []).length && extra.activities) full.activities = extra.activities;
-          if (!(full.deals || []).length && extra.deals) full.deals = extra.deals;
-          return full;
-        }).catch(function () { return full; });
-      }).catch(function () { return null; });
-    });
-  }
 
   App.on('switch-account', function (el) {
     App.go('account', el.value);
@@ -10949,7 +11197,7 @@ window.CITY_TOWERS_MODEL = null;
   });
 
   App.on('account-tab', function (el) {    var tab = el.getAttribute('data-tab');
-    ['activity', 'contacts', 'deals'].forEach(function (name) {
+    ['activity', 'contacts', 'conversaciones', 'deals'].forEach(function (name) {
       var panel = document.getElementById('tab-' + name);
       if (panel) panel.style.display = name === tab ? '' : 'none';
     });

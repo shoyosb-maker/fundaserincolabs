@@ -50,6 +50,27 @@ Abre <http://127.0.0.1:8787>. La app arranca en **modo real sin datos de ejemplo
 - La base SQLite se crea sola en `server/data/crm.db`.
 - Para producción: `node server/server.js` detrás de nginx, que sirve `index.html` y publica `/api/`; define `AUTH_SECRET` para que las sesiones sobrevivan reinicios.
 
+## Base maestra de clientes (Excel histórico)
+
+La base consolidada `Base_Maestra_Clientes_Consolidada_FINAL.xlsx` se carga en la misma SQLite del CRM con:
+
+```powershell
+node tools\importar-base-maestra.js "Base_Maestra_Clientes_Consolidada_FINAL.xlsx"
+```
+
+El importador lee el libro con `tools/leer-xlsx.py` (requiere Python + `openpyxl` solo para esta herramienta; el servidor sigue sin dependencias) y respeta `DB_PATH` si se define. Es idempotente: si se vuelve a ejecutar refresca los datos de la maestra, pero **no** pisa la gestión comercial hecha en el CRM (estado frío/ya trabajado, notas, cartera, etiquetas propias).
+
+| Hoja del Excel | Destino en el CRM |
+| --- | --- |
+| `Base_maestra` | `accounts` con `id = ID cliente` (CLI-...). La columna «Clasificación de cuenta» (A-D) va a `clasificacion`; «Tipo de relación / cliente» a `tipo_relacion`; «Estado(s)» a `estado_cliente`; además `sitio_web`, `ciudades`/`departamentos`, `celulares`, `correos`, `telefonos_originales`, `responsable_historico`, `ultimo_contacto`, `variantes_nombre`, `ids_origen`, `datos_tecnicos`, `fuentes`, `num_origenes` y `num_conversaciones`. Las cuentas con «Resumen de observaciones / conversaciones» entran como **Ya trabajado** con ese texto en `notas`. Cada dirección consolidada queda como fila en `account_addresses`. |
+| `Contactos` | `account_contacts` (CON-...), con nombre, cargo, celulares, correos, teléfonos originales, ciudad, responsable, observaciones y calidad del celular. El primer contacto con nombre se usa como `accounts.contacto`. |
+| `Conversaciones` | `account_interactions` (INT-...), con fecha normalizada y fecha original, tipo, detalle, próximo paso, prioridad, si cuenta como conversación y fuente. Se ven en la pestaña **Conversaciones** de la ficha 360°. |
+| `Consolidaciones` | `accounts.criterio_consolidacion` (nombre normalizado o NIT). |
+| `Revision_celulares` y `Revision_clientes` | `accounts.alertas`: celular por confirmar por prefijo 606 retirado y posibles duplicados con NIT distinto. La ficha 360° los muestra como aviso. |
+| `Prospectos_Eje_2020` | Los 300 del directorio: los que ya existen en la base solo reciben la etiqueta `Directorio Eje Cafetero 2020`; los demás entran como cuentas `PRO-EJE-###` con clasificación «Prospecto de directorio empresarial». |
+
+En **Clientes** la clasificación se ve en cada fila y se filtra por *Tipo de relación*, *Clasificación de cuenta* (A-D) y *Estado del cliente*, además de la búsqueda y los filtros de cartera existentes. La ficha 360° muestra el bloque **Datos de la base maestra**, los contactos ampliados y la pestaña **Conversaciones**. La carga queda registrada en `import_jobs` (`IMP-BASE-MAESTRA`) y en `audit_log`.
+
 ## Configuración
 
 - `server/seed/brand.json`: nombre, monograma, etapas de pipeline, flujos y canales. Solo se lee si la base está vacía.
@@ -67,6 +88,7 @@ server/             API Node + SQLite, sin dependencias externas
   api.js            Métodos del CRM (clientes, cartera, cotizaciones, IA, etc.)
   db.js             Esquema SQLite y seeds
   media/            Modelos 3D y librerías que usa la interfaz
+tools/              Importador de la base maestra (importar-base-maestra.js + leer-xlsx.py) y utilidades de Blender
 docs/               Documentación histórica del proyecto original (referencia)
 src/                Backend histórico de Google Apps Script (no se usa)
 ```

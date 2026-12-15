@@ -563,4 +563,67 @@ function syncDemoLinks() {
 
 syncDemoLinks();
 
+/* ------------------------------------------------------------------ */
+/* Base maestra de clientes (Excel histórico)                          */
+/* Columnas y tablas aditivas: la ficha 360° y la cartera siguen igual. */
+/* ------------------------------------------------------------------ */
+
+ensureColumn('accounts', 'clasificacion', "clasificacion TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'tipo_relacion', "tipo_relacion TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'estado_cliente', "estado_cliente TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'sitio_web', "sitio_web TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'ciudades', "ciudades TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'departamentos', "departamentos TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'celulares', "celulares TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'correos', "correos TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'telefonos_originales', "telefonos_originales TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'responsable_historico', "responsable_historico TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'ultimo_contacto', "ultimo_contacto TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'variantes_nombre', "variantes_nombre TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'ids_origen', "ids_origen TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'datos_tecnicos', "datos_tecnicos TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'fuentes', "fuentes TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'num_origenes', 'num_origenes INTEGER NOT NULL DEFAULT 0');
+ensureColumn('accounts', 'num_conversaciones', 'num_conversaciones INTEGER NOT NULL DEFAULT 0');
+ensureColumn('accounts', 'criterio_consolidacion', "criterio_consolidacion TEXT NOT NULL DEFAULT ''");
+ensureColumn('accounts', 'alertas', "alertas TEXT NOT NULL DEFAULT ''");
+
+db.exec(`
+-- Contactos de la base maestra: una fila por contacto asociado a un cliente.
+CREATE TABLE IF NOT EXISTS account_contacts (
+  id              TEXT PRIMARY KEY,
+  account_id      TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  nombre          TEXT NOT NULL DEFAULT '',
+  cargo           TEXT NOT NULL DEFAULT '',
+  celulares       TEXT NOT NULL DEFAULT '',
+  correos         TEXT NOT NULL DEFAULT '',
+  telefonos       TEXT NOT NULL DEFAULT '',
+  ciudad          TEXT NOT NULL DEFAULT '',
+  responsable     TEXT NOT NULL DEFAULT '',
+  observaciones   TEXT NOT NULL DEFAULT '',
+  calidad_celular TEXT NOT NULL DEFAULT '',
+  fuentes         TEXT NOT NULL DEFAULT '',
+  num_origenes    INTEGER NOT NULL DEFAULT 1,
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_contacts_account ON account_contacts(account_id);
+
+-- Conversaciones y gestiones históricas consolidadas por cliente.
+CREATE TABLE IF NOT EXISTS account_interactions (
+  id                   TEXT PRIMARY KEY,
+  account_id           TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  contacto             TEXT NOT NULL DEFAULT '',
+  fecha                TEXT NOT NULL DEFAULT '',
+  fecha_original       TEXT NOT NULL DEFAULT '',
+  tipo                 TEXT NOT NULL DEFAULT '',
+  detalle              TEXT NOT NULL DEFAULT '',
+  proximo_paso         TEXT NOT NULL DEFAULT '',
+  prioridad            TEXT NOT NULL DEFAULT '',
+  cuenta_conversacion  INTEGER NOT NULL DEFAULT 0,
+  fuentes              TEXT NOT NULL DEFAULT '',
+  created_at           TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_interactions_account ON account_interactions(account_id);
+`);
+
 module.exports = { db, DB_PATH };
