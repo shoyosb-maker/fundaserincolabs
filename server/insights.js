@@ -202,7 +202,8 @@ async function aiCall(purpose, system, userContent, actor) {
       system,
       messages: [{ role: 'user', content: String(userContent) }]
     });
-    const texto = ai.messageText(res) || '';
+    // callModel devuelve { text }, no el contenido crudo del mensaje.
+    const texto = String((res && res.text) || '').trim();
     const tokens = Math.round((String(system).length + String(userContent).length + texto.length) / 4);
     audit({ proposito: purpose, proveedor: provider, modelo: model, ok: true, tokens, ms: Date.now() - started, actor: actor && (actor.nombre || actor.usuario), detalle: '' });
     return { ok: true, text: texto, model };
