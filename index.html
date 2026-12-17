@@ -5972,12 +5972,12 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'Abre la reunión y pulsa <b>Marcar realizada</b> para dejar claro que ya se hizo.',
           'Si el cliente cancela, usa <b>Cancelar</b>: se queda en el calendario tachada, con el historial.',
           '<b>Copiar invitación</b> arma el texto con fecha, enlace y asistentes para pegarlo en WhatsApp o correo.',
-          'El gerente comercial ve la agenda de todo el equipo; cada comercial ve la suya y la de sus clientes.'
+          'El gerente comercial y los comerciales con permiso de asignar ven la agenda de todo el equipo; el resto ve la suya y la de sus clientes.'
         ] },
         { type: 'list', title: 'Sala de reuniones del CRM', items: [
-          'En la reunión pulsa <b>Iniciar sala</b> (quien la organiza, el gerente comercial o el super usuario). Se abre la videoconferencia dentro del CRM, sin salir a Meet.',
+          'En la reunión pulsa <b>Iniciar sala</b> (quien la organiza, el gerente comercial, los comerciales con permiso de asignar o el super usuario). Se abre la videoconferencia dentro del CRM, sin salir a Meet.',
           'El botón <b>Invitar</b> (en la sala o en el detalle de la reunión) abre dos opciones: <b>Compañero del CRM</b>, que entra con su propio usuario porque queda invitado a la reunión, o <b>Invitado externo</b>, que recibe un <b>usuario y contraseña temporal</b> que solo sirve para esa reunión.',
-          'Pueden invitar quien organiza la reunión, el <b>gerente comercial</b> y el super usuario; los comerciales invitados entran con su cuenta al abrirse la sala.',
+          'Pueden invitar quien organiza la reunión, el <b>gerente comercial</b>, los comerciales con permiso de asignar y el super usuario; los demás comerciales invitados entran con su cuenta al abrirse la sala.',
           'El invitado externo espera en la <b>sala de espera</b> hasta que un moderador pulse <b>Admitir</b>. Mientras espera no ve ni escucha nada.',
           'Mientras la sala está abierta, <b>todo el equipo la ve</b> en Sala de reuniones y puede entrar sin que lo inviten; al terminarla desaparece de la lista.',
           'Dentro de la sala: cámara, micrófono, compartir pantalla, el tiempo transcurrido y el <b>chat</b>, que se abre en una ventana encima del video y avisa con un contador cuando llega un mensaje.',
@@ -6054,7 +6054,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     clients: {
       title: 'Clientes',
       icon: 'groups',
-      intro: 'El repositorio de clientes: aquí vive toda la base, separada entre los ya trabajados y los que están en frío. La cartera la reparte el gerente comercial; cada comercial trabaja la suya.',
+      intro: 'El repositorio de clientes: aquí vive toda la base, separada entre los ya trabajados y los que están en frío. La cartera la reparte el equipo comercial: gerente y comerciales.',
       blocks: [
         { type: 'terms', title: 'Los cuatro indicadores', items: [
           ['Clientes en base', 'Total de clientes del entorno activo y cuántos comerciales hay en el equipo.'],
@@ -6075,7 +6075,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'Al escribir una descripción el cliente pasa solo a <b>Ya trabajado</b>.',
           'La misma descripción aparece en <b>Cuentas 360°</b>, en la tarjeta <b>Gestión comercial</b>.'
         ] },
-        { type: 'note', text: 'Solo el gerente comercial (permiso <i>Asignar clientes y ver toda la cartera</i>) reparte la cartera: el comercial ve únicamente sus clientes y no puede asignarse ni reasignarse clientes. Si un comercial crea un cliente, ese cliente queda a su cargo hasta que el gerente lo mueva.' },
+        { type: 'note', text: 'El gerente comercial y los comerciales con permiso <i>Asignar clientes y ver toda la cartera</i> ven toda la base y reparten la cartera. Quien no tenga ese permiso ve únicamente sus clientes y no puede asignarse ni reasignarse clientes. Si alguien sin ese permiso crea un cliente, el cliente queda a su cargo hasta que el equipo comercial lo mueva.' },
         { type: 'steps', title: 'Repartir cartera arrastrando clientes', items: [
           'Pulsa <b>Tablero</b> arriba a la derecha de la tabla: aparece una columna por comercial y una columna <b>Sin asignar</b>.',
           'Arrastra una tarjeta de cliente y suéltala en la columna del comercial que la va a atender.',
@@ -6099,7 +6099,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         ] },
         { type: 'terms', title: 'Conceptos de la cartera', items: [
           ['Varios comerciales por cliente', 'Un cliente puede tener más de un responsable; la columna Cartera los muestra todos.'],
-          ['Sin asignar', 'Nadie lo está atendiendo todavía: es la bolsa que reparte el gerente comercial.'],
+          ['Sin asignar', 'Nadie lo está atendiendo todavía: es la bolsa que reparte el equipo comercial.'],
           ['Historial', 'Cada alta y retiro queda guardado con fecha y con quién lo hizo.'],
           ['Quitar cartera', 'Retira a todos los comerciales del cliente; el historial se conserva.']
         ] },
@@ -6108,7 +6108,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'Marca los comerciales que lo atenderán desde el inicio.',
           'Pulsa <b>Crear cliente</b>: queda en el repositorio y en la cartera marcada.'
         ] },
-        { type: 'tip', text: 'El comercial sin permiso de asignar solo ve su propia cartera; el gerente comercial ve toda la base y reparte.' }
+        { type: 'tip', text: 'El gerente comercial y los comerciales con permiso de asignar ven toda la base y reparten la cartera; quien no tenga ese permiso solo ve su propia cartera.' }
       ],
       quick: [{ route: 'account', label: 'Abrir Cuentas 360°' }, { route: 'analytics', label: 'Ver Equipo y metas' }]
     },
@@ -10345,7 +10345,7 @@ window.CITY_TOWERS_MODEL = null;
           '<div>Todavía no hay clientes en ' + (repo().soloMiCartera ? 'tu cartera' : 'la base') + '</div>' +
           '<div class="xs muted" style="margin-top:6px">' +
             (editable ? 'Crea el primero con <b>Nuevo cliente</b>.'
-              : 'El gerente comercial se encarga de asignarte cartera.') +
+              : 'El equipo comercial se encarga de asignarte cartera.') +
           '</div></div></td></tr>';
       }
     return '<tr><td colspan="10"><div class="empty">' + App.icon('groups') +
@@ -10856,7 +10856,7 @@ window.CITY_TOWERS_MODEL = null;
               '<div class="banner info">' + App.icon('info') +
                 '<span>El cliente entra al repositorio y queda en la cartera de los comerciales que marques.</span></div>'
             : '<div class="banner info">' + App.icon('info') +
-                '<span>El cliente queda a tu cargo. La cartera la reparte el gerente comercial.</span></div>') +
+                '<span>El cliente queda a tu cargo. La cartera la reparte el equipo comercial.</span></div>') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-act="close-drawer">Cancelar</button>' +
         '<button class="btn btn-primary" data-act="repo-new-save">' + App.icon('person_add') + 'Crear cliente</button>'
@@ -10902,7 +10902,7 @@ window.CITY_TOWERS_MODEL = null;
             '<h2>Clientes</h2>' +
             '<p>' + (puede
               ? 'Reparte la cartera arrastrando clientes a la columna de cada comercial, separa los ya trabajados de los que están en frío y ajusta la gestión de cada uno.'
-              : 'Estos son los clientes que tienes asignados. La cartera la reparte el gerente comercial.') + '</p>' +
+              : 'Estos son los clientes que tienes asignados. La cartera la reparte el equipo comercial.') + '</p>' +
           '</div>' +
           '<div class="spacer"></div>' +
           '<div class="page-actions">' +

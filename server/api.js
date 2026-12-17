@@ -883,7 +883,7 @@ function visibleAccountRows(session) {
 
 /**
  * Alcance de cartera de la sesión. Devuelve null cuando la persona ve todo
- * (gerente comercial, administradores) y un objeto con los ids y nombres de
+ * (gerente comercial, comerciales con permiso de asignar y administradores) y un objeto con los ids y nombres de
  * sus clientes cuando es un comercial que solo trabaja su cartera.
  */
 function alcanceCartera(session) {
@@ -1372,7 +1372,7 @@ function normalizarAsistentes(lista) {
   return salida.slice(0, 40);
 }
 
-/** El gerente comercial (o el super usuario) ve toda la agenda. */
+/** Quien tiene permiso de asignar (gerente y comerciales) ve toda la agenda. */
 function verTodaLaAgenda(actor) {
   if (!actor) return false;
   if (actor.super) return true;
@@ -1866,7 +1866,7 @@ async function iniciarSala(payload, session) {
   const row = reunionPorId(p.meetingId || p.id);
   if (!row) errorValidacion('Reunión no encontrada');
   if (!esModeradorSala(row, actor)) {
-    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede abrir la sala');
+    const err = new Error('Solo quien organiza la reunión o tiene permiso para ver toda la agenda puede abrir la sala');
     err.status = 403;
     throw err;
   }
@@ -1888,7 +1888,7 @@ async function terminarSala(payload, session) {
   const row = reunionPorId(p.meetingId || p.id);
   if (!row) errorValidacion('Reunión no encontrada');
   if (!esModeradorSala(row, actor)) {
-    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede terminarla');
+    const err = new Error('Solo quien organiza la reunión o tiene permiso para ver toda la agenda puede terminarla');
     err.status = 403;
     throw err;
   }
@@ -1939,7 +1939,7 @@ function invitarExterno(payload, session) {
   const row = reunionPorId(p.meetingId || p.id);
   if (!row) errorValidacion('Reunión no encontrada');
   if (!esModeradorSala(row, actor)) {
-    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede invitar externos');
+    const err = new Error('Solo quien organiza la reunión o tiene permiso para ver toda la agenda puede invitar externos');
     err.status = 403;
     throw err;
   }
@@ -1964,7 +1964,7 @@ function invitablesReunion(payload, session) {
   const row = reunionPorId(p.meetingId || p.id);
   if (!row) errorValidacion('Reunión no encontrada');
   if (!esModeradorSala(row, actor)) {
-    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede invitar');
+    const err = new Error('Solo quien organiza la reunión o tiene permiso para ver toda la agenda puede invitar');
     err.status = 403;
     throw err;
   }
@@ -1995,7 +1995,7 @@ function invitarColaborador(payload, session) {
   const row = reunionPorId(p.meetingId || p.id);
   if (!row) errorValidacion('Reunión no encontrada');
   if (!esModeradorSala(row, actor)) {
-    const err = new Error('Solo quien organiza la reunión o el gerente comercial puede invitar');
+    const err = new Error('Solo quien organiza la reunión o tiene permiso para ver toda la agenda puede invitar');
     err.status = 403;
     throw err;
   }

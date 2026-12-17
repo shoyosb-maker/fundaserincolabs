@@ -139,6 +139,10 @@ const THEME_DEFAULT = {
 
 const FONDO_MODOS = ['video', 'imagen', 'ninguno'];
 
+const GERENTE_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
+  'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
+  'edit', 'assign', 'ai', 'email'];
+
 const ROLES = [
   {
     key: 'super',
@@ -156,16 +160,13 @@ const ROLES = [
     key: 'gerente',
     label: 'Gerente comercial',
     description: 'Administra toda la base de clientes: reparte cartera, ve todos los clientes, informes, importación y la sala de reuniones.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
-      'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
-      'edit', 'assign', 'ai', 'email']
+    permissions: GERENTE_PERMISSIONS.slice()
   },
   {
     key: 'ventas',
     label: 'Ventas',
-    description: 'Pipeline, clientes, cuentas, agenda, sala de reuniones, proyectos y material, cotizaciones y correo.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
-      'quotes', 'chats', 'inbox', 'analytics', 'reports', 'ia', 'edit', 'ai', 'email']
+    description: 'Mismas funciones que el Gerente comercial: toda la base de clientes, reparto de cartera, informes, importación, automatizaciones y sala de reuniones.',
+    permissions: GERENTE_PERMISSIONS.slice()
   },
   {
     key: 'operaciones',
@@ -1153,6 +1154,35 @@ function ensureDemosSection() {
 }
 
 ensureDemosSection();
+
+/**
+ * Los comerciales (rol Ventas) pasan a tener las mismas funciones que el
+ * Gerente comercial. Se aplica una sola vez a los usuarios existentes y a la
+ * posible personalización guardada del rol; los nuevos usan el catálogo actualizado.
+ */
+function ensureVentasSameAsGerente() {
+  const MARK = 'migracion_ventas_gerente_20261217';
+  const done = db.prepare('SELECT value FROM settings WHERE key = ?').get(MARK);
+  if (done) return;
+  const target = permissionsObject(rolePermissions('gerente'));
+  const targetJson = JSON.stringify(target);
+  try {
+    if (roleOverride('ventas')) {
+      db.prepare('UPDATE role_permissions SET permisos = ?, updated_at = ?, updated_by = ? WHERE role = ?')
+        .run(targetJson, new Date().toISOString(), 'migracion', 'ventas');
+    }
+    for (const row of db.prepare("SELECT id, permisos FROM users WHERE rol = 'ventas'").all()) {
+      if (row.permisos === targetJson) continue;
+      db.prepare('UPDATE users SET permisos = ? WHERE id = ?').run(targetJson, row.id);
+    }
+  } catch (err) {
+    /* La tabla de permisos por rol puede no existir en bases antiguas. */
+  }
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .run(MARK, '1');
+}
+
+ensureVentasSameAsGerente();
 
 /**
  * Los invitados de reuniones viejas se borran solos: la asistencia queda en
