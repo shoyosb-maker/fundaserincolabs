@@ -6,6 +6,7 @@ use crate::admin_ops;
 use crate::agenda;
 use crate::api;
 use crate::attachments;
+use crate::chats;
 use crate::content;
 use crate::demos;
 use crate::email;
@@ -19,7 +20,7 @@ use crate::states;
 use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 91] = [
+pub const IMPLEMENTED: [&str; 96] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -111,6 +112,11 @@ pub const IMPLEMENTED: [&str; 91] = [
     "createAttachment",
     "deleteAttachment",
     "attachmentsFor",
+    "chatsWebhookInfo",
+    "chatArchive",
+    "chatDelete",
+    "chatDeleteMessage",
+    "notificacionesData",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -180,6 +186,10 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "auditData" => can_access_any(user, &["settings", "reports"]),
         "statesData" | "saveState" => true,
         "createAttachment" | "deleteAttachment" | "attachmentsFor" => true,
+        "chatsWebhookInfo" => has_perm(user, "chats"),
+        "notificacionesData" => can_access_any(user, &["chats", "dashboard", "sala"]),
+        "chatArchive" => can_access_all(user, &["chats", "edit"]),
+        "chatDelete" | "chatDeleteMessage" => can_access_all(user, &["chats", "delete"]),
         _ => false,
     }
 }
@@ -299,6 +309,11 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "createAttachment" => attachments::create_attachment(conn, &state.config.files_dir, payload),
             "deleteAttachment" => attachments::delete_attachment(conn, &state.config.files_dir, payload),
             "attachmentsFor" => attachments::attachments_for(conn, payload),
+            "chatsWebhookInfo" => chats::chats_webhook_info(conn),
+            "chatArchive" => chats::chat_archive(conn, payload),
+            "chatDelete" => chats::chat_delete(conn, payload),
+            "chatDeleteMessage" => chats::chat_delete_message(conn, payload),
+            "notificacionesData" => chats::notificaciones_data(conn, payload, &user.rol),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

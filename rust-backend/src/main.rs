@@ -6,6 +6,7 @@ mod agenda;
 mod api;
 mod attachments;
 mod audit;
+mod chats;
 mod auth;
 mod config;
 mod content;
