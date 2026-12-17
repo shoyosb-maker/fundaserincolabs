@@ -14,6 +14,7 @@ mod demos;
 mod email;
 mod error;
 mod legal;
+mod password_reset;
 mod pipeline;
 mod portfolio;
 mod quotes;
@@ -236,6 +237,56 @@ fn static_response(body: Vec<u8>, mime: &'static str, cache: &'static str) -> Re
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert("content-length", HeaderValue::from_str(&len.to_string()).unwrap_or(HeaderValue::from_static("0")));
     res
+}
+
+async fn password_reset_request_handler(
+    State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    method: Method,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if method != Method::POST {
+        return json_response(StatusCode::METHOD_NOT_ALLOWED, json!({ "error": "Usa POST" }));
+    }
+    let ip = client_ip(&headers, &addr);
+    if password_reset::reset_rate_limited(&ip) {
+        return json_response(StatusCode::TOO_MANY_REQUESTS, json!({ "error": "Demasiadas solicitudes. Espera unos minutos." }));
+    }
+    let payload = match password_reset::parse_public_payload(&body) {
+        Ok(v) => v,
+        Err(err) => return json_response(err.status, json!({ "error": err.message })),
+    };
+    let result = state.db.with_conn_app(|conn| password_reset::request_password_reset(conn, &payload));
+    match result {
+        Ok((value, mail)) => {
+            if let Some(opts) = mail {
+                tokio::spawn(async move {
+                    let _ = crate::smtp::send_mail(&opts).await;
+                });
+            }
+            json_response(StatusCode::OK, json!({ "result": value }))
+        }
+        Err(err) => json_response(err.status, json!({ "error": err.message })),
+    }
+}
+
+async fn password_reset_handler(
+    State(state): State<AppState>,
+    method: Method,
+    body: Bytes,
+) -> Response {
+    if method != Method::POST {
+        return json_response(StatusCode::METHOD_NOT_ALLOWED, json!({ "error": "Usa POST" }));
+    }
+    let payload = match password_reset::parse_public_payload(&body) {
+        Ok(v) => v,
+        Err(err) => return json_response(err.status, json!({ "error": err.message })),
+    };
+    match state.db.with_conn_app(|conn| password_reset::reset_password(conn, &payload)) {
+        Ok(value) => json_response(StatusCode::OK, json!({ "result": value })),
+        Err(err) => json_response(err.status, json!({ "error": err.message })),
+    }
 }
 
 async fn demos_handler(State(state): State<AppState>, req: axum::extract::Request) -> Response {
@@ -518,6 +569,8 @@ async fn main() {
         .route("/api/session", get(session_handler))
         .route("/api/login", post(login_handler))
         .route("/api/logout", post(logout_handler))
+        .route("/api/rpc/requestPasswordReset", any(password_reset_request_handler))
+        .route("/api/rpc/resetPassword", any(password_reset_handler))
         .route("/api/rpc/{method}", post(rpc_handler))
         .route("/api/privacidad", any(legal_handler))
         .route("/api/eliminacion-de-datos", any(legal_handler))
