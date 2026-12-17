@@ -4,6 +4,7 @@ use serde_json::Value;
 use crate::accounts;
 use crate::agenda;
 use crate::api;
+use crate::content;
 use crate::email;
 use crate::error::{AppError, AppResult};
 use crate::pipeline;
@@ -13,7 +14,7 @@ use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 60] = [
+pub const IMPLEMENTED: [&str; 66] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -74,6 +75,12 @@ pub const IMPLEMENTED: [&str; 60] = [
     "expulsarParticipante",
     "registrarAsistencia",
     "probarSala",
+    "projectsData",
+    "saveProject",
+    "deleteProject",
+    "libraryData",
+    "saveLibraryItem",
+    "deleteLibraryItem",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -119,6 +126,10 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         | "registrarAsistencia" => can_access_any(user, &["sala", "agenda"]),
         "salasAbiertas" => has_perm(user, "sala"),
         "probarSala" => has_perm(user, "settings"),
+        "projectsData" | "deleteProject" => has_perm(user, "projects"),
+        "saveProject" => can_access_all(user, &["projects", "edit"]),
+        "libraryData" | "deleteLibraryItem" => has_perm(user, "library"),
+        "saveLibraryItem" => can_access_all(user, &["library", "edit"]),
         _ => false,
     }
 }
@@ -207,6 +218,12 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "invitablesReunion" => agenda::invitables_reunion(conn, payload, actor, flag),
             "invitarColaborador" => agenda::invitar_colaborador(conn, payload, actor, flag),
             "registrarAsistencia" => agenda::registrar_asistencia(conn, payload, actor, flag),
+            "projectsData" => content::projects_data(conn, actor, flag),
+            "saveProject" => content::save_project(conn, payload, actor, flag),
+            "deleteProject" => content::delete_project(conn, payload, actor, flag),
+            "libraryData" => content::library_data(conn, actor, flag),
+            "saveLibraryItem" => content::save_library_item(conn, payload, actor, flag),
+            "deleteLibraryItem" => content::delete_library_item(conn, payload, actor, flag),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

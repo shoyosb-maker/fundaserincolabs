@@ -57,7 +57,7 @@ fn today_local_iso() -> String {
     format!("{:04}-{:02}-{:02}", now.year(), now.month(), now.day())
 }
 
-fn fecha_iso_valida(value: &str) -> String {
+pub(crate) fn fecha_iso_valida(value: &str) -> String {
     let f = value.trim();
     let bytes = f.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
@@ -207,7 +207,7 @@ fn ver_toda_la_agenda(actor: Option<&PublicUser>) -> bool {
     has_perm(actor, "assign")
 }
 
-fn puede_eliminar(actor: Option<&PublicUser>, row: &RowMap, seccion: &str) -> bool {
+pub(crate) fn puede_eliminar(actor: Option<&PublicUser>, row: &RowMap, seccion: &str) -> bool {
     let Some(actor) = actor else { return false };
     if actor.is_super {
         return true;
@@ -326,7 +326,7 @@ pub fn agenda_data(conn: &Connection, payload: &Value, actor: Option<&PublicUser
     }))
 }
 
-fn url_valida(value: &str) -> bool {
+pub(crate) fn url_valida(value: &str) -> bool {
     let lower = value.to_lowercase();
     let rest = if let Some(rest) = lower.strip_prefix("http://") {
         rest

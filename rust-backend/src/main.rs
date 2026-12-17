@@ -6,6 +6,7 @@ mod api;
 mod audit;
 mod auth;
 mod config;
+mod content;
 mod db;
 mod email;
 mod error;
