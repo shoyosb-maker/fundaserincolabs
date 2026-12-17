@@ -47,6 +47,7 @@ const FILES_DIR = process.env.FILES_DIR || path.join(path.dirname(DB_PATH), 'fil
 fs.mkdirSync(FILES_DIR, { recursive: true });
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_FILE_BYTES = 12 * 1024 * 1024;
 
 /* ------------------------------------------------------------------ */
 /* Utilidades                                                          */
@@ -8816,7 +8817,16 @@ function requestPasswordReset(payload) {
     .run(hash, row.id, expira, nowIso());
   const s = rawSettings();
   if (s.email_from && s.email_pass) {
+    const host = s.email_host || 'smtp.gmail.com';
+    const portRaw = Number(String(s.email_port || '').trim());
+    const port = Number.isFinite(portRaw) && portRaw > 0 && portRaw <= 65535
+      ? portRaw
+      : (host.indexOf('smtp.gmail.com') >= 0 ? 465 : 587);
     emailer.sendMail({
+      host,
+      port,
+      user: s.email_user || s.email_from,
+      pass: s.email_pass,
       from: s.email_from,
       fromName: s.email_from_name || s.sender_name || s.brand_name || 'Fundaserinco',
       to: row.email,
