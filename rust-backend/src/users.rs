@@ -159,6 +159,33 @@ pub fn role_label(key: &str) -> &'static str {
     }
 }
 
+pub fn list_users(conn: &Connection) -> rusqlite::Result<Vec<PublicUser>> {
+    let mut stmt = conn.prepare(
+        "SELECT * FROM users WHERE rol <> 'invitado' ORDER BY rol = 'super' DESC, nombre COLLATE NOCASE",
+    )?;
+    let rows = stmt.query_map([], user_from_row)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(to_public(&row?));
+    }
+    Ok(out)
+}
+
+pub fn has_perm(user: &PublicUser, key: &str) -> bool {
+    if user.is_super {
+        return true;
+    }
+    user.permisos.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+pub fn can_access_all(user: &PublicUser, keys: &[&str]) -> bool {
+    keys.iter().all(|key| has_perm(user, key))
+}
+
+pub fn can_access_any(user: &PublicUser, keys: &[&str]) -> bool {
+    keys.iter().any(|key| has_perm(user, key))
+}
+
 pub fn permissions_object_all() -> Map<String, Value> {
     let mut out = Map::new();
     for key in ALL_KEYS {

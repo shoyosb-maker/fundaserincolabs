@@ -1,10 +1,18 @@
+#![recursion_limit = "512"]
+
+mod accounts;
 mod api;
+mod audit;
 mod auth;
 mod config;
 mod db;
+mod error;
+mod portfolio;
+mod rpc;
 mod settings;
 mod state;
 mod users;
+mod util;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -12,14 +20,14 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::{Body, Bytes};
-use axum::extract::{ConnectInfo, State};
+use axum::extract::{ConnectInfo, Path, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::Response;
 use axum::routing::{get, post};
 use serde_json::{Value, json};
 
-use crate::api::{VERSION, bootstrap, health};
+use crate::api::{VERSION, health};
 use crate::auth::{COOKIE_NAME, session_cookie};
 use crate::config::Config;
 use crate::db::Db;
@@ -154,11 +162,35 @@ async fn logout_handler(headers: HeaderMap) -> Response {
     json_with_cookie(StatusCode::OK, json!({ "ok": true }), cookie)
 }
 
-async fn bootstrap_handler(State(state): State<AppState>, headers: HeaderMap) -> Response {
+async fn rpc_handler(
+    State(state): State<AppState>,
+    Path(method): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     let Some(user) = session_from(&state, &headers) else {
         return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
     };
-    json_response(StatusCode::OK, json!({ "result": bootstrap(&state, &user) }))
+    if !rpc::is_implemented(&method) {
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": format!("Método no disponible: {method}") }));
+    }
+    if !rpc::allowed(&user, &method) {
+        return json_response(StatusCode::FORBIDDEN, json!({ "error": "No tienes permiso para esta acción" }));
+    }
+    let raw = String::from_utf8_lossy(&body);
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let payload: Value = if raw.trim().is_empty() {
+        json!({})
+    } else {
+        match serde_json::from_str(raw) {
+            Ok(v) => v,
+            Err(_) => return json_response(StatusCode::BAD_REQUEST, json!({ "error": "JSON inválido" })),
+        }
+    };
+    match rpc::dispatch(&state, &method, &payload, &user) {
+        Ok(result) => json_response(StatusCode::OK, json!({ "result": result })),
+        Err(err) => json_response(err.status, json!({ "error": err.message })),
+    }
 }
 
 fn mime_for(path: &std::path::Path) -> &'static str {
@@ -231,7 +263,7 @@ async fn main() {
         .route("/api/session", get(session_handler))
         .route("/api/login", post(login_handler))
         .route("/api/logout", post(logout_handler))
-        .route("/api/rpc/bootstrap", post(bootstrap_handler))
+        .route("/api/rpc/{method}", post(rpc_handler))
         .fallback(fallback)
         .with_state(state);
 

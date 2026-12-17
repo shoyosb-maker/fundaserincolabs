@@ -26,4 +26,9 @@ impl Db {
         let guard = self.conn.lock().expect("base de datos bloqueada");
         f(&guard)
     }
+
+    pub fn with_conn_app<T>(&self, f: impl FnOnce(&Connection) -> crate::error::AppResult<T>) -> crate::error::AppResult<T> {
+        let guard = self.conn.lock().map_err(|_| crate::error::AppError::internal("Base de datos bloqueada"))?;
+        f(&guard)
+    }
 }
