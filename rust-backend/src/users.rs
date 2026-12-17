@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, Row, types::ValueRef};
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::auth::{hash_password, verify_password};
 
@@ -13,13 +13,14 @@ pub const ALL_KEYS: [&str; 25] = [
     "settings", "edit", "assign", "ai", "email", "delete", "data",
 ];
 
-const THEME_COLOR_KEYS: [&str; 12] = [
+pub(crate) const THEME_COLOR_KEYS: [&str; 11] = [
     "acento", "acento2", "acento3", "esfera", "riel", "fondo", "tarjeta", "texto", "chatSurface",
-    "chatOutgoing", "chatIncoming", "fondoModo",
+    "chatOutgoing", "chatIncoming",
 ];
-const THEME_FONTS: [&str; 8] = [
+pub(crate) const THEME_FONTS: [&str; 8] = [
     "instrument", "inter", "dmsans", "sora", "manrope", "plex", "grotesk", "system",
 ];
+const FONDO_MODOS: [&str; 3] = ["video", "imagen", "ninguno"];
 
 #[derive(Debug, Clone)]
 pub struct UserRecord {
@@ -194,59 +195,174 @@ pub fn permissions_object_all() -> Map<String, Value> {
     out
 }
 
-pub fn parse_permissions(raw: &str) -> Map<String, Value> {
+fn permissions_from_value(value: &Value) -> Map<String, Value> {
     let mut out = Map::new();
-    let Ok(value) = serde_json::from_str::<Value>(raw) else {
-        return out;
-    };
-    let Some(obj) = value.as_object() else {
-        return out;
-    };
-    for key in ALL_KEYS {
-        if obj.get(key).and_then(Value::as_bool) == Some(true) {
-            out.insert(key.to_string(), Value::Bool(true));
+    match value {
+        Value::Array(items) => {
+            for key in ALL_KEYS {
+                if items.iter().any(|item| matches!(item, Value::String(s) if s == key)) {
+                    out.insert(key.to_string(), Value::Bool(true));
+                }
+            }
         }
+        Value::Object(obj) => {
+            for key in ALL_KEYS {
+                if obj.get(key).and_then(Value::as_bool) == Some(true) {
+                    out.insert(key.to_string(), Value::Bool(true));
+                }
+            }
+        }
+        _ => {}
     }
     out
 }
 
-fn parse_theme(raw: &str) -> Value {
+pub fn parse_permissions(raw: &str) -> Map<String, Value> {
+    let parsed = serde_json::from_str::<Value>(if raw.is_empty() { "{}" } else { raw }).unwrap_or(Value::Null);
+    permissions_from_value(&parsed)
+}
+
+pub fn parse_permissions_payload(value: Option<&Value>) -> Map<String, Value> {
+    let Some(value) = value else {
+        return Map::new();
+    };
+    match value {
+        Value::String(s) => parse_permissions(s),
+        other => permissions_from_value(other),
+    }
+}
+
+pub(crate) fn js_truthy(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().map(|f| f != 0.0 && !f.is_nan()).unwrap_or(false),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(Value::Array(_)) | Some(Value::Object(_)) => true,
+    }
+}
+
+pub(crate) fn js_to_string(value: Option<&Value>) -> String {
+    match value {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::Bool(b)) => b.to_string(),
+        Some(Value::Number(n)) => {
+            if let Some(i) = n.as_i64() { i.to_string() }
+            else if let Some(u) = n.as_u64() { u.to_string() }
+            else {
+                let f = n.as_f64().unwrap_or(0.0);
+                if f == 0.0 { "0".to_string() }
+                else if f.fract() == 0.0 && f.abs() < 1e21 { format!("{f:.0}") }
+                else { n.to_string() }
+            }
+        }
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(items)) => items.iter().map(|i| if matches!(i, Value::Null) { String::new() } else { js_to_string(Some(i)) }).collect::<Vec<_>>().join(","),
+        Some(Value::Object(_)) => "[object Object]".to_string(),
+    }
+}
+
+fn js_number(value: &Value) -> f64 {
+    match value {
+        Value::Null => 0.0,
+        Value::Bool(b) => if *b { 1.0 } else { 0.0 },
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::String(s) => {
+            let t = s.trim();
+            if t.is_empty() { 0.0 } else { t.parse::<f64>().unwrap_or(f64::NAN) }
+        }
+        Value::Array(items) => {
+            if items.is_empty() { 0.0 }
+            else if items.len() == 1 { js_number(&items[0]) }
+            else { f64::NAN }
+        }
+        Value::Object(_) => f64::NAN,
+    }
+}
+
+fn hex_color(value: Option<&Value>) -> String {
+    let raw = js_to_string(value);
+    let v = raw.trim();
+    let bytes = v.as_bytes();
+    if bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(|b| b.is_ascii_hexdigit()) {
+        v.to_ascii_uppercase()
+    } else {
+        String::new()
+    }
+}
+
+pub(crate) fn normalize_theme(input: Option<&Value>, base: &Map<String, Value>) -> Map<String, Value> {
+    let mut out = base.clone();
+    let Some(obj) = input.and_then(Value::as_object) else {
+        return out;
+    };
+    for key in THEME_COLOR_KEYS {
+        let color = hex_color(obj.get(key));
+        if !color.is_empty() {
+            out.insert(key.to_string(), Value::String(color));
+        }
+    }
+    let font_raw = if js_truthy(obj.get("tipografia")) { js_to_string(obj.get("tipografia")) } else { String::new() };
+    if THEME_FONTS.contains(&font_raw.as_str()) {
+        out.insert("tipografia".to_string(), Value::String(font_raw));
+    }
+    if let Some(radio_value) = obj.get("radio") {
+        let radio = js_number(radio_value);
+        if radio.is_finite() {
+            let rounded = (radio + 0.5).floor();
+            let clamped = rounded.min(28.0).max(0.0);
+            let stored = if clamped == 0.0 { 0 } else { clamped as i64 };
+            out.insert("radio".to_string(), Value::from(stored));
+        }
+    }
+    let modo_raw = if js_truthy(obj.get("fondoModo")) { js_to_string(obj.get("fondoModo")) } else { String::new() };
+    if FONDO_MODOS.contains(&modo_raw.as_str()) {
+        out.insert("fondoModo".to_string(), Value::String(modo_raw));
+    }
+    out
+}
+
+pub(crate) fn parse_theme(raw: &str) -> Value {
+    if raw.is_empty() {
+        return Value::Object(Map::new());
+    }
     let parsed: Value = match serde_json::from_str(raw) {
         Ok(v) => v,
         Err(_) => return Value::Object(Map::new()),
     };
-    let Some(input) = parsed.as_object() else {
+    if !(parsed.is_object() || parsed.is_array()) {
         return Value::Object(Map::new());
-    };
-    let mut out = Map::new();
-    for key in THEME_COLOR_KEYS {
-        if key == "fondoModo" {
-            continue;
-        }
-        if let Some(s) = input.get(key).and_then(Value::as_str) {
-            let v = s.trim();
-            if v.len() == 7 && v.starts_with('#') && v[1..].chars().all(|c| c.is_ascii_hexdigit()) {
-                out.insert(key.to_string(), Value::String(v.to_uppercase()));
-            }
+    }
+    Value::Object(normalize_theme(Some(&parsed), &Map::new()))
+}
+
+pub(crate) fn theme_default() -> Value {
+    json!({
+        "acento": "#91CDFF",
+        "acento2": "#FFB598",
+        "acento3": "#87CEFF",
+        "esfera": "#BFE4FF",
+        "riel": "#0F1019",
+        "fondo": "#0B0E15",
+        "tarjeta": "#151A24",
+        "chatSurface": "#42494F",
+        "chatOutgoing": "#2456D6",
+        "chatIncoming": "#E1E5EA",
+        "tipografia": "instrument",
+        "radio": 18,
+        "fondoModo": "imagen"
+    })
+}
+
+fn encode_uri_component(value: &str) -> String {
+    let mut out = String::new();
+    for b in value.as_bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')' => out.push(*b as char),
+            _ => out.push_str(&format!("%{:02X}", b)),
         }
     }
-    if let Some(font) = input.get("tipografia").and_then(Value::as_str) {
-        let normalized = font.trim().to_lowercase();
-        let valid = THEME_FONTS.contains(&normalized.as_str()) || matches!(font, "Instrument Sans" | "DM Sans" | "IBM Plex Sans" | "Space Grotesk");
-        if valid {
-            out.insert("tipografia".to_string(), Value::String(font.to_string()));
-        }
-    }
-    if let Some(radio) = input.get("radio").and_then(Value::as_f64) {
-        let clamped = radio.clamp(0.0, 28.0).round() as i64;
-        out.insert("radio".to_string(), Value::from(clamped));
-    }
-    if let Some(modo) = input.get("fondoModo").and_then(Value::as_str) {
-        if ["video", "imagen", "ninguno"].contains(&modo) {
-            out.insert("fondoModo".to_string(), Value::String(modo.to_string()));
-        }
-    }
-    Value::Object(out)
+    out
 }
 
 fn initials_of(name: &str) -> String {
@@ -279,9 +395,9 @@ pub fn to_public(row: &UserRecord) -> PublicUser {
     let avatar = if row.avatar_raw.is_empty() {
         initials_of(&row.nombre)
     } else {
-        format!("/api/avatars/{}?v={}", row.id, row.actualizado)
+        format!("/api/avatars/{}?v={}", encode_uri_component(&row.id), encode_uri_component(&row.actualizado))
     };
-    let tema = if row.tema_raw.is_empty() { Value::Object(Map::new()) } else { parse_theme(&row.tema_raw) };
+    let tema = parse_theme(&row.tema_raw);
     PublicUser {
         id: row.id.clone(),
         usuario: row.usuario.clone(),

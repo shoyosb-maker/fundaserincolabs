@@ -13,9 +13,10 @@ use crate::portfolio;
 use crate::quotes;
 use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
+use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 67] = [
+pub const IMPLEMENTED: [&str; 79] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -83,10 +84,30 @@ pub const IMPLEMENTED: [&str; 67] = [
     "saveLibraryItem",
     "deleteLibraryItem",
     "demosData",
+    "usersData",
+    "createUser",
+    "updateUser",
+    "deleteUser",
+    "resetUserPassword",
+    "saveRole",
+    "resetRole",
+    "provisionalPassword",
+    "changePassword",
+    "saveUserAvatar",
+    "userTheme",
+    "saveUserTheme",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
     IMPLEMENTED.contains(&method)
+}
+
+pub fn is_super_method(method: &str) -> bool {
+    matches!(
+        method,
+        "usersData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
+            | "provisionalPassword"
+    )
 }
 
 pub fn allowed(user: &PublicUser, method: &str) -> bool {
@@ -133,6 +154,9 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "libraryData" | "deleteLibraryItem" => has_perm(user, "library"),
         "saveLibraryItem" => can_access_all(user, &["library", "edit"]),
         "demosData" => has_perm(user, "demos"),
+        "usersData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
+        | "provisionalPassword" => user.is_super,
+        "changePassword" | "saveUserAvatar" | "userTheme" | "saveUserTheme" => true,
         _ => false,
     }
 }
@@ -228,6 +252,18 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "saveLibraryItem" => content::save_library_item(conn, payload, actor, flag),
             "deleteLibraryItem" => content::delete_library_item(conn, payload, actor, flag),
             "demosData" => demos::catalog_data(conn, actor),
+            "usersData" => user_admin::users_data(conn, user),
+            "createUser" => user_admin::create_user(conn, &state.config.db_path, payload),
+            "updateUser" => user_admin::update_user(conn, payload, user),
+            "deleteUser" => user_admin::delete_user(conn, payload, user),
+            "resetUserPassword" => user_admin::reset_user_password(conn, &state.config.db_path, payload),
+            "saveRole" => user_admin::save_role(conn, payload, user),
+            "resetRole" => user_admin::reset_role(conn, payload, user),
+            "provisionalPassword" => user_admin::provisional_password(conn, &state.config.db_path, payload),
+            "changePassword" => user_admin::change_password(conn, payload, user),
+            "saveUserAvatar" => user_admin::save_user_avatar(conn, payload, user),
+            "userTheme" => Ok(user_admin::user_theme(user)),
+            "saveUserTheme" => user_admin::save_user_theme(conn, payload, user),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

@@ -19,6 +19,7 @@ mod rpc;
 mod settings;
 mod smtp;
 mod state;
+mod user_admin;
 mod users;
 mod util;
 
@@ -182,6 +183,9 @@ async fn rpc_handler(
     if !rpc::is_implemented(&method) {
         return json_response(StatusCode::NOT_FOUND, json!({ "error": format!("Método no disponible: {method}") }));
     }
+    if rpc::is_super_method(&method) && !user.is_super {
+        return json_response(StatusCode::FORBIDDEN, json!({ "error": "Solo el super usuario puede administrar usuarios" }));
+    }
     if !rpc::allowed(&user, &method) {
         return json_response(StatusCode::FORBIDDEN, json!({ "error": "No tienes permiso para esta acción" }));
     }
@@ -274,6 +278,43 @@ async fn guia_handler(State(state): State<AppState>, method: Method, headers: He
     }
 }
 
+async fn avatar_handler(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    method: Method,
+    headers: HeaderMap,
+) -> Response {
+    let Some(user) = session_from(&state, &headers) else {
+        return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
+    };
+    let id_valido = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if method != Method::GET || !id_valido {
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": "Ruta no encontrada" }));
+    }
+    let target = match state.db.with_conn(|conn| Ok(find_by_id(conn, &id)?)) {
+        Ok(Some(row)) => row,
+        Ok(None) => return json_response(StatusCode::NOT_FOUND, json!({ "error": "Foto de perfil no encontrada" })),
+        Err(err) => return json_response(StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": err.to_string() })),
+    };
+    if !target.activo && !user.is_super {
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": "Foto de perfil no encontrada" }));
+    }
+    let image = match state.db.with_conn_app(|conn| user_admin::get_avatar(conn, &id)) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return json_response(StatusCode::NOT_FOUND, json!({ "error": "Foto de perfil no encontrada" })),
+        Err(err) => return json_response(err.status, json!({ "error": err.message })),
+    };
+    let len = image.len();
+    let mut res = Response::new(Body::from(image));
+    *res.status_mut() = StatusCode::OK;
+    let h = res.headers_mut();
+    h.insert(CONTENT_TYPE, HeaderValue::from_static("image/jpeg"));
+    h.insert(CACHE_CONTROL, HeaderValue::from_static("private, max-age=300"));
+    h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    h.insert("content-length", HeaderValue::from_str(&len.to_string()).unwrap_or(HeaderValue::from_static("0")));
+    res
+}
+
 async fn fallback(State(state): State<AppState>, method: Method, uri: Uri) -> Response {
     let path = uri.path();
     if method == Method::GET && state.config.serve_static {
@@ -321,6 +362,7 @@ async fn main() {
         .route("/api/demos", any(demos_handler))
         .route("/api/demos/", any(demos_handler))
         .route("/api/demos/{*rest}", any(demos_handler))
+        .route("/api/avatars/{id}", any(avatar_handler))
         .fallback(fallback)
         .with_state(state);
 
