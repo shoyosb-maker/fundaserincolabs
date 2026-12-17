@@ -29,12 +29,13 @@ ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
 Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
-6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (96 metodos RPC y
-rutas HTTP de demos/legales/avatares/archivos/media). Dentro de 7B-2C ya
-estan completadas y validadas la recuperacion publica de contrasena y la
-gestion/consulta de conversaciones y notificaciones. Quedan
-automatizaciones, webhooks, Meta/WhatsApp, deliverChatMessage y demas
-pendientes de 7B-2C.
+6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (99 metodos RPC y
+rutas HTTP de demos/legales/avatares/archivos/media/webhooks). Dentro de
+7B-2C ya estan completadas y validadas la recuperacion publica de
+contrasena, la gestion/consulta de conversaciones y notificaciones, y la
+base publica de webhooks Meta con recepcion de mensajes. Quedan
+automatizaciones, Meta/WhatsApp, deliverChatMessage, tareas asincronas de
+webhooks y demas pendientes de 7B-2C.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -871,10 +872,95 @@ Validacion realizada:
 - cargo test OK: 51 pruebas unitarias en total (5 nuevas de chats).
 - Archivos, procesos, puertos y bases temporales eliminados.
 
+--------------------------------------------------------------------
+FASE 7B-2C (PARCIAL 3) - WEBHOOKS META Y RECEPCION DE MENSAJES COMPLETADOS
+(commit ef882e3 en main)
+--------------------------------------------------------------------
+Alcance: endpoint publico /api/webhooks/meta (verificacion GET, recepcion
+POST con firma HMAC y registro de eventos), diagnostico/limpieza y guardado
+en Conversaciones de mensajes entrantes de WhatsApp, Messenger e Instagram.
+Archivos nuevos/modificados:
+- rust-backend/src/webhooks.rs   (nuevo: firma, verificacion, resumen de
+                                   eventos, recepcion, info, selfTest y
+                                   limpieza; 3 pruebas unitarias)
+- rust-backend/src/chats.rs      (ingesta de mensajes Direct y WhatsApp,
+                                   persistencia ligera y contadores)
+- rust-backend/src/main.rs       (modulo, handler y ruta publica)
+- rust-backend/src/rpc.rs        (3 metodos nuevos; 99 en total)
+
+Rutas y metodos portados:
+- GET /api/webhooks/meta: valida hub.mode=subscribe y hub.verify_token
+  contra meta_verify_token. Sin token configurado responde 400 texto
+  "Falta el verify token en Ajustes"; token/modo incorrecto 403
+  "Verificación rechazada". En exito guarda meta_verified_at y responde
+  200 con hub.challenge. Registra cada intento en webhook_events (kind
+  verify, simulado segun dry_run, signature_ok solo en exito). Cabeceras
+  text/plain, no-store y nosniff.
+- POST /api/webhooks/meta: limite 256 KB (longitud UTF-16) con 413
+  "Payload demasiado grande". Con meta_app_secret configurado exige
+  cabecera x-hub-signature-256 valida (HMAC-SHA256 de sha256=<hex>,
+  comparacion de tiempo constante); firma ausente/incorrecta responde 403
+  "Firma inválida" y registra evento kind firma. JSON invalido firmado
+  responde 400 "JSON inválido" y registra kind json. Cuerpo vacio se
+  acepta como objeto {}. Sin secreto configurado acepta sin firmar
+  (signed=false).
+- Resumen de eventos: object_type/kind, conteo de messaging, textos
+  recortados, [adjunto], postback, leído/entregado y changes; registra
+  object_type, kind, summary (300 UTF-16), payload (8000 UTF-16),
+  signature_ok, simulado, remote_ip (X-Forwarded-For o socket) y
+  received_at. Conserva los 500 eventos mas recientes. Responde 200
+  {received, mode, signed, object, mensajes, leads}.
+- Ingesta entrante en app_state/chatsData y chatThreads:
+  * WhatsApp: empareja hilo por digitos de telefono, crea CNV-<max+1>,
+    busca cuenta por telefono normalizado, toma nombre del perfil del
+    contacto, interpreta texto/boton/interactivo/documento/imagen/audio/
+    video/sticker/ubicacion y tipo desconocido, evita duplicados por
+    externo_msg_id con igualdad estricta JS, incrementa no_leidos y
+    actualiza ultimo, ultima_fecha, estado abierto, counts y canales.hilos.
+  * Messenger/Instagram (object page/instagram): empareja por canal
+    normalizado y externo_id, crea hilo CNV-<max+1>, textos, quick_reply,
+    adjuntos y postback; ignora ecos, read/delivery/reaction y eventos sin
+    message; evita duplicados por mid, actualiza horasDesdeEntrante=0,
+    ventanaAbierta=true, no_leidos y resumen del hilo/slot.
+  * Genera ids MSG-<base36>-<secuencia>, fechas ISO desde timestamps de
+    Meta o nowIso y persiste chatsData/chatThreads igual que Node.
+- webhookInfo (integrations o settings): modo, url, verifyToken, appId,
+  firmaActiva, verificadoAt del ultimo verify valido, total y ultimos 10
+  eventos con payload recortado a 1500.
+- webhookSelfTest (integrations o settings): checks de Verify token, App
+  secret, firma de prueba HMAC y modo de operacion, con ok/detalles.
+- clearWebhookEvents (integrations o settings): elimina webhook_events.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de crm.db: 61 PASS / 0 FAIL.
+- Cubiertos GET verify (sin token, modo/token incorrectos, parametros
+  ausentes/duplicados, challenge codificado, challenge >120, modo real),
+  metodos no permitidos, permisos y 401/403 de los 3 RPC.
+- POST: limite 256 KB, firma invalida/ausente/mayusculas, JSON invalido,
+  cuerpo vacio, sin secreto, resumen de eventos complejos/solo changes/
+  postback/adjunto/vacio/sin object, truncados y tabla completa de eventos.
+- Ingesta Messenger (5 mensajes nuevos de 12 eventos), Instagram (1) y
+  WhatsApp (13 de 14, incluye duplicado textual, ids numericos repetidos
+  que JS no considera duplicados, fallback de contacto, cuenta vinculada,
+  hilo existente, hilo nuevo, multiples tipos de mensaje, contadores y
+  canales). Estado chatsData/chatThreads comparado e identico.
+- Solo se normalizaron ids MSG generados, timestamps generados y
+  received_at/meta_verified_at; ningun valor funcional fue enmascarado.
+- cargo test OK: 54 pruebas unitarias en total (3 nuevas de webhooks).
+- Archivos, procesos, puertos y bases temporales eliminados.
+
+Pendiente de webhooks/Meta fuera de esta subfase:
+- Procesamiento asincrono de Lead Ads (meta.processWebhook): por ahora
+  POST cuenta los cambios leadgen en la respuesta pero no inserta ni
+  enriquece meta_leads ni crea oportunidades. No enviar leads reales hasta
+  portarlo.
+- Transcripcion asincrona de audios de WhatsApp (requiere IA/voz) y
+  refresco de perfil Messenger/Instagram via Graph API.
+- Ordenes por WhatsApp a la IA y respuestas salientes automaticas.
+Estas tareas no afectan la ingesta sincronica de mensajes ya validada.
+
 Pendiente dentro de 7B-2C:
 - Bloqueo de acceso y automatizaciones.
-- Webhooks publicos /api/webhooks/meta, webhookVerify/webhookReceive,
-  webhookInfo, selfTest y limpieza de eventos.
 - Meta/WhatsApp: metaData/config/templates/leads/embedded signup/test.
 - deliverChatMessage y envio saliente a canales de Meta.
 - Aceptaciones legales; reportes/CSV/IA/analitica restantes.
