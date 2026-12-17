@@ -69,7 +69,7 @@ Validado:
 - Produccion Node sigue activa.
 
 --------------------------------------------------------------------
-FASE 3 - COMPLETADA Y VALIDADA (commit de fase 3 en main)
+FASE 3 - COMPLETADA Y VALIDADA (commit 23cb6a0 en main)
 --------------------------------------------------------------------
 Alcance: cotizaciones y pipeline.
 Archivos nuevos/modificados:
