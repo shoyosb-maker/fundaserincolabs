@@ -1,0 +1,246 @@
+mod api;
+mod auth;
+mod config;
+mod db;
+mod settings;
+mod state;
+mod users;
+
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::{Body, Bytes};
+use axum::extract::{ConnectInfo, State};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
+use axum::response::Response;
+use axum::routing::{get, post};
+use serde_json::{Value, json};
+
+use crate::api::{VERSION, bootstrap, health};
+use crate::auth::{COOKIE_NAME, session_cookie};
+use crate::config::Config;
+use crate::db::Db;
+use crate::state::AppState;
+use crate::users::{AuthOutcome, PublicUser, acceso_vencido, authenticate, find_by_id, to_public, touch_last_access};
+
+fn json_response(status: StatusCode, body: Value) -> Response {
+    let bytes = serde_json::to_vec(&body).unwrap_or_else(|_| b"{\"error\":\"Error interno\"}".to_vec());
+    let mut res = Response::new(Body::from(bytes));
+    *res.status_mut() = status;
+    let headers = res.headers_mut();
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json; charset=utf-8"));
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    res
+}
+
+fn json_with_cookie(status: StatusCode, body: Value, cookie: String) -> Response {
+    let mut res = json_response(status, body);
+    if let Ok(value) = HeaderValue::from_str(&cookie) {
+        res.headers_mut().insert(SET_COOKIE, value);
+    }
+    res
+}
+
+fn parse_cookies(header: Option<&str>) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for pair in header.unwrap_or("").split(';') {
+        let Some((key, value)) = pair.split_once('=') else { continue };
+        out.insert(key.trim().to_string(), value.trim().to_string());
+    }
+    out
+}
+
+fn is_https(headers: &HeaderMap) -> bool {
+    headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|v| v.trim().eq_ignore_ascii_case("https"))
+        .unwrap_or(false)
+}
+
+fn client_ip(headers: &HeaderMap, addr: &SocketAddr) -> String {
+    if let Some(v) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+        if let Some(first) = v.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
+            return first.to_string();
+        }
+    }
+    addr.ip().to_string()
+}
+
+fn session_from(state: &AppState, headers: &HeaderMap) -> Option<PublicUser> {
+    let cookie = headers.get(COOKIE).and_then(|v| v.to_str().ok());
+    let token = parse_cookies(cookie).get(COOKIE_NAME).cloned()?;
+    let claim = state.auth.verify_token(&token)?;
+    let row = state.db.with_conn(|conn| find_by_id(conn, &claim.u)).ok()??;
+    if !row.activo || acceso_vencido(&row) {
+        return None;
+    }
+    Some(to_public(&row))
+}
+
+async fn health_handler(State(state): State<AppState>) -> Response {
+    json_response(StatusCode::OK, health(&state))
+}
+
+async fn session_handler(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    match session_from(&state, &headers) {
+        Some(user) => json_response(StatusCode::OK, json!({ "authenticated": true, "user": user })),
+        None => json_response(StatusCode::OK, json!({ "authenticated": false })),
+    }
+}
+
+async fn login_handler(
+    State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let ip = client_ip(&headers, &addr);
+    if state.auth.rate_limited(&ip) {
+        return json_response(StatusCode::TOO_MANY_REQUESTS, json!({ "error": "Demasiados intentos. Espera 5 minutos." }));
+    }
+    if body.len() > 8192 {
+        return json_response(StatusCode::PAYLOAD_TOO_LARGE, json!({ "error": "Solicitud demasiado grande" }));
+    }
+    let raw = String::from_utf8_lossy(&body);
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let payload: Value = if raw.trim().is_empty() {
+        json!({})
+    } else {
+        match serde_json::from_str(raw) {
+            Ok(v) => v,
+            Err(_) => return json_response(StatusCode::BAD_REQUEST, json!({ "error": "JSON inválido" })),
+        }
+    };
+    let usuario = payload
+        .get("usuario")
+        .or_else(|| payload.get("user"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let password = payload.get("password").and_then(Value::as_str).unwrap_or("").to_string();
+
+    let outcome = match state.db.with_conn(|conn| authenticate(conn, &usuario, &password)) {
+        Ok(v) => v,
+        Err(err) => return json_response(StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": err.to_string() })),
+    };
+    match outcome {
+        AuthOutcome::Expired(message) => {
+            json_response(StatusCode::UNAUTHORIZED, json!({ "error": message, "vencido": true }))
+        }
+        AuthOutcome::Invalid => {
+            json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Usuario o contraseña incorrectos" }))
+        }
+        AuthOutcome::Success(row) => {
+            state.auth.reset_attempts(&ip);
+            let _ = state.db.with_conn(|conn| touch_last_access(conn, &row.id));
+            let token = state.auth.issue_token(&row.id);
+            let max_age = state.auth.ttl_hours * 3600;
+            let cookie = session_cookie(is_https(&headers), &token, max_age);
+            let user = to_public(&row);
+            json_with_cookie(StatusCode::OK, json!({ "ok": true, "user": user }), cookie)
+        }
+    }
+}
+
+async fn logout_handler(headers: HeaderMap) -> Response {
+    let cookie = session_cookie(is_https(&headers), "", 0);
+    json_with_cookie(StatusCode::OK, json!({ "ok": true }), cookie)
+}
+
+async fn bootstrap_handler(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(user) = session_from(&state, &headers) else {
+        return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
+    };
+    json_response(StatusCode::OK, json!({ "result": bootstrap(&state, &user) }))
+}
+
+fn mime_for(path: &std::path::Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
+        Some("html") => "text/html; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("js") => "application/javascript; charset=utf-8",
+        Some("json") => "application/json; charset=utf-8",
+        Some("png") => "image/png",
+        Some("ico") => "image/x-icon",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("svg") => "image/svg+xml",
+        Some("mp4") => "video/mp4",
+        Some("webm") => "video/webm",
+        Some("glb") => "model/gltf-binary",
+        _ => "application/octet-stream",
+    }
+}
+
+fn static_response(body: Vec<u8>, mime: &'static str, cache: &'static str) -> Response {
+    let len = body.len();
+    let mut res = Response::new(Body::from(body));
+    *res.status_mut() = StatusCode::OK;
+    let headers = res.headers_mut();
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static(mime));
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static(cache));
+    headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    headers.insert("content-length", HeaderValue::from_str(&len.to_string()).unwrap_or(HeaderValue::from_static("0")));
+    res
+}
+
+async fn fallback(State(state): State<AppState>, method: Method, uri: Uri) -> Response {
+    let path = uri.path();
+    if method == Method::GET && state.config.serve_static {
+        if path == "/" || path == "/index.html" {
+            return match tokio::fs::read(state.config.index_file()).await {
+                Ok(bytes) => static_response(bytes, "text/html; charset=utf-8", "no-store"),
+                Err(_) => json_response(StatusCode::NOT_FOUND, json!({ "error": "index.html no encontrado" })),
+            };
+        }
+        if let Some(rest) = path.strip_prefix("/assets/") {
+            let safe = !rest.split('/').any(|p| p.is_empty() || p == "." || p == ".." || p.contains('\\'));
+            if safe {
+                let file = state.config.root_dir.join("assets").join(rest);
+                if let Ok(bytes) = tokio::fs::read(&file).await {
+                    return static_response(bytes, mime_for(&file), "public, max-age=3600");
+                }
+            }
+            return json_response(StatusCode::NOT_FOUND, json!({ "error": "Archivo no encontrado" }));
+        }
+    }
+    if let Some(rest) = path.strip_prefix("/api/rpc/") {
+        let method_name = rest.trim_matches('/');
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": format!("Método no disponible: {method_name}") }));
+    }
+    json_response(StatusCode::NOT_FOUND, json!({ "error": "Ruta no encontrada" }))
+}
+
+#[tokio::main]
+async fn main() {
+    let config = Arc::new(Config::from_env());
+    let _ = std::fs::create_dir_all(&config.files_dir);
+    let db = Arc::new(Db::open(&config.db_path).expect("no se pudo abrir la base de datos"));
+    let auth = Arc::new(auth::Auth::new(&config.auth_secret, config.auth_ttl_hours));
+    let state = AppState { config: config.clone(), db, auth };
+
+    let app = Router::new()
+        .route("/api/health", get(health_handler))
+        .route("/api/session", get(session_handler))
+        .route("/api/login", post(login_handler))
+        .route("/api/logout", post(logout_handler))
+        .route("/api/rpc/bootstrap", post(bootstrap_handler))
+        .fallback(fallback)
+        .with_state(state);
+
+    let addr = format!("{}:{}", config.host, config.port);
+    let listener = tokio::net::TcpListener::bind(&addr).await.expect("no se pudo abrir el puerto");
+    println!("API Fundaserinco Rust {VERSION} escuchando en http://{addr}");
+    let _ = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await;
+}

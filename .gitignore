@@ -6,6 +6,7 @@
 
 # Dependencias
 node_modules/
+/rust-backend/target/
 
 # Base de datos y archivos locales del backend
 server/data/
