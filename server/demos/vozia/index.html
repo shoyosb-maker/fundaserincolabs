@@ -500,6 +500,10 @@
     .real-transcript-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
     .real-transcript-actions .muted { font-size: 11.5px; }
     .real-call-summary { margin: 0 0 10px; color: #dcdcf0; font-size: 12.5px; line-height: 1.55; padding: 10px 12px; border-radius: 10px; background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.18); }
+    .analysis-transcript-wrap { margin: 0 0 16px; }
+    .analysis-transcript-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+    .analysis-transcript-head .a-title { margin: 0; }
+    .analysis-transcript { max-height: 340px; min-height: 0; }
 
     /* ------------------------------------------------------------ responsive */
     @media (max-width: 1080px) {
@@ -2112,6 +2116,23 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
         : '<span class="muted">Sin datos.</span>';
       const sourceLabel = entry.source === 'sample' ? 'Ejemplo' : (entry.source === 'real' ? 'Llamada real' : 'Llamada simulada');
       const urgText = a.urgencia === 'alta' ? 'Requiere seguimiento pronto' : a.urgencia === 'baja' ? 'Sin prisa inmediata' : 'Seguimiento normal';
+      const agentLabel = entry.agentName || 'Agente';
+      const transcript = Array.isArray(entry.transcript) ? entry.transcript.filter((m) => m && String(m.text || '').trim()) : [];
+      const transcriptHtml = transcript.length
+        ? `<div class="analysis-transcript-wrap">
+            <div class="analysis-transcript-head"><div class="a-title">Transcripción de la llamada</div><span class="muted">${transcript.length} mensajes</span></div>
+            <div class="real-transcript analysis-transcript" tabindex="0" aria-label="Transcripción de la llamada">${transcript.map((m) => {
+              const isAgent = m.role === 'agent';
+              return `<div class="real-line ${isAgent ? 'agent' : 'caller'}">
+                <span class="who">${esc(isAgent ? agentLabel : 'Cliente')}</span>
+                <span class="txt">${esc(m.text).replace(/\n/g, '<br>')}</span>
+              </div>`;
+            }).join('')}</div>
+          </div>`
+        : `<div class="analysis-transcript-wrap">
+            <div class="analysis-transcript-head"><div class="a-title">Transcripción de la llamada</div></div>
+            <div class="real-transcript analysis-transcript"><div class="real-transcript-empty">Esta llamada no tiene transcripción guardada.</div></div>
+          </div>`;
       box.innerHTML = `
         <div class="result-meta">
           <span class="badge violet">${sourceLabel}</span>
@@ -2142,6 +2163,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
             <div class="kpi-sub">Duración ${fmtTime(entry.duration || 0)}</div>
           </div>
         </div>
+        ${transcriptHtml}
         <div class="analysis-grid">
           <div class="a-block wide"><div class="a-title">Resumen ejecutivo</div><div class="a-text">${esc(a.resumen)}</div></div>
           <div class="a-block"><div class="a-title">Intención principal</div><div class="a-text">${esc(a.intencion)}</div></div>
