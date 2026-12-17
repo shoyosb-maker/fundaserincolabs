@@ -240,7 +240,7 @@ transaccional.js por eventos) no se portaron en esta fase; solo las
 plantillas/eventos expuestos por RPC y el correo general/cola/sendQuote.
 
 --------------------------------------------------------------------
-FASE 5A - COMPLETADA Y VALIDADA (commit de fase 5A en main)
+FASE 5A - COMPLETADA Y VALIDADA (commit 91fa6d7 en main)
 --------------------------------------------------------------------
 Alcance: agenda, reuniones y configuracion de la sala.
 Archivos nuevos/modificados:
