@@ -167,7 +167,7 @@ Fuera de la fase 3:
   email. No se implementa en quotes.rs todavia.
 
 --------------------------------------------------------------------
-FASE 4 - COMPLETADA Y VALIDADA (commit de fase 4 en main)
+FASE 4 - COMPLETADA Y VALIDADA (commit 2dd7e4b en main)
 --------------------------------------------------------------------
 Alcance: correo saliente SMTP/TLS, plantillas, bandeja, cola, adjuntos y
 envio de cotizaciones (sendQuote).
