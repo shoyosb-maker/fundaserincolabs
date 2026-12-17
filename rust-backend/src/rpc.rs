@@ -5,6 +5,7 @@ use crate::accounts;
 use crate::admin_ops;
 use crate::agenda;
 use crate::api;
+use crate::attachments;
 use crate::content;
 use crate::demos;
 use crate::email;
@@ -18,7 +19,7 @@ use crate::states;
 use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 88] = [
+pub const IMPLEMENTED: [&str; 91] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -107,6 +108,9 @@ pub const IMPLEMENTED: [&str; 88] = [
     "auditData",
     "statesData",
     "saveState",
+    "createAttachment",
+    "deleteAttachment",
+    "attachmentsFor",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -175,6 +179,7 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "setAccountsDemo" => can_access_all(user, &["settings", "edit"]),
         "auditData" => can_access_any(user, &["settings", "reports"]),
         "statesData" | "saveState" => true,
+        "createAttachment" | "deleteAttachment" | "attachmentsFor" => true,
         _ => false,
     }
 }
@@ -291,6 +296,9 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "auditData" => admin_ops::audit_data(conn, payload),
             "statesData" => states::states_data(conn, user, flag),
             "saveState" => states::save_state(conn, payload, user, flag),
+            "createAttachment" => attachments::create_attachment(conn, &state.config.files_dir, payload),
+            "deleteAttachment" => attachments::delete_attachment(conn, &state.config.files_dir, payload),
+            "attachmentsFor" => attachments::attachments_for(conn, payload),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

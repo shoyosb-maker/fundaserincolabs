@@ -4,6 +4,7 @@ mod accounts;
 mod admin_ops;
 mod agenda;
 mod api;
+mod attachments;
 mod audit;
 mod auth;
 mod config;
@@ -31,7 +32,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::{Body, Bytes};
-use axum::extract::{ConnectInfo, Path, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::Response;
@@ -317,6 +318,166 @@ async fn avatar_handler(
     res
 }
 
+fn query_value(uri: &Uri, key: &str) -> Option<String> {
+    let query = uri.query().unwrap_or("");
+    for pair in query.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (raw_key, raw_val) = pair.split_once('=').unwrap_or((pair, ""));
+        let decode = |raw: &str| -> String {
+            let plus = raw.replace('+', " ");
+            let bytes = plus.as_bytes();
+            let mut out = Vec::with_capacity(bytes.len());
+            let mut i = 0;
+            while i < bytes.len() {
+                if bytes[i] == b'%' && i + 2 < bytes.len() {
+                    let hex = |b: u8| -> Option<u8> {
+                        match b {
+                            b'0'..=b'9' => Some(b - b'0'),
+                            b'a'..=b'f' => Some(b - b'a' + 10),
+                            b'A'..=b'F' => Some(b - b'A' + 10),
+                            _ => None,
+                        }
+                    };
+                    if let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                        out.push(hi * 16 + lo);
+                        i += 3;
+                        continue;
+                    }
+                }
+                out.push(bytes[i]);
+                i += 1;
+            }
+            String::from_utf8_lossy(&out).into_owned()
+        };
+        if decode(raw_key) == key {
+            return Some(decode(raw_val));
+        }
+    }
+    None
+}
+
+fn ascii_name(name: &str) -> String {
+    let source = if name.is_empty() { "archivo" } else { name };
+    let mut out = String::new();
+    for unit in source.encode_utf16() {
+        if (0x20..=0x7e).contains(&unit) && unit != b'"' as u16 && unit != b'\\' as u16 {
+            out.push(char::from_u32(unit as u32).unwrap_or('_'));
+        } else {
+            out.push('_');
+        }
+    }
+    out
+}
+
+async fn files_handler(State(state): State<AppState>, method: Method, uri: Uri, headers: HeaderMap) -> Response {
+    let Some(_user) = session_from(&state, &headers) else {
+        return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
+    };
+    if method != Method::GET {
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": "Ruta no encontrada" }));
+    }
+    let path = uri.path();
+    let Some(rest) = path.strip_prefix("/api/files/") else {
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": "Ruta no encontrada" }));
+    };
+    let valido = !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if !valido {
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": "Archivo no encontrado" }));
+    }
+    let meta = match state.db.with_conn_app(|conn| attachments::file_meta(conn, &state.config.files_dir, rest)) {
+        Ok(Some(meta)) => meta,
+        Ok(None) => return json_response(StatusCode::NOT_FOUND, json!({ "error": "Archivo no encontrado" })),
+        Err(err) => return json_response(err.status, json!({ "error": err.message })),
+    };
+    let bytes = match tokio::fs::read(&meta.path).await {
+        Ok(bytes) => bytes,
+        Err(_) => return json_response(StatusCode::NOT_FOUND, json!({ "error": "Archivo no encontrado" })),
+    };
+    let download = query_value(&uri, "download").as_deref() == Some("1")
+        || (query_value(&uri, "inline").as_deref() != Some("1") && meta.kind == "vector");
+    let size = bytes.len();
+    let mut res = Response::new(Body::from(bytes));
+    *res.status_mut() = StatusCode::OK;
+    let h = res.headers_mut();
+    h.insert(CONTENT_TYPE, HeaderValue::from_str(&meta.mime).unwrap_or(HeaderValue::from_static("application/octet-stream")));
+    h.insert(CACHE_CONTROL, HeaderValue::from_static("private, max-age=60"));
+    h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    h.insert("content-length", HeaderValue::from_str(&size.to_string()).unwrap_or(HeaderValue::from_static("0")));
+    let disposition = format!(
+        "{}; filename=\"{}\"; filename*=UTF-8''{}",
+        if download { "attachment" } else { "inline" },
+        ascii_name(&meta.nombre),
+        attachments::encode_uri_component(&meta.nombre)
+    );
+    if let Ok(value) = HeaderValue::from_str(&disposition) {
+        h.insert("content-disposition", value);
+    }
+    if meta.ext == "svg" {
+        h.insert("content-security-policy", HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'; sandbox"));
+    }
+    res
+}
+
+fn media_mime(path: &std::path::Path) -> Option<&'static str> {
+    let ext = path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
+    match ext.as_str() {
+        "html" => Some("text/html; charset=utf-8"),
+        "css" => Some("text/css; charset=utf-8"),
+        "js" => Some("application/javascript; charset=utf-8"),
+        "json" => Some("application/json; charset=utf-8"),
+        "png" => Some("image/png"),
+        "ico" => Some("image/x-icon"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        "svg" => Some("image/svg+xml"),
+        "mp4" => Some("video/mp4"),
+        "webm" => Some("video/webm"),
+        "glb" => Some("model/gltf-binary"),
+        _ => None,
+    }
+}
+
+async fn media_handler(State(state): State<AppState>, method: Method, uri: Uri, headers: HeaderMap) -> Response {
+    let path = uri.path();
+    if method == Method::GET {
+        if let Some(rest) = path.strip_prefix("/api/media/") {
+            let valid_name = !rest.is_empty()
+                && rest != "."
+                && rest != ".."
+                && rest.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+            if valid_name {
+                let root = state.config.root_dir.join("server").join("media");
+                let file = root.join(rest);
+                let allowed = media_mime(&file);
+                let exists = allowed.is_some() && file.starts_with(root.join(""));
+                if !exists {
+                    return json_response(StatusCode::NOT_FOUND, json!({ "error": "Archivo no encontrado" }));
+                }
+                if let Ok(bytes) = tokio::fs::read(&file).await {
+                    let mime = allowed.unwrap_or("application/octet-stream");
+                    let len = bytes.len();
+                    let mut res = Response::new(Body::from(bytes));
+                    *res.status_mut() = StatusCode::OK;
+                    let h = res.headers_mut();
+                    h.insert(CONTENT_TYPE, HeaderValue::from_static(mime));
+                    h.insert(CACHE_CONTROL, HeaderValue::from_static("public, max-age=86400"));
+                    h.insert("accept-ranges", HeaderValue::from_static("none"));
+                    h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+                    h.insert("content-length", HeaderValue::from_str(&len.to_string()).unwrap_or(HeaderValue::from_static("0")));
+                    return res;
+                }
+                return json_response(StatusCode::NOT_FOUND, json!({ "error": "Archivo no encontrado" }));
+            }
+        }
+    }
+    if session_from(&state, &headers).is_none() {
+        return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
+    }
+    json_response(StatusCode::NOT_FOUND, json!({ "error": "Ruta no encontrada" }))
+}
+
 async fn fallback(State(state): State<AppState>, method: Method, uri: Uri) -> Response {
     let path = uri.path();
     if method == Method::GET && state.config.serve_static {
@@ -365,7 +526,14 @@ async fn main() {
         .route("/api/demos/", any(demos_handler))
         .route("/api/demos/{*rest}", any(demos_handler))
         .route("/api/avatars/{id}", any(avatar_handler))
+        .route("/api/files", any(files_handler))
+        .route("/api/files/", any(files_handler))
+        .route("/api/files/{*rest}", any(files_handler))
+        .route("/api/media", any(media_handler))
+        .route("/api/media/", any(media_handler))
+        .route("/api/media/{*rest}", any(media_handler))
         .fallback(fallback)
+        .layer(DefaultBodyLimit::max(20 * 1024 * 1024))
         .with_state(state);
 
     let addr = format!("{}:{}", config.host, config.port);
