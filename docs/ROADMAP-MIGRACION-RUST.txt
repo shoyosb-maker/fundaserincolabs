@@ -28,9 +28,10 @@ Reglas de la migracion:
 ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
-Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A y
-6B completadas y validadas (67 metodos RPC y rutas HTTP de demos/legales).
-La siguiente fase es usuarios, roles y ajustes (fase 7).
+Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
+6B y 7A completadas y validadas (79 metodos RPC y rutas HTTP de
+demos/legales/avatares). La siguiente fase es 7B: ajustes, automatizaciones,
+medios y demas pendientes de la fase 7.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -516,13 +517,86 @@ Fase 6 completa (6A + 6B): proyectos, biblioteca, demos, VozIA,
 proveedores proxy y paginas legales publicas portados y validados.
 
 --------------------------------------------------------------------
-FASE 7 - PENDIENTE: USUARIOS, ROLES Y AJUSTES
+FASE 7A - COMPLETADA Y VALIDADA (commit 241aed5 en main)
 --------------------------------------------------------------------
-- CRUD de usuarios, roles, permisos, reseteo/cambio de contrasena,
-  invitados, temas y bloqueo de acceso.
-- Guardado de ajustes privados y claves.
-- Automatizaciones, webhooks, Meta/WhatsApp y transacciones.
-- Archivos/adjuntos/avatares y servido de medios; aceptaciones legales.
+Alcance: usuarios, roles/permisos, contrasenas, temas y avatar.
+Archivos modificados:
+- rust-backend/src/user_admin.rs        (nuevo: CRUD usuarios, roles,
+                                         temas, avatar y AES-GCM)
+- rust-backend/src/users.rs             (permisos por objeto/lista, tema
+                                         normalizado, URL de avatar exacta)
+- rust-backend/src/main.rs              (modulo, restriccion super y ruta
+                                         GET /api/avatars/:id)
+- rust-backend/src/rpc.rs               (12 metodos nuevos y permisos)
+- rust-backend/Cargo.toml / Cargo.lock  (aes-gcm 0.10 para provisionales)
+
+Metodos RPC portados:
+- Solo super usuario (403 "Solo el super usuario puede administrar
+  usuarios" para el resto): usersData, createUser, updateUser, deleteUser,
+  resetUserPassword, saveRole, resetRole, provisionalPassword.
+- Cualquier usuario autenticado: changePassword, saveUserAvatar, userTheme,
+  saveUserTheme.
+
+Implementado:
+- usersData con usuarios publicos, catalogo de 7 roles con permisos
+  efectivos/predeterminados/usuarios/personalizado, 19 secciones y 6
+  acciones.
+- createUser: normalizacion/validacion de usuario, nombre, contrasena y
+  email; rol desconocido cae a lectura; invitado prohibido; permisos por
+  rol o explicitos (objeto o lista); debe_cambiar/activo con reglas JS;
+  password provisional cifrada; IDs USR-*.
+- updateUser: campos ausentes conservan valor; cambios de rol aplican
+  permisos del rol salvo permisos explicitos; proteccion para no quitarse
+  super, no dejar sin super activo y usuario duplicado.
+- deleteUser: bloquea autoeliminacion y ultimo super activo; devuelve
+  eliminado.
+- changePassword: verifica actual, valida nueva, exige distinta, limpia
+  pass_temporal/debe_cambiar. resetUserPassword: asigna hash scrypt y nueva
+  provisional cifrada. provisionalPassword: descifra AES-256-GCM solo
+  mientras debe_cambiar y existe pass_temporal.
+- Clave de provisionales en .passkey junto a la DB (32 bytes, 0600 en
+  Unix), compatible con Node; formato iv.tag.datos en base64url.
+- saveRole/resetRole: override en role_permissions, validacion de rol,
+  super protegido, actualizacion opcional de usuarios segun aplicar
+  (solo false booleano o "false" desactivan), catalogos actualizados.
+- Temas: normalizacion de 11 colores hex, 8 fuentes exactas, radio 0..28
+  con redondeo JS y fondoModo video/imagen/ninguno; merge sobre tema actual.
+- saveUserAvatar: solo foto propia salvo super; valida data URI JPG,
+  base64 canonico, firma SOI/EOI y limite 350 KB; vacio/null borra.
+- GET /api/avatars/:id: requiere sesion, usuario activo o super, entrega
+  image/jpeg con cache privada 300 s y validacion de avatar almacenado.
+- toPublic ahora genera la URL de avatar con encodeURIComponent y el tema
+  guardado con la misma normalizacion de Node.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de la base: 165 PASS / 0 FAIL.
+- Cubiertos todos los metodos anteriores, errores/validaciones, permisos
+  super, proteccion del ultimo super, logins con contrasenas cambiadas/
+  reseteadas, roles con aplicar true/false/0/"false", temas y avatar
+  (incluidos binarios JPG validos, limites y accesos denegados).
+- Estado final SQLite identico: users (5 filas) y role_permissions (1 fila),
+  normalizando hashes/IDs/cifrados/timestamps para comparar.
+- cargo test OK: 34 pruebas unitarias en total (5 nuevas de user_admin:
+  temas, avatar, permisos y AES-GCM).
+- Archivos, procesos y bases temporales eliminados.
+
+Nota tecnica:
+- Las migraciones de arranque de Node (ensureAgendaSection,
+  ensureProjectsLibrarySections, ensureSalaSection, ensureDemosSection,
+  ensureVentasSameAsGerente) no se reejecutan en Rust; la base ya migrada
+  por Node es la fuente. En pruebas se alineo el estado inicial para que
+  Node no modificara permisos al arrancar.
+- Falta portar /api/files y adjuntos (FASE 7B).
+
+--------------------------------------------------------------------
+FASE 7B - PENDIENTE: AJUSTES, AUTOMATIZACIONES, MEDIOS Y DEMAS
+--------------------------------------------------------------------
+- Guardado de ajustes privados y claves (settingsData, saveSettings).
+- Limpiar datos, modo operacion, estados, demoData/setAccountsDemo.
+- Automatizaciones, webhooks, Meta/WhatsApp, chats y notificaciones.
+- Archivos/adjuntos/avatares: /api/files, createAttachment, deleteAttachment,
+  attachmentsFor; aceptaciones legales y RPC restantes.
+- requestPasswordReset/resetPassword publicos y bloqueo de acceso.
 
 --------------------------------------------------------------------
 FASE 8 - PENDIENTE: IA, ANALITICA E IMPORTACIONES
