@@ -4,12 +4,14 @@ use serde_json::Value;
 use crate::accounts;
 use crate::api;
 use crate::error::{AppError, AppResult};
+use crate::pipeline;
 use crate::portfolio;
+use crate::quotes;
 use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 14] = [
+pub const IMPLEMENTED: [&str; 26] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -24,6 +26,18 @@ pub const IMPLEMENTED: [&str; 14] = [
     "updateAccountOwner",
     "saveAccountAddress",
     "deleteAccountAddress",
+    "quotesData",
+    "quoteDetail",
+    "createQuote",
+    "addQuoteItem",
+    "saveQuote",
+    "quoteDraft",
+    "deleteQuote",
+    "pipelineData",
+    "saveDeal",
+    "moveDeal",
+    "clientPipelineData",
+    "clientPipelineMove",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -45,6 +59,13 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "updateAccountOwner" => can_access_all(user, &["account", "assign"]),
         "saveAccountAddress" => can_access_all(user, &["account", "edit"]),
         "deleteAccountAddress" => can_access_all(user, &["account", "delete"]),
+        "quotesData" | "quoteDetail" => has_perm(user, "quotes"),
+        "createQuote" | "addQuoteItem" | "saveQuote" | "quoteDraft" => can_access_all(user, &["quotes", "edit"]),
+        "deleteQuote" => can_access_all(user, &["quotes", "delete"]),
+        // Node no tiene pipelineData en METHOD_RULES: cualquier sesión autenticada puede leerlo.
+        "pipelineData" => true,
+        "clientPipelineData" => has_perm(user, "pipeline"),
+        "saveDeal" | "moveDeal" | "clientPipelineMove" => can_access_all(user, &["pipeline", "edit"]),
         _ => false,
     }
 }
@@ -74,6 +95,18 @@ pub fn dispatch(state: &AppState, method: &str, payload: &Value, user: &PublicUs
             "updateAccountOwner" => portfolio::update_account_owner(conn, payload, actor, flag),
             "saveAccountAddress" => accounts::save_account_address(conn, payload, actor, flag),
             "deleteAccountAddress" => accounts::delete_account_address(conn, payload, actor, flag),
+            "quotesData" => quotes::quotes_data(conn, actor, flag),
+            "quoteDetail" => quotes::quote_detail(conn, payload, actor, flag),
+            "createQuote" => quotes::create_quote(conn, payload, actor, flag),
+            "addQuoteItem" => quotes::add_quote_item(conn, payload, actor, flag),
+            "saveQuote" => quotes::save_quote(conn, payload, actor, flag),
+            "quoteDraft" => quotes::quote_draft(conn, payload, actor, flag),
+            "deleteQuote" => quotes::delete_quote(conn, payload, actor, flag),
+            "pipelineData" => pipeline::pipeline_data(conn, &state.config.root_dir, actor, flag),
+            "saveDeal" => pipeline::save_deal(conn, payload, actor, &state.config.root_dir),
+            "moveDeal" => pipeline::move_deal(conn, payload, actor, &state.config.root_dir),
+            "clientPipelineData" => pipeline::client_pipeline_data(conn, payload, actor, flag),
+            "clientPipelineMove" => pipeline::client_pipeline_move(conn, payload, actor, flag),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

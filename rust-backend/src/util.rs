@@ -1,4 +1,6 @@
+use chrono::{SecondsFormat, Utc};
 use rand::Rng;
+use rusqlite::Connection;
 use serde_json::Value;
 
 pub fn value_string(value: Option<&Value>) -> String {
@@ -43,7 +45,8 @@ pub fn num_value(value: Option<&Value>) -> f64 {
 }
 
 pub fn round2(value: f64) -> f64 {
-    (value * 100.0).round() / 100.0
+    let out = (value * 100.0).round() / 100.0;
+    if out == 0.0 { 0.0 } else { out }
 }
 
 pub fn base36(mut value: u128) -> String {
@@ -100,5 +103,37 @@ pub fn norm_key(input: &str) -> String {
         .join(" ")
         .trim()
         .to_string()
+}
+
+pub fn next_id(conn: &Connection, table: &str, prefix: &str, start_at: i64) -> rusqlite::Result<String> {
+    let sql = format!("SELECT id FROM {table}");
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+    let mut max = start_at - 1;
+    for row in rows.flatten() {
+        let digits: String = row.chars().rev().take_while(|c| c.is_ascii_digit()).collect::<String>().chars().rev().collect();
+        if let Ok(n) = digits.parse::<i64>() {
+            if n > max {
+                max = n;
+            }
+        }
+    }
+    Ok(format!("{prefix}-{}", max + 1))
+}
+
+pub fn now_plus_days_iso(days: i64) -> String {
+    (Utc::now() + chrono::Duration::days(days)).to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round2_normalizes_negative_zero() {
+        let empty_sum: f64 = std::iter::empty::<f64>().sum();
+        assert_eq!(round2(empty_sum).to_bits(), 0.0f64.to_bits());
+        assert_eq!(round2(-0.0).to_bits(), 0.0f64.to_bits());
+    }
 }
 

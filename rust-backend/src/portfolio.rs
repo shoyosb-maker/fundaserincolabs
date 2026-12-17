@@ -51,6 +51,37 @@ pub fn assigned_account_ids(conn: &Connection, user_id: &str) -> AppResult<Vec<S
     Ok(rows.filter_map(Result::ok).collect())
 }
 
+pub struct PortfolioScope {
+    pub ids: HashSet<String>,
+    pub names: HashSet<String>,
+}
+
+impl PortfolioScope {
+    pub fn contains(&self, account_id: &str, cuenta: &str) -> bool {
+        if !account_id.is_empty() && self.ids.contains(account_id) {
+            return true;
+        }
+        self.names.contains(&crate::util::norm_key(cuenta))
+    }
+}
+
+pub fn portfolio_scope(conn: &Connection, actor: Option<&PublicUser>, flag: i64) -> AppResult<Option<PortfolioScope>> {
+    let Some(user) = actor else { return Ok(None) };
+    if !only_own_portfolio(user) {
+        return Ok(None);
+    }
+    let ids: HashSet<String> = assigned_account_ids(conn, &user.id)?.into_iter().collect();
+    let mut names = HashSet::new();
+    let mut stmt = conn.prepare("SELECT id, nombre FROM accounts WHERE is_demo = ?")?;
+    let rows = stmt.query_map([flag], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1).unwrap_or_default())))?;
+    for (id, nombre) in rows.filter_map(Result::ok) {
+        if ids.contains(&id) {
+            names.insert(crate::util::norm_key(&nombre));
+        }
+    }
+    Ok(Some(PortfolioScope { ids, names }))
+}
+
 pub fn assignable_users_json(conn: &Connection) -> AppResult<Value> {
     let users = list_users(conn)?;
     let mut out = Vec::new();

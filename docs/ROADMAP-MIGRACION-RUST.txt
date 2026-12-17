@@ -1,0 +1,238 @@
+====================================================================
+FUNDASERINCO CRM - ROADMAP DE MIGRACION DE NODE.JS A RUST
+====================================================================
+Actualizado: 2026-12-17
+Repositorio: shoyosb-maker/fundaserincolabs
+Ruta local: E:\fundaserinco assets\CRM FUNDASERINCO
+Backend Rust: rust-backend/
+
+OBJETIVO
+-------
+Migrar el backend del CRM (hoy Node.js/JavaScript en server/) a Rust de
+forma incremental y verificable, sin afectar produccion mientras no exista
+paridad funcional completa.
+
+Reglas de la migracion:
+- Produccion sigue corriendo con Node.js (servicio fundaserinco, activo).
+- Se conserva el mismo esquema SQLite (server/data/crm.db), el mismo
+  contrato JSON/HTTP y los mismos permisos por rol.
+- Los endpoints RPC se habilitan en Rust por fases, solo despues de probar
+  paridad contra Node sobre copias temporales de la base.
+- No ejecutar Rust contra la base de produccion hasta la fase de corte.
+- Los tokens/cookies de sesion, hashes scrypt y respuestas son compatibles
+  entre Node y Rust.
+- Los archivos no rastreados del CRM (xlsx, videos, fondos) no se tocan ni
+  se commitean.
+- El binario Rust vive en rust-backend/target/ (ignorado por git).
+
+ESTADO GENERAL
+--------------
+Produccion: Node.js activo y sin cambios de arranque.
+Rust: backend paralelo compilable, con fases 1, 2 y 3 completadas y
+validadas. La siguiente fase es correo/sendQuote (fase 4).
+
+--------------------------------------------------------------------
+FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
+--------------------------------------------------------------------
+Alcance: base del crate, autenticacion, sesion, salud, bootstrap y
+archivos estaticos.
+- Crate Axum 0.8 + Tokio + rusqlite bundled + HMAC/SHA-256 + scrypt.
+- Configuracion por entorno: HOST, PORT (por defecto 8790), DB_PATH,
+  FILES_DIR, CRM_ROOT, AUTH_SECRET, AUTH_TTL_HOURS, SERVE_STATIC.
+- SQLite WAL, foreign_keys=ON, busy_timeout.
+- Login/logout/session compatibles: cookie lg_session, token firmado
+  igual que Node, contrasenas scrypt, rate limit de intentos.
+- Health, bootstrap, usuarios/roles/permisos/tema, ajustes publicos.
+- Servido de archivos estaticos.
+- Validado con pruebas unitarias y paridad Node/Rust (tokens cruzados,
+  login, bootstrap, 401, logout, estaticos).
+- Commit subido a main.
+
+--------------------------------------------------------------------
+FASE 2 - COMPLETADA Y COMMITEADA (commit 879c857)
+--------------------------------------------------------------------
+Alcance: clientes, cartera/asignaciones, edicion/eliminacion y auditoria.
+Modulos Rust: error.rs, audit.rs, util.rs, portfolio.rs, accounts.rs,
+rpc.rs.
+Metodos RPC portados:
+- accountsList, assignableUsers, accountDetail, clientsRepo
+- clientAssign, clientGestion, clientsHistory
+- createAccount, updateAccount, deleteAccount
+- updateAccountOwner
+- saveAccountAddress, deleteAccountAddress
+Validado:
+- Paridad Node/Rust sobre copias temporales de la base.
+- Escrituras equivalentes (solo difieren IDs/timestamps generados).
+- Estado final SQLite identico en clientes, asignaciones, contactos,
+  direcciones, pipeline y auditoria.
+- cargo test OK y build release OK.
+- Produccion Node sigue activa.
+
+--------------------------------------------------------------------
+FASE 3 - COMPLETADA Y VALIDADA (commit de fase 3 en main)
+--------------------------------------------------------------------
+Alcance: cotizaciones y pipeline.
+Archivos nuevos/modificados:
+- rust-backend/src/quotes.rs       (nuevo, compilando)
+- rust-backend/src/pipeline.rs     (nuevo, compilando)
+- rust-backend/src/main.rs         (mod quotes, mod pipeline)
+- rust-backend/src/rpc.rs          (IMPLEMENTED/permisos/dispatch)
+- rust-backend/src/portfolio.rs    (PortfolioScope, portfolio_scope)
+- rust-backend/src/util.rs         (next_id, now_plus_days_iso)
+
+Metodos RPC agregados a Rust:
+Cotizaciones:
+- quotesData, quoteDetail (permiso quotes)
+- createQuote, addQuoteItem, saveQuote, quoteDraft
+  (permisos quotes + edit)
+- deleteQuote (permisos quotes + delete)
+Pipeline de oportunidades:
+- pipelineData (permisos pipeline)
+- saveDeal, moveDeal (permisos pipeline + edit)
+Pipeline de clientes:
+- clientPipelineData (permisos pipeline)
+- clientPipelineMove (permisos pipeline + edit)
+
+Detalles implementados:
+- quoteView con items, subtotal, descuentoImporte, envio, total, margen,
+  datos de cuenta y email del cliente.
+- quotesData: lista ordenada por created_at DESC y selected con la
+  primera; filtrado por cartera para comerciales sin assign.
+- createQuote/addQuoteItem con IDs QTE-1001+, QIT-5001+ y numero #QT-xxxx.
+- saveQuote con actualizacion parcial de campos.
+- quoteDraft pasa a borrador; deleteQuote elimina items y cotizacion.
+- pipelineData usa app_state.pipelineData o server/seed/brand.json;
+  normaliza campos del tablero y calcula total/totalWeighted/count.
+- saveDeal con ID OPP-2000+, cierre_estimado +30 dias, origen Manual.
+- moveDeal entre etapas, actualiza probabilidad y audita.
+- clientPipelineData: etapas estaticas, stats, filtros, busqueda,
+  ordenamiento por actualizado DESC y nombre, paginacion.
+- clientPipelineMove: upsert en client_pipeline, valida cartera y etapa,
+  auditoria mover/editar.
+
+Correcciones ya aplicadas en esta fase:
+- Error de prestamo mutable en save_quote resuelto con helper put_sql.
+- Limpieza de imports/helpers sin uso en pipeline.rs.
+- deleteQuote ya no registra auditoria (Node no lo hace).
+- saveQuote replica String(p.validez) para null.
+- Pipeline: fallback de nombre de etapa al id cuando no hay nombre.
+- Filtro de cartera en pipeline exige cuenta no vacia como Node.
+- Busqueda de etapa en client_pipeline recorta espacios como Node.
+- clientPipelineMove con etapa null/ausente se comporta como Node.
+- Orden de nombres en client_pipeline normalizado sin acentos.
+- Estado semilla de etapas acotado a id/name/conv/color/deals.
+
+VALIDACION REALIZADA:
+- Prueba de paridad Node/Rust sobre copias temporales de crm.db con
+  puertos 18787 (Node) y 18788 (Rust), AUTH_SECRET compartido, usuarios
+  admin, gerente, comercial migrado (ventas), cartera restringida,
+  consulta (solo lectura) y sin permisos.
+- Resultado: 79 PASS / 0 FAIL. Se compararon respuestas normalizando solo
+  timestamps y estado final SQLite: quotes (3 filas), quote_items
+  (3 filas), client_pipeline (3 filas), app_state.pipelineData (1 fila) y
+  audit_log (10 filas), todo identico.
+- cargo test OK (5 pruebas unitarias, incluida normalizacion de -0.0).
+- Archivos y procesos temporales de la prueba eliminados.
+
+Correcciones obtenidas durante la validacion:
+- round2 ahora normaliza -0.0 a 0.0 (Rust sumaba listas vacias como -0.0
+  y Node devolvia 0).
+- quote_row usa "Cotizacion no encontrado" para operaciones envRow
+  (addQuoteItem/saveQuote/quoteDraft/deleteQuote); quoteDetail usa
+  "Cotizacion no encontrada" como findQuote de Node.
+- pipelineData queda permitido para cualquier sesion autenticada: Node no
+  lo tiene en METHOD_RULES y por tanto no exige permiso pipeline. Los
+  demas metodos de pipeline si respetan sus permisos.
+- La prueba confirma que los comerciales con rol ventas ya migrados en
+  produccion tienen assign y ven toda la cartera; para el filtro por
+  cartera se uso un usuario de prueba sin assign.
+
+Diferencias conocidas aceptadas (documentadas, no fallos funcionales):
+- Node a veces responde 500 a mensajes de validacion que no coinciden con
+  su regex de status (por ejemplo "No hay cambios que guardar" o acceso a
+  cliente fuera de cartera). Rust responde 400, que es el codigo correcto;
+  el mensaje es identico.
+- Dos mensajes de api.js en Node conservan un "?" literal por codificacion
+  heredada ("Ese cliente no est? en tu cartera" y "Esa cotizaci?n no
+  pertenece a tus clientes"). Rust devuelve la tilde correcta ("está",
+  "cotización"); el resto del mensaje es identico.
+- Nota de migracion existente: Node ejecuta ensureVentasSameAsGerente() al
+  arrancar y actualiza usuarios rol ventas. Rust no repite esa mutacion;
+  asume la base ya migrada (produccion ya la tiene). Si se parte de una
+  base antigua, abrir una vez con Node o migrar los permisos antes de
+  comparar.
+
+Fuera de la fase 3:
+- sendQuote y todo correo/SMTP/cuota/bandeja corresponden a la fase de
+  email. No se implementa en quotes.rs todavia.
+
+--------------------------------------------------------------------
+FASE 4 - PENDIENTE: CORREO Y COTIZACIONES ENVIADAS
+--------------------------------------------------------------------
+- Portar modulo de correo (config SMTP, cuota diaria, tabla emails,
+  plantillas, envios, inbox, email_events).
+- Implementar sendQuote usando enviarCorreo y plantilla HTML/texto.
+- Metodos de bandeja/correos y pruebas de paridad.
+
+--------------------------------------------------------------------
+FASE 5 - PENDIENTE: AGENDA, REUNIONES Y SALAS
+--------------------------------------------------------------------
+- Agenda, reuniones, asistentes, disponibilidad y recordatorios.
+- Salas/invitados, enlaces y flujos LiveKit.
+- Tablas meetings, meeting_attendance y permisos asociados.
+
+--------------------------------------------------------------------
+FASE 6 - PENDIENTE: PROYECTOS, BIBLIOTECA, LEGALES Y DEMOS
+--------------------------------------------------------------------
+- Proyectos y material de apoyo/biblioteca.
+- Documentos legales y aceptaciones.
+- Demos y VozIA: historial, demo de voz, llamadas, transcripciones y
+  consumo de proveedores (respetando renombrado white-label ya aplicado).
+- Archivos/adjuntos/avatares y servido de medios.
+
+--------------------------------------------------------------------
+FASE 7 - PENDIENTE: USUARIOS, ROLES Y AJUSTES
+--------------------------------------------------------------------
+- CRUD de usuarios, roles, permisos, reseteo/cambio de contrasena,
+  invitados, temas y bloqueo de acceso.
+- Guardado de ajustes privados y claves.
+- Automatizaciones, webhooks, Meta/WhatsApp y transacciones.
+
+--------------------------------------------------------------------
+FASE 8 - PENDIENTE: IA, ANALITICA E IMPORTACIONES
+--------------------------------------------------------------------
+- Rutas de IA (proveedores/modelos), auditoria IA y herramientas.
+- Analitica, reportes, centro de mando e insights.
+- Importacion CSV/XLSX, historial e jobs de importacion.
+- Cualquier endpoint restante hasta cubrir todos los metodos RPC de Node.
+
+--------------------------------------------------------------------
+FASE 9 - PENDIENTE: CIERRE Y CORTE A PRODUCCION RUST
+--------------------------------------------------------------------
+- Pruebas integrales de todos los endpoints con copia de produccion.
+- Pruebas de concurrencia, rendimiento, backups y restauracion.
+- Verificar variables de entorno y servicio systemd del backend Rust.
+- Plan de corte con respaldo de DB, cambio de arranque Node->Rust,
+  verificacion de health/login/operaciones y plan de reversa inmediato.
+- Solo despues retirar o archivar el backend Node.
+
+--------------------------------------------------------------------
+COMANDOS DE TRABAJO
+--------------------------------------------------------------------
+Compilar check:
+  cargo check --manifest-path rust-backend\Cargo.toml
+Compilar debug:
+  cargo build --manifest-path rust-backend\Cargo.toml
+Pruebas:
+  cargo test --manifest-path rust-backend\Cargo.toml
+Binario debug:
+  rust-backend\target\debug\fundaserinco-rust.exe
+Base local de desarrollo (NO tocar en pruebas sin copiar):
+  server\data\crm.db
+Produccion remota:
+  ssh -i "$env:USERPROFILE\.ssh\fundaserinco_deploy" -o IdentitiesOnly=yes -o BatchMode=yes fundaserinco@89.167.99.218
+  /opt/fundaserinco - base /var/lib/fundaserinco/crm.db - servicio fundaserinco
+
+====================================================================
+FIN DEL ROADMAP
+====================================================================
