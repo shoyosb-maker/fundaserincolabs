@@ -28,9 +28,9 @@ Reglas de la migracion:
 ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
-Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B y 6A
-completadas y validadas. La siguiente fase es el catalogo/demos y
-legales publicos (fase 6B).
+Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A y
+6B completadas y validadas (67 metodos RPC y rutas HTTP de demos/legales).
+La siguiente fase es usuarios, roles y ajustes (fase 7).
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -428,14 +428,92 @@ Nota tecnica:
   (serde serializaba -0.0 y JavaScript lo leia como -0).
 
 --------------------------------------------------------------------
-FASE 6B - PENDIENTE: DEMOS, VOZIA Y LEGALES PUBLICOS
+FASE 6B - COMPLETADA Y VALIDADA (commit 4a70d18 en main)
 --------------------------------------------------------------------
-- Catalogo y endpoints de demos (/api/demos/*), VozIA e historial,
-  demo de voz, llamadas, transcripciones y consumo de proveedores
-  (respetando renombrado white-label ya aplicado).
-- Documentos legales y aceptaciones; paginas publicas /api/privacidad
-  y /api/eliminacion-de-datos.
-- Archivos/adjuntos/avatares y servido de medios asociados.
+Alcance: seccion Demos, backend VozIA, proxy de proveedores y paginas
+legales publicas (respetando renombrado white-label ya aplicado).
+Archivos modificados:
+- rust-backend/src/demos.rs             (nuevo: demos, VozIA, proxy)
+- rust-backend/src/legal.rs             (nuevo: paginas legales)
+- rust-backend/src/legal/privacidad.html      (plantilla)
+- rust-backend/src/legal/eliminacion.html     (plantilla)
+- rust-backend/src/state.rs             (estado en memoria de cooldown)
+- rust-backend/src/main.rs              (rutas HTTP y handlers)
+- rust-backend/src/rpc.rs               (demosData y permiso demos)
+
+RPC portado:
+- demosData: catalogo de proyectos/demos con proveedores enmascarados,
+  preparacion, stats y puedeConfigurar; permiso demos.
+- Catalogo white-label: "Modelo de voz IA", "Modelo neural", "Teléfono".
+
+Rutas HTTP publicas:
+- GET /api/privacidad y /api/eliminacion-de-datos: HTML identico a Node
+  con correo dinamico desde email_from/owner_email (validado) y
+  fallback shoyosb@gmail.com; cache public, max-age=3600.
+- GET /api/guia-publicacion: entrega server/guia-publicacion.html con
+  cache no-cache. Otros metodos conservan el flujo de sesion de Node.
+
+Rutas /api/demos (requieren sesion y permiso demos):
+- GET/HEAD /api/demos/vozia[ /|/index.html]: sirve el HTML del demo con
+  cache no-store y Referrer-Policy same-origin.
+- GET/POST /api/demos/vozia/config: estado de claves enmascaradas,
+  canConfigure/model, guardado validado de claves y datos del agente,
+  borrado con flags booleanos estrictos y auditoria configurar.
+- GET/POST/DELETE /api/demos/vozia/history: historial por usuario en
+  demo_vozia_historial, saneamiento de transcripcion y analisis,
+  defaults/alias, limite de 20 filas por usuario y borrado masivo.
+- GET /api/demos/vozia/agents: estado publico de telefonia.
+- GET /api/demos/vozia/agents/calls[?limit=]: lista conversaciones
+  reales con filtro de IDs validos, resumen normalizado, hasMore y
+  nextCursor.
+- GET /api/demos/vozia/agents/calls/:id: detalle/transcripcion con
+  validacion de ID, agente configurado, canal, telefonos y analisis.
+- POST /api/demos/vozia/agents/call: llamada saliente de prueba con
+  permiso demos+edit, normalizacion internacional del numero, bloqueo
+  de numero de prueba, cooldown de 15 s por usuario, auditoria llamar y
+  manejo de success=false/errores del proveedor.
+- Proxy /api/demos/vozia/elevenlabs/*: solo permite subscription,
+  voices, voices/add y text-to-speech; valida formato de salida,
+  reenvia cuerpo/headers binarios y respeta status/content-type.
+- Proxy /api/demos/vozia/deepseek/chat/completions: clave demo con
+  fallback ai_key_deepseek, reenvio JSON y respuesta cruda.
+- Variables VOZIA_ELEVENLABS_BASE y VOZIA_DEEPSEEK_BASE soportadas.
+- Errores de proveedor mapeados igual que Node (NO_KEY 400, TIMEOUT
+  504, upstream 404 -> 404, 401/403 y otros -> 502 con detalle).
+- Limites de cuerpo: config 32 KB, historial 2 MB, saliente 8 KB,
+  TTS/deepseek 1 MB, clonacion 24 MB; exceso responde 413 JSON.
+
+Validacion realizada:
+- Paridad Node/Rust con proveedor falso local (HTTP ElevenLabs/DeepSeek)
+  sobre copias temporales de la base: 168 PASS / 0 FAIL.
+- Se compararon respuestas y peticiones salientes (metodo, ruta, query,
+  headers xi-api-key/Authorization/Accept/Content-Type y cuerpo JSON o
+  binario/multipart) en proxies, listado/detalle de llamadas y
+  llamadas salientes.
+- Cubiertos permisos, validaciones de configuracion, guardado parcial,
+  claves enmascaradas, fallback de clave CRM, limpieza/restauracion,
+  historial (alias, defaults, truncados, orden, aislamiento y borrado),
+  errores upstream y cooldown por usuario.
+- Estado final SQLite identico en settings de demos (8 filas),
+  demo_vozia_historial (2 filas) y audit_log (24 filas).
+- cargo test OK: 29 pruebas unitarias en total (8 nuevas de demos y 2
+  de legal).
+- Archivos, procesos y proveedor falso temporales eliminados.
+
+Nota tecnica:
+- Node valida output_format con /^mp3_\d{2}_\d{5}$/, por lo que el
+  valor por defecto mp3_44100_128 no coincide con la regex y cae en el
+  mismo default. Rust replica exactamente esa regla.
+- El cooldown de llamadas salientes vive en memoria del proceso Rust
+  (mapa por usuario), igual que en Node.
+
+Pendiente trasladado a FASE 7:
+- Archivos/adjuntos/avatares y servido de medios (/api/avatars,
+  /api/files).
+- Documentos legales y aceptaciones (RPC), junto con usuarios/ajustes.
+
+Fase 6 completa (6A + 6B): proyectos, biblioteca, demos, VozIA,
+proveedores proxy y paginas legales publicas portados y validados.
 
 --------------------------------------------------------------------
 FASE 7 - PENDIENTE: USUARIOS, ROLES Y AJUSTES
@@ -444,6 +522,7 @@ FASE 7 - PENDIENTE: USUARIOS, ROLES Y AJUSTES
   invitados, temas y bloqueo de acceso.
 - Guardado de ajustes privados y claves.
 - Automatizaciones, webhooks, Meta/WhatsApp y transacciones.
+- Archivos/adjuntos/avatares y servido de medios; aceptaciones legales.
 
 --------------------------------------------------------------------
 FASE 8 - PENDIENTE: IA, ANALITICA E IMPORTACIONES
