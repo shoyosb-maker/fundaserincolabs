@@ -58,6 +58,8 @@
     ::-webkit-scrollbar-thumb { background: #26263a; border-radius: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
     .hidden { display: none !important; }
+    /* Panel de claves y simulador interno: se conservan en la página pero no se muestran en el demo. */
+    .vozia-oculto { display: none !important; }
     .muted { color: var(--muted); }
 
     /* ------------------------------------------------------------ topbar */
@@ -574,7 +576,7 @@
       <div>
         <div class="eyebrow">Demo integrada · servidor del CRM</div>
         <h1>Habla por teléfono con una IA y <span class="grad">analiza cada llamada</span></h1>
-        <p>Llama al número de demostración y conversa con Sofía, una voz femenina colombiana de ElevenLabs. Al colgar, consulta la transcripción y deja que DeepSeek convierta la conversación en insights de mercado. También puedes probar el simulador con tu propia voz clonada.</p>
+        <p>Llama al número de demostración y conversa con Sofía, una voz femenina colombiana de ElevenLabs. Al colgar, consulta la transcripción y deja que DeepSeek convierta la conversación en insights de mercado.</p>
       </div>
       <div class="hero-steps" aria-label="Pasos de la demo">
         <div class="hero-step"><b>1</b><span>Llama a Sofía</span></div>
@@ -641,7 +643,7 @@
       </div>
     </section>
 
-    <div class="grid-main">
+    <div class="grid-main vozia-oculto">
       <aside class="col-config">
         <section class="card" id="configPanel">
           <div class="card-head">
@@ -839,11 +841,11 @@
         </div>
         <div class="market-actions">
           <button class="btn ghost" id="btnSample" type="button">Probar con ejemplo</button>
-          <button class="btn primary" id="btnAnalyze" type="button">Analizar esta llamada</button>
+          <button class="btn primary hidden" id="btnAnalyze" type="button">Analizar esta llamada</button>
         </div>
       </div>
 
-      <div class="analysis-status" id="analysisStatus"><span class="s-dot"></span><span>Aún no hay análisis. Simula una llamada y pulsa «Analizar esta llamada», o prueba con un ejemplo.</span></div>
+      <div class="analysis-status" id="analysisStatus"><span class="s-dot"></span><span>Aún no hay análisis. Selecciona una llamada real y pulsa «Analizar esta llamada real», o prueba con un ejemplo.</span></div>
       <div id="analysisResult"></div>
 
       <div class="history-head">
@@ -2209,9 +2211,8 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
     }
 
     function requireDeepSeekForAnalysis() {
-      const focusConfig = () => { const p = $('#configPanel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-      if (!state.cfg.dsKey.trim()) { toast('Configura la API key de DeepSeek en el paso 1 para analizar.', 'error', 5000); focusConfig(); return false; }
-      if (!state.ds.ready) { toast('Primero pulsa «Probar» en DeepSeek (paso 1) para validar la conexión.', 'error', 5000); focusConfig(); return false; }
+      if (!state.cfg.dsKey.trim()) { toast('Falta configurar la API key de DeepSeek en el servidor del CRM para analizar.', 'error', 6000); return false; }
+      if (!state.ds.ready) { toast('DeepSeek no está listo. Revisa la conexión del servidor del CRM e intenta de nuevo.', 'error', 6000); return false; }
       return true;
     }
 
@@ -2294,7 +2295,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
           live.classList.add('ok');
           liveText.textContent = 'Línea activa · lista para recibir y hacer llamadas';
         } else if (!state.cfg.elConfigured) {
-          liveText.textContent = 'Falta configurar ElevenLabs en el paso 1';
+          liveText.textContent = 'Falta configurar ElevenLabs en el servidor del CRM';
         } else if (!t.agentConfigured) {
           liveText.textContent = 'Agente de voz pendiente de configurar';
         } else if (!t.phoneConfigured) {
@@ -2351,7 +2352,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
       const t = realTelephony();
       if (count) count.textContent = state.real.items.length ? `${state.real.items.length} ${state.real.items.length === 1 ? 'llamada' : 'llamadas'}` : '';
       if (!state.cfg.elConfigured) {
-        list.innerHTML = '<div class="real-call-empty"><b>Falta conectar ElevenLabs</b>Configura la API key de ElevenLabs en el paso 1 para consultar las llamadas reales.</div>';
+        list.innerHTML = '<div class="real-call-empty"><b>Falta conectar ElevenLabs</b>La API key de ElevenLabs debe configurarse en el servidor del CRM para consultar las llamadas reales.</div>';
         syncRealCallUi();
         return;
       }
@@ -2762,7 +2763,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
       state.analysis.current = null;
       renderHistory();
       renderAnalysis(null);
-      setAnalysisStatus('', 'Historial borrado. Simula una llamada y analiza, o prueba con un ejemplo.');
+      setAnalysisStatus('', 'Historial borrado. Selecciona una llamada real y analízala, o prueba con un ejemplo.');
       toast('Historial de análisis borrado.', 'info');
     }
 
@@ -2928,7 +2929,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
       renderVoiceMeta();
       renderHistory();
       renderAnalysis(null);
-      setAnalysisStatus('', 'Aún no hay análisis. Simula una llamada y pulsa «Analizar esta llamada», o prueba con un ejemplo.');
+      setAnalysisStatus('', 'Aún no hay análisis. Selecciona una llamada real y pulsa «Analizar esta llamada real», o prueba con un ejemplo.');
       syncApiUi(); syncCallUi(); syncMarketUi();
       setCallStatus('Configura las APIs del demo para comenzar', 'idle');
 

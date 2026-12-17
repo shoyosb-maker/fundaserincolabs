@@ -19125,7 +19125,7 @@ window.CITY_TOWERS_MODEL = null;
           '<iframe id="demo-frame" src="' + esc(activo.ruta) + '" title="' + esc(p.nombre + ' · ' + activo.nombre) + '" allow="microphone; autoplay; clipboard-write; fullscreen"></iframe>' +
         '</div>' +
         '<div class="xs muted" style="margin-top:10px;display:flex;gap:8px;align-items:center">' + App.icon('lock') +
-          'Si el demo no carga, vuelve a iniciar sesión en el CRM y ábrelo de nuevo. La configuración de claves está dentro del paso 1 del demo.</div>';
+          'Si el demo no carga, vuelve a iniciar sesión en el CRM y ábrelo de nuevo. La configuración de claves se administra en el servidor del CRM.</div>';
     }
 
     var proveedores = (p.preparacion && p.preparacion.proveedores) || [];
@@ -19139,7 +19139,7 @@ window.CITY_TOWERS_MODEL = null;
           '</div>' +
           '<div class="flex-col" style="gap:8px">' + proveedores.map(proveedorFila).join('') + '</div>' +
           '<div class="banner info demo-mt">' + App.icon('dns') +
-            '<div class="xs">Abre el demo para escribir o actualizar las claves en el <b>Paso 1</b>. Se guardan en la base del CRM y las llamadas a los proveedores salen desde este mismo servidor.</div></div>' +
+            '<div class="xs">Las claves se guardan en la base del CRM y las llamadas a los proveedores salen desde este mismo servidor.</div></div>' +
           '<div class="demo-mt flex" style="gap:8px;flex-wrap:wrap">' +
             ((p.demos || [])[0] ? '<button class="btn btn-primary" data-act="demo-probar" data-id="' + esc(p.demos[0].id) + '">' + App.icon('play_arrow') + 'Abrir demo</button>' : '') +
           '</div>' +

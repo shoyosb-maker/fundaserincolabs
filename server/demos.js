@@ -186,7 +186,7 @@ function catalog(session) {
     categoria: 'IA y voz',
     icono: 'record_voice_over',
     estado: 'disponible',
-    descripcion: 'Agente telefónico con inteligencia artificial y voz clonada autorizada. Atiende llamadas reales por Twilio, permite simular llamadas dentro del CRM, transcribe cada conversación y la convierte en insights de mercado.',
+    descripcion: 'Agente telefónico con inteligencia artificial y voz femenina colombiana. Atiende llamadas reales por Twilio, transcribe cada conversación y la convierte en insights de mercado.',
     etiquetas: ['Voz clonada', 'Llamadas reales', 'Twilio + ElevenAgents', 'Estudio de mercado'],
     proveedores,
     preparacion: {
@@ -197,14 +197,13 @@ function catalog(session) {
       id: 'llamadas-voz-clonada',
       nombre: 'Llamadas con clon de voz IA',
       icono: 'call',
-      descripcion: 'Recibe llamadas reales en el número de Twilio y conversa con Sofía por teléfono, o prueba el simulador dentro del CRM. Obtén la transcripción de cada llamada y analízala con DeepSeek.',
-      capacidades: ['Llamadas telefónicas reales con Twilio y ElevenLabs Agents', 'Voz femenina colombiana de ElevenLabs', 'Transcripción automática de cada llamada', 'Simulador con voz clonada y análisis con DeepSeek'],
+      descripcion: 'Recibe llamadas reales en el número de Twilio o deja que Sofía te llame por teléfono. Obtén la transcripción de cada llamada y analízala con DeepSeek.',
+      capacidades: ['Llamadas telefónicas reales con Twilio y ElevenLabs Agents', 'Voz femenina colombiana de ElevenLabs', 'Llamadas salientes de prueba desde el CRM', 'Transcripción automática y análisis con DeepSeek'],
       pasos: [
-        'Llama al número de demostración que aparece en la tarjeta de llamada real.',
+        'Llama al número de demostración que aparece en la tarjeta de llamada real o escribe tu número y pulsa «Llamar».',
         'Habla con Sofía; ElevenLabs Agents atiende la llamada y transcribe la conversación.',
         'Vuelve al CRM y pulsa «Actualizar llamadas» para ver la transcripción.',
-        'Analiza la llamada con DeepSeek y revisa el historial guardado en tu usuario.',
-        'Opcional: usa el simulador para probar otras voces, clonar una autorizada o generar llamadas de ejemplo.'
+        'Analiza la llamada con DeepSeek y revisa el historial guardado en tu usuario.'
       ],
       proveedores: ['elevenlabs', 'telefonia', 'deepseek'],
       ruta: '/api/demos/vozia/'
