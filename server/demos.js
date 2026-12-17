@@ -228,6 +228,24 @@ function catalog(session) {
 /* Historial de análisis del demo VozIA (por usuario)                  */
 /* ------------------------------------------------------------------ */
 
+function sanitizeDatosPersona(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  const val = (v, max) => txt(v, max);
+  return {
+    nombre_completo: val(p.nombre_completo !== undefined ? p.nombre_completo : p.nombre, 200),
+    cedula: val(p.cedula !== undefined ? p.cedula : (p.documento !== undefined ? p.documento : p.documento_cedula), 80),
+    telefono: val(p.telefono !== undefined ? p.telefono : p.telefonos, 120),
+    correo: val(p.correo !== undefined ? p.correo : (p.email !== undefined ? p.email : p.correo_electronico), 200),
+    empresa: val(p.empresa !== undefined ? p.empresa : p.negocio, 200),
+    cargo: val(p.cargo !== undefined ? p.cargo : p.rol, 120),
+    ciudad: val(p.ciudad !== undefined ? p.ciudad : p.municipio, 120),
+    direccion: val(p.direccion, 300),
+    lugar_residencia: val(p.lugar_residencia !== undefined ? p.lugar_residencia : (p.sitio_vive !== undefined ? p.sitio_vive : p.sitio_donde_vive), 300),
+    estrato_socioeconomico: val(p.estrato_socioeconomico !== undefined ? p.estrato_socioeconomico : p.estrato, 150),
+    sector_socioeconomico: val(p.sector_socioeconomico !== undefined ? p.sector_socioeconomico : p.sector, 200)
+  };
+}
+
 function sanitizeAnalysis(raw) {
   const a = raw && typeof raw === 'object' ? raw : {};
   return {
@@ -242,7 +260,11 @@ function sanitizeAnalysis(raw) {
     palabras_clave: listTxt(a.palabras_clave, 10, 300),
     presupuesto: txt(a.presupuesto, 300),
     urgencia: URGENCIAS.has(String(a.urgencia)) ? String(a.urgencia) : 'media',
-    proxima_accion: txt(a.proxima_accion, 500)
+    proxima_accion: txt(a.proxima_accion, 500),
+    datos_persona: sanitizeDatosPersona(a.datos_persona),
+    analisis_persona: txt(a.analisis_persona !== undefined ? a.analisis_persona : (a.analisis_de_persona !== undefined ? a.analisis_de_persona : a.perfil_persona), 4000),
+    datos_a_tener_en_cuenta: listTxt(a.datos_a_tener_en_cuenta !== undefined ? a.datos_a_tener_en_cuenta : (a.datos_tener_en_cuenta !== undefined ? a.datos_tener_en_cuenta : a.observaciones), 20, 500),
+    datos_faltantes: listTxt(a.datos_faltantes !== undefined ? a.datos_faltantes : a.datos_no_mencionados, 20, 300)
   };
 }
 

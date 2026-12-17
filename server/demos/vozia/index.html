@@ -390,6 +390,12 @@
     .fill-red { background: linear-gradient(90deg, #f87171, #ef4444); }
     .fill-violet { background: linear-gradient(90deg, #a78bfa, #7c3aed); }
     .analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .data-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .data-item { min-width: 0; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border-soft); background: rgba(255, 255, 255, 0.025); }
+    .data-label { margin-bottom: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-2); }
+    .data-value { font-size: 12.5px; line-height: 1.45; color: #e4e4f4; overflow-wrap: anywhere; }
+    .data-value.empty { color: var(--muted-2); font-style: italic; }
+    .data-value.inferred { color: #fde68a; }
     .a-block { background: rgba(10, 10, 18, 0.55); border: 1px solid var(--border-soft); border-radius: 12px; padding: 13px 14px; min-width: 0; }
     .a-block.wide { grid-column: 1 / -1; }
     .a-block.highlight { border-color: rgba(139, 92, 246, 0.35); background: linear-gradient(180deg, rgba(139, 92, 246, 0.12), rgba(10, 10, 18, 0.55)); }
@@ -536,6 +542,7 @@
       .card { padding: 16px; border-radius: 15px; }
       .two-col { grid-template-columns: 1fr; }
       .analysis-grid { grid-template-columns: 1fr; }
+      .data-grid { grid-template-columns: 1fr; }
       .transcript { height: 330px; }
       .call-controls .btn { min-width: 0; flex: 1 1 100%; }
       .market-actions { width: 100%; justify-content: flex-start; }
@@ -836,8 +843,8 @@
       <div class="card-head">
         <div>
           <div class="kicker">Paso 3</div>
-          <h2>Estudio de mercado con DeepSeek</h2>
-          <p class="sub">Al terminar la llamada, DeepSeek analiza la transcripción y extrae sentimiento, interés de compra, objeciones y próximos pasos.</p>
+          <h2>Estudio de mercado con análisis IA</h2>
+          <p class="sub">Al terminar la llamada, la IA analiza la transcripción y extrae los datos de la persona, su perfil y sector socioeconómico, el sentimiento, el interés de compra, las objeciones y los próximos pasos.</p>
         </div>
         <div class="market-actions">
           <button class="btn ghost" id="btnSample" type="button">Probar con ejemplo</button>
@@ -932,7 +939,7 @@
       ]
     };
 
-    const MARKET_SYSTEM = `Eres un analista senior de estudios de mercado telefónicos. Analizas transcripciones de llamadas en español y devuelves SIEMPRE un único objeto JSON válido, sin markdown, con exactamente este esquema:
+    const MARKET_SYSTEM = `Eres un analista senior de estudios de mercado telefónicos y de perfilamiento de clientes. Analizas transcripciones de llamadas en español y devuelves SIEMPRE un único objeto JSON válido, sin markdown, con exactamente este esquema:
 {
   "resumen": "string (2-3 frases)",
   "sentimiento": "positivo|neutro|negativo",
@@ -945,9 +952,26 @@
   "palabras_clave": ["string"],
   "presupuesto": "string (lo mencionado o 'No mencionado')",
   "urgencia": "alta|media|baja",
-  "proxima_accion": "string"
+  "proxima_accion": "string",
+  "datos_persona": {
+    "nombre_completo": "string",
+    "cedula": "string",
+    "telefono": "string",
+    "correo": "string",
+    "empresa": "string",
+    "cargo": "string",
+    "ciudad": "string",
+    "direccion": "string",
+    "lugar_residencia": "string",
+    "estrato_socioeconomico": "string",
+    "sector_socioeconomico": "string"
+  },
+  "analisis_persona": "string (perfil de la persona: motivaciones, comportamiento, necesidades, capacidad de decisión y rasgos relevantes)",
+  "datos_a_tener_en_cuenta": ["string"],
+  "datos_faltantes": ["string"]
 }
-Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 a 100; temas, objeciones, oportunidades y palabras_clave son arrays de 0 a 5 elementos; escribe todo en español; sé concreto y útil para un equipo comercial.`;
+Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 a 100; temas, objeciones, oportunidades, palabras_clave, datos_a_tener_en_cuenta y datos_faltantes son arrays de 0 a 6 elementos; escribe todo en español; sé concreto y útil para un equipo comercial.
+Usa únicamente la información de la transcripción. Si un dato no se menciona, escribe "No mencionado" y agrégalo a datos_faltantes; no inventes cédulas, direcciones, teléfonos ni correos. Si el estrato o sector socioeconómico se puede estimar a partir de lo dicho (ciudad, barrio, vivienda, empresa, ingresos), indícalo empezando con "Estimado: " y explica brevemente la base; si no hay evidencia, escribe "No determinable con la transcripción".`;
 
     const $ = (sel) => document.querySelector(sel);
     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2082,7 +2106,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
     function renderAnalysisEmpty() {
       const box = $('#analysisResult');
       if (!box) return;
-      box.innerHTML = '<div class="analysis-empty"><div class="ae-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="m7 7 5-3 5 5"/></svg></div><b>Todavía no hay resultados</b><span>Cuando analices una llamada verás aquí el sentimiento, el interés de compra, los temas clave, las objeciones y la próxima acción recomendada.</span></div>';
+      box.innerHTML = '<div class="analysis-empty"><div class="ae-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="m7 7 5-3 5 5"/></svg></div><b>Todavía no hay resultados</b><span>Cuando analices una llamada verás aquí los datos de la persona (nombre, cédula, teléfonos, correo, vivienda y sector socioeconómico), su análisis de perfil, los datos a tener en cuenta, el sentimiento, el interés de compra, las objeciones y la próxima acción recomendada.</span></div>';
     }
 
     function normalizeAnalysis(raw) {
@@ -2100,9 +2124,30 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
         return m ? parseFloat(m[0]) : fb;
       };
       const list = (v) => {
-        if (Array.isArray(v)) return v.map((x) => text(x)).filter(Boolean).slice(0, 6);
-        if (typeof v === 'string' && v.trim()) return v.split(/\n|;|,(?![^()]*\))/).map((s) => s.replace(/^[-•*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 6);
+        if (Array.isArray(v)) return v.map((x) => text(x)).filter(Boolean).slice(0, 8);
+        if (typeof v === 'string' && v.trim()) return v.split(/\n|;|,(?![^()]*\))/).map((s) => s.replace(/^[-•*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 8);
         return [];
+      };
+      const pick = (...vals) => {
+        for (const v of vals) {
+          const s = text(v, '');
+          if (s && !/^no mencionado$/i.test(s)) return s;
+        }
+        return 'No mencionado';
+      };
+      const dp = r.datos_persona && typeof r.datos_persona === 'object' ? r.datos_persona : {};
+      const datosPersona = {
+        nombre_completo: pick(dp.nombre_completo, dp.nombre, r.nombre_completo, r.nombre),
+        cedula: pick(dp.cedula, dp.documento, dp.documento_cedula, r.cedula, r.documento),
+        telefono: pick(dp.telefono, dp.telefonos, r.telefono, r.telefonos),
+        correo: pick(dp.correo, dp.email, dp.correo_electronico, r.correo, r.email),
+        empresa: pick(dp.empresa, dp.negocio, r.empresa, r.negocio),
+        cargo: pick(dp.cargo, dp.rol, r.cargo),
+        ciudad: pick(dp.ciudad, dp.municipio, r.ciudad),
+        direccion: pick(dp.direccion, r.direccion),
+        lugar_residencia: pick(dp.lugar_residencia, dp.sitio_vive, dp.sitio_donde_vive, r.lugar_residencia, r.sitio_vive),
+        estrato_socioeconomico: pick(dp.estrato_socioeconomico, dp.estrato, r.estrato_socioeconomico, r.estrato),
+        sector_socioeconomico: pick(dp.sector_socioeconomico, dp.sector, r.sector_socioeconomico, r.sector)
       };
       const sentRaw = text(r.sentimiento, '').toLowerCase();
       let sentimiento = /positiv|positive|favorab/.test(sentRaw) ? 'positivo' : /negativ|negative|desfavorab/.test(sentRaw) ? 'negativo' : 'neutro';
@@ -2119,7 +2164,11 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
         temas: list(r.temas), objeciones: list(r.objeciones), oportunidades: list(r.oportunidades), palabras_clave: list(r.palabras_clave),
         presupuesto: text(r.presupuesto, 'No mencionado'),
         urgencia,
-        proxima_accion: text(r.proxima_accion, 'Sin acción definida')
+        proxima_accion: text(r.proxima_accion, 'Sin acción definida'),
+        datos_persona: datosPersona,
+        analisis_persona: text(r.analisis_persona || r.analisis_de_persona || r.perfil_persona, 'Sin análisis de persona disponible.'),
+        datos_a_tener_en_cuenta: list(r.datos_a_tener_en_cuenta || r.datos_tener_en_cuenta || r.observaciones),
+        datos_faltantes: list(r.datos_faltantes || r.datos_no_mencionados)
       };
     }
 
@@ -2136,14 +2185,37 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
       const box = $('#analysisResult');
       if (!box) return;
       if (!entry || !entry.analysis) { renderAnalysisEmpty(); return; }
-      const a = entry.analysis;
+      const a = normalizeAnalysis(entry.analysis);
       const sentClass = a.sentimiento === 'positivo' ? 'green' : a.sentimiento === 'negativo' ? 'red' : 'amber';
       const sentLabel = cap(a.sentimiento || 'neutro');
       const scorePos = Math.round(((a.sentimiento_score + 100) / 200) * 100);
       const fillClass = a.sentimiento === 'positivo' ? 'fill-green' : a.sentimiento === 'negativo' ? 'fill-red' : 'fill-amber';
-      const listHtml = (arr, cls) => (arr && arr.length)
+      const listHtml = (arr, cls, empty = 'Ninguna detectada.') => (arr && arr.length)
         ? `<ul class="bullet-list ${cls}">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
-        : '<span class="muted">Ninguna detectada.</span>';
+        : `<span class="muted">${esc(empty)}</span>`;
+      const dp = a.datos_persona || {};
+      const dataItems = [
+        ['Nombre completo', dp.nombre_completo],
+        ['Cédula / Documento', dp.cedula],
+        ['Teléfono', dp.telefono],
+        ['Correo electrónico', dp.correo],
+        ['Empresa / Negocio', dp.empresa],
+        ['Cargo', dp.cargo],
+        ['Ciudad', dp.ciudad],
+        ['Lugar de residencia', dp.lugar_residencia],
+        ['Dirección', dp.direccion],
+        ['Estrato socioeconómico', dp.estrato_socioeconomico],
+        ['Sector socioeconómico', dp.sector_socioeconomico]
+      ];
+      const dataHtml = `<div class="a-block wide">
+        <div class="a-title">Datos de la persona</div>
+        <div class="data-grid">${dataItems.map(([label, value]) => {
+          const val = value || 'No mencionado';
+          const empty = /^no mencionado$/i.test(val);
+          const inferred = /^estimado\b/i.test(val);
+          return `<div class="data-item"><div class="data-label">${esc(label)}</div><div class="data-value${empty ? ' empty' : (inferred ? ' inferred' : '')}">${esc(val)}</div></div>`;
+        }).join('')}</div>
+      </div>`;
       const chips = (arr, neutral) => (arr && arr.length)
         ? `<div class="chips">${arr.map((x) => `<span class="chip${neutral ? ' neutral' : ''}">${esc(x)}</span>`).join('')}</div>`
         : '<span class="muted">Sin datos.</span>';
@@ -2198,6 +2270,10 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
         </div>
         ${transcriptHtml}
         <div class="analysis-grid">
+          ${dataHtml}
+          <div class="a-block wide"><div class="a-title">Análisis de la persona</div><div class="a-text">${esc(a.analisis_persona)}</div></div>
+          <div class="a-block"><div class="a-title">Datos a tener en cuenta</div>${listHtml(a.datos_a_tener_en_cuenta, 'opp', 'Sin observaciones adicionales.')}</div>
+          <div class="a-block"><div class="a-title">Datos no mencionados en la llamada</div>${listHtml(a.datos_faltantes, 'obj', 'No quedaron datos pendientes.')}</div>
           <div class="a-block wide"><div class="a-title">Resumen ejecutivo</div><div class="a-text">${esc(a.resumen)}</div></div>
           <div class="a-block"><div class="a-title">Intención principal</div><div class="a-text">${esc(a.intencion)}</div></div>
           <div class="a-block highlight"><div class="a-title">Próxima acción recomendada</div><div class="a-text">${esc(a.proxima_accion)}</div></div>
@@ -2630,7 +2706,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
         const raw = await deepseekChat([
           { role: 'system', content: MARKET_SYSTEM },
           { role: 'user', content: userPrompt }
-        ], { json: true, temperature: 0.2, maxTokens: 900, timeoutMs: 90000 });
+        ], { json: true, temperature: 0.2, maxTokens: 1800, timeoutMs: 90000 });
         const parsed = parseAnalysisJson(raw);
         const analysis = normalizeAnalysis(parsed);
         const localEntry = {
@@ -2725,10 +2801,11 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
 
     function exportCsv() {
       if (!state.analysis.history.length) { toast('No hay análisis para exportar.', 'info'); return; }
-      const headers = ['Fecha', 'Origen', 'Agente', 'Duracion_segundos', 'Mensajes', 'Sentimiento', 'Sentimiento_score', 'Interes', 'Urgencia', 'Intencion', 'Presupuesto', 'Resumen', 'Temas', 'Objeciones', 'Oportunidades', 'Palabras_clave', 'Proxima_accion'];
+      const headers = ['Fecha', 'Origen', 'Agente', 'Duracion_segundos', 'Mensajes', 'Sentimiento', 'Sentimiento_score', 'Interes', 'Urgencia', 'Intencion', 'Presupuesto', 'Resumen', 'Temas', 'Objeciones', 'Oportunidades', 'Palabras_clave', 'Proxima_accion', 'Nombre_completo', 'Cedula', 'Telefono', 'Correo', 'Empresa', 'Cargo', 'Ciudad', 'Lugar_residencia', 'Direccion', 'Estrato_socioeconomico', 'Sector_socioeconomico', 'Analisis_persona', 'Datos_a_tener_en_cuenta', 'Datos_faltantes'];
       const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
       const rows = state.analysis.history.map((it) => {
-        const a = it.analysis || {};
+        const a = normalizeAnalysis(it.analysis);
+        const dp = a.datos_persona || {};
         return [
           new Date(it.createdAt).toISOString(),
           it.source === 'sample' ? 'Ejemplo' : (it.source === 'real' ? 'Llamada real' : 'Llamada simulada'),
@@ -2736,7 +2813,10 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
           a.intencion, a.presupuesto, a.resumen,
           (a.temas || []).join(' | '), (a.objeciones || []).join(' | '),
           (a.oportunidades || []).join(' | '), (a.palabras_clave || []).join(' | '),
-          a.proxima_accion
+          a.proxima_accion,
+          dp.nombre_completo, dp.cedula, dp.telefono, dp.correo, dp.empresa, dp.cargo, dp.ciudad,
+          dp.lugar_residencia, dp.direccion, dp.estrato_socioeconomico, dp.sector_socioeconomico,
+          a.analisis_persona, (a.datos_a_tener_en_cuenta || []).join(' | '), (a.datos_faltantes || []).join(' | ')
         ].map(q).join(',');
       });
       const csv = '\uFEFF' + headers.map(q).join(',') + '\r\n' + rows.join('\r\n');
