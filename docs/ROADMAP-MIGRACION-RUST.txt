@@ -299,7 +299,7 @@ Notas / pendiente de Fase 5B:
   invitarColaborador en 5B.
 
 --------------------------------------------------------------------
-FASE 5B - COMPLETADA Y VALIDADA (commit de fase 5B en main)
+FASE 5B - COMPLETADA Y VALIDADA (commit 07a9442 en main)
 --------------------------------------------------------------------
 Alcance: salas LiveKit, invitados externos, asistencia y control de sala.
 Archivos modificados:
