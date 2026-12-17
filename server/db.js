@@ -637,6 +637,21 @@ CREATE TABLE IF NOT EXISTS client_pipeline (
   updated_by       TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_client_pipeline_etapa ON client_pipeline(etapa);
+
+-- Historial de análisis del demo VozIA (sección Demos), por usuario del CRM.
+CREATE TABLE IF NOT EXISTS demo_vozia_historial (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL DEFAULT '',
+  user_name  TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL DEFAULT 0,
+  source     TEXT NOT NULL DEFAULT 'call',
+  agent_name TEXT NOT NULL DEFAULT '',
+  duration   INTEGER NOT NULL DEFAULT 0,
+  turns      INTEGER NOT NULL DEFAULT 0,
+  transcript TEXT NOT NULL DEFAULT '[]',
+  analysis   TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_vozia_hist_user ON demo_vozia_historial(user_id, created_at DESC);
 `);
 
 module.exports = { db, DB_PATH };

@@ -1,0 +1,2376 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VozIA · Demo de llamadas con voz clonada</title>
+  <meta name="description" content="Demo integrada en el CRM de Fundaserinco: llamadas simuladas con voz clonada y análisis de mercado desde el servidor del CRM." />
+  <meta name="theme-color" content="#07070d" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c3aed'/%3E%3Cpath d='M9 16h2l2-5 3 10 3-8 2 3h2' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #07070d;
+      --bg-soft: #0b0b13;
+      --panel: #0f0f18;
+      --panel-2: #14141f;
+      --panel-3: #1a1a27;
+      --border: #232334;
+      --border-soft: #1b1b28;
+      --text: #ececf6;
+      --muted: #8d8da8;
+      --muted-2: #66667e;
+      --accent: #8b5cf6;
+      --accent-2: #a78bfa;
+      --accent-soft: rgba(139, 92, 246, 0.14);
+      --green: #3ddc97;
+      --green-soft: rgba(61, 220, 151, 0.12);
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.12);
+      --amber: #fbbf24;
+      --red: #f87171;
+      --shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.9);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(1100px 650px at 85% -10%, rgba(139, 92, 246, 0.13), transparent 60%),
+        radial-gradient(900px 600px at -5% 35%, rgba(96, 165, 250, 0.07), transparent 60%),
+        radial-gradient(800px 500px at 50% 110%, rgba(61, 220, 151, 0.05), transparent 60%),
+        var(--bg);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ::selection { background: rgba(139, 92, 246, 0.35); }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-thumb { background: #26263a; border-radius: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+
+    /* ------------------------------------------------------------ topbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(7, 7, 13, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .topbar-inner {
+      max-width: 1440px; margin: 0 auto; padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; color: var(--text);
+      text-decoration: none; font-weight: 600; font-size: 16px; letter-spacing: -0.01em;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(145deg, #7c3aed, #4c1d95);
+      display: grid; place-items: center;
+      box-shadow: 0 8px 20px -8px rgba(124, 58, 237, 0.8);
+      flex: 0 0 34px;
+    }
+    .brand-tag {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 99px; background: var(--accent-soft);
+      color: var(--accent-2); border: 1px solid rgba(139, 92, 246, 0.3);
+    }
+    .top-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 99px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); font-size: 12px;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .status-pill:hover { border-color: #34344c; color: var(--text); }
+    .status-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #55556e; box-shadow: 0 0 0 3px rgba(85, 85, 110, 0.18); }
+    .status-pill .pill-state { font-weight: 600; color: var(--muted-2); }
+    .status-pill.ok { border-color: rgba(61, 220, 151, 0.3); background: var(--green-soft); color: #c9f7e4; }
+    .status-pill.ok .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(61, 220, 151, 0.18), 0 0 12px rgba(61, 220, 151, 0.7); }
+    .status-pill.ok .pill-state { color: var(--green); }
+    .status-pill.error { border-color: rgba(248, 113, 113, 0.3); background: rgba(248, 113, 113, 0.09); color: #fecaca; }
+    .status-pill.error .dot { background: var(--red); box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.16); }
+    .status-pill.error .pill-state { color: var(--red); }
+    .status-pill.checking { border-color: rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.08); color: #fde68a; }
+    .status-pill.checking .dot { background: var(--amber); animation: pulseDot 1s ease-in-out infinite; }
+    .status-pill.checking .pill-state { color: var(--amber); }
+    @keyframes pulseDot { 50% { opacity: 0.35; } }
+    .gh-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 99px; border: 1px solid var(--border);
+      color: #c9c9dd; font-size: 12px; background: rgba(20, 20, 32, 0.6);
+    }
+    .gh-link:hover { text-decoration: none; border-color: #3a3a55; color: #fff; }
+
+    /* ------------------------------------------------------------ layout */
+    .page { max-width: 1440px; margin: 0 auto; padding: 0 24px 40px; }
+    .hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; padding: 34px 4px 26px; flex-wrap: wrap; }
+    .eyebrow {
+      font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-2);
+      font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+    }
+    .eyebrow::before { content: ""; width: 18px; height: 1px; background: var(--accent-2); opacity: 0.7; }
+    .hero h1 {
+      margin: 0 0 12px; font-size: clamp(28px, 3.6vw, 44px); line-height: 1.1;
+      letter-spacing: -0.03em; font-weight: 650; max-width: 740px;
+    }
+    .grad { background: linear-gradient(100deg, #c4b5fd 0%, #8b5cf6 45%, #60a5fa 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero p { margin: 0; color: var(--muted); max-width: 700px; font-size: 15px; line-height: 1.6; }
+    .hero-steps { display: flex; gap: 10px; flex-wrap: wrap; }
+    .hero-step {
+      display: flex; align-items: center; gap: 9px; padding: 10px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: rgba(15, 15, 24, 0.6);
+      font-size: 12.5px; color: #c9c9dd; white-space: nowrap;
+    }
+    .hero-step b {
+      width: 22px; height: 22px; border-radius: 7px; background: var(--accent-soft);
+      color: var(--accent-2); display: grid; place-items: center; font-size: 11px;
+    }
+
+    .grid-main { display: grid; grid-template-columns: 370px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .col-config { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 78px; max-height: calc(100vh - 94px); overflow-y: auto; padding-right: 2px; }
+    .col-call { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+    .card {
+      background: linear-gradient(180deg, rgba(20, 20, 33, 0.92), rgba(13, 13, 22, 0.94));
+      border: 1px solid var(--border); border-radius: 18px; padding: 20px;
+      box-shadow: var(--shadow); position: relative;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+    .kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-2); margin-bottom: 4px; }
+    .card h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+    .card h3 { margin: 0; font-size: 14px; font-weight: 600; }
+    .sub { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
+
+    /* ------------------------------------------------------------ controls */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: 1px solid transparent; border-radius: 10px; padding: 10px 16px;
+      font-weight: 600; font-size: 13px; background: var(--panel-3); color: var(--text);
+      transition: transform 0.12s, background 0.15s, border-color 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.42; }
+    .btn.primary { background: linear-gradient(135deg, #8b5cf6, #6d28d9); border-color: rgba(196, 181, 253, 0.25); color: #fff; box-shadow: 0 10px 24px -12px rgba(124, 58, 237, 0.9); }
+    .btn.primary:hover:not(:disabled) { background: linear-gradient(135deg, #9b6cff, #7c3aed); }
+    .btn.accent { background: var(--accent-soft); border-color: rgba(139, 92, 246, 0.38); color: #ddd6fe; }
+    .btn.accent:hover:not(:disabled) { background: rgba(139, 92, 246, 0.24); border-color: rgba(167, 139, 250, 0.6); }
+    .btn.ghost { background: rgba(255, 255, 255, 0.025); border-color: var(--border); color: #c9c9dd; }
+    .btn.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); border-color: #36364f; color: #fff; }
+    .btn.small { padding: 8px 12px; font-size: 12.5px; border-radius: 9px; }
+    .btn.full { width: 100%; }
+    .btn.danger { background: rgba(248, 113, 113, 0.13); border-color: rgba(248, 113, 113, 0.4); color: #fecaca; }
+    .btn.danger:hover:not(:disabled) { background: rgba(248, 113, 113, 0.22); }
+    .btn svg { flex: 0 0 auto; }
+    .link-btn { background: none; border: none; padding: 0; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+    .link-btn:hover { color: #fca5a5; }
+
+    .field-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #c4c4d8; margin-bottom: 6px; }
+    .field-label a { font-weight: 500; font-size: 11.5px; }
+    .field-label .val { color: var(--accent-2); font-variant-numeric: tabular-nums; font-weight: 600; }
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%; background: #0a0a13; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; color: var(--text); outline: none; font-size: 13px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input::placeholder, textarea::placeholder { color: #55556d; }
+    input:focus, textarea:focus, select:focus { border-color: rgba(139, 92, 246, 0.65); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15); }
+    input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
+    select {
+      appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 32px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238d8da8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 11px center;
+    }
+    select option { background: #10101b; color: #ececf6; }
+    textarea { resize: vertical; min-height: 74px; line-height: 1.5; }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input { flex: 1; min-width: 0; }
+    .field { margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .api-block { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border-soft); }
+    .api-state { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; overflow-wrap: anywhere; }
+    .api-state .dot { width: 7px; height: 7px; border-radius: 50%; background: #55556e; flex: 0 0 7px; margin-top: 5px; }
+    .api-state.ok { color: #a7f3d0; }
+    .api-state.ok .dot { background: var(--green); }
+    .api-state.error { color: #fecaca; }
+    .api-state.error .dot { background: var(--red); }
+    .api-state.checking { color: #fde68a; }
+    .api-state.checking .dot { background: var(--amber); animation: pulseDot 1s ease-in-out infinite; }
+    .hint { margin: 10px 0 8px; font-size: 11.5px; color: var(--muted-2); line-height: 1.55; }
+    .check-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #c4c4d8; cursor: pointer; }
+    .check-row input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; margin: 1px 0 0; flex: 0 0 15px; cursor: pointer; }
+    .check-row.small { font-size: 11.5px; color: var(--muted); margin: 10px 0; }
+
+    /* ------------------------------------------------------------ voices */
+    .voice-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 600;
+      padding: 3px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border); color: #b9b9cf; white-space: nowrap;
+    }
+    .badge.violet { background: var(--accent-soft); border-color: rgba(139, 92, 246, 0.35); color: #ddd6fe; }
+    .badge.green { background: var(--green-soft); border-color: rgba(61, 220, 151, 0.3); color: #a7f3d0; }
+    .badge.amber { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.3); color: #fde68a; }
+    .badge.red { background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.3); color: #fecaca; }
+    .voice-desc { flex-basis: 100%; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+    .voice-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .voice-actions .btn { flex: 1; }
+    details.advanced { border-top: 1px solid var(--border-soft); margin-top: 14px; padding-top: 12px; }
+    details.advanced summary {
+      cursor: pointer; font-size: 12.5px; font-weight: 600; color: #c4c4d8; list-style: none;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    details.advanced summary::-webkit-details-marker { display: none; }
+    details.advanced summary::after { content: "+"; color: var(--muted); font-weight: 400; font-size: 16px; line-height: 1; }
+    details.advanced[open] summary::after { content: "−"; }
+    details.advanced[open] summary { margin-bottom: 12px; }
+    .range-row { margin-bottom: 12px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .files-list { font-size: 11.5px; color: var(--muted); margin: 0 0 8px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+
+    /* ------------------------------------------------------------ call */
+    .call-card {
+      overflow: hidden;
+      background:
+        radial-gradient(700px 280px at 50% -40%, rgba(139, 92, 246, 0.22), transparent 65%),
+        linear-gradient(180deg, rgba(21, 21, 35, 0.95), rgba(12, 12, 21, 0.96));
+    }
+    .call-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.7), transparent); }
+    .call-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .call-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .call-avatar {
+      width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(145deg, #7c3aed, #4c1d95);
+      display: grid; place-items: center; font-weight: 700; font-size: 19px; color: #fff;
+      box-shadow: 0 10px 26px -10px rgba(124, 58, 237, 0.9); position: relative; flex: 0 0 46px;
+    }
+    .call-card[data-state="speaking"] .call-avatar, .call-card[data-state="thinking"] .call-avatar { animation: avatarGlow 1.4s ease-in-out infinite; }
+    @keyframes avatarGlow { 50% { box-shadow: 0 0 0 6px rgba(139, 92, 246, 0.16), 0 10px 26px -10px rgba(124, 58, 237, 0.9); } }
+    .call-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .call-sub { font-size: 12px; color: var(--muted); margin-top: 2px; min-height: 18px; }
+    .call-card[data-state="thinking"] .call-sub { color: #93c5fd; }
+    .call-card[data-state="speaking"] .call-sub { color: #ddd6fe; }
+    .call-card[data-state="listening"] .call-sub { color: #86efac; }
+    .call-timer {
+      font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; color: #c4c4d8;
+      padding: 6px 10px; border-radius: 9px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); flex: 0 0 auto;
+    }
+    .wave { display: flex; align-items: center; justify-content: center; gap: 3px; height: 54px; margin: 6px 0 8px; }
+    .wave .bar {
+      width: 3px; border-radius: 4px; height: calc(6px + var(--h) * 1px);
+      background: linear-gradient(180deg, #c4b5fd, #7c3aed); opacity: 0.25;
+      transform-origin: center; transition: opacity 0.2s;
+    }
+    .wave.speaking .bar { opacity: 1; animation: waveBounce 0.85s ease-in-out infinite; animation-delay: calc(var(--i) * -46ms); }
+    .wave.thinking .bar { opacity: 0.78; background: linear-gradient(180deg, #bfdbfe, #60a5fa); animation: wavePulse 1.05s ease-in-out infinite; animation-delay: calc(var(--i) * -62ms); }
+    .wave.listening .bar { opacity: 1; background: linear-gradient(180deg, #a7f3d0, #34d399); animation: waveBounce 0.65s ease-in-out infinite; animation-delay: calc(var(--i) * -38ms); }
+    @keyframes waveBounce { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1.4); } }
+    @keyframes wavePulse { 0%, 100% { transform: scaleY(0.55); } 50% { transform: scaleY(1.15); } }
+
+    .transcript {
+      background: rgba(6, 6, 12, 0.55); border: 1px solid var(--border-soft); border-radius: 14px;
+      padding: 16px; height: 390px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+      scroll-behavior: smooth;
+    }
+    .transcript-empty { margin: auto; text-align: center; color: var(--muted-2); max-width: 320px; padding: 20px; }
+    .transcript-empty svg { opacity: 0.55; margin-bottom: 10px; }
+    .transcript-empty b { display: block; color: #b9b9cf; font-weight: 600; margin-bottom: 4px; font-size: 13.5px; }
+    .transcript-empty span { font-size: 12px; line-height: 1.55; display: block; }
+    .msg { display: flex; flex-direction: column; gap: 5px; max-width: 86%; animation: msgIn 0.22s ease-out; }
+    .msg.agent { align-self: flex-start; align-items: flex-start; }
+    .msg.caller { align-self: flex-end; align-items: flex-end; }
+    @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .msg-meta { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--muted-2); padding: 0 4px; }
+    .msg-who { font-weight: 600; color: #b9b9cf; font-size: 11px; }
+    .msg.agent .msg-who { color: var(--accent-2); }
+    .msg.caller .msg-who { color: #93c5fd; }
+    .play-btn {
+      display: inline-flex; align-items: center; gap: 4px; background: none; border: none;
+      color: var(--muted); padding: 1px 4px; border-radius: 6px; font-size: 10.5px;
+    }
+    .play-btn:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.07); }
+    .play-btn:disabled { opacity: 0.35; }
+    .play-btn svg { width: 11px; height: 11px; }
+    .bubble {
+      padding: 10px 13px; border-radius: 14px; font-size: 13.5px; line-height: 1.55;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .msg.agent .bubble { background: linear-gradient(180deg, rgba(139, 92, 246, 0.2), rgba(109, 40, 217, 0.12)); border: 1px solid rgba(139, 92, 246, 0.3); border-top-left-radius: 5px; color: #f1efff; }
+    .msg.caller .bubble { background: #191927; border: 1px solid var(--border); border-top-right-radius: 5px; color: #dcdcf0; }
+    .msg.speaking .bubble { box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.55), 0 0 24px -6px rgba(139, 92, 246, 0.55); }
+    .msg.speaking .play-btn { color: var(--accent-2); }
+    .sys-note {
+      align-self: center; text-align: center; font-size: 11px; color: var(--muted-2);
+      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-soft);
+      padding: 4px 12px; border-radius: 99px; max-width: 90%; overflow-wrap: anywhere;
+    }
+    .typing {
+      align-self: flex-start; display: inline-flex; gap: 4px; padding: 11px 14px;
+      background: rgba(139, 92, 246, 0.12); border: 1px solid rgba(139, 92, 246, 0.25);
+      border-radius: 14px; border-top-left-radius: 5px;
+    }
+    .typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent-2); animation: typingDot 1.1s infinite; }
+    .typing i:nth-child(2) { animation-delay: 0.15s; }
+    .typing i:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes typingDot { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+
+    .call-controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .call-controls .btn { flex: 1; min-width: 140px; }
+    .composer { display: flex; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+    .composer input { flex: 1; min-width: 0; }
+    .btn.mic { width: 42px; height: 42px; flex: 0 0 42px; padding: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); color: #c4c4d8; }
+    .btn.mic:hover:not(:disabled) { border-color: rgba(139, 92, 246, 0.5); color: #fff; }
+    .btn.mic.recording { background: rgba(248, 113, 113, 0.18); border-color: rgba(248, 113, 113, 0.6); color: #fecaca; animation: micPulse 1.1s infinite; }
+    @keyframes micPulse { 50% { box-shadow: 0 0 0 6px rgba(248, 113, 113, 0.12); } }
+    .composer .btn.accent { min-width: 86px; }
+
+    /* ------------------------------------------------------------ agent config */
+    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .preset-chip {
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.02); color: #b9b9cf;
+      border-radius: 99px; padding: 5px 10px; font-size: 11.5px; font-weight: 500; transition: 0.15s;
+    }
+    .preset-chip:hover { border-color: #3a3a55; color: #fff; }
+    .preset-chip.active { background: var(--accent-soft); border-color: rgba(139, 92, 246, 0.45); color: #ddd6fe; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .checkbox-field { display: flex; align-items: flex-end; padding-bottom: 9px; }
+
+    /* ------------------------------------------------------------ market */
+    .market-card { margin-top: 18px; }
+    .market-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .analysis-status {
+      display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted);
+      padding: 10px 12px; border: 1px dashed var(--border); border-radius: 10px;
+      background: rgba(255, 255, 255, 0.015); margin-bottom: 14px; overflow-wrap: anywhere;
+    }
+    .analysis-status .s-dot { width: 8px; height: 8px; border-radius: 50%; background: #55556e; flex: 0 0 8px; }
+    .analysis-status.ok { color: #a7f3d0; border-color: rgba(61, 220, 151, 0.25); background: var(--green-soft); border-style: solid; }
+    .analysis-status.ok .s-dot { background: var(--green); }
+    .analysis-status.error { color: #fecaca; border-color: rgba(248, 113, 113, 0.3); background: rgba(248, 113, 113, 0.07); border-style: solid; }
+    .analysis-status.error .s-dot { background: var(--red); }
+    .analysis-status.busy { color: #fde68a; border-color: rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.06); border-style: solid; }
+    .spinner { width: 13px; height: 13px; border: 2px solid rgba(251, 191, 36, 0.25); border-top-color: var(--amber); border-radius: 50%; animation: spin 0.8s linear infinite; flex: 0 0 13px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .analysis-empty {
+      display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+      padding: 38px 18px; color: var(--muted); border: 1px dashed var(--border);
+      border-radius: 12px; background: rgba(255, 255, 255, 0.012); font-size: 12.5px; line-height: 1.55;
+    }
+    .analysis-empty b { color: #dcdcf0; font-size: 14px; }
+    .analysis-empty .ae-icon { width: 44px; height: 44px; border-radius: 13px; background: var(--accent-soft); color: var(--accent-2); display: grid; place-items: center; margin-bottom: 4px; }
+    .result-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 11.5px; color: var(--muted-2); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+    .kpi { background: rgba(10, 10, 18, 0.65); border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px 13px; min-width: 0; }
+    .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted-2); font-weight: 600; margin-bottom: 7px; }
+    .kpi-value { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 4px; line-height: 1.15; }
+    .kpi-value small { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 5px; }
+    .bar-track { height: 5px; background: rgba(255, 255, 255, 0.07); border-radius: 99px; margin-top: 9px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+    .fill-green { background: linear-gradient(90deg, #34d399, #3ddc97); }
+    .fill-amber { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+    .fill-red { background: linear-gradient(90deg, #f87171, #ef4444); }
+    .fill-violet { background: linear-gradient(90deg, #a78bfa, #7c3aed); }
+    .analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .a-block { background: rgba(10, 10, 18, 0.55); border: 1px solid var(--border-soft); border-radius: 12px; padding: 13px 14px; min-width: 0; }
+    .a-block.wide { grid-column: 1 / -1; }
+    .a-block.highlight { border-color: rgba(139, 92, 246, 0.35); background: linear-gradient(180deg, rgba(139, 92, 246, 0.12), rgba(10, 10, 18, 0.55)); }
+    .a-title { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted-2); font-weight: 700; margin-bottom: 7px; }
+    .a-text { font-size: 13px; line-height: 1.6; color: #e2e2f0; overflow-wrap: anywhere; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 99px; font-size: 11.5px; background: rgba(139, 92, 246, 0.12); border: 1px solid rgba(139, 92, 246, 0.28); color: #ddd6fe; }
+    .chip.neutral { background: rgba(255, 255, 255, 0.04); border-color: var(--border); color: #c4c4d8; }
+    .bullet-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .bullet-list li { position: relative; padding-left: 15px; font-size: 12.5px; line-height: 1.55; color: #dcdcf0; overflow-wrap: anywhere; }
+    .bullet-list li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent-2); }
+    .bullet-list.opp li::before { background: var(--green); }
+    .bullet-list.obj li::before { background: var(--amber); }
+    .skeleton { border-radius: 12px; background: linear-gradient(100deg, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 70%); background-size: 220% 100%; animation: shimmer 1.4s infinite; height: 92px; }
+    @keyframes shimmer { to { background-position: -220% 0; } }
+    .history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 10px; padding-top: 18px; border-top: 1px solid var(--border-soft); flex-wrap: wrap; }
+    .history-actions { display: flex; gap: 8px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: 12px; background: rgba(8, 8, 15, 0.45); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 720px; }
+    th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted-2); font-weight: 700; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; color: #dcdcf0; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+    .empty-row td { text-align: center; color: var(--muted-2); padding: 26px 12px; }
+    .td-summary { max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .btn.tiny-btn { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+
+    .foot {
+      margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border-soft);
+      color: var(--muted-2); font-size: 11.5px; display: flex; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; line-height: 1.6;
+    }
+
+    #toasts {
+      position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px;
+      z-index: 100; max-width: min(380px, calc(100vw - 36px));
+    }
+    .toast {
+      padding: 11px 14px; border-radius: 12px; background: #161624; border: 1px solid var(--border);
+      border-left: 3px solid var(--accent); box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.8);
+      font-size: 12.5px; line-height: 1.45; color: #e4e4f4; animation: toastIn 0.22s ease-out;
+      overflow-wrap: anywhere;
+    }
+    .toast.success { border-left-color: var(--green); }
+    .toast.error { border-left-color: var(--red); }
+    .toast.info { border-left-color: var(--blue); }
+    .toast.out { opacity: 0; transform: translateY(6px); transition: 0.25s; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    /* ------------------------------------------------------------ responsive */
+    @media (max-width: 1080px) {
+      .grid-main { grid-template-columns: 1fr; }
+      .col-config { position: static; max-height: none; overflow: visible; padding-right: 0; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 720px) {
+      .page { padding: 0 14px 30px; }
+      .topbar-inner { padding: 10px 14px; }
+      .hero { padding: 24px 2px 20px; }
+      .hero-steps { display: none; }
+      .card { padding: 16px; border-radius: 15px; }
+      .two-col { grid-template-columns: 1fr; }
+      .analysis-grid { grid-template-columns: 1fr; }
+      .transcript { height: 330px; }
+      .call-controls .btn { min-width: 0; flex: 1 1 100%; }
+      .market-actions { width: 100%; justify-content: flex-start; }
+      .card-head { flex-wrap: wrap; }
+      .preset-row { justify-content: flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="VozIA Demo">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h2l2-6 3 13 3-10 2 5 2-2h4" /></svg>
+        </span>
+        <span>VozIA</span>
+        <span class="brand-tag">Demo</span>
+      </a>
+      <div class="top-status">
+        <button class="status-pill" id="pillEl" type="button" title="Ir a la configuración de ElevenLabs"><span class="dot"></span><span class="pill-label">ElevenLabs</span><span class="pill-state" id="pillElState">Sin conectar</span></button>
+        <button class="status-pill" id="pillDs" type="button" title="Ir a la configuración de DeepSeek"><span class="dot"></span><span class="pill-label">DeepSeek</span><span class="pill-state" id="pillDsState">Sin conectar</span></button>
+        <span class="brand-tag" title="Demo servida por el backend del CRM de Fundaserinco">Servidor CRM</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page" id="top">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Demo integrada · servidor del CRM</div>
+        <h1>Atiende llamadas con IA usando <span class="grad">tu propia voz clonada</span></h1>
+        <p>Configura las APIs desde el CRM, inicia una llamada simulada y escucha cómo la IA responde con tu voz. Al colgar, DeepSeek analiza la conversación y la convierte en insights de mercado.</p>
+      </div>
+      <div class="hero-steps" aria-label="Pasos de la demo">
+        <div class="hero-step"><b>1</b><span>Conecta las APIs</span></div>
+        <div class="hero-step"><b>2</b><span>Simula la llamada</span></div>
+        <div class="hero-step"><b>3</b><span>Analiza con DeepSeek</span></div>
+      </div>
+    </section>
+
+    <div class="grid-main">
+      <aside class="col-config">
+        <section class="card" id="configPanel">
+          <div class="card-head">
+            <div>
+              <div class="kicker">Paso 1</div>
+              <h2>Conecta las APIs</h2>
+            </div>
+            <button class="btn ghost small" id="toggleKeysBtn" type="button" aria-label="Mostrar u ocultar claves">Mostrar</button>
+          </div>
+
+          <div class="api-block">
+            <label class="field-label" for="elKey">ElevenLabs API Key <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">Obtener clave ↗</a></label>
+            <div class="input-row">
+              <input id="elKey" type="password" placeholder="sk_..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <button class="btn accent small" id="btnElTest" type="button">Probar</button>
+            </div>
+            <div class="api-state" id="elState"><span class="dot"></span><span id="elStateText">Sin conectar</span></div>
+          </div>
+
+          <div class="api-block">
+            <label class="field-label" for="dsKey">DeepSeek API Key <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">Obtener clave ↗</a></label>
+            <div class="input-row">
+              <input id="dsKey" type="password" placeholder="sk-..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <button class="btn accent small" id="btnDsTest" type="button">Probar</button>
+            </div>
+            <div class="api-state" id="dsState"><span class="dot"></span><span id="dsStateText">Sin conectar</span></div>
+          </div>
+
+          <p class="hint" id="keysHint">Las claves se guardan en el servidor del CRM y nunca se devuelven al navegador: solo se muestra una vista parcial. Al pulsar «Probar», la clave escrita se guarda en el CRM.</p>
+          <button class="link-btn" id="btnClearKeys" type="button">Borrar claves del demo</button>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <div class="kicker">Voz</div>
+              <h2>Tu voz clonada</h2>
+            </div>
+            <button class="btn ghost small" id="btnReloadVoices" type="button">Recargar</button>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="voiceSelect">Voz de la cuenta <span class="muted" style="font-weight:400">· se priorizan las clonadas</span></label>
+            <select id="voiceSelect" disabled><option value="">Prueba tu API key para cargar tus voces</option></select>
+            <div class="voice-meta" id="voiceMeta"></div>
+            <div class="voice-actions">
+              <button class="btn ghost small" id="btnPreviewVoice" type="button" disabled>▶ Escuchar muestra</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="ttsModel">Modelo de voz</label>
+            <select id="ttsModel">
+              <option value="eleven_multilingual_v2">Multilingual v2 · mejor calidad</option>
+              <option value="eleven_flash_v2_5">Flash v2.5 · baja latencia</option>
+              <option value="eleven_turbo_v2_5">Turbo v2.5 · equilibrio</option>
+            </select>
+          </div>
+
+          <details class="advanced">
+            <summary>Ajustes avanzados de voz</summary>
+            <div class="range-row">
+              <label class="field-label" for="stability">Estabilidad <span class="val" id="stabilityVal">0.50</span></label>
+              <input id="stability" type="range" min="0" max="1" step="0.05" value="0.5" />
+            </div>
+            <div class="range-row">
+              <label class="field-label" for="similarity">Similitud con la voz <span class="val" id="similarityVal">0.80</span></label>
+              <input id="similarity" type="range" min="0" max="1" step="0.05" value="0.8" />
+            </div>
+            <p class="hint" style="margin-bottom:0">Más similitud ayuda a parecerse a la voz original; más estabilidad hace la locución más uniforme.</p>
+          </details>
+
+          <details class="advanced" id="cloneDetails">
+            <summary>¿Aún no tienes tu voz clonada?</summary>
+            <p class="hint" id="clonePlanHint">Sube una o varias muestras claras de la persona (recomendado: 1 minuto en total). Requiere plan Starter o superior de ElevenLabs y autorización expresa.</p>
+            <div class="field">
+              <label class="field-label" for="cloneName">Nombre de la nueva voz</label>
+              <input id="cloneName" type="text" placeholder="Ej. Voz de Andrés" maxlength="60" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cloneFiles">Muestras de audio</label>
+              <input id="cloneFiles" type="file" accept="audio/*" multiple style="padding:8px;background:#0a0a13;border:1px solid var(--border);border-radius:10px;width:100%;font-size:12px;" />
+              <div class="files-list" id="cloneFilesList"></div>
+            </div>
+            <label class="check-row small"><input type="checkbox" id="cloneConsent" /> Confirmo que tengo autorización de la persona dueña de esta voz para clonarla y usarla en llamadas.</label>
+            <button class="btn accent small full" id="btnClone" type="button">Clonar voz</button>
+          </details>
+        </section>
+      </aside>
+
+      <section class="col-call">
+        <section class="card call-card" id="callCard" data-state="idle">
+          <div class="call-head">
+            <div class="call-who">
+              <div class="call-avatar" id="callAvatar">S</div>
+              <div style="min-width:0">
+                <div class="call-title" id="callTitle">Sofía · Agente de voz IA</div>
+                <div class="call-sub" id="callSub">Configura tus APIs para comenzar</div>
+              </div>
+            </div>
+            <div class="call-timer" id="callTimer">00:00</div>
+          </div>
+
+          <div class="wave" id="wave" aria-hidden="true"></div>
+
+          <div class="transcript" id="transcript" aria-live="polite"></div>
+
+          <div class="call-controls">
+            <button class="btn primary" id="btnStart" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l1.8 4.2-2.2 1.6a12.5 12.5 0 0 0 5.6 5.6l1.6-2.2L19 15v3a3 3 0 0 1-3.2 3A16.5 16.5 0 0 1 2 7.2 3 3 0 0 1 5 4Z" /></svg>
+              Iniciar llamada
+            </button>
+            <button class="btn accent" id="btnAuto" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z" /><path d="M19 15l.9 2.3L22 18l-2.1.7L19 21l-.9-2.3L16 18l2.1-.7L19 15Z" /></svg>
+              Simular llamada con IA
+            </button>
+            <button class="btn danger hidden" id="btnHangup" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l1.8 4.2-2.2 1.6a12.5 12.5 0 0 0 5.6 5.6l1.6-2.2L19 15v3a3 3 0 0 1-3.2 3A16.5 16.5 0 0 1 2 7.2 3 3 0 0 1 5 4Z" /><path d="m2 2 20 20" /></svg>
+              Colgar
+            </button>
+          </div>
+
+          <div class="composer">
+            <button class="btn mic" id="btnMic" type="button" title="Hablar por micrófono" aria-label="Hablar por micrófono">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" /><path d="M12 17.5V21M8.5 21h7" /></svg>
+            </button>
+            <input id="callerInput" type="text" placeholder="Inicia una llamada para conversar…" autocomplete="off" disabled />
+            <button class="btn accent" id="btnSend" type="button" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10.5 13.5" /><path d="M21 3 14.5 21l-4-7.5L3 9.5 21 3Z" /></svg>
+              Enviar
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <div class="kicker">Personalidad</div>
+              <h2>Tu agente</h2>
+            </div>
+            <div class="preset-row" id="presetChips" role="group" aria-label="Plantillas de agente">
+              <button class="preset-chip active" type="button" data-preset="atencion">Atención al cliente</button>
+              <button class="preset-chip" type="button" data-preset="mercado">Estudio de mercado</button>
+              <button class="preset-chip" type="button" data-preset="agenda">Agendamiento</button>
+              <button class="preset-chip" type="button" data-preset="personalizado">Personalizado</button>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field">
+              <label class="field-label" for="agentName">Nombre del agente</label>
+              <input id="agentName" type="text" value="Sofía" maxlength="40" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="callerPersona">Cliente simulado <span class="muted" style="font-weight:400">· modo automático</span></label>
+              <select id="callerPersona">
+                <option value="interesado">Interesado en el servicio</option>
+                <option value="precio">Con objeción de precio</option>
+                <option value="agenda">Quiere agendar una cita</option>
+                <option value="reclamo">Cliente con un reclamo</option>
+                <option value="encuesta">Participante de encuesta</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="agentObjective">Objetivo y contexto de la llamada</label>
+            <textarea id="agentObjective" rows="3"></textarea>
+          </div>
+
+          <div class="two-col">
+            <div class="field">
+              <label class="field-label" for="autoRounds">Rondas de la simulación automática</label>
+              <select id="autoRounds">
+                <option value="2">2 respuestas del cliente</option>
+                <option value="3" selected>3 respuestas del cliente</option>
+                <option value="4">4 respuestas del cliente</option>
+                <option value="5">5 respuestas del cliente</option>
+              </select>
+            </div>
+            <div class="field checkbox-field">
+              <label class="check-row"><input type="checkbox" id="autoAnalyze" checked /> Analizar automáticamente al colgar</label>
+            </div>
+          </div>
+        </section>
+      </section>
+    </div>
+
+    <section class="card market-card" id="marketSection">
+      <div class="card-head">
+        <div>
+          <div class="kicker">Paso 3</div>
+          <h2>Estudio de mercado con DeepSeek</h2>
+          <p class="sub">Al terminar la llamada, DeepSeek analiza la transcripción y extrae sentimiento, interés de compra, objeciones y próximos pasos.</p>
+        </div>
+        <div class="market-actions">
+          <button class="btn ghost" id="btnSample" type="button">Probar con ejemplo</button>
+          <button class="btn primary" id="btnAnalyze" type="button">Analizar esta llamada</button>
+        </div>
+      </div>
+
+      <div class="analysis-status" id="analysisStatus"><span class="s-dot"></span><span>Aún no hay análisis. Simula una llamada y pulsa «Analizar esta llamada», o prueba con un ejemplo.</span></div>
+      <div id="analysisResult"></div>
+
+      <div class="history-head">
+        <h3>Historial de análisis</h3>
+        <div class="history-actions">
+          <button class="btn ghost small" id="btnExportCsv" type="button">Exportar CSV</button>
+          <button class="btn ghost small" id="btnClearHistory" type="button">Limpiar historial</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table aria-label="Historial de análisis de llamadas">
+          <thead>
+            <tr><th>Fecha</th><th>Origen</th><th>Sentimiento</th><th>Interés</th><th>Resumen</th><th></th></tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>VozIA · Demo integrada en el CRM de Fundaserinco. Las claves y el historial se guardan en el servidor del CRM.</span>
+      <span>Usa tu propia voz o una voz con autorización expresa de su dueño. · Uso interno</span>
+    </footer>
+  </main>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // Backend del CRM: el navegador nunca habla directo con los proveedores.
+    const API_BASE = '/api/demos/vozia';
+    const EL_BASE = API_BASE + '/elevenlabs';
+    const DS_BASE = API_BASE + '/deepseek';
+    const DS_MODEL = 'deepseek-chat';
+    const LS_CFG = 'vozia_crm_cfg_v1';
+    const SERVER_KEY = 'server';
+    const MAX_HISTORY = 20;
+
+    const PRESETS = {
+      atencion: {
+        name: 'Atención al cliente',
+        objective: 'Atiende llamadas entrantes de clientes interesados en nuestros servicios. Saluda con calidez, averigua qué necesita, resuelve sus dudas con información clara y ofrécele agendar una cita o dejar sus datos para un asesor.'
+      },
+      mercado: {
+        name: 'Estudio de mercado',
+        objective: 'Realiza una breve encuesta telefónica de mercado. Preséntate, explica que es una llamada de un minuto para conocer sus necesidades, haz una pregunta a la vez sobre su interés, presupuesto y preferencias, y agradece al final.'
+      },
+      agenda: {
+        name: 'Agendamiento',
+        objective: 'Ayuda al cliente a agendar una cita, visita o demostración. Pregunta su nombre, qué necesita y qué día y hora le resultan más cómodos. Confirma los datos antes de despedirte.'
+      },
+      personalizado: {
+        name: 'Personalizado',
+        objective: ''
+      }
+    };
+
+    const CALLER_PERSONAS = {
+      interesado: { label: 'Interesado en el servicio', prompt: 'Eres una persona que llama porque vio un anuncio y quiere saber qué ofrece el servicio, cuánto cuesta y cómo puede contratarlo. Estás interesado, pero tienes dudas normales de un cliente.' },
+      precio: { label: 'Cliente con objeción de precio', prompt: 'Eres un cliente interesado en el servicio, pero te preocupa el precio. Preguntas por descuentos, planes y comparas con otras opciones. Te cuesta decidirte por el costo.' },
+      agenda: { label: 'Cliente que quiere agendar', prompt: 'Eres un cliente que ya quiere agendar una cita o demostración. Preguntas por horarios disponibles y das tus datos cuando te los piden.' },
+      reclamo: { label: 'Cliente con un reclamo', prompt: 'Eres un cliente molesto porque el servicio no cumplió lo prometido. Explicas tu problema con calma pero con firmeza y buscas una solución concreta.' },
+      encuesta: { label: 'Participante de encuesta', prompt: 'Eres una persona que acepta responder una encuesta breve de mercado. Das respuestas realistas sobre tus necesidades, presupuesto y preferencias.' }
+    };
+
+    const SAMPLE = {
+      agentName: 'Sofía',
+      duration: 187,
+      transcript: [
+        { role: 'agent', text: 'Hola, buenas tardes. Le habla Sofía, asesora de VozIA. ¿Con quién tengo el gusto?' },
+        { role: 'caller', text: 'Hola Sofía, mi nombre es Andrés. Vi su anuncio y quiero saber cómo funciona el servicio para mi empresa.' },
+        { role: 'agent', text: 'Un gusto, Andrés. VozIA atiende llamadas con inteligencia artificial usando una voz autorizada, contesta preguntas frecuentes y analiza cada conversación. ¿Qué tipo de llamadas reciben hoy en su empresa?' },
+        { role: 'caller', text: 'Recibimos como doscientas llamadas al mes de clientes preguntando por precios y horarios. Se nos escapan bastantes cuando estamos ocupados.' },
+        { role: 'agent', text: 'Entiendo. Con VozIA esas llamadas se atienden al instante, se responde con información de su negocio y al final se genera un reporte con lo que pidió cada cliente. ¿Le interesaría agendar una demostración esta semana?' },
+        { role: 'caller', text: 'Sí, pero antes dígame más o menos cuánto cuesta al mes. Ando comparando con otras opciones y el presupuesto está ajustado.' },
+        { role: 'agent', text: 'Claro. El servicio se cobra según los minutos que consuma; para doscientas llamadas de unos tres minutos estaríamos hablando de un presupuesto que se ajusta a su volumen. Lo mejor es revisarlo en la demo con sus números reales. ¿Le parece el jueves a las diez de la mañana?' },
+        { role: 'caller', text: 'El jueves a las diez me sirve. ¿Y si mi presupuesto es de unos cuatrocientos mil pesos al mes? ¿Alcanza?' },
+        { role: 'agent', text: 'Con ese presupuesto podemos revisar un plan inicial con las llamadas más importantes y escalar después. En la demo le muestro el cálculo exacto. ¿Me confirma su correo para enviarle la invitación?' },
+        { role: 'caller', text: 'Claro, es andres.gomez@ferreteriaandina.com. La verdad sí me interesa, sobre todo por las llamadas que se pierden en horas pico.' },
+        { role: 'agent', text: 'Perfecto, Andrés. Queda agendada la demostración para el jueves a las diez de la mañana y le envío la invitación a su correo. Muchas gracias por su tiempo.' },
+        { role: 'caller', text: 'Gracias a usted, Sofía. Quedo pendiente de la invitación. ¡Hasta luego!' }
+      ]
+    };
+
+    const MARKET_SYSTEM = `Eres un analista senior de estudios de mercado telefónicos. Analizas transcripciones de llamadas en español y devuelves SIEMPRE un único objeto JSON válido, sin markdown, con exactamente este esquema:
+{
+  "resumen": "string (2-3 frases)",
+  "sentimiento": "positivo|neutro|negativo",
+  "sentimiento_score": 0,
+  "interes": 0,
+  "intencion": "string",
+  "temas": ["string"],
+  "objeciones": ["string"],
+  "oportunidades": ["string"],
+  "palabras_clave": ["string"],
+  "presupuesto": "string (lo mencionado o 'No mencionado')",
+  "urgencia": "alta|media|baja",
+  "proxima_accion": "string"
+}
+Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 a 100; temas, objeciones, oportunidades y palabras_clave son arrays de 0 a 5 elementos; escribe todo en español; sé concreto y útil para un equipo comercial.`;
+
+    const $ = (sel) => document.querySelector(sel);
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const clamp = (n, min, max, fallback) => {
+      const v = typeof n === 'number' ? n : parseFloat(n);
+      if (!isFinite(v)) return fallback;
+      return Math.min(max, Math.max(min, v));
+    };
+    const cap = (s) => { const t = String(s == null ? '' : s); return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; };
+    const fmtNum = (n) => Number(n || 0).toLocaleString('es-CO');
+    const fmtTime = (sec) => { const s = Math.max(0, Math.floor(Number(sec) || 0)); const m = Math.floor(s / 60); const r = s % 60; return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0'); };
+    const fmtClock = (ts) => new Date(ts).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    const fmtDate = (ts) => new Date(ts).toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const fmtBytes = (b) => { if (b < 1024) return b + ' B'; if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB'; return (b / (1024 * 1024)).toFixed(1) + ' MB'; };
+
+    function defaultCfg() {
+      return {
+        elKey: '', dsKey: '', elConfigured: false, dsConfigured: false,
+        elMasked: '', dsMasked: '', dsSource: '', canConfigure: true,
+        voiceId: '', voiceName: '',
+        ttsModel: 'eleven_multilingual_v2', stability: 0.5, similarity: 0.8,
+        agentName: 'Sofía', agentPreset: 'atencion', agentObjective: PRESETS.atencion.objective,
+        callerPersona: 'interesado', autoRounds: 3, autoAnalyze: true
+      };
+    }
+
+    function loadCfg() {
+      const base = defaultCfg();
+      try {
+        const raw = localStorage.getItem(LS_CFG);
+        if (!raw) return base;
+        const saved = JSON.parse(raw);
+        if (!saved || typeof saved !== 'object') return base;
+        const out = Object.assign(base, saved);
+        out.elKey = ''; out.dsKey = '';
+        out.elConfigured = false; out.dsConfigured = false;
+        out.elMasked = ''; out.dsMasked = ''; out.dsSource = ''; out.canConfigure = true;
+        delete out.remember;
+        out.stability = clamp(out.stability, 0, 1, 0.5);
+        out.similarity = clamp(out.similarity, 0, 1, 0.8);
+        out.agentName = typeof out.agentName === 'string' && out.agentName.trim() ? out.agentName : 'Sofía';
+        out.agentObjective = typeof out.agentObjective === 'string' ? out.agentObjective : PRESETS.atencion.objective;
+        if (!PRESETS[out.agentPreset]) out.agentPreset = 'atencion';
+        if (!CALLER_PERSONAS[out.callerPersona]) out.callerPersona = 'interesado';
+        out.autoRounds = clamp(out.autoRounds, 1, 6, 3);
+        out.autoAnalyze = out.autoAnalyze !== false;
+        if (!['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_turbo_v2_5'].includes(out.ttsModel)) out.ttsModel = 'eleven_multilingual_v2';
+        return out;
+      } catch (e) { return base; }
+    }
+
+    const state = {
+      cfg: defaultCfg(),
+      el: { status: 'idle', message: 'Sin conectar', checking: false, ready: false, validatedKey: '', lastKey: '', plan: '', sub: null, canClone: null, voices: [] },
+      ds: { status: 'idle', message: 'Sin conectar', checking: false, ready: false, validatedKey: '', lastKey: '' },
+      call: {
+        active: false, busy: false, auto: false, stopAuto: false, startedAt: 0, duration: 0, timerId: null,
+        transcript: [], currentAudio: null, currentEntry: null, audioDone: null,
+        recognizing: false, speechSupported: false
+      },
+      analysis: { busy: false, current: null, history: [] }
+    };
+
+    /* ------------------------------------------------------------ toasts */
+    function toast(message, type = 'info', ms = 4500) {
+      const box = $('#toasts');
+      if (!box) return;
+      while (box.children.length >= 4) box.removeChild(box.firstElementChild);
+      const el = document.createElement('div');
+      el.className = 'toast ' + type;
+      el.textContent = String(message || '');
+      box.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('out');
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 280);
+      }, ms);
+    }
+
+    /* ------------------------------------------------------------ config persistence */
+    function persistCfg() {
+      try {
+        // Solo preferencias de la interfaz: las claves viven en el servidor del CRM.
+        const prefs = Object.assign({}, state.cfg);
+        for (const k of ['elKey', 'dsKey', 'elConfigured', 'dsConfigured', 'elMasked', 'dsMasked', 'dsSource', 'canConfigure', 'remember']) delete prefs[k];
+        localStorage.setItem(LS_CFG, JSON.stringify(prefs));
+      } catch (e) { /* almacenamiento no disponible */ }
+    }
+
+    /* ------------------------------------------------------------ http helpers */
+    async function apiFetch(url, init, timeoutMs = 60000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw new Error('La solicitud tardó demasiado y fue cancelada. Intenta de nuevo.');
+        throw new Error('No se pudo conectar con el servicio. Revisa tu conexión a internet e inténtalo de nuevo.');
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function elFetch(path, opts = {}, timeoutMs = 60000) {
+      return apiFetch(EL_BASE + path, Object.assign({ credentials: 'same-origin' }, opts), timeoutMs);
+    }
+
+    function dsFetch(path, opts = {}, timeoutMs = 60000) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      return apiFetch(DS_BASE + path, Object.assign({ credentials: 'same-origin' }, opts, { headers }), timeoutMs);
+    }
+
+    async function serverJson(path, opts = {}) {
+      const timeoutMs = opts.timeoutMs || 60000;
+      const init = Object.assign({ credentials: 'same-origin' }, opts, { timeoutMs: undefined });
+      delete init.timeoutMs;
+      const res = await apiFetch(API_BASE + path, init, timeoutMs);
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!res.ok) {
+        const msg = (data && (data.detail || data.error || data.message)) || ('Error ' + res.status);
+        throw new Error(typeof msg === 'string' ? msg : 'Error ' + res.status);
+      }
+      return data || {};
+    }
+
+    /** Refleja en la UI el estado de claves que devuelve el servidor del CRM. */
+    function applyServerConfig(cfg) {
+      const c = cfg || {};
+      state.cfg.canConfigure = c.canConfigure !== false;
+      state.cfg.elConfigured = Boolean(c.elevenlabs && c.elevenlabs.configured);
+      state.cfg.elMasked = (c.elevenlabs && c.elevenlabs.masked) || '';
+      state.cfg.dsConfigured = Boolean(c.deepseek && c.deepseek.configured);
+      state.cfg.dsMasked = (c.deepseek && c.deepseek.masked) || '';
+      state.cfg.dsSource = (c.deepseek && c.deepseek.source) || '';
+      state.cfg.elKey = state.cfg.elConfigured ? SERVER_KEY : '';
+      state.cfg.dsKey = state.cfg.dsConfigured ? SERVER_KEY : '';
+      const can = state.cfg.canConfigure;
+      const elInput = $('#elKey');
+      const dsInput = $('#dsKey');
+      if (elInput) {
+        elInput.disabled = !can;
+        elInput.placeholder = state.cfg.elConfigured
+          ? 'Guardada en el CRM: ' + state.cfg.elMasked + ' · escribe otra para reemplazarla'
+          : 'sk_...';
+      }
+      if (dsInput) {
+        dsInput.disabled = !can;
+        dsInput.placeholder = state.cfg.dsConfigured
+          ? (state.cfg.dsSource === 'crm' ? 'Clave de DeepSeek del CRM: ' : 'Guardada en el CRM: ') +
+            state.cfg.dsMasked + ' · escribe otra para reemplazarla'
+          : 'sk-...';
+      }
+      const hint = $('#keysHint');
+      if (hint) {
+        hint.textContent = can
+          ? 'Las claves se guardan en el servidor del CRM y nunca se devuelven al navegador: solo se muestra una vista parcial. Al pulsar «Probar», la clave escrita se guarda en el CRM.'
+          : 'Solo un usuario con permiso de edición en la sección Demos puede cambiar las claves.';
+      }
+      const clearBtn = $('#btnClearKeys');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !can || (!state.cfg.elConfigured && !state.cfg.dsConfigured));
+    }
+
+    async function refreshServerConfig() {
+      try {
+        const cfg = await serverJson('/config');
+        applyServerConfig(cfg);
+        return cfg;
+      } catch (e) {
+        state.cfg.canConfigure = false;
+        toast('No se pudo leer la configuración del demo: ' + ((e && e.message) || 'error de conexión'), 'error', 6000);
+        return null;
+      }
+    }
+
+    async function saveServerKeys(payload) {
+      const cfg = await serverJson('/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      applyServerConfig(cfg);
+      return cfg;
+    }
+
+    function detailFrom(data) {
+      if (!data || typeof data !== 'object') return '';
+      const d = data.detail !== undefined ? data.detail : (data.error !== undefined ? (data.error.message || data.error.type) : data.message);
+      if (typeof d === 'string') return d;
+      if (Array.isArray(d)) return d.map((x) => (typeof x === 'string' ? x : (x && (x.msg || x.message)) || '')).filter(Boolean).join('; ');
+      if (d && typeof d === 'object') return d.message || d.msg || d.status || d.type || '';
+      return '';
+    }
+
+    async function apiError(res, provider) {
+      let data = null;
+      try { data = await res.json(); } catch (e) { /* cuerpo no JSON */ }
+      const providerName = provider === 'ElevenLabs' ? 'ElevenLabs' : 'DeepSeek';
+      const map = {
+        400: 'Solicitud inválida', 401: `API key de ${providerName} inválida o revocada`,
+        402: 'Tu cuenta de DeepSeek no tiene saldo disponible', 403: `La API key de ${providerName} no tiene permisos para esta operación`,
+        404: 'El recurso solicitado no existe', 422: 'Datos inválidos',
+        429: 'Demasiadas solicitudes o límite alcanzado', 500: 'Error interno del proveedor',
+        502: 'El proveedor no está disponible temporalmente', 503: 'Servicio temporalmente no disponible',
+        504: 'El proveedor tardó demasiado en responder'
+      };
+      let msg = map[res.status] || `Error HTTP ${res.status}`;
+      const detail = detailFrom(data);
+      if (res.status === 400 && /^Falta configurar/.test(detail)) return detail;
+      const low = detail.toLowerCase();
+      const codeMap = {
+        voice_not_found: 'La voz seleccionada no existe en tu cuenta',
+        quota_exceeded: 'Se agotó la cuota de caracteres de tu plan de ElevenLabs',
+        insufficient_quota: 'Saldo insuficiente en tu cuenta'
+      };
+      if (codeMap[low]) msg += ': ' + codeMap[low];
+      else if (detail && !['invalid_api_key', 'invalid_api_key_type', 'authentication_error', 'rate_limit_exceeded', 'not_found', 'bad_request', 'unprocessable_entity', 'validation_error'].includes(low)) msg += ': ' + detail;
+      if (res.status === 401) msg += '. Revisa que la clave esté completa y activa.';
+      else if (res.status === 402) msg += '. Recarga tu cuenta en platform.deepseek.com.';
+      else if (res.status === 429) msg += '. Espera unos segundos o revisa el límite de tu plan.';
+      if (msg.length > 320) msg = msg.slice(0, 320) + '…';
+      return `${msg} (HTTP ${res.status})`;
+    }
+
+    /* ------------------------------------------------------------ API UI sync */
+    function updateCloneHint() {
+      const hint = $('#clonePlanHint');
+      if (!hint) return;
+      if (state.el.ready && state.el.canClone === false) {
+        hint.textContent = 'Tu plan actual de ElevenLabs no incluye clonación instantánea. Necesitas el plan Starter o superior para crear voces nuevas.';
+        hint.style.color = '#fca5a5';
+      } else {
+        hint.textContent = 'Sube una o varias muestras claras de la persona (recomendado: 1 minuto en total). Requiere plan Starter o superior de ElevenLabs y autorización expresa.';
+        hint.style.color = '';
+      }
+    }
+
+    function syncApiUi() {
+      const rows = [
+        ['el', 'elState', 'elStateText', 'btnElTest', 'pillEl', 'pillElState'],
+        ['ds', 'dsState', 'dsStateText', 'btnDsTest', 'pillDs', 'pillDsState']
+      ];
+      const states = { idle: 'Sin conectar', checking: 'Conectando…', ok: 'Conectado', error: 'Error' };
+      for (const [provider, blockId, textId, btnId, pillId, pillStateId] of rows) {
+        const obj = state[provider];
+        const block = document.getElementById(blockId);
+        if (block) block.className = 'api-state ' + (obj.status || 'idle');
+        const txt = document.getElementById(textId);
+        if (txt) txt.textContent = obj.message || 'Sin conectar';
+        const btn = document.getElementById(btnId);
+        if (btn) { btn.disabled = !!obj.checking; btn.textContent = obj.checking ? 'Probando…' : 'Probar'; }
+        const pill = document.getElementById(pillId);
+        if (pill) { pill.className = 'status-pill' + (obj.status && obj.status !== 'idle' ? ' ' + obj.status : ''); pill.title = obj.message || ''; }
+        const pstate = document.getElementById(pillStateId);
+        if (pstate) pstate.textContent = states[obj.status] || 'Sin conectar';
+      }
+      const reload = $('#btnReloadVoices');
+      if (reload) reload.disabled = state.el.checking || !state.cfg.elKey.trim();
+      updateCloneHint();
+    }
+
+    /* ------------------------------------------------------------ ElevenLabs */
+    function formatTier(tier) {
+      const t = String(tier || '').toLowerCase();
+      const map = { free: 'Free', free_tier: 'Free', starter: 'Starter', creator: 'Creator', pro: 'Pro', scale: 'Scale', business: 'Business', enterprise: 'Enterprise' };
+      if (map[t]) return map[t];
+      return t ? t.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Activa';
+    }
+
+    async function testElevenLabs({ silent = false } = {}) {
+      const elInput = $('#elKey');
+      const typed = elInput ? elInput.value.trim() : '';
+      let key = typed || state.cfg.elKey.trim();
+      if (!key) {
+        state.el.status = 'error'; state.el.message = 'Configura primero la API key de ElevenLabs en el paso 1.';
+        syncApiUi();
+        if (!silent) toast('Configura primero la API key de ElevenLabs en el paso 1.', 'error');
+        return false;
+      }
+      if (typed && !state.cfg.canConfigure) {
+        if (!silent) toast('No tienes permiso para cambiar las claves del demo.', 'error');
+        return false;
+      }
+      if (state.el.checking) return false;
+      state.el.checking = true; state.el.status = 'checking';
+      state.el.message = typed ? 'Guardando la clave en el CRM y conectando con ElevenLabs…' : 'Conectando con ElevenLabs…';
+      syncApiUi();
+      const typedAtStart = typed;
+      const stale = () => (elInput && elInput.value.trim() !== '' && elInput.value.trim() !== typedAtStart) ||
+        state.cfg.elKey.trim() !== key;
+      try {
+        if (typed) {
+          await saveServerKeys({ elevenlabsKey: typed });
+          elInput.value = '';
+          state.el.lastKey = '';
+          key = SERVER_KEY;
+        }
+        const [subRes, voicesRes] = await Promise.all([elFetch('/v1/user/subscription'), elFetch('/v1/voices')]);
+        if (!subRes.ok) throw new Error(await apiError(subRes, 'ElevenLabs'));
+        if (!voicesRes.ok) throw new Error(await apiError(voicesRes, 'ElevenLabs'));
+        const sub = await subRes.json();
+        const vdata = await voicesRes.json();
+        if (stale()) return false;
+        const voices = Array.isArray(vdata.voices) ? vdata.voices : [];
+        state.el.sub = sub || null;
+        state.el.plan = formatTier(sub && sub.tier);
+        state.el.canClone = sub && typeof sub.can_use_instant_voice_cloning === 'boolean' ? sub.can_use_instant_voice_cloning : null;
+        state.el.voices = voices;
+        state.el.ready = true; state.el.validatedKey = key; state.el.lastKey = key;
+        const used = sub && sub.character_count != null ? ` · ${fmtNum(sub.character_count)} / ${fmtNum(sub.character_limit)} caracteres` : '';
+        state.el.status = 'ok';
+        state.el.message = `Conectado · Plan ${state.el.plan}${used} · ${voices.length} ${voices.length === 1 ? 'voz disponible' : 'voces disponibles'}`;
+        renderVoices();
+        if (!silent) toast(`ElevenLabs conectado · ${voices.length} ${voices.length === 1 ? 'voz disponible' : 'voces disponibles'}`, 'success');
+        return true;
+      } catch (e) {
+        if (stale()) return false;
+        const msg = (e && e.message) || 'No se pudo conectar con ElevenLabs.';
+        state.el.ready = false; state.el.validatedKey = ''; state.el.lastKey = key;
+        state.el.voices = []; state.el.plan = ''; state.el.sub = null; state.el.canClone = null;
+        state.el.status = 'error'; state.el.message = msg;
+        renderVoices();
+        if (!silent) toast(msg, 'error', 6500);
+        return false;
+      } finally {
+        state.el.checking = false;
+        renderVoices();
+        syncApiUi(); syncCallUi(); syncMarketUi();
+      }
+    }
+
+    /* ------------------------------------------------------------ DeepSeek */
+    async function deepseekChat(messages, { json = false, temperature = 0.7, maxTokens = 400, timeoutMs = 60000 } = {}) {
+      if (!state.cfg.dsKey.trim()) throw new Error('Falta configurar la API key de DeepSeek en el paso 1.');
+      const body = { model: DS_MODEL, messages, temperature, max_tokens: maxTokens, stream: false };
+      if (json) body.response_format = { type: 'json_object' };
+      const res = await dsFetch('/chat/completions', { method: 'POST', body: JSON.stringify(body) }, timeoutMs);
+      if (!res.ok) throw new Error(await apiError(res, 'DeepSeek'));
+      const data = await res.json();
+      const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!content || !String(content).trim()) throw new Error('DeepSeek devolvió una respuesta vacía.');
+      return String(content).trim();
+    }
+
+    async function testDeepSeek({ silent = false } = {}) {
+      const dsInput = $('#dsKey');
+      const typed = dsInput ? dsInput.value.trim() : '';
+      let key = typed || state.cfg.dsKey.trim();
+      if (!key) {
+        state.ds.status = 'error'; state.ds.message = 'Configura primero la API key de DeepSeek en el paso 1.';
+        syncApiUi();
+        if (!silent) toast('Configura primero la API key de DeepSeek en el paso 1.', 'error');
+        return false;
+      }
+      if (typed && !state.cfg.canConfigure) {
+        if (!silent) toast('No tienes permiso para cambiar las claves del demo.', 'error');
+        return false;
+      }
+      if (state.ds.checking) return false;
+      state.ds.checking = true; state.ds.status = 'checking';
+      state.ds.message = typed ? 'Guardando la clave en el CRM y conectando con DeepSeek…' : 'Conectando con DeepSeek…';
+      syncApiUi();
+      const typedAtStart = typed;
+      const stale = () => (dsInput && dsInput.value.trim() !== '' && dsInput.value.trim() !== typedAtStart) ||
+        state.cfg.dsKey.trim() !== key;
+      try {
+        if (typed) {
+          await saveServerKeys({ deepseekKey: typed });
+          dsInput.value = '';
+          state.ds.lastKey = '';
+          key = SERVER_KEY;
+        }
+        const res = await dsFetch('/chat/completions', {
+          method: 'POST',
+          body: JSON.stringify({ model: DS_MODEL, messages: [{ role: 'user', content: 'Responde únicamente: OK' }], max_tokens: 5, temperature: 0, stream: false })
+        }, 45000);
+        if (!res.ok) throw new Error(await apiError(res, 'DeepSeek'));
+        const data = await res.json();
+        if (stale()) return false;
+        const model = (data && data.model) || DS_MODEL;
+        state.ds.ready = true; state.ds.validatedKey = key; state.ds.lastKey = key;
+        state.ds.status = 'ok'; state.ds.message = `Conectado · modelo ${model}`;
+        if (!silent) toast('DeepSeek conectado correctamente', 'success');
+        return true;
+      } catch (e) {
+        if (stale()) return false;
+        const msg = (e && e.message) || 'No se pudo conectar con DeepSeek.';
+        state.ds.ready = false; state.ds.validatedKey = ''; state.ds.lastKey = key;
+        state.ds.status = 'error'; state.ds.message = msg;
+        if (!silent) toast(msg, 'error', 6500);
+        return false;
+      } finally {
+        state.ds.checking = false;
+        syncApiUi(); syncCallUi(); syncMarketUi();
+      }
+    }
+
+    function onKeyInput(provider) {
+      const isEl = provider === 'el';
+      const input = isEl ? $('#elKey') : $('#dsKey');
+      const typed = input.value.trim();
+      const configured = isEl ? state.cfg.elConfigured : state.cfg.dsConfigured;
+      const val = typed || (configured ? SERVER_KEY : '');
+      state.cfg[isEl ? 'elKey' : 'dsKey'] = val;
+      const obj = state[provider];
+      if (obj.lastKey !== val) {
+        obj.lastKey = val;
+        obj.ready = false; obj.validatedKey = '';
+        if (isEl) {
+          obj.voices = []; obj.plan = ''; obj.sub = null; obj.canClone = null;
+          renderVoices();
+        }
+        if (!obj.checking) {
+          obj.status = 'idle';
+          obj.message = typed ? 'Clave nueva sin guardar · pulsa Probar'
+            : (configured ? 'Clave guardada en el CRM · pulsa Probar' : 'Sin conectar');
+          syncApiUi();
+        }
+      }
+      persistCfg(); syncCallUi(); syncMarketUi();
+    }
+
+    async function clearKeys() {
+      if (!state.cfg.canConfigure) {
+        toast('No tienes permiso para cambiar las claves del demo.', 'error');
+        return;
+      }
+      try {
+        await saveServerKeys({ clearElevenlabs: true, clearDeepseek: true });
+      } catch (e) {
+        toast((e && e.message) || 'No se pudieron borrar las claves del demo.', 'error', 6000);
+        return;
+      }
+      $('#elKey').value = ''; $('#dsKey').value = '';
+      for (const p of ['el', 'ds']) {
+        const o = state[p];
+        o.ready = false; o.validatedKey = ''; o.lastKey = ''; o.checking = false; o.status = 'idle'; o.message = 'Sin conectar';
+      }
+      state.el.voices = []; state.el.plan = ''; state.el.sub = null; state.el.canClone = null;
+      stopPreview();
+      setKeysVisible(false);
+      renderVoices(); syncApiUi(); syncCallUi(); syncMarketUi();
+      toast(state.cfg.dsConfigured
+        ? 'Claves del demo borradas. DeepSeek sigue usando la clave de IA del CRM.'
+        : 'Claves del demo borradas del servidor del CRM.', 'info', 5500);
+      if (state.cfg.elConfigured) { state.el.lastKey = state.cfg.elKey; testElevenLabs({ silent: true }); }
+      if (state.cfg.dsConfigured) { state.ds.lastKey = state.cfg.dsKey; testDeepSeek({ silent: true }); }
+    }
+
+    function setKeysVisible(show) {
+      for (const id of ['elKey', 'dsKey']) { const input = document.getElementById(id); if (input) input.type = show ? 'text' : 'password'; }
+      const btn = $('#toggleKeysBtn');
+      if (btn) { btn.textContent = show ? 'Ocultar' : 'Mostrar'; btn.setAttribute('aria-label', show ? 'Ocultar claves' : 'Mostrar claves'); }
+    }
+
+    /* ------------------------------------------------------------ voices */
+    const catLabels = { cloned: 'Clonada', professional: 'Profesional', generated: 'Generada', premade: 'Predefinida' };
+    const catRank = (v) => { const c = v && v.category; return c === 'cloned' ? 0 : c === 'professional' ? 1 : c === 'generated' ? 2 : c === 'premade' ? 3 : 4; };
+    let previewAudio = null;
+
+    function renderVoices() {
+      const sel = $('#voiceSelect');
+      if (!sel) return;
+      sel.innerHTML = '';
+      if (!state.el.ready) {
+        const o = document.createElement('option');
+        o.value = '';
+        o.textContent = state.el.checking ? 'Cargando voces…'
+          : (state.cfg.elConfigured ? 'Valida la conexión para cargar tus voces' : 'Configura tu API key para cargar tus voces');
+        sel.appendChild(o); sel.disabled = true;
+        renderVoiceMeta();
+        return;
+      }
+      const voices = (state.el.voices || []).slice();
+      if (!voices.length) {
+        const o = document.createElement('option');
+        o.value = ''; o.textContent = 'No hay voces en tu cuenta';
+        sel.appendChild(o); sel.disabled = true;
+        renderVoiceMeta();
+        return;
+      }
+      sel.disabled = false;
+      voices.sort((a, b) => catRank(a) - catRank(b));
+      if (!voices.some((v) => v.voice_id === state.cfg.voiceId)) {
+        const preferred = voices.find((v) => v.category === 'cloned') || voices[0];
+        state.cfg.voiceId = preferred.voice_id;
+        state.cfg.voiceName = preferred.name || '';
+        persistCfg();
+      }
+      for (const v of voices) {
+        const o = document.createElement('option');
+        o.value = v.voice_id;
+        o.textContent = `${v.name || 'Voz'} · ${catLabels[v.category] || cap(v.category || 'Otra')}`;
+        sel.appendChild(o);
+      }
+      sel.value = state.cfg.voiceId;
+      renderVoiceMeta();
+    }
+
+    function currentVoice() {
+      return (state.el.voices || []).find((v) => v.voice_id === state.cfg.voiceId) || null;
+    }
+
+    function renderVoiceMeta() {
+      const meta = $('#voiceMeta');
+      const previewBtn = $('#btnPreviewVoice');
+      if (!meta) return;
+      meta.innerHTML = '';
+      const v = state.el.ready ? currentVoice() : null;
+      if (!v) {
+        if (previewBtn) { previewBtn.disabled = true; previewBtn.textContent = '▶ Escuchar muestra'; }
+        if (state.el.ready && !(state.el.voices || []).length) {
+          const span = document.createElement('div');
+          span.className = 'voice-desc';
+          span.textContent = 'No encontramos voces en tu cuenta. Crea o clona una voz en ElevenLabs y pulsa «Recargar».';
+          meta.appendChild(span);
+        }
+        return;
+      }
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + (v.category === 'cloned' ? 'violet' : '');
+      badge.textContent = catLabels[v.category] || cap(v.category || 'Voz');
+      meta.appendChild(badge);
+      state.cfg.voiceName = v.name || '';
+      const labels = v.labels && typeof v.labels === 'object' ? Object.values(v.labels).filter(Boolean) : [];
+      labels.slice(0, 4).forEach((val) => {
+        const chip = document.createElement('span');
+        chip.className = 'badge';
+        chip.textContent = cap(String(val));
+        meta.appendChild(chip);
+      });
+      if (v.description) {
+        const desc = document.createElement('div');
+        desc.className = 'voice-desc';
+        desc.textContent = String(v.description).slice(0, 170) + (String(v.description).length > 170 ? '…' : '');
+        meta.appendChild(desc);
+      }
+      if (previewBtn) {
+        previewBtn.disabled = !v.preview_url;
+        previewBtn.textContent = '▶ Escuchar muestra';
+        previewBtn.title = v.preview_url ? 'Escuchar la muestra de esta voz' : 'Esta voz no tiene muestra de audio';
+      }
+    }
+
+    function stopPreview() {
+      if (previewAudio) {
+        try { previewAudio.pause(); } catch (e) { /* nada */ }
+        previewAudio = null;
+      }
+      const btn = $('#btnPreviewVoice');
+      if (btn) btn.textContent = '▶ Escuchar muestra';
+    }
+
+    function togglePreview() {
+      const v = currentVoice();
+      if (!v || !v.preview_url) { toast('Esta voz no tiene muestra de audio disponible.', 'info'); return; }
+      const btn = $('#btnPreviewVoice');
+      if (previewAudio) { stopPreview(); return; }
+      stopCurrentAudio();
+      const audio = new Audio(v.preview_url);
+      previewAudio = audio;
+      audio.onended = () => { if (previewAudio === audio) { previewAudio = null; if (btn) btn.textContent = '▶ Escuchar muestra'; } };
+      audio.onerror = () => { if (previewAudio === audio) { previewAudio = null; if (btn) btn.textContent = '▶ Escuchar muestra'; toast('No se pudo reproducir la muestra de la voz.', 'error'); } };
+      audio.play().then(() => { if (btn) btn.textContent = '■ Detener muestra'; }).catch(() => {
+        if (previewAudio === audio) previewAudio = null;
+        if (btn) btn.textContent = '▶ Escuchar muestra';
+        toast('El navegador bloqueó la reproducción de la muestra. Pulsa de nuevo.', 'info');
+      });
+    }
+
+    function renderCloneFiles() {
+      const input = $('#cloneFiles');
+      const box = $('#cloneFilesList');
+      if (!box) return;
+      box.innerHTML = '';
+      const files = Array.from((input && input.files) || []);
+      if (!files.length) return;
+      let total = 0;
+      files.forEach((f) => {
+        total += f.size;
+        const row = document.createElement('div');
+        row.textContent = `• ${f.name} (${fmtBytes(f.size)})`;
+        box.appendChild(row);
+      });
+      const info = document.createElement('div');
+      info.style.color = '#8d8da8';
+      info.textContent = `${files.length} archivo(s) · ${fmtBytes(total)} en total`;
+      box.appendChild(info);
+    }
+
+    async function cloneVoice() {
+      if (!state.cfg.elKey.trim()) { toast('Configura primero la API key de ElevenLabs en el paso 1.', 'error'); return; }
+      const nameInput = $('#cloneName');
+      const filesInput = $('#cloneFiles');
+      const consent = $('#cloneConsent');
+      const btn = $('#btnClone');
+      const name = nameInput.value.trim();
+      const files = Array.from(filesInput.files || []);
+      if (!name) { toast('Escribe un nombre para la nueva voz.', 'error'); nameInput.focus(); return; }
+      if (!files.length) { toast('Selecciona al menos un archivo de audio con la voz autorizada.', 'error'); return; }
+      if (!consent.checked) { toast('Confirma que tienes autorización de la persona dueña de la voz.', 'error'); return; }
+      if (files.length > 25) { toast('Puedes subir como máximo 25 archivos de audio por clonación.', 'error'); return; }
+      const fd = new FormData();
+      fd.append('name', name);
+      fd.append('remove_background_noise', 'true');
+      files.forEach((f) => fd.append('files', f, f.name));
+      btn.disabled = true; btn.textContent = 'Clonando voz…';
+      try {
+        const res = await elFetch('/v1/voices/add', { method: 'POST', body: fd }, 240000);
+        if (!res.ok) throw new Error(await apiError(res, 'ElevenLabs'));
+        const data = await res.json().catch(() => ({}));
+        const newId = data && data.voice_id ? String(data.voice_id) : '';
+        if (newId) { state.cfg.voiceId = newId; state.cfg.voiceName = name; persistCfg(); }
+        nameInput.value = ''; filesInput.value = ''; $('#cloneFilesList').innerHTML = ''; consent.checked = false;
+        const ok = await testElevenLabs({ silent: true });
+        if (newId) { state.cfg.voiceId = newId; persistCfg(); renderVoices(); }
+        toast(ok ? 'Voz clonada y añadida a tu lista. Ya puedes usarla en una llamada de prueba.' : 'Voz clonada. Pulsa «Recargar» si no aparece en la lista.', ok ? 'success' : 'info', 6000);
+      } catch (e) {
+        toast((e && e.message) || 'No se pudo clonar la voz.', 'error', 7000);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Clonar voz';
+      }
+    }
+
+    /* ------------------------------------------------------------ call UI helpers */
+    function syncCallUi() {
+      const c = state.call;
+      const name = state.cfg.agentName.trim() || 'Sofía';
+      const set = (id, fn) => { const el = document.getElementById(id); if (el) fn(el); };
+      set('btnStart', (el) => { el.classList.toggle('hidden', c.active); el.disabled = c.active || c.busy; });
+      set('btnAuto', (el) => { el.classList.toggle('hidden', c.active); el.disabled = c.active || c.busy; });
+      set('btnHangup', (el) => { el.classList.toggle('hidden', !c.active); });
+      const input = $('#callerInput');
+      if (input) {
+        input.disabled = !c.active || c.busy || c.auto;
+        input.placeholder = c.active ? (c.auto ? 'Simulación automática en curso…' : 'Escribe lo que dice el cliente…') : 'Inicia una llamada para conversar…';
+      }
+      set('btnSend', (el) => { el.disabled = !c.active || c.busy || c.auto || !(input && input.value.trim()); });
+      set('btnMic', (el) => {
+        el.disabled = !c.active || c.busy || c.auto || !c.speechSupported;
+        el.classList.toggle('recording', !!c.recognizing);
+        el.title = c.speechSupported ? 'Hablar por micrófono' : 'Reconocimiento de voz no disponible: usa Chrome o Edge, o escribe el mensaje';
+      });
+      set('callTitle', (el) => { el.textContent = name + (c.active ? ' · En llamada' : ' · Agente de voz IA'); });
+      set('callAvatar', (el) => { el.textContent = name.charAt(0).toUpperCase() || 'V'; });
+      set('btnAnalyze', (el) => { el.disabled = state.analysis.busy; el.textContent = state.analysis.busy ? 'Analizando…' : 'Analizar esta llamada'; });
+      set('btnSample', (el) => { el.disabled = state.analysis.busy; });
+      set('btnExportCsv', (el) => { el.disabled = !state.analysis.history.length; });
+      set('btnClearHistory', (el) => { el.disabled = !state.analysis.history.length; });
+    }
+
+    function syncMarketUi() {
+      syncCallUi();
+    }
+
+    function setCallStatus(text, mode = 'idle') {
+      const sub = $('#callSub');
+      if (sub) sub.textContent = text;
+      const card = $('#callCard');
+      if (card) card.dataset.state = mode;
+      const wave = $('#wave');
+      if (wave) wave.className = 'wave' + (mode && mode !== 'idle' ? ' ' + mode : '');
+    }
+
+    function scrollTranscript() {
+      const t = $('#transcript');
+      if (t) t.scrollTop = t.scrollHeight;
+    }
+
+    function showTyping() {
+      hideTyping();
+      const t = $('#transcript');
+      if (!t) return;
+      const el = document.createElement('div');
+      el.className = 'typing'; el.id = 'typingBubble'; el.setAttribute('aria-label', 'Está escribiendo');
+      el.innerHTML = '<i></i><i></i><i></i>';
+      t.appendChild(el);
+      scrollTranscript();
+    }
+
+    function hideTyping() {
+      const t = document.getElementById('typingBubble');
+      if (t && t.parentNode) t.parentNode.removeChild(t);
+    }
+
+    function addSystemNote(text) {
+      const t = $('#transcript');
+      if (!t) return;
+      const note = document.createElement('div');
+      note.className = 'sys-note';
+      note.textContent = text;
+      t.appendChild(note);
+      scrollTranscript();
+    }
+
+    function resetTranscript() {
+      for (const m of state.call.transcript) {
+        if (m.audioUrl) { try { URL.revokeObjectURL(m.audioUrl); } catch (e) { /* nada */ } }
+      }
+      state.call.transcript = [];
+      hideTyping();
+      const t = $('#transcript');
+      if (!t) return;
+      t.innerHTML = '';
+      const empty = document.createElement('div');
+      empty.className = 'transcript-empty'; empty.id = 'transcriptEmpty';
+      empty.innerHTML = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l1.8 4.2-2.2 1.6a12.5 12.5 0 0 0 5.6 5.6l1.6-2.2L19 15v3a3 3 0 0 1-3.2 3A16.5 16.5 0 0 1 2 7.2 3 3 0 0 1 5 4Z"/></svg><b>La llamada aparecerá aquí</b><span>Pulsa «Iniciar llamada» y habla como cliente, o usa «Simular llamada con IA» para una conversación completa entre la IA y un cliente simulado.</span>';
+      t.appendChild(empty);
+      const timer = $('#callTimer');
+      if (timer) timer.textContent = '00:00';
+      syncCallUi();
+    }
+
+    function addMessage(role, text) {
+      const t = $('#transcript');
+      if (!t) return null;
+      hideTyping();
+      const empty = document.getElementById('transcriptEmpty');
+      if (empty && empty.parentNode) empty.parentNode.removeChild(empty);
+      const entry = { role, text: String(text || ''), ts: Date.now(), audioUrl: null, audioOk: false, audioError: '' };
+      const wrap = document.createElement('div');
+      wrap.className = 'msg ' + role;
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      const who = document.createElement('span');
+      who.className = 'msg-who';
+      who.textContent = role === 'agent' ? (state.cfg.agentName.trim() || 'Agente') : 'Cliente';
+      const time = document.createElement('span');
+      time.textContent = fmtClock(entry.ts);
+      meta.appendChild(who); meta.appendChild(time);
+      if (role === 'agent') {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'play-btn'; btn.disabled = true; btn.title = 'Escuchar de nuevo';
+        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7L7 5Z"/></svg><span>Escuchar</span>';
+        btn.addEventListener('click', () => { if (!state.call.busy) replayEntry(entry); });
+        meta.appendChild(btn);
+        entry._playBtn = btn;
+      }
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      const p = document.createElement('p');
+      p.style.margin = '0';
+      p.textContent = entry.text;
+      bubble.appendChild(p);
+      wrap.appendChild(meta); wrap.appendChild(bubble);
+      entry._el = wrap;
+      t.appendChild(wrap);
+      state.call.transcript.push(entry);
+      scrollTranscript();
+      syncCallUi();
+      return entry;
+    }
+
+    function enablePlay(entry) {
+      if (entry && entry._playBtn) { entry._playBtn.disabled = false; entry._playBtn.title = 'Escuchar de nuevo'; }
+    }
+
+    /* ------------------------------------------------------------ audio */
+    function stopCurrentAudio() {
+      const audio = state.call.currentAudio;
+      if (!audio) return;
+      const done = state.call.audioDone;
+      state.call.audioDone = null;
+      audio.onended = null; audio.onerror = null;
+      try { audio.pause(); } catch (e) { /* nada */ }
+      if (state.call.currentEntry && state.call.currentEntry._el) state.call.currentEntry._el.classList.remove('speaking');
+      state.call.currentAudio = null; state.call.currentEntry = null;
+      if (done) done(true);
+    }
+
+    function playAudio(url, entry) {
+      return new Promise((resolve, reject) => {
+        stopCurrentAudio();
+        const audio = new Audio(url);
+        let settled = false;
+        const finish = (ok, err) => {
+          if (settled) return;
+          settled = true;
+          audio.onended = null; audio.onerror = null;
+          if (state.call.currentAudio === audio) {
+            state.call.currentAudio = null; state.call.audioDone = null; state.call.currentEntry = null;
+            if (entry && entry._el) entry._el.classList.remove('speaking');
+          }
+          if (state.call.active) setCallStatus(state.call.auto ? 'Simulación automática en curso…' : 'En llamada · esperando al cliente', 'idle');
+          if (ok) resolve(); else reject(err || new Error('No se pudo reproducir el audio.'));
+        };
+        state.call.currentAudio = audio;
+        state.call.currentEntry = entry || null;
+        state.call.audioDone = (ok) => finish(ok !== false);
+        if (entry && entry._el) entry._el.classList.add('speaking');
+        if (state.call.active) setCallStatus('La IA está hablando…', 'speaking');
+        audio.onended = () => finish(true);
+        audio.onerror = () => finish(false, new Error('El navegador no pudo reproducir el audio.'));
+        audio.play().catch(() => finish(false, new Error('El navegador bloqueó la reproducción del audio. Pulsa «Escuchar» en el mensaje para intentarlo de nuevo.')));
+      });
+    }
+
+    async function synthesize(text, entry) {
+      const voiceId = state.cfg.voiceId;
+      if (!voiceId) throw new Error('Selecciona una voz en la tarjeta «Tu voz clonada» antes de hablar.');
+      const res = await elFetch(`/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          model_id: state.cfg.ttsModel || 'eleven_multilingual_v2',
+          voice_settings: {
+            stability: Number(state.cfg.stability),
+            similarity_boost: Number(state.cfg.similarity),
+            style: 0.0,
+            use_speaker_boost: true
+          }
+        })
+      }, 90000);
+      if (!res.ok) throw new Error(await apiError(res, 'ElevenLabs'));
+      const blob = await res.blob();
+      if (!blob.size) throw new Error('ElevenLabs devolvió un audio vacío.');
+      const url = URL.createObjectURL(blob);
+      entry.audioUrl = url;
+      entry.audioOk = true;
+      enablePlay(entry);
+      return url;
+    }
+
+    async function addAgentMessage(text) {
+      const entry = addMessage('agent', text);
+      if (!entry) return { audioOk: false, audioError: 'No se pudo mostrar el mensaje.' };
+      try {
+        const url = await synthesize(text, entry);
+        if (state.call.active && !state.call.stopAuto) {
+          await playAudio(url, entry);
+        }
+      } catch (e) {
+        entry.audioOk = false;
+        entry.audioError = (e && e.message) || 'No se pudo reproducir la voz.';
+        addSystemNote('⚠ ' + entry.audioError);
+        toast(entry.audioError, 'error', 6500);
+      }
+      return entry;
+    }
+
+    async function replayEntry(entry) {
+      if (!entry || !entry.audioUrl) return;
+      if (state.call.busy) { toast('Espera a que termine el turno actual para volver a escuchar.', 'info'); return; }
+      stopPreview();
+      try { await playAudio(entry.audioUrl, entry); }
+      catch (e) { toast((e && e.message) || 'No se pudo reproducir el audio.', 'error'); }
+    }
+
+    /* ------------------------------------------------------------ prompts / LLM */
+    function buildAgentSystemPrompt() {
+      const name = state.cfg.agentName.trim() || 'Sofía';
+      const objective = state.cfg.agentObjective.trim();
+      return `Eres ${name}, un agente de voz telefónico.\n${objective ? 'Objetivo de la llamada: ' + objective + '\n' : ''}\nReglas de estilo:\n- Habla siempre en español claro y natural.\n- Respuestas breves: máximo 35 palabras, como en una llamada real.\n- Sin listas, sin markdown, sin emojis y sin escribir acciones entre asteriscos.\n- Haz como máximo una pregunta por turno.\n- Escucha lo que dice el cliente y responde directo a eso.\n- Si no sabes un dato, di que lo confirmarás y ofrece un siguiente paso.`;
+    }
+
+    function cleanPlain(text) {
+      let s = String(text || '').trim();
+      s = s.replace(/^```[\s\S]*?\n/, '').replace(/```$/, '').trim();
+      s = s.replace(/^(cliente|agente|asistente|usuario|sofía|sofia)\s*:\s*/i, '');
+      s = s.replace(/^["“”']([\s\S]*)["“”']$/, '$1');
+      s = s.replace(/[*_#`]/g, '');
+      return s.replace(/\s+/g, ' ').trim();
+    }
+
+    async function generateGreeting() {
+      const name = state.cfg.agentName.trim() || 'Sofía';
+      const raw = await deepseekChat([
+        { role: 'system', content: buildAgentSystemPrompt() },
+        { role: 'user', content: `Inicia la llamada telefónica ahora. Preséntate como ${name} y haz una pregunta breve y natural para empezar. Devuelve solo lo que dirías por teléfono (máximo 28 palabras).` }
+      ], { temperature: 0.7, maxTokens: 120, timeoutMs: 45000 });
+      return cleanPlain(raw) || `Hola, buenas tardes. Le habla ${name}. ¿En qué puedo ayudarle?`;
+    }
+
+    async function generateAgentReply() {
+      const messages = [{ role: 'system', content: buildAgentSystemPrompt() }];
+      for (const m of state.call.transcript) {
+        messages.push({ role: m.role === 'agent' ? 'assistant' : 'user', content: m.text });
+      }
+      const raw = await deepseekChat(messages, { temperature: 0.7, maxTokens: 180, timeoutMs: 45000 });
+      const text = cleanPlain(raw);
+      if (!text) throw new Error('DeepSeek devolvió una respuesta vacía.');
+      return text;
+    }
+
+    async function generateCallerTurn(turnNo, rounds) {
+      const persona = CALLER_PERSONAS[state.cfg.callerPersona] || CALLER_PERSONAS.interesado;
+      const agentName = state.cfg.agentName.trim() || 'Agente';
+      const transcriptText = state.call.transcript.map((m) => `${m.role === 'agent' ? agentName : 'Cliente'}: ${m.text}`).join('\n');
+      const sys = `Estás simulando a un cliente que llama por teléfono. ${persona.prompt}\nReglas: habla en español natural y coloquial; mensajes de 1 o 2 frases (máximo 30 palabras); no uses markdown, listas ni emojis; no escribas el nombre del personaje ni acotaciones; responde directamente como el cliente.`;
+      const user = `Conversación hasta ahora:\n${transcriptText || '(sin mensajes)'}\n\nEscribe únicamente el siguiente mensaje del cliente (turno ${turnNo} de ${rounds}). Si el agente ya te dio la información o te ofreció agendar, responde como un cliente real: confirma, pregunta el siguiente paso o despídete.`;
+      const raw = await deepseekChat([{ role: 'system', content: sys }, { role: 'user', content: user }], { temperature: 0.85, maxTokens: 90, timeoutMs: 45000 });
+      const text = cleanPlain(raw);
+      if (!text) throw new Error('DeepSeek no generó el mensaje del cliente simulado.');
+      return text;
+    }
+
+    /* ------------------------------------------------------------ call flow */
+    function ensureCallReady() {
+      const focusConfig = () => { const p = $('#configPanel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      if (!state.cfg.elKey.trim() || !state.cfg.dsKey.trim()) {
+        toast('Primero configura las API keys de ElevenLabs y DeepSeek en el paso 1.', 'error', 5500);
+        focusConfig(); return false;
+      }
+      if (!state.el.ready || !state.ds.ready) {
+        toast('Pulsa «Probar» en ElevenLabs y DeepSeek (paso 1) para validar las conexiones antes de llamar.', 'error', 5500);
+        focusConfig(); return false;
+      }
+      if (!state.cfg.voiceId) {
+        toast('Selecciona una voz en la tarjeta «Tu voz clonada».', 'error', 5500);
+        const v = $('#voiceSelect'); if (v) v.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return false;
+      }
+      return true;
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.call.timerId = setInterval(() => {
+        if (!state.call.active) return;
+        const el = document.getElementById('callTimer');
+        if (el) el.textContent = fmtTime(Math.floor((Date.now() - state.call.startedAt) / 1000));
+      }, 400);
+    }
+
+    function stopTimer() {
+      if (state.call.timerId) { clearInterval(state.call.timerId); state.call.timerId = null; }
+    }
+
+    function transcriptToText(transcript = state.call.transcript, agentName = state.cfg.agentName.trim() || 'Agente') {
+      return transcript.map((m) => `${m.role === 'agent' ? agentName : 'Cliente'}: ${m.text}`).join('\n');
+    }
+
+    function makeSnapshot() {
+      return {
+        agentName: state.cfg.agentName.trim() || 'Agente',
+        duration: state.call.duration || Math.max(1, Math.round((Date.now() - state.call.startedAt) / 1000)),
+        turns: state.call.transcript.length,
+        transcriptText: transcriptToText(),
+        transcript: state.call.transcript.map((m) => ({ role: m.role, text: m.text })),
+        source: 'call'
+      };
+    }
+
+    async function beginCall(auto) {
+      if (state.call.active || state.call.busy) return;
+      if (!ensureCallReady()) return;
+      stopPreview(); hideTyping(); stopCurrentAudio();
+      resetTranscript();
+      state.call.active = true; state.call.busy = true; state.call.auto = !!auto; state.call.stopAuto = false;
+      state.call.startedAt = Date.now(); state.call.duration = 0;
+      startTimer(); syncCallUi();
+      setCallStatus(auto ? 'Simulación automática · la IA está preparando el saludo…' : 'La IA está preparando el saludo…', 'thinking');
+      try {
+        showTyping();
+        const greeting = await generateGreeting();
+        hideTyping();
+        if (!state.call.active || state.call.stopAuto) return;
+        const entry = await addAgentMessage(greeting);
+        if (!state.call.active || state.call.stopAuto) return;
+        if (!entry || !entry.audioOk) {
+          if (auto) throw new Error((entry && entry.audioError) || 'No se pudo reproducir la voz con ElevenLabs.');
+          state.call.busy = false; syncCallUi();
+          setCallStatus('En llamada · esperando al cliente', 'idle');
+          return;
+        }
+        if (auto) { await runAutoCall(); return; }
+        state.call.busy = false; syncCallUi();
+        setCallStatus('En llamada · esperando al cliente', 'idle');
+        const input = $('#callerInput'); if (input && !input.disabled) input.focus();
+      } catch (e) {
+        hideTyping();
+        const msg = (e && e.message) || 'Ocurrió un error durante la llamada.';
+        addSystemNote('⚠ ' + msg);
+        toast(msg, 'error', 6500);
+        if (state.call.active) finishCall({ silent: true });
+      }
+    }
+
+    async function runAutoCall() {
+      const rounds = clamp(state.cfg.autoRounds, 1, 6, 3);
+      for (let i = 0; i < rounds; i++) {
+        if (!state.call.active || state.call.stopAuto) return;
+        setCallStatus(`Simulación automática · turno ${i + 1} de ${rounds} · el cliente está pensando…`, 'thinking');
+        const callerText = await generateCallerTurn(i + 1, rounds);
+        if (!state.call.active || state.call.stopAuto) return;
+        addMessage('caller', callerText);
+        await sleep(420);
+        if (!state.call.active || state.call.stopAuto) return;
+        setCallStatus('Simulación automática · la IA está pensando su respuesta…', 'thinking');
+        showTyping();
+        let reply;
+        try { reply = await generateAgentReply(); } finally { hideTyping(); }
+        if (!state.call.active || state.call.stopAuto) return;
+        const entry = await addAgentMessage(reply);
+        if (!state.call.active || state.call.stopAuto) return;
+        if (!entry || !entry.audioOk) throw new Error((entry && entry.audioError) || 'No se pudo reproducir la voz con ElevenLabs.');
+        await sleep(380);
+      }
+      if (state.call.active && !state.call.stopAuto) finishCall();
+    }
+
+    async function sendCallerMessage() {
+      if (!state.call.active || state.call.busy || state.call.auto) return;
+      const input = $('#callerInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      stopRecognition();
+      state.call.busy = true; syncCallUi();
+      addMessage('caller', text);
+      setCallStatus('La IA está pensando su respuesta…', 'thinking');
+      try {
+        showTyping();
+        let reply;
+        try { reply = await generateAgentReply(); } finally { hideTyping(); }
+        if (!state.call.active || state.call.stopAuto) return;
+        await addAgentMessage(reply);
+      } catch (e) {
+        hideTyping();
+        const msg = (e && e.message) || 'No se pudo obtener la respuesta de DeepSeek.';
+        addSystemNote('⚠ ' + msg);
+        toast(msg, 'error', 6500);
+      } finally {
+        if (state.call.active) {
+          state.call.busy = false; syncCallUi();
+          setCallStatus('En llamada · esperando al cliente', 'idle');
+        }
+      }
+    }
+
+    function finishCall({ silent = false } = {}) {
+      if (!state.call.active) return;
+      state.call.active = false; state.call.busy = false; state.call.auto = false; state.call.stopAuto = true;
+      stopTimer(); stopCurrentAudio(); stopRecognition(); hideTyping();
+      const dur = state.call.startedAt ? Math.max(1, Math.round((Date.now() - state.call.startedAt) / 1000)) : 0;
+      state.call.duration = dur;
+      const timer = $('#callTimer'); if (timer) timer.textContent = fmtTime(dur);
+      setCallStatus('Llamada finalizada', 'idle');
+      if (!silent) addSystemNote(`Llamada finalizada · ${fmtTime(dur)} · ${state.call.transcript.length} mensajes`);
+      syncCallUi();
+      const shouldAnalyze = !silent && state.call.transcript.length >= 2 && state.cfg.autoAnalyze && state.ds.ready;
+      const snapshot = shouldAnalyze ? makeSnapshot() : null;
+      if (shouldAnalyze && snapshot) {
+        setTimeout(() => {
+          if (!state.call.active && !state.analysis.busy) analizarLlamada({ snapshot });
+        }, 550);
+      }
+    }
+
+    function hangup() {
+      if (!state.call.active) return;
+      finishCall();
+    }
+
+    /* ------------------------------------------------------------ microphone */
+    let recognition = null;
+
+    function initSpeech() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      state.call.speechSupported = !!SR;
+      if (!SR) return;
+      try {
+        recognition = new SR();
+        recognition.lang = 'es-CO';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        recognition.continuous = false;
+        recognition.onstart = () => {
+          state.call.recognizing = true;
+          setCallStatus('Escuchando al cliente…', 'listening');
+          syncCallUi();
+        };
+        recognition.onresult = (event) => {
+          let text = '';
+          try { text = event.results[0][0].transcript || ''; } catch (e) { text = ''; }
+          if (text) {
+            const input = $('#callerInput');
+            input.value = text;
+            syncCallUi();
+            input.focus();
+          }
+        };
+        recognition.onerror = (event) => {
+          const code = event && event.error;
+          if (code === 'not-allowed' || code === 'service-not-allowed') toast('Permiso de micrófono denegado. Actívalo en el navegador o escribe el mensaje.', 'error', 5500);
+          else if (code === 'no-speech') toast('No se escuchó nada. Intenta hablar de nuevo.', 'info');
+          else if (code && code !== 'aborted') toast('No se pudo captar el micrófono (' + code + '). Puedes escribir el mensaje.', 'error');
+        };
+        recognition.onend = () => {
+          state.call.recognizing = false;
+          syncCallUi();
+          if (state.call.active && !state.call.busy) setCallStatus('En llamada · esperando al cliente', 'idle');
+        };
+      } catch (e) { state.call.speechSupported = false; }
+    }
+
+    function toggleMic() {
+      if (!state.call.active || state.call.busy || state.call.auto) return;
+      if (!recognition) { toast('Tu navegador no permite reconocimiento de voz. Usa Chrome o Edge, o escribe el mensaje.', 'info', 5500); return; }
+      if (state.call.recognizing) { stopRecognition(); return; }
+      stopPreview();
+      if (state.call.currentAudio) { toast('Espera a que la IA termine de hablar para responder.', 'info'); return; }
+      try { recognition.start(); }
+      catch (e) { toast('No se pudo iniciar el micrófono. Intenta de nuevo.', 'error'); }
+    }
+
+    function stopRecognition() {
+      if (recognition && state.call.recognizing) {
+        try { recognition.abort(); } catch (e) { /* nada */ }
+      }
+      state.call.recognizing = false;
+    }
+
+    /* ------------------------------------------------------------ market analysis */
+    function setAnalysisStatus(status, text) {
+      const el = $('#analysisStatus');
+      if (!el) return;
+      el.className = 'analysis-status' + (status ? ' ' + status : '');
+      el.innerHTML = '';
+      const icon = document.createElement('span');
+      icon.className = status === 'busy' ? 'spinner' : 's-dot';
+      el.appendChild(icon);
+      const span = document.createElement('span');
+      span.textContent = text;
+      el.appendChild(span);
+    }
+
+    function renderAnalysisEmpty() {
+      const box = $('#analysisResult');
+      if (!box) return;
+      box.innerHTML = '<div class="analysis-empty"><div class="ae-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="m7 7 5-3 5 5"/></svg></div><b>Todavía no hay resultados</b><span>Cuando analices una llamada verás aquí el sentimiento, el interés de compra, los temas clave, las objeciones y la próxima acción recomendada.</span></div>';
+    }
+
+    function normalizeAnalysis(raw) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const text = (v, fb = '') => {
+        if (v == null) return fb;
+        if (Array.isArray(v)) return v.map((x) => text(x)).filter(Boolean).join(', ') || fb;
+        if (typeof v === 'object') return JSON.stringify(v);
+        const s = String(v).trim();
+        return s || fb;
+      };
+      const num = (v, fb = 0) => {
+        if (typeof v === 'number' && isFinite(v)) return v;
+        const m = String(v == null ? '' : v).replace(',', '.').match(/-?\d+(\.\d+)?/);
+        return m ? parseFloat(m[0]) : fb;
+      };
+      const list = (v) => {
+        if (Array.isArray(v)) return v.map((x) => text(x)).filter(Boolean).slice(0, 6);
+        if (typeof v === 'string' && v.trim()) return v.split(/\n|;|,(?![^()]*\))/).map((s) => s.replace(/^[-•*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 6);
+        return [];
+      };
+      const sentRaw = text(r.sentimiento, '').toLowerCase();
+      let sentimiento = /positiv|positive|favorab/.test(sentRaw) ? 'positivo' : /negativ|negative|desfavorab/.test(sentRaw) ? 'negativo' : 'neutro';
+      let score = Math.round(clamp(num(r.sentimiento_score, NaN), -100, 100, NaN));
+      if (!isFinite(score)) score = sentimiento === 'positivo' ? 60 : sentimiento === 'negativo' ? -60 : 0;
+      if (!sentRaw) sentimiento = score > 15 ? 'positivo' : score < -15 ? 'negativo' : 'neutro';
+      const interes = Math.round(clamp(num(r.interes, 0), 0, 100, 0));
+      const urgRaw = text(r.urgencia, 'media').toLowerCase();
+      const urgencia = /alta|high|inmediat/.test(urgRaw) ? 'alta' : /baja|low/.test(urgRaw) ? 'baja' : 'media';
+      return {
+        resumen: text(r.resumen, 'Sin resumen disponible.'),
+        sentimiento, sentimiento_score: score, interes,
+        intencion: text(r.intencion, 'No identificada'),
+        temas: list(r.temas), objeciones: list(r.objeciones), oportunidades: list(r.oportunidades), palabras_clave: list(r.palabras_clave),
+        presupuesto: text(r.presupuesto, 'No mencionado'),
+        urgencia,
+        proxima_accion: text(r.proxima_accion, 'Sin acción definida')
+      };
+    }
+
+    function parseAnalysisJson(raw) {
+      let s = String(raw || '').trim();
+      s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+      const first = s.indexOf('{'); const last = s.lastIndexOf('}');
+      if (first >= 0 && last > first) s = s.slice(first, last + 1);
+      try { return JSON.parse(s); }
+      catch (e) { throw new Error('DeepSeek devolvió un formato inesperado. Intenta analizar de nuevo.'); }
+    }
+
+    function renderAnalysis(entry) {
+      const box = $('#analysisResult');
+      if (!box) return;
+      if (!entry || !entry.analysis) { renderAnalysisEmpty(); return; }
+      const a = entry.analysis;
+      const sentClass = a.sentimiento === 'positivo' ? 'green' : a.sentimiento === 'negativo' ? 'red' : 'amber';
+      const sentLabel = cap(a.sentimiento || 'neutro');
+      const scorePos = Math.round(((a.sentimiento_score + 100) / 200) * 100);
+      const fillClass = a.sentimiento === 'positivo' ? 'fill-green' : a.sentimiento === 'negativo' ? 'fill-red' : 'fill-amber';
+      const listHtml = (arr, cls) => (arr && arr.length)
+        ? `<ul class="bullet-list ${cls}">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+        : '<span class="muted">Ninguna detectada.</span>';
+      const chips = (arr, neutral) => (arr && arr.length)
+        ? `<div class="chips">${arr.map((x) => `<span class="chip${neutral ? ' neutral' : ''}">${esc(x)}</span>`).join('')}</div>`
+        : '<span class="muted">Sin datos.</span>';
+      const sourceLabel = entry.source === 'sample' ? 'Ejemplo' : 'Llamada simulada';
+      const urgText = a.urgencia === 'alta' ? 'Requiere seguimiento pronto' : a.urgencia === 'baja' ? 'Sin prisa inmediata' : 'Seguimiento normal';
+      box.innerHTML = `
+        <div class="result-meta">
+          <span class="badge violet">${sourceLabel}</span>
+          <span class="badge ${sentClass}">${esc(sentLabel)}</span>
+          <span>${esc(fmtDate(entry.createdAt))}</span>
+          <span>·</span><span>${esc(entry.agentName || 'Agente')}</span>
+          <span>·</span><span>${Number(entry.turns) || 0} mensajes · ${fmtTime(entry.duration || 0)}</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Sentimiento</div>
+            <div class="kpi-value">${esc(sentLabel)} <small>${a.sentimiento_score > 0 ? '+' : ''}${a.sentimiento_score}/100</small></div>
+            <div class="bar-track"><div class="bar-fill ${fillClass}" style="width:${scorePos}%"></div></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Interés de compra</div>
+            <div class="kpi-value">${a.interes}<small>%</small></div>
+            <div class="bar-track"><div class="bar-fill fill-violet" style="width:${a.interes}%"></div></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Urgencia</div>
+            <div class="kpi-value">${esc(cap(a.urgencia))}</div>
+            <div class="kpi-sub">${urgText}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Conversación</div>
+            <div class="kpi-value">${Number(entry.turns) || 0} <small>mensajes</small></div>
+            <div class="kpi-sub">Duración ${fmtTime(entry.duration || 0)}</div>
+          </div>
+        </div>
+        <div class="analysis-grid">
+          <div class="a-block wide"><div class="a-title">Resumen ejecutivo</div><div class="a-text">${esc(a.resumen)}</div></div>
+          <div class="a-block"><div class="a-title">Intención principal</div><div class="a-text">${esc(a.intencion)}</div></div>
+          <div class="a-block highlight"><div class="a-title">Próxima acción recomendada</div><div class="a-text">${esc(a.proxima_accion)}</div></div>
+          <div class="a-block"><div class="a-title">Temas detectados</div>${chips(a.temas, false)}</div>
+          <div class="a-block"><div class="a-title">Objeciones</div>${listHtml(a.objeciones, 'obj')}</div>
+          <div class="a-block"><div class="a-title">Oportunidades</div>${listHtml(a.oportunidades, 'opp')}</div>
+          <div class="a-block"><div class="a-title">Presupuesto mencionado</div><div class="a-text">${esc(a.presupuesto)}</div></div>
+          <div class="a-block wide"><div class="a-title">Palabras clave</div>${chips(a.palabras_clave, true)}</div>
+        </div>`;
+      box.dataset.entryId = entry.id || '';
+    }
+
+    function requireDeepSeekForAnalysis() {
+      const focusConfig = () => { const p = $('#configPanel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      if (!state.cfg.dsKey.trim()) { toast('Configura la API key de DeepSeek en el paso 1 para analizar.', 'error', 5000); focusConfig(); return false; }
+      if (!state.ds.ready) { toast('Primero pulsa «Probar» en DeepSeek (paso 1) para validar la conexión.', 'error', 5000); focusConfig(); return false; }
+      return true;
+    }
+
+    async function analizarLlamada({ sample = false, snapshot = null } = {}) {
+      if (state.analysis.busy) return;
+      if (!requireDeepSeekForAnalysis()) return;
+      let data;
+      if (sample) {
+        data = {
+          agentName: SAMPLE.agentName,
+          duration: SAMPLE.duration,
+          turns: SAMPLE.transcript.length,
+          transcriptText: transcriptToText(SAMPLE.transcript, SAMPLE.agentName),
+          transcript: SAMPLE.transcript.map((m) => ({ role: m.role, text: m.text })),
+          source: 'sample'
+        };
+      } else if (snapshot && snapshot.transcript && snapshot.transcript.length) {
+        data = snapshot;
+      } else {
+        if (state.call.active) { toast('Termina la llamada antes de analizarla.', 'info'); return; }
+        if (state.call.transcript.length < 2) { toast('Primero simula una llamada o usa «Probar con ejemplo».', 'error', 5000); return; }
+        data = makeSnapshot();
+      }
+      state.analysis.busy = true;
+      syncCallUi(); syncMarketUi();
+      setAnalysisStatus('busy', sample ? 'DeepSeek está analizando la conversación de ejemplo…' : 'DeepSeek está analizando la conversación…');
+      const box = $('#analysisResult');
+      box.innerHTML = '<div class="kpi-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><div class="skeleton" style="height:140px"></div>';
+      try {
+        const userPrompt = `Analiza la siguiente llamada telefónica simulada y devuelve el objeto JSON.\n\nMetadatos:\n- Agente: ${data.agentName}\n- Duración: ${fmtTime(data.duration)} (${data.duration} segundos)\n- Mensajes: ${data.turns}\n\nTranscripción:\n${data.transcriptText}`;
+        const raw = await deepseekChat([
+          { role: 'system', content: MARKET_SYSTEM },
+          { role: 'user', content: userPrompt }
+        ], { json: true, temperature: 0.2, maxTokens: 900, timeoutMs: 90000 });
+        const parsed = parseAnalysisJson(raw);
+        const analysis = normalizeAnalysis(parsed);
+        const localEntry = {
+          createdAt: Date.now(),
+          agentName: data.agentName,
+          duration: data.duration,
+          turns: data.turns,
+          source: data.source || 'call',
+          transcript: data.transcript || [],
+          analysis
+        };
+        let entry = localEntry;
+        let savedOk = false;
+        try {
+          const saved = await serverJson('/history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(localEntry)
+          });
+          if (saved && saved.item) { entry = saved.item; savedOk = true; }
+        } catch (saveErr) {
+          toast('El análisis se completó, pero no se pudo guardar en el historial del CRM: ' +
+            ((saveErr && saveErr.message) || 'error'), 'error', 6000);
+        }
+        state.analysis.current = entry;
+        state.analysis.history.unshift(entry);
+        if (state.analysis.history.length > MAX_HISTORY) state.analysis.history.length = MAX_HISTORY;
+        renderHistory();
+        renderAnalysis(entry);
+        setAnalysisStatus('ok', savedOk
+          ? `Análisis listo · guardado en el historial (${fmtClock(entry.createdAt)})`
+          : `Análisis listo · no se pudo guardar en el historial (${fmtClock(entry.createdAt)})`);
+        toast(savedOk ? 'Análisis de mercado completado' : 'Análisis completado, sin guardar en el historial', savedOk ? 'success' : 'info');
+      } catch (e) {
+        const msg = (e && e.message) || 'No se pudo analizar la conversación.';
+        setAnalysisStatus('error', 'No se pudo analizar: ' + msg);
+        box.innerHTML = `<div class="analysis-empty"><div class="ae-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></div><b>El análisis no se completó</b><span>${esc(msg)}</span><span class="muted">Revisa tu saldo y conexión de DeepSeek, o inténtalo de nuevo.</span></div>`;
+        toast(msg, 'error', 6500);
+      } finally {
+        state.analysis.busy = false;
+        syncCallUi(); syncMarketUi();
+      }
+    }
+
+    async function loadServerHistory() {
+      try {
+        const data = await serverJson('/history');
+        state.analysis.history = Array.isArray(data.items)
+          ? data.items.filter((x) => x && x.analysis && typeof x.id === 'string') : [];
+      } catch (e) {
+        state.analysis.history = [];
+        toast('No se pudo cargar el historial del CRM: ' + ((e && e.message) || 'error de conexión'), 'error', 6000);
+      }
+    }
+
+    function renderHistory() {
+      const tbody = $('#historyBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      const history = state.analysis.history;
+      if (!history.length) {
+        tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Todavía no hay análisis guardados en tu usuario del CRM.</td></tr>';
+        syncMarketUi(); syncCallUi();
+        return;
+      }
+      for (const item of history) {
+        const a = item.analysis || {};
+        const sentClass = a.sentimiento === 'positivo' ? 'green' : a.sentimiento === 'negativo' ? 'red' : 'amber';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${esc(fmtDate(item.createdAt))}</td>
+          <td><span class="badge${item.source === 'sample' ? '' : ' violet'}">${item.source === 'sample' ? 'Ejemplo' : 'Llamada'}</span></td>
+          <td><span class="badge ${sentClass}">${esc(cap(a.sentimiento || 'neutro'))}</span></td>
+          <td><b>${Number(a.interes) || 0}%</b></td>
+          <td class="td-summary" title="${esc(a.resumen || '')}">${esc(a.resumen || '')}</td>
+          <td><button type="button" class="btn ghost tiny-btn" data-view="${esc(item.id)}">Ver</button></td>`;
+        tbody.appendChild(tr);
+      }
+      tbody.querySelectorAll('[data-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = state.analysis.history.find((x) => x.id === btn.getAttribute('data-view'));
+          if (!item) return;
+          state.analysis.current = item;
+          renderAnalysis(item);
+          setAnalysisStatus('ok', 'Mostrando análisis guardado · ' + fmtDate(item.createdAt));
+          const section = $('#marketSection');
+          if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+      syncMarketUi(); syncCallUi();
+    }
+
+    function exportCsv() {
+      if (!state.analysis.history.length) { toast('No hay análisis para exportar.', 'info'); return; }
+      const headers = ['Fecha', 'Origen', 'Agente', 'Duracion_segundos', 'Mensajes', 'Sentimiento', 'Sentimiento_score', 'Interes', 'Urgencia', 'Intencion', 'Presupuesto', 'Resumen', 'Temas', 'Objeciones', 'Oportunidades', 'Palabras_clave', 'Proxima_accion'];
+      const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const rows = state.analysis.history.map((it) => {
+        const a = it.analysis || {};
+        return [
+          new Date(it.createdAt).toISOString(),
+          it.source === 'sample' ? 'Ejemplo' : 'Llamada simulada',
+          it.agentName, it.duration, it.turns, a.sentimiento, a.sentimiento_score, a.interes, a.urgencia,
+          a.intencion, a.presupuesto, a.resumen,
+          (a.temas || []).join(' | '), (a.objeciones || []).join(' | '),
+          (a.oportunidades || []).join(' | '), (a.palabras_clave || []).join(' | '),
+          a.proxima_accion
+        ].map(q).join(',');
+      });
+      const csv = '\uFEFF' + headers.map(q).join(',') + '\r\n' + rows.join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `vozia_estudio_mercado_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast('CSV exportado con ' + state.analysis.history.length + ' análisis.', 'success');
+    }
+
+    async function clearHistory() {
+      if (!state.analysis.history.length) return;
+      if (!window.confirm('¿Borrar todo el historial de análisis guardado en tu usuario del CRM?')) return;
+      try {
+        await serverJson('/history', { method: 'DELETE' });
+      } catch (e) {
+        toast('No se pudo borrar el historial: ' + ((e && e.message) || 'error'), 'error', 6000);
+        return;
+      }
+      state.analysis.history = [];
+      state.analysis.current = null;
+      renderHistory();
+      renderAnalysis(null);
+      setAnalysisStatus('', 'Historial borrado. Simula una llamada y analiza, o prueba con un ejemplo.');
+      toast('Historial de análisis borrado.', 'info');
+    }
+
+    /* ------------------------------------------------------------ agent presets */
+    function syncPresetChips() {
+      document.querySelectorAll('#presetChips [data-preset]').forEach((chip) => {
+        chip.classList.toggle('active', chip.getAttribute('data-preset') === state.cfg.agentPreset);
+      });
+    }
+
+    function applyPreset(id) {
+      if (!PRESETS[id]) return;
+      state.cfg.agentPreset = id;
+      if (id !== 'personalizado') {
+        state.cfg.agentObjective = PRESETS[id].objective;
+        const obj = $('#agentObjective'); if (obj) obj.value = state.cfg.agentObjective;
+      } else if (!state.cfg.agentObjective.trim()) {
+        const obj = $('#agentObjective'); if (obj) obj.focus();
+      }
+      syncPresetChips(); persistCfg();
+    }
+
+    function hydrateUi() {
+      const c = state.cfg;
+      $('#elKey').value = '';
+      $('#dsKey').value = '';
+      $('#ttsModel').value = c.ttsModel;
+      $('#stability').value = String(c.stability);
+      $('#similarity').value = String(c.similarity);
+      $('#stabilityVal').textContent = Number(c.stability).toFixed(2);
+      $('#similarityVal').textContent = Number(c.similarity).toFixed(2);
+      $('#agentName').value = c.agentName;
+      $('#agentObjective').value = c.agentObjective;
+      $('#callerPersona').value = c.callerPersona;
+      $('#autoRounds').value = String(c.autoRounds);
+      $('#autoAnalyze').checked = c.autoAnalyze !== false;
+      syncPresetChips();
+
+      const wave = $('#wave');
+      wave.innerHTML = '';
+      for (let i = 0; i < 36; i++) {
+        const bar = document.createElement('span');
+        bar.className = 'bar';
+        bar.style.setProperty('--i', String(i));
+        const center = 1 - Math.abs(i - 17.5) / 24;
+        const h = 6 + Math.round((0.4 + 0.6 * Math.abs(Math.sin(i * 1.7))) * (16 + center * 24));
+        bar.style.setProperty('--h', String(h));
+        wave.appendChild(bar);
+      }
+      initSpeech();
+      updateAgentUi();
+    }
+
+    function updateAgentUi() {
+      const name = state.cfg.agentName.trim() || 'Sofía';
+      const title = $('#callTitle');
+      if (title && !state.call.active) title.textContent = name + ' · Agente de voz IA';
+      const avatar = $('#callAvatar');
+      if (avatar) avatar.textContent = name.charAt(0).toUpperCase() || 'V';
+    }
+
+    /* ------------------------------------------------------------ events */
+    function bindEvents() {
+      $('#elKey').addEventListener('input', () => onKeyInput('el'));
+      $('#dsKey').addEventListener('input', () => onKeyInput('ds'));
+      $('#btnElTest').addEventListener('click', () => testElevenLabs());
+      $('#btnDsTest').addEventListener('click', () => testDeepSeek());
+      $('#btnReloadVoices').addEventListener('click', () => {
+        if (!state.cfg.elKey.trim()) { toast('Configura primero la API key de ElevenLabs en el paso 1.', 'error'); return; }
+        testElevenLabs();
+      });
+      $('#toggleKeysBtn').addEventListener('click', () => {
+        const showing = $('#elKey').type === 'text';
+        setKeysVisible(!showing);
+      });
+      $('#btnClearKeys').addEventListener('click', clearKeys);
+      for (const id of ['pillEl', 'pillDs']) {
+        document.getElementById(id).addEventListener('click', () => {
+          const p = $('#configPanel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+
+      $('#voiceSelect').addEventListener('change', (e) => {
+        state.cfg.voiceId = e.target.value;
+        const v = currentVoice();
+        if (v) state.cfg.voiceName = v.name || '';
+        stopPreview(); renderVoiceMeta(); persistCfg();
+      });
+      $('#btnPreviewVoice').addEventListener('click', togglePreview);
+      $('#ttsModel').addEventListener('change', (e) => { state.cfg.ttsModel = e.target.value; persistCfg(); });
+      $('#stability').addEventListener('input', (e) => {
+        state.cfg.stability = clamp(e.target.value, 0, 1, 0.5);
+        $('#stabilityVal').textContent = Number(state.cfg.stability).toFixed(2);
+        persistCfg();
+      });
+      $('#similarity').addEventListener('input', (e) => {
+        state.cfg.similarity = clamp(e.target.value, 0, 1, 0.8);
+        $('#similarityVal').textContent = Number(state.cfg.similarity).toFixed(2);
+        persistCfg();
+      });
+      $('#cloneFiles').addEventListener('change', renderCloneFiles);
+      $('#btnClone').addEventListener('click', cloneVoice);
+
+      $('#presetChips').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-preset]');
+        if (chip) applyPreset(chip.getAttribute('data-preset'));
+      });
+      $('#agentName').addEventListener('input', (e) => {
+        state.cfg.agentName = e.target.value; persistCfg(); updateAgentUi();
+      });
+      $('#agentObjective').addEventListener('input', (e) => {
+        state.cfg.agentObjective = e.target.value; persistCfg();
+      });
+      $('#callerPersona').addEventListener('change', (e) => { state.cfg.callerPersona = e.target.value; persistCfg(); });
+      $('#autoRounds').addEventListener('change', (e) => { state.cfg.autoRounds = clamp(e.target.value, 1, 6, 3); persistCfg(); });
+      $('#autoAnalyze').addEventListener('change', (e) => { state.cfg.autoAnalyze = !!e.target.checked; persistCfg(); });
+
+      $('#btnStart').addEventListener('click', () => beginCall(false));
+      $('#btnAuto').addEventListener('click', () => beginCall(true));
+      $('#btnHangup').addEventListener('click', hangup);
+      $('#btnSend').addEventListener('click', sendCallerMessage);
+      $('#btnMic').addEventListener('click', toggleMic);
+      $('#callerInput').addEventListener('input', syncCallUi);
+      $('#callerInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendCallerMessage(); }
+      });
+
+      $('#btnAnalyze').addEventListener('click', () => analizarLlamada());
+      $('#btnSample').addEventListener('click', () => analizarLlamada({ sample: true }));
+      $('#btnExportCsv').addEventListener('click', exportCsv);
+      $('#btnClearHistory').addEventListener('click', clearHistory);
+
+      window.addEventListener('pagehide', () => { stopCurrentAudio(); stopTimer(); stopPreview(); });
+    }
+
+    /* ------------------------------------------------------------ init */
+    async function init() {
+      state.cfg = loadCfg();
+      state.analysis.current = null;
+      hydrateUi();
+      bindEvents();
+      resetTranscript();
+      renderVoices();
+      renderVoiceMeta();
+      renderHistory();
+      renderAnalysis(null);
+      setAnalysisStatus('', 'Aún no hay análisis. Simula una llamada y pulsa «Analizar esta llamada», o prueba con un ejemplo.');
+      syncApiUi(); syncCallUi(); syncMarketUi();
+      setCallStatus('Configura las APIs del demo para comenzar', 'idle');
+
+      await Promise.all([refreshServerConfig(), loadServerHistory()]);
+      renderHistory(); renderVoices(); renderVoiceMeta();
+      syncApiUi(); syncCallUi(); syncMarketUi();
+      if (state.cfg.elKey) { state.el.lastKey = state.cfg.elKey; testElevenLabs({ silent: true }); }
+      if (state.cfg.dsKey) { state.ds.lastKey = state.cfg.dsKey; testDeepSeek({ silent: true }); }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  })();
+  </script>
+</body>
+</html>

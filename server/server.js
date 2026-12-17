@@ -12,6 +12,7 @@ const api = require('./api');
 const auth = require('./auth');
 const users = require('./users');
 const legal = require('./legal');
+const demos = require('./demos');
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -30,22 +31,28 @@ function json(res, status, payload, extraHeaders) {
   res.end(body);
 }
 
-function readBody(req) {
+function readRaw(req, limit) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > MAX_BODY) {
-        reject(new Error('El cuerpo de la petición es demasiado grande'));
+      if (size > limit) {
+        const err = new Error('El cuerpo de la petición es demasiado grande');
+        err.status = 413;
+        reject(err);
         req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+function readBody(req) {
+  return readRaw(req, MAX_BODY).then((buffer) => buffer.toString('utf8'));
 }
 
 function parseCookies(header) {
@@ -342,6 +349,11 @@ const server = http.createServer(async (req, res) => {
     const session = sessionFrom(req);
     if (!session) {
       return json(res, 401, { error: 'Sesión expirada. Vuelve a iniciar sesión.' });
+    }
+
+    // Demos integrados: página del demo, configuración, proxy de APIs e historial.
+    if (pathname === '/api/demos' || pathname.startsWith('/api/demos/')) {
+      return await demos.handle(req, res, url, session, { json, readRaw });
     }
 
     const avatarMatch = pathname.match(/^\/api\/avatars\/([A-Za-z0-9-]+)$/);

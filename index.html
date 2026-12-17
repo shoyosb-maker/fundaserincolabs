@@ -3103,6 +3103,66 @@ body.pass-force-open .toasts { z-index: 560; }
   .lg-sound { display: none; }
 }
 </style>
+<style>
+/* Sección Demos: catálogo de proyectos y demo embebido en el CRM. */
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.demo-proj-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 18px;
+  border-radius: var(--card-radius, 22px); border: 1px solid rgba(255, 255, 255, .09);
+  background: linear-gradient(180deg, rgba(var(--card-rgb), .62), rgba(var(--card-rgb), .4));
+  color: var(--on-surface); text-decoration: none; cursor: pointer;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+  box-shadow: 0 12px 26px -22px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.demo-proj-card:hover {
+  transform: translateY(-2px); border-color: rgba(var(--primary-rgb), .55);
+  background: linear-gradient(180deg, rgba(var(--primary-rgb), .10), rgba(var(--card-rgb), .42));
+}
+.demo-proj-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.demo-proj-ico {
+  width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: none;
+  background: linear-gradient(135deg, rgba(139, 92, 246, .36), rgba(96, 165, 250, .24));
+  color: #D6C9FF; border: 1px solid rgba(196, 181, 253, .28);
+}
+.demo-proj-ico .ms { font-size: 26px; }
+.demo-proj-cat { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); font-weight: 600; }
+.demo-proj-name { margin: 2px 0 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 1.25; }
+.demo-proj-desc { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--on-variant); }
+.demo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-chip {
+  font-size: 10.5px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(255, 255, 255, .07); color: var(--on-variant); border: 1px solid rgba(255, 255, 255, .05);
+}
+.demo-proj-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 4px; }
+.demo-status { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-demo-card { display: flex; flex-direction: column; gap: 14px; }
+.demo-sub { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--on-variant); font-weight: 600; margin-bottom: 7px; }
+.demo-steps { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.65; color: var(--on-variant); }
+.demo-steps li { margin-bottom: 4px; }
+.demo-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.demo-toolbar .grow { flex: 1 1 auto; }
+.demo-frame-shell {
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 20px; overflow: hidden; background: #07070d;
+  box-shadow: 0 24px 60px -32px rgba(0, 0, 0, .95);
+}
+.demo-frame-shell iframe { display: block; width: 100%; height: calc(100vh - 235px); min-height: 680px; border: 0; background: #07070d; }
+.demo-prov {
+  display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 12px;
+  border: 1px solid var(--outline-variant); background: rgba(255, 255, 255, .02);
+}
+.demo-prov-ico {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none;
+  background: rgba(var(--primary-rgb), .10); color: var(--primary);
+}
+.demo-prov-ico.ok { background: rgba(var(--tertiary-rgb), .12); color: var(--tertiary); }
+.demo-prov-ico .ms { font-size: 18px; }
+.demo-mt { margin-top: 12px; }
+@media (max-width: 760px) {
+  .demo-grid { grid-template-columns: 1fr; }
+  .demo-frame-shell { border-radius: 14px; }
+  .demo-frame-shell iframe { height: calc(100vh - 250px); min-height: 560px; }
+}
+</style>
 </head><body>
 <div class="app-bg" aria-hidden="true">
   <div class="app-bg-img" id="app-bg-img" aria-hidden="true"></div>
@@ -3716,6 +3776,7 @@ var SERVER_METHODS = {
   expulsarParticipante: 1, registrarAsistencia: 1,
   projectsData: 1, saveProject: 1, deleteProject: 1,
   libraryData: 1, saveLibraryItem: 1, deleteLibraryItem: 1,
+  demosData: 1,
   quotesData: 1, quoteDetail: 1, createQuote: 1, addQuoteItem: 1, saveQuote: 1, sendQuote: 1, quoteDraft: 1, deleteQuote: 1,
   analyticsData: 1, citySales: 1, saveUserQuotas: 1,
   clearData: 1,
@@ -4447,6 +4508,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     sala:        { title: 'Sala de reuniones', sub: 'Videoconferencia dentro del CRM' },
     projects:    { title: 'Proyectos', sub: 'Vigentes, por hacer y realizados' },
     library:     { title: 'Material de apoyo', sub: 'Guías y documentos para el equipo comercial' },
+    demos:       { title: 'Demos', sub: 'Proyectos y demos de prueba dentro del CRM' },
     inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
     chats:       { title: 'Conversaciones', sub: 'Messenger, Instagram y WhatsApp' },
     automations: { title: 'Automatizaciones', sub: 'Automatizaciones y secuencias IA' },
@@ -4469,6 +4531,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     { id: 'sala', label: 'Sala de reuniones', icon: 'videocam' },
     { id: 'projects', label: 'Proyectos', icon: 'workspaces' },
     { id: 'library', label: 'Material de apoyo', icon: 'library_books' },
+    { id: 'demos', label: 'Demos', icon: 'smart_display' },
     { id: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
     { id: 'reports', label: 'Informes', icon: 'summarize' },
     { id: 'imports', label: 'Importar', icon: 'upload_file' },
@@ -18925,6 +18988,207 @@ window.CITY_TOWERS_MODEL = null;
   App.on('unmark-demo', function () { return applyDemoFlag(false); });
 })();
 
+</script>
+
+<script>
+/* Sección Demos: catálogo de proyectos y ejecución de demos dentro del CRM. */
+(function () {
+  'use strict';
+  var Views = window.Views;
+  var App = window.App;
+  var DEMOS = window.DEMOS = window.DEMOS || { datos: null, activo: '', ultimoProyecto: '', proyecto: null };
+
+  function esc(v) { return App.esc(v); }
+  function badge(t, v, i) { return App.badge(t, v, i); }
+
+  function estadoProveedor(p) {
+    return p.configurado
+      ? badge(p.label + ' listo', 'success', 'check_circle')
+      : badge(p.label + ' pendiente', 'warn', 'schedule');
+  }
+
+  function proyectoCard(p) {
+    var demoCount = (p.demos || []).length;
+    var preparado = Boolean(p.preparacion && p.preparacion.lista);
+    var proveedores = (p.preparacion && p.preparacion.proveedores) || [];
+    return '<a class="demo-proj-card" href="#/demos/' + encodeURIComponent(p.id) + '">' +
+      '<div class="demo-proj-top">' +
+        '<span class="demo-proj-ico">' + App.icon(p.icono || 'smart_display') + '</span>' +
+        '<div class="grow">' +
+          '<div class="demo-proj-cat">' + esc(p.categoria || 'Proyecto') + '</div>' +
+          '<h3 class="demo-proj-name">' + esc(p.nombre) + '</h3>' +
+        '</div>' +
+        badge(preparado ? 'Listo para probar' : 'Requiere configuración', preparado ? 'success' : 'warn', preparado ? 'check_circle' : 'tune') +
+      '</div>' +
+      '<p class="demo-proj-desc">' + esc(p.descripcion || '') + '</p>' +
+      '<div class="demo-chips">' + (p.etiquetas || []).map(function (t) { return '<span class="demo-chip">' + esc(t) + '</span>'; }).join('') + '</div>' +
+      '<div class="demo-proj-foot">' +
+        '<div class="demo-status">' + proveedores.map(estadoProveedor).join('') + '</div>' +
+        '<span class="btn btn-primary btn-sm">' + App.icon('play_arrow') + (demoCount === 1 ? 'Abrir proyecto' : 'Ver ' + demoCount + ' demos') + '</span>' +
+      '</div>' +
+    '</a>';
+  }
+
+  function listaProyectos(d) {
+    var s = d.stats || {};
+    var proyectos = d.proyectos || [];
+    return '' +
+      '<div class="page-head">' +
+        '<div>' +
+          '<div class="flex" style="gap:8px;margin-bottom:6px">' +
+            badge('Demos', 'secondary', 'smart_display') + badge('Pruebas internas', 'neutral', 'science') +
+          '</div>' +
+          '<h2>Demos</h2>' +
+          '<p>Elige un proyecto y prueba sus demos sin salir del CRM. El backend corre en el mismo servidor del CRM.</p>' +
+        '</div>' +
+        '<div class="spacer"></div>' +
+        '<div class="page-actions">' +
+          '<button class="btn btn-ghost" data-act="demo-refrescar">' + App.icon('refresh') + 'Actualizar estado</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="grid grid-4" style="margin-bottom:16px">' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('workspaces') + ' Proyectos</div><div class="kpi-value">' + Number(s.proyectos || 0) + '</div><div class="kpi-foot"><span>con demos disponibles</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('smart_display') + ' Demos</div><div class="kpi-value">' + Number(s.demos || 0) + '</div><div class="kpi-foot"><span>listos para probar</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('check_circle') + ' Listos</div><div class="kpi-value">' + Number(s.listos || 0) + '</div><div class="kpi-foot"><span>con sus APIs configuradas</span></div></div>' +
+        '<div class="card kpi"><div class="kicker">' + App.icon('tune') + ' Pendientes</div><div class="kpi-value">' + Number(s.pendientes || 0) + '</div><div class="kpi-foot"><span>por configurar</span></div></div>' +
+      '</div>' +
+      (proyectos.length
+        ? '<div class="demo-grid">' + proyectos.map(proyectoCard).join('') + '</div>'
+        : '<div class="card"><div class="empty">' + App.icon('science') + '<div>No hay proyectos de demostración disponibles.</div></div></div>') +
+      '<div class="banner info" style="margin-top:16px">' + App.icon('info') +
+        '<div class="xs">Selecciona un proyecto para ver sus demos, su estado de configuración y abrirlos dentro del CRM. ' +
+        'Las claves de API se guardan en el servidor del CRM y nunca se envían al navegador.</div></div>';
+  }
+
+  function proveedorFila(p) {
+    return '<div class="demo-prov">' +
+      '<span class="demo-prov-ico' + (p.configurado ? ' ok' : '') + '">' + App.icon(p.configurado ? 'check_circle' : 'pending') + '</span>' +
+      '<div class="grow"><b class="small">' + esc(p.label) + '</b>' +
+        '<div class="xs muted">' + esc(p.funcion || '') + (p.configurado && p.enmascarado ? ' · clave ' + esc(p.enmascarado) : '') + '</div></div>' +
+      badge(p.configurado ? (p.origen === 'crm' ? 'Clave del CRM' : 'Configurada') : 'Falta configurar', p.configurado ? 'success' : 'warn') +
+    '</div>';
+  }
+
+  function demoCard(demo, p) {
+    var pasos = (demo.pasos || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    return '<div class="card demo-demo-card">' +
+      '<div class="demo-proj-top">' +
+        '<span class="demo-proj-ico">' + App.icon(demo.icono || 'play_circle') + '</span>' +
+        '<div class="grow">' +
+          '<div class="demo-proj-cat">' + esc(p.nombre) + ' · Demo</div>' +
+          '<h3 class="demo-proj-name">' + esc(demo.nombre) + '</h3>' +
+        '</div>' +
+        badge('Disponible', 'success', 'sensors') +
+      '</div>' +
+      '<p class="demo-proj-desc">' + esc(demo.descripcion || '') + '</p>' +
+      '<div class="grid grid-2" style="gap:14px">' +
+        '<div><div class="demo-sub">Qué incluye</div><div class="demo-chips">' +
+          (demo.capacidades || []).map(function (c) { return '<span class="demo-chip">' + esc(c) + '</span>'; }).join('') +
+        '</div></div>' +
+        '<div><div class="demo-sub">Cómo probarlo</div><ol class="demo-steps">' + pasos + '</ol></div>' +
+      '</div>' +
+      '<div class="demo-proj-foot">' +
+        '<span class="xs muted">Se abre dentro del CRM, sin instalar nada aparte.</span>' +
+        '<button class="btn btn-primary" data-act="demo-probar" data-id="' + esc(demo.id) + '">' + App.icon('play_arrow') + 'Probar demo</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function proyectoDetalle(p) {
+    var activo = (p.demos || []).filter(function (d) { return d.id === DEMOS.activo; })[0] || null;
+    var cabecera = '' +
+      '<div class="page-head">' +
+        '<div>' +
+          '<div class="flex" style="gap:8px;margin-bottom:6px">' +
+            '<a class="btn btn-ghost btn-sm" href="#/demos">' + App.icon('arrow_back') + 'Todos los proyectos</a>' +
+            badge(p.categoria || 'Proyecto', 'secondary', 'workspaces') +
+          '</div>' +
+          '<h2 style="margin-top:8px">' + esc(p.nombre) + '</h2>' +
+          '<p>' + esc(p.descripcion || '') + '</p>' +
+        '</div>' +
+        '<div class="spacer"></div>' +
+        '<div class="page-actions">' +
+          '<button class="btn btn-ghost" data-act="demo-refrescar">' + App.icon('refresh') + 'Actualizar estado</button>' +
+        '</div>' +
+      '</div>';
+
+    if (activo) {
+      return cabecera +
+        '<div class="demo-toolbar">' +
+          '<button class="btn btn-ghost btn-sm" data-act="demo-volver">' + App.icon('arrow_back') + 'Volver a las demos</button>' +
+          badge(activo.nombre, 'secondary', activo.icono || 'play_circle') +
+          '<span class="grow"></span>' +
+          '<button class="btn btn-ghost btn-sm" data-act="demo-recargar">' + App.icon('refresh') + 'Recargar demo</button>' +
+          '<a class="btn btn-ghost btn-sm" href="' + esc(activo.ruta) + '" target="_blank" rel="noopener">' + App.icon('open_in_new') + 'Abrir en pestaña nueva</a>' +
+        '</div>' +
+        '<div class="demo-frame-shell">' +
+          '<iframe id="demo-frame" src="' + esc(activo.ruta) + '" title="' + esc(p.nombre + ' · ' + activo.nombre) + '" allow="microphone; autoplay; clipboard-write; fullscreen"></iframe>' +
+        '</div>' +
+        '<div class="xs muted" style="margin-top:10px;display:flex;gap:8px;align-items:center">' + App.icon('lock') +
+          'Si el demo no carga, vuelve a iniciar sesión en el CRM y ábrelo de nuevo. La configuración de claves está dentro del paso 1 del demo.</div>';
+    }
+
+    var proveedores = (p.preparacion && p.preparacion.proveedores) || [];
+    return cabecera +
+      '<div class="grid grid-2-1" style="gap:14px;align-items:start">' +
+        '<div class="flex-col" style="gap:14px">' + (p.demos || []).map(function (d) { return demoCard(d, p); }).join('') + '</div>' +
+        '<div class="card">' +
+          '<div class="card-head" style="margin-bottom:12px"><div><h3 class="card-title">Preparación del proyecto</h3>' +
+            '<p class="card-sub">APIs que usa el demo en el servidor del CRM</p></div>' +
+            badge(p.preparacion && p.preparacion.lista ? 'Listo' : 'Por configurar', p.preparacion && p.preparacion.lista ? 'success' : 'warn') +
+          '</div>' +
+          '<div class="flex-col" style="gap:8px">' + proveedores.map(proveedorFila).join('') + '</div>' +
+          '<div class="banner info demo-mt">' + App.icon('dns') +
+            '<div class="xs">Abre el demo para escribir o actualizar las claves en el <b>Paso 1</b>. Se guardan en la base del CRM y las llamadas a los proveedores salen desde este mismo servidor.</div></div>' +
+          '<div class="demo-mt flex" style="gap:8px;flex-wrap:wrap">' +
+            ((p.demos || [])[0] ? '<button class="btn btn-primary" data-act="demo-probar" data-id="' + esc(p.demos[0].id) + '">' + App.icon('play_arrow') + 'Abrir demo</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  Views.demos = function (params) {
+    var pid = (params && params.id) ? String(params.id) : '';
+    if (DEMOS.ultimoProyecto !== pid) { DEMOS.ultimoProyecto = pid; DEMOS.activo = ''; }
+    return App.api('demosData').then(function (d) {
+      DEMOS.datos = d;
+      if (!pid) return listaProyectos(d);
+      var p = (d.proyectos || []).filter(function (x) { return x.id === pid; })[0];
+      if (!p) {
+        return '<div class="card"><div class="empty">' + App.icon('search_off') +
+          '<div>No encontramos el proyecto de demos.</div>' +
+          '<a class="btn btn-ghost btn-sm" style="margin-top:12px" href="#/demos">' + App.icon('arrow_back') + 'Volver a Demos</a></div></div>';
+      }
+      DEMOS.proyecto = p;
+      var activoValido = (p.demos || []).some(function (x) { return x.id === DEMOS.activo; });
+      if (DEMOS.activo && !activoValido) DEMOS.activo = '';
+      return proyectoDetalle(p);
+    });
+  };
+
+  App.on('demo-probar', function (el) {
+    DEMOS.activo = el.getAttribute('data-id') || '';
+    if (App.render) App.render();
+    return undefined;
+  });
+
+  App.on('demo-volver', function () {
+    DEMOS.activo = '';
+    if (App.render) App.render();
+    return undefined;
+  });
+
+  App.on('demo-recargar', function () {
+    var frame = document.getElementById('demo-frame');
+    if (frame) frame.setAttribute('src', frame.getAttribute('src'));
+    return undefined;
+  });
+
+  App.on('demo-refrescar', function () {
+    if (App.render) App.render();
+    return undefined;
+  });
+})();
 </script>
 
 <script>App.boot();</script>

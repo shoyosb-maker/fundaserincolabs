@@ -19,6 +19,7 @@ const csvimport = require('./csvimport');
 const transaccional = require('./transaccional');
 const meta = require('./meta');
 const insights = require('./insights');
+const demos = require('./demos');
 
 const VERSION = '1.0.0';
 
@@ -2463,6 +2464,11 @@ function deleteLibraryItem(payload, session) {
   db.prepare('DELETE FROM library_items WHERE id = ?').run(row.id);
   ops.logAudit(actor, 'eliminar', 'material', row.id, row.titulo);
   return { ok: true, id: row.id };
+}
+
+/** Demos: catálogo de proyectos con demos de prueba (VozIA, etc.). */
+function demosData(payload, session) {
+  return demos.catalog(session);
 }
 
 /* ------------------------------------------------------------------ */
@@ -9008,6 +9014,7 @@ module.exports = {
   libraryData,
   saveLibraryItem,
   deleteLibraryItem,
+  demosData,
   realDashboardData,
   realTeamData,
   realMemberProfile,

@@ -77,6 +77,7 @@ const SECTIONS = [
   { key: 'sala', label: 'Sala de reuniones', icon: 'videocam' },
   { key: 'projects', label: 'Proyectos', icon: 'workspaces' },
   { key: 'library', label: 'Material de apoyo', icon: 'library_books' },
+  { key: 'demos', label: 'Demos', icon: 'smart_display' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
   { key: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread' },
   { key: 'chats', label: 'Conversaciones', icon: 'forum' },
@@ -155,7 +156,7 @@ const ROLES = [
     key: 'gerente',
     label: 'Gerente comercial',
     description: 'Administra toda la base de clientes: reparte cartera, ve todos los clientes, informes, importación y la sala de reuniones.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
       'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
       'edit', 'assign', 'ai', 'email']
   },
@@ -163,14 +164,14 @@ const ROLES = [
     key: 'ventas',
     label: 'Ventas',
     description: 'Pipeline, clientes, cuentas, agenda, sala de reuniones, proyectos y material, cotizaciones y correo.',
-    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library',
+    permissions: ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
       'quotes', 'chats', 'inbox', 'analytics', 'reports', 'ia', 'edit', 'ai', 'email']
   },
   {
     key: 'operaciones',
     label: 'Operaciones',
     description: 'Clientes, agenda, proyectos, material, cotizaciones, importación e informes.',
-    permissions: ['dashboard', 'clients', 'agenda', 'projects', 'library', 'quotes', 'analytics',
+    permissions: ['dashboard', 'clients', 'agenda', 'projects', 'library', 'demos', 'quotes', 'analytics',
       'reports', 'imports', 'automations', 'ia', 'edit', 'delete']
   },
   {
@@ -897,6 +898,7 @@ const METHOD_RULES = {
   libraryData: ['library'],
   saveLibraryItem: ['library', 'edit'],
   deleteLibraryItem: ['library'],
+  demosData: ['demos'],
   updateAccountOwner: ['account', 'assign'],
 
   realDashboardData: ['dashboard'],
@@ -1122,6 +1124,35 @@ function ensureSalaSection() {
 }
 
 ensureSalaSection();
+
+/**
+ * La sección Demos llegó después de la sala: los roles que pueden mostrar
+ * demos al equipo (super, admin, gerente, ventas y operaciones) la reciben.
+ * Solo se agrega; Solo lectura e invitado no cambian.
+ */
+function ensureDemosSection() {
+  const roles = ['super', 'admin', 'gerente', 'ventas', 'operaciones'];
+  for (const row of db.prepare('SELECT id, rol, permisos FROM users').all()) {
+    if (roles.indexOf(String(row.rol)) < 0) continue;
+    const permisos = parsePermissions(row.permisos);
+    if (permisos.demos) continue;
+    permisos.demos = true;
+    db.prepare('UPDATE users SET permisos = ? WHERE id = ?').run(JSON.stringify(permisos), row.id);
+  }
+  try {
+    for (const row of db.prepare('SELECT role, permisos FROM role_permissions').all()) {
+      if (roles.indexOf(String(row.role)) < 0) continue;
+      const permisos = parsePermissions(row.permisos);
+      if (permisos.demos) continue;
+      permisos.demos = true;
+      db.prepare('UPDATE role_permissions SET permisos = ? WHERE role = ?').run(JSON.stringify(permisos), row.role);
+    }
+  } catch (err) {
+    /* La tabla de permisos por rol puede no existir en bases antiguas. */
+  }
+}
+
+ensureDemosSection();
 
 /**
  * Los invitados de reuniones viejas se borran solos: la asistencia queda en
