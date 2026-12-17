@@ -28,8 +28,9 @@ Reglas de la migracion:
 ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
-Rust: backend paralelo compilable, con fases 1, 2, 3, 4 y 5A completadas
-y validadas. La siguiente parte es salas LiveKit e invitados (fase 5B).
+Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A y 5B
+completadas y validadas. La siguiente fase es proyectos, biblioteca,
+legales y demos (fase 6).
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -298,16 +299,72 @@ Notas / pendiente de Fase 5B:
   invitarColaborador en 5B.
 
 --------------------------------------------------------------------
-FASE 5B - PENDIENTE: SALAS LIVEKIT E INVITADOS
+FASE 5B - COMPLETADA Y VALIDADA (commit de fase 5B en main)
 --------------------------------------------------------------------
-- Portar users.crearInvitadoDeReunion, revocar/invitados y credenciales.
-- Portar livekitCall (Twirp HTTP), JWT HS256 de servidor y de sala.
-- Portar salaData, salasAbiertas, salaEstado, iniciarSala, terminarSala,
-  invitarExterno, invitablesReunion, invitarColaborador,
-  admitirInvitado, expulsarParticipante, registrarAsistencia, probarSala.
-- Considerar cliente HTTP Rust (reqwest/hyper con rustls) y pruebas con
-  servidor Twirp falso local; despues completar deleteMeeting con
-  DeleteRoom cuando corresponda.
+Alcance: salas LiveKit, invitados externos, asistencia y control de sala.
+Archivos modificados:
+- rust-backend/src/agenda.rs   (salas, LiveKit, invitados, asistencia)
+- rust-backend/src/users.rs    (user_from_row publico para invitados)
+- rust-backend/src/rpc.rs      (12 metodos nuevos, async y permisos)
+- rust-backend/Cargo.toml      (reqwest rustls-tls para Twirp HTTP)
+- rust-backend/src/main.rs     (sin cambios de modulos; ya incluia agenda)
+
+Metodos RPC portados:
+- salaData, salasAbiertas, salaEstado, iniciarSala, terminarSala
+- invitarExterno, invitablesReunion, invitarColaborador
+- admitirInvitado, expulsarParticipante, registrarAsistencia, probarSala
+Permisos replicados de Node:
+- salaData/salaEstado/iniciarSala/terminarSala/invitarExterno/
+  invitablesReunion/invitarColaborador/admitirInvitado/
+  expulsarParticipante/registrarAsistencia: sala o agenda
+- salasAbiertas: sala
+- probarSala: settings
+
+Implementado:
+- Cliente HTTP Twirp de LiveKit (reqwest con rustls) para ListRooms,
+  DeleteRoom, ListParticipants, UpdateParticipant y RemoveParticipant.
+- JWT HS256 de servidor (iss, sub crm-sala, jti uuid, nbf/exp, video) y
+  token de sala por usuario/invitado con metadata, permisos canPublish/
+  canSubscribe segun admision y roomAdmin para moderadores.
+- Acceso a sala por super/assign/creador/asistente/invitado de la reunion/
+  sala abierta con permiso sala/cartera asignada.
+- Inicio y termino de sala, cierre de asistencias, revocacion de invitados
+  y auditoria (abrir_sala, terminar_sala).
+- Invitados externos: validacion de nombre/correo, nombre de usuario
+  normalizado sin acentos con sufijo libre, password legible aleatoria,
+  hash scrypt, permisos de rol invitado, acceso_hasta calculado (fin de
+  reunion + margen 120 o 0 si cerrada), credenciales en respuesta.
+- Invitacion de colaboradores por userId (sin duplicados, actualiza
+  asistentes y auditoria) y listado de invitables.
+- Asistencia: entrar/repetir/salir con segundos calculados por SQLite y
+  flags admitido/dentro; salaEstado con ListParticipants, invitados,
+  equipo y asistencia; admitir y expulsar con manejo de errores not found.
+- deleteMeeting ahora es async: si la sala esta abierta y LiveKit listo,
+  intenta DeleteRoom antes de borrar (igual que Node).
+- Limpieza/expulsion ignoran errores "not found"/"does not exist" como Node.
+
+Validacion realizada:
+- Paridad Node/Rust con servidor LiveKit Twirp falso local en
+  127.0.0.1:17880, verificando firma HMAC de cada JWT enviado.
+- Resultado: 97 PASS / 0 FAIL.
+- 28 peticiones LiveKit verificadas (14 pares Node/Rust) con metodo,
+  claims JWT normalizados y body identicos; 6 tokens de respuesta de sala
+  verificados (iniciarSala y salaData admin/cartera/invitado) ademas de
+  claims/firma.
+- Login real de invitado creado por cada backend con sus credenciales.
+- Estado final SQLite identico: meetings (3), meeting_attendance (4),
+  usuarios invitados (3), audit_log (16) y settings (33).
+- cargo test OK: se agregaron pruebas de token JWT LiveKit y nombre de
+  sala (14 pruebas unitarias en total).
+- Archivos, procesos y LiveKit falso temporales eliminados.
+
+Diferencias conocidas aceptadas:
+- invitarExterno con correo invalido: Node responde 500 (su regex de
+  status no reconoce "no es valido" con esa redaccion) y Rust 400; mismo
+  mensaje de error.
+
+Fase 5 completa (5A + 5B): agenda, reuniones, salas LiveKit, invitados,
+asistencia y configuracion de sala portados y validados.
 
 --------------------------------------------------------------------
 FASE 6 - PENDIENTE: PROYECTOS, BIBLIOTECA, LEGALES Y DEMOS

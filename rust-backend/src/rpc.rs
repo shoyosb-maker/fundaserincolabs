@@ -13,7 +13,7 @@ use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 48] = [
+pub const IMPLEMENTED: [&str; 60] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -62,6 +62,18 @@ pub const IMPLEMENTED: [&str; 48] = [
     "accountMeetings",
     "salaConfigData",
     "saveSalaConfig",
+    "salaData",
+    "salasAbiertas",
+    "salaEstado",
+    "iniciarSala",
+    "terminarSala",
+    "invitarExterno",
+    "invitablesReunion",
+    "invitarColaborador",
+    "admitirInvitado",
+    "expulsarParticipante",
+    "registrarAsistencia",
+    "probarSala",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -102,6 +114,11 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "saveMeeting" => can_access_all(user, &["agenda", "edit"]),
         "accountMeetings" => can_access_any(user, &["account", "agenda"]),
         "salaConfigData" | "saveSalaConfig" => has_perm(user, "settings"),
+        "salaData" | "salaEstado" | "iniciarSala" | "terminarSala" | "invitarExterno"
+        | "invitablesReunion" | "invitarColaborador" | "admitirInvitado" | "expulsarParticipante"
+        | "registrarAsistencia" => can_access_any(user, &["sala", "agenda"]),
+        "salasAbiertas" => has_perm(user, "sala"),
+        "probarSala" => has_perm(user, "settings"),
         _ => false,
     }
 }
@@ -123,6 +140,21 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
         "emailTest" => return email::email_test(state, payload).await,
         "sendDraft" => return email::send_draft(state, payload).await,
         "processEmailQueue" => return email::process_email_queue(state).await,
+        "deleteMeeting" | "salaData" | "iniciarSala" | "terminarSala" | "salaEstado"
+        | "admitirInvitado" | "expulsarParticipante" => {
+            let flag = state.db.with_conn_app(|conn| Ok(flag_of(conn)))?;
+            return match method {
+                "deleteMeeting" => agenda::delete_meeting(state, payload, Some(user), flag).await,
+                "salaData" => agenda::sala_data(state, payload, Some(user), flag).await,
+                "iniciarSala" => agenda::iniciar_sala(state, payload, Some(user), flag).await,
+                "terminarSala" => agenda::terminar_sala(state, payload, Some(user), flag).await,
+                "salaEstado" => agenda::sala_estado(state, payload, Some(user), flag).await,
+                "admitirInvitado" => agenda::admitir_invitado(state, payload, Some(user), flag).await,
+                "expulsarParticipante" => agenda::expulsar_participante(state, payload, Some(user), flag).await,
+                _ => unreachable!(),
+            };
+        }
+        "probarSala" => return agenda::probar_sala(state).await,
         _ => {}
     }
     state.db.with_conn_app(|conn| {
@@ -167,10 +199,14 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "emailEventsData" => email::email_events_data(conn, payload),
             "agendaData" => agenda::agenda_data(conn, payload, actor, flag),
             "saveMeeting" => agenda::save_meeting(conn, payload, actor, flag),
-            "deleteMeeting" => agenda::delete_meeting(conn, payload, actor, flag),
             "accountMeetings" => agenda::account_meetings(conn, payload, actor, flag),
             "salaConfigData" => agenda::sala_config_data(conn),
             "saveSalaConfig" => agenda::save_sala_config(conn, payload),
+            "salasAbiertas" => agenda::salas_abiertas(conn, actor, flag),
+            "invitarExterno" => agenda::invitar_externo(conn, payload, actor, flag),
+            "invitablesReunion" => agenda::invitables_reunion(conn, payload, actor, flag),
+            "invitarColaborador" => agenda::invitar_colaborador(conn, payload, actor, flag),
+            "registrarAsistencia" => agenda::registrar_asistencia(conn, payload, actor, flag),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

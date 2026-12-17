@@ -105,7 +105,7 @@ fn int_col(row: &Row<'_>, name: &str) -> i64 {
     }
 }
 
-fn user_from_row(row: &Row<'_>) -> rusqlite::Result<UserRecord> {
+pub fn user_from_row(row: &Row<'_>) -> rusqlite::Result<UserRecord> {
     Ok(UserRecord {
         id: text_col(row, "id"),
         usuario: text_col(row, "usuario"),
