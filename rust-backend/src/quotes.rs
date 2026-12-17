@@ -1,11 +1,14 @@
 use axum::http::StatusCode;
+use chrono::{Datelike, Local};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 
 use crate::accounts::{RowMap, env_account_named, map_num, map_str, row_to_map};
 use crate::error::{AppError, AppResult};
 use crate::portfolio::{PortfolioScope, portfolio_scope};
-use crate::settings::now_iso;
+use crate::settings::{now_iso, public_settings};
+use crate::smtp::{emails_of, escape_html};
+use crate::state::AppState;
 use crate::users::PublicUser;
 use crate::util::{next_id, norm_key, now_plus_days_iso, num_value, p_has, p_str, round2, text, value_string};
 
@@ -324,4 +327,209 @@ pub fn delete_quote(conn: &Connection, payload: &Value, actor: Option<&PublicUse
     conn.execute("DELETE FROM quote_items WHERE quote_id = ?", [&quote_id])?;
     conn.execute("DELETE FROM quotes WHERE id = ?", [&quote_id])?;
     Ok(json!({ "ok": true, "eliminada": quote_id, "numero": map_str(&quote, "numero"), "cuenta": map_str(&quote, "cuenta") }))
+}
+
+fn js_num(value: f64) -> String {
+    if !value.is_finite() {
+        return "0".to_string();
+    }
+    if value.fract() == 0.0 {
+        format!("{}", value as i64)
+    } else {
+        format!("{value}")
+    }
+}
+
+fn money_full(value: f64) -> String {
+    let value = if value.is_finite() { value } else { 0.0 };
+    let negative = value < 0.0;
+    let fixed = format!("{:.2}", value.abs());
+    let (integer, decimals) = fixed.split_once('.').unwrap_or((fixed.as_str(), "00"));
+    let mut grouped = String::new();
+    let chars: Vec<char> = integer.chars().collect();
+    for (i, ch) in chars.iter().enumerate() {
+        if i > 0 && (chars.len() - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(*ch);
+    }
+    format!("${}{}.{}", if negative { "-" } else { "" }, grouped, decimals)
+}
+
+fn fecha_corta(iso: &str) -> String {
+    match chrono::DateTime::parse_from_rfc3339(iso) {
+        Ok(parsed) => {
+            let local = parsed.with_timezone(&Local);
+            format!("{:02}/{:02}/{}", local.day(), local.month(), local.year())
+        }
+        Err(_) => iso.to_string(),
+    }
+}
+
+fn view_text(view: &Value, key: &str) -> String {
+    view.get(key).and_then(Value::as_str).unwrap_or("").to_string()
+}
+
+pub async fn send_quote(state: &AppState, payload: &Value, actor: Option<&PublicUser>, flag: i64) -> AppResult<Value> {
+    let p = payload;
+    let (quote_id, view, marca) = state.db.with_conn_app(|conn| {
+        let quote = quote_row(conn, &p_str(p, "id"), flag)?;
+        quote_visible(&quote, &portfolio_scope(conn, actor, flag)?)?;
+        let view = quote_view(conn, &quote)?;
+        let settings = public_settings(conn);
+        let brand = settings.get("brand_name").and_then(Value::as_str).unwrap_or("");
+        let marca = if brand.is_empty() { "Fundaserinco".to_string() } else { brand.to_string() };
+        Ok((map_str(&quote, "id"), view, marca))
+    })?;
+
+    let destino_raw = {
+        let mut chosen = String::new();
+        for candidate in [
+            p_str(p, "email"),
+            p_str(p, "para"),
+            view_text(&view, "email_cliente"),
+            view.get("account").map(|a| view_text(a, "email")).unwrap_or_default(),
+        ] {
+            if !candidate.is_empty() {
+                chosen = candidate;
+                break;
+            }
+        }
+        chosen
+    };
+    let destino = emails_of(&destino_raw).into_iter().next().unwrap_or_default();
+    if destino.is_empty() {
+        return Err(AppError::bad("Escribe el correo del cliente para enviar la cotización"));
+    }
+    let items = view.get("items").and_then(Value::as_array).cloned().unwrap_or_default();
+    if items.is_empty() {
+        return Err(AppError::bad("La cotización no tiene partidas: agrega al menos un pedido antes de enviarla"));
+    }
+
+    let numero = view_text(&view, "numero");
+    let cuenta = view_text(&view, "cuenta");
+    let firmante = view_text(&view, "firmante");
+    let asunto = {
+        let value = text(&p_str(p, "asunto"), 200);
+        if value.is_empty() {
+            format!("Propuesta {numero} · {marca}")
+        } else {
+            value
+        }
+    };
+    let nota = {
+        let raw = {
+            let a = p_str(p, "mensaje");
+            if !a.is_empty() { a } else { p_str(p, "cuerpo") }
+        };
+        text(&raw, 2000)
+    };
+    let subtotal = num_value(view.get("subtotal"));
+    let descuento = num_value(view.get("descuento"));
+    let descuento_importe = num_value(view.get("descuentoImporte"));
+    let envio = num_value(view.get("envio"));
+    let total = num_value(view.get("total"));
+    let validez = view_text(&view, "validez");
+
+    let filas = items
+        .iter()
+        .map(|it| {
+            let concepto = escape_html(&value_string(it.get("concepto")));
+            let detalle = value_string(it.get("detalle"));
+            let detalle_html = if !detalle.is_empty() {
+                format!("<div style=\"font-size:11px;color:#777\">{}</div>", escape_html(&detalle))
+            } else {
+                String::new()
+            };
+            let cantidad = js_num(num_value(it.get("cantidad")));
+            let unidad = escape_html(&value_string(it.get("unidad")));
+            let precio = money_full(num_value(it.get("precio")));
+            let subtotal_item = money_full(num_value(it.get("subtotal")));
+            format!(
+                "<tr><td style=\"padding:7px 0;border-bottom:1px solid #eee\">{concepto}{detalle_html}</td><td style=\"padding:7px 0;border-bottom:1px solid #eee;text-align:right;white-space:nowrap\">{cantidad} {unidad}</td><td style=\"padding:7px 0;border-bottom:1px solid #eee;text-align:right;white-space:nowrap\">{precio}</td><td style=\"padding:7px 0;border-bottom:1px solid #eee;text-align:right;white-space:nowrap\">{subtotal_item}</td></tr>"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("");
+
+    let lineas_texto = items
+        .iter()
+        .map(|it| {
+            let concepto = value_string(it.get("concepto"));
+            let cantidad = js_num(num_value(it.get("cantidad")));
+            let unidad = value_string(it.get("unidad"));
+            let precio = money_full(num_value(it.get("precio")));
+            let subtotal_item = money_full(num_value(it.get("subtotal")));
+            format!("- {concepto} · {cantidad} {unidad} × {precio} = {subtotal_item}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let saludo = if firmante.is_empty() { cuenta.clone() } else { firmante.clone() };
+    let nota_default = format!("Te compartimos la propuesta {numero} con el detalle de tu pedido.");
+    let nota_final = if nota.is_empty() { nota_default.clone() } else { nota.clone() };
+    let texto = [
+        format!("Hola {saludo},"),
+        String::new(),
+        nota_final.clone(),
+        String::new(),
+        lineas_texto,
+        String::new(),
+        format!("Subtotal: {}", money_full(subtotal)),
+        format!("Descuento ({}%): -{}", js_num(descuento), money_full(descuento_importe)),
+        format!("Envío: {}", money_full(envio)),
+        format!("Total: {}", money_full(total)),
+        String::new(),
+        format!("Oferta válida hasta el {}.", fecha_corta(&validez)),
+        String::new(),
+        "Quedamos atentos a tu confirmación.".to_string(),
+        marca.clone(),
+    ]
+    .join("\n");
+
+    let html = format!(
+        "<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#1a1a1a;max-width:640px\"><div style=\"border-bottom:2px solid #C6A15B;padding-bottom:10px;margin-bottom:18px\"><div style=\"font-size:19px;font-weight:700\">{marca_html}</div><div style=\"font-size:11px;color:#777\">Propuesta {numero_html}</div></div><p style=\"margin:0 0 10px\">Hola {saludo_html},</p><p style=\"margin:0 0 16px;line-height:1.55\">{nota_html}</p><table style=\"width:100%;border-collapse:collapse;font-size:12px\"><thead><tr style=\"text-align:left;color:#777;font-size:11px\"><th style=\"padding-bottom:6px\">Concepto</th><th style=\"padding-bottom:6px;text-align:right\">Cantidad</th><th style=\"padding-bottom:6px;text-align:right\">Precio</th><th style=\"padding-bottom:6px;text-align:right\">Subtotal</th></tr></thead><tbody>{filas}</tbody></table><table style=\"width:100%;border-collapse:collapse;margin-top:16px;font-size:12px\"><tr><td style=\"padding:2px 0\">Subtotal</td><td style=\"padding:2px 0;text-align:right\">{subtotal_html}</td></tr><tr><td style=\"padding:2px 0\">Descuento ({descuento_html}%)</td><td style=\"padding:2px 0;text-align:right\">-{descuento_importe_html}</td></tr><tr><td style=\"padding:2px 0\">Envío</td><td style=\"padding:2px 0;text-align:right\">{envio_html}</td></tr><tr><td style=\"padding:8px 0;border-top:1px solid #ddd;font-size:15px;font-weight:700\">Total</td><td style=\"padding:8px 0;border-top:1px solid #ddd;text-align:right;font-size:15px;font-weight:700\">{total_html}</td></tr></table><p style=\"margin:16px 0 0;font-size:11px;color:#777\">Oferta válida hasta el {validez_html} · Pago Neto 30 días.</p><p style=\"margin:10px 0 0\">Quedamos atentos a tu confirmación.<br>{marca_html}</p></div>",
+        marca_html = escape_html(&marca),
+        numero_html = escape_html(&numero),
+        saludo_html = escape_html(&saludo),
+        nota_html = escape_html(&nota_final),
+        subtotal_html = money_full(subtotal),
+        descuento_html = js_num(descuento),
+        descuento_importe_html = money_full(descuento_importe),
+        envio_html = money_full(envio),
+        total_html = money_full(total),
+        validez_html = fecha_corta(&validez),
+    );
+
+    let correo_args = json!({
+        "para": destino,
+        "asunto": asunto,
+        "cuerpo": texto,
+        "html": html,
+        "cuenta": cuenta,
+        "contacto": firmante,
+        "accountId": view_text(&view, "accountId"),
+        "origen": "cotizacion"
+    });
+    let correo = crate::email::enviar_correo(state, &correo_args).await?;
+    let correo_id = correo.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+    let aviso = correo.get("aviso").cloned().unwrap_or(Value::Null);
+
+    state.db.with_conn_app(|conn| {
+        let ahora = now_iso();
+        conn.execute(
+            "UPDATE quotes SET estado = 'enviada', email_cliente = ?, enviada_at = ?, updated_at = ? WHERE id = ?",
+            rusqlite::params![destino, ahora, ahora, quote_id],
+        )?;
+        crate::audit::log_audit(conn, actor, "enviar", "cotizacion", &quote_id, &format!("{numero} · {destino}"));
+        let row = quote_row(conn, &quote_id, flag)?;
+        Ok(json!({
+            "ok": true,
+            "enviada": true,
+            "para": destino,
+            "correo_id": correo_id,
+            "aviso": aviso,
+            "quote": quote_view(conn, &row)?
+        }))
+    })
 }

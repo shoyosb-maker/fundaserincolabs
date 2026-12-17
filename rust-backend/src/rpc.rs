@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::accounts;
 use crate::api;
+use crate::email;
 use crate::error::{AppError, AppResult};
 use crate::pipeline;
 use crate::portfolio;
@@ -11,7 +12,7 @@ use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 26] = [
+pub const IMPLEMENTED: [&str; 42] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -33,11 +34,27 @@ pub const IMPLEMENTED: [&str; 26] = [
     "saveQuote",
     "quoteDraft",
     "deleteQuote",
+    "sendQuote",
     "pipelineData",
     "saveDeal",
     "moveDeal",
     "clientPipelineData",
     "clientPipelineMove",
+    "emailConfig",
+    "emailSaveConfig",
+    "emailData",
+    "emailDraft",
+    "emailTest",
+    "emailSend",
+    "inboxData",
+    "saveDraft",
+    "sendDraft",
+    "discardDraft",
+    "approveAllDrafts",
+    "processEmailQueue",
+    "emailTemplatesData",
+    "saveEmailTemplate",
+    "emailEventsData",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -60,12 +77,20 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "saveAccountAddress" => can_access_all(user, &["account", "edit"]),
         "deleteAccountAddress" => can_access_all(user, &["account", "delete"]),
         "quotesData" | "quoteDetail" => has_perm(user, "quotes"),
-        "createQuote" | "addQuoteItem" | "saveQuote" | "quoteDraft" => can_access_all(user, &["quotes", "edit"]),
+        "createQuote" | "addQuoteItem" | "saveQuote" | "quoteDraft" | "sendQuote" => can_access_all(user, &["quotes", "edit"]),
         "deleteQuote" => can_access_all(user, &["quotes", "delete"]),
         // Node no tiene pipelineData en METHOD_RULES: cualquier sesión autenticada puede leerlo.
         "pipelineData" => true,
         "clientPipelineData" => has_perm(user, "pipeline"),
         "saveDeal" | "moveDeal" | "clientPipelineMove" => can_access_all(user, &["pipeline", "edit"]),
+        "emailData" | "emailConfig" | "emailTest" => can_access_any(user, &["email", "settings"]),
+        "emailSaveConfig" => can_access_any(user, &["email", "edit"]),
+        "emailSend" | "emailDraft" => has_perm(user, "email"),
+        "inboxData" => has_perm(user, "inbox"),
+        "saveDraft" | "discardDraft" => can_access_all(user, &["inbox", "edit"]),
+        "sendDraft" | "approveAllDrafts" | "processEmailQueue" => can_access_all(user, &["inbox", "email"]),
+        "emailTemplatesData" | "emailEventsData" => can_access_any(user, &["settings", "integrations"]),
+        "saveEmailTemplate" => can_access_any(user, &["settings", "integrations", "edit"]),
         _ => false,
     }
 }
@@ -74,9 +99,20 @@ fn flag_of(conn: &Connection) -> i64 {
     env_flag(&raw_settings(conn))
 }
 
-pub fn dispatch(state: &AppState, method: &str, payload: &Value, user: &PublicUser) -> AppResult<Value> {
+pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &PublicUser) -> AppResult<Value> {
     if method == "bootstrap" {
         return Ok(api::bootstrap(state, user));
+    }
+    match method {
+        "sendQuote" => {
+            let flag = state.db.with_conn_app(|conn| Ok(flag_of(conn)))?;
+            return quotes::send_quote(state, payload, Some(user), flag).await;
+        }
+        "emailSend" => return email::email_send(state, payload).await,
+        "emailTest" => return email::email_test(state, payload).await,
+        "sendDraft" => return email::send_draft(state, payload).await,
+        "processEmailQueue" => return email::process_email_queue(state).await,
+        _ => {}
     }
     state.db.with_conn_app(|conn| {
         let flag = flag_of(conn);
@@ -107,6 +143,17 @@ pub fn dispatch(state: &AppState, method: &str, payload: &Value, user: &PublicUs
             "moveDeal" => pipeline::move_deal(conn, payload, actor, &state.config.root_dir),
             "clientPipelineData" => pipeline::client_pipeline_data(conn, payload, actor, flag),
             "clientPipelineMove" => pipeline::client_pipeline_move(conn, payload, actor, flag),
+            "emailConfig" => email::email_settings_view(conn),
+            "emailSaveConfig" => email::email_save_config(conn, payload),
+            "emailData" => email::email_data(conn),
+            "emailDraft" => email::email_draft(conn, payload, &state.config.files_dir),
+            "inboxData" => email::inbox_data(conn),
+            "saveDraft" => email::save_draft(conn, payload),
+            "discardDraft" => email::discard_draft(conn, payload),
+            "approveAllDrafts" => email::approve_all_drafts(conn),
+            "emailTemplatesData" => email::email_templates_data(conn),
+            "saveEmailTemplate" => email::save_email_template(conn, payload, actor),
+            "emailEventsData" => email::email_events_data(conn, payload),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

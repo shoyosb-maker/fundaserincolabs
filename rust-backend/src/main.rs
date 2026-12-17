@@ -6,12 +6,14 @@ mod audit;
 mod auth;
 mod config;
 mod db;
+mod email;
 mod error;
 mod pipeline;
 mod portfolio;
 mod quotes;
 mod rpc;
 mod settings;
+mod smtp;
 mod state;
 mod users;
 mod util;
@@ -189,7 +191,7 @@ async fn rpc_handler(
             Err(_) => return json_response(StatusCode::BAD_REQUEST, json!({ "error": "JSON inválido" })),
         }
     };
-    match rpc::dispatch(&state, &method, &payload, &user) {
+    match rpc::dispatch(&state, &method, &payload, &user).await {
         Ok(result) => json_response(StatusCode::OK, json!({ "result": result })),
         Err(err) => json_response(err.status, json!({ "error": err.message })),
     }

@@ -28,8 +28,8 @@ Reglas de la migracion:
 ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
-Rust: backend paralelo compilable, con fases 1, 2 y 3 completadas y
-validadas. La siguiente fase es correo/sendQuote (fase 4).
+Rust: backend paralelo compilable, con fases 1, 2, 3 y 4 completadas y
+validadas. La siguiente fase es agenda, reuniones y salas (fase 5).
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -167,12 +167,77 @@ Fuera de la fase 3:
   email. No se implementa en quotes.rs todavia.
 
 --------------------------------------------------------------------
-FASE 4 - PENDIENTE: CORREO Y COTIZACIONES ENVIADAS
+FASE 4 - COMPLETADA Y VALIDADA (commit de fase 4 en main)
 --------------------------------------------------------------------
-- Portar modulo de correo (config SMTP, cuota diaria, tabla emails,
-  plantillas, envios, inbox, email_events).
-- Implementar sendQuote usando enviarCorreo y plantilla HTML/texto.
-- Metodos de bandeja/correos y pruebas de paridad.
+Alcance: correo saliente SMTP/TLS, plantillas, bandeja, cola, adjuntos y
+envio de cotizaciones (sendQuote).
+Archivos nuevos/modificados:
+- rust-backend/src/smtp.rs      (nuevo: MIME, QP, adjuntos, SMTP TLS)
+- rust-backend/src/email.rs     (nuevo: correo, inbox, plantillas, eventos)
+- rust-backend/src/quotes.rs    (sendQuote + plantilla HTML/texto)
+- rust-backend/src/main.rs      (mod email/smtp, dispatch async)
+- rust-backend/src/rpc.rs       (16 metodos nuevos, permisos y async)
+- rust-backend/Cargo.toml       (tokio io-util/time, tokio-rustls, webpki-roots)
+
+Metodos RPC portados:
+- sendQuote (quotes + edit; usa enviarCorreo)
+- emailConfig, emailSaveConfig, emailData, emailDraft, emailTest,
+  emailSend
+- inboxData, saveDraft, sendDraft, discardDraft, approveAllDrafts,
+  processEmailQueue
+- emailTemplatesData, saveEmailTemplate, emailEventsData
+Permisos replicados de METHOD_RULES de Node:
+- emailData/emailConfig/emailTest: email o settings
+- emailSaveConfig: email o edit
+- emailSend/emailDraft: email
+- inboxData: inbox
+- saveDraft/discardDraft: inbox + edit
+- sendDraft/approveAllDrafts/processEmailQueue: inbox + email
+- emailTemplatesData/emailEventsData: settings o integrations
+- saveEmailTemplate: settings, integrations o edit
+
+Implementacion SMTP:
+- Conexion directa TLS (puerto 465) y STARTTLS para otros puertos.
+- AUTH LOGIN y AUTH PLAIN; EHLO, MAIL FROM, RCPT TO, DATA, dot-stuffing.
+- Validacion de certificados con raices webpki; variable opcional
+  SMTP_CA_FILE (certificado DER) para CA adicional/local.
+- MIME multipart/alternative y multipart/mixed, quoted-printable UTF-8,
+  adjuntos base64 con limite de 20 MB.
+- Resolucion de adjuntos desde tabla attachments y FILES_DIR.
+- Bandeja y borradores sobre tabla emails; plantillas y eventos sobre
+  email_templates/email_events; auditoria en saveEmailTemplate y
+  sendQuote.
+- sendQuote actualiza estado a enviada, email_cliente, enviada_at,
+  updated_at y registra auditoria; devuelve correo_id y aviso.
+
+Validacion realizada:
+- Prueba de paridad Node/Rust sobre copias temporales de crm.db con
+  servidor SMTP TLS local propio (CA de prueba) y usuarios admin,
+  cartera, correo, solo.settings, consulta y sin permisos.
+- Resultado: 104 PASS / 0 FAIL.
+- 6 capturas SMTP crudas identicas entre Node y Rust: sendQuote,
+  sendDraft, processEmailQueue, emailSend, emailSend con adjunto y
+  emailTest (incluye cabeceras MIME, QP, base64 y dot-stuffing).
+- Estado final SQLite identico: quotes (3), quote_items (1), emails (8),
+  email_templates (3), email_events (0), audit_log (2), settings (36).
+- cargo test OK: 9 pruebas unitarias (incluye SMTP: is_email,
+  emails_of, qp_line, text_to_html y build_message).
+- Archivos, certificados y procesos temporales eliminados.
+
+Diferencias conocidas aceptadas (documentadas, no fallos funcionales):
+- Node responde 500 en varias validaciones cuyo mensaje no coincide con
+  su regex de status (emailTest sin remitente, remitente SMTP invalido,
+  puerto invalido, replyTo invalido, saveDraft sobre enviado, copia
+  invalida). Rust responde 400 con el mismo mensaje.
+- sendQuote sobre cotizacion ajena conserva en Node el "?" literal
+  heredado en "cotizaci?n"; Rust devuelve la tilde correcta.
+- Node limpia FILES_DIR al arrancar (dropLegacyLogistics); Rust no lo
+  hace. En la prueba el archivo adjunto se creo despues del arranque de
+  ambos servidores.
+
+Nota: los correos transaccionales automaticos (dispatch de
+transaccional.js por eventos) no se portaron en esta fase; solo las
+plantillas/eventos expuestos por RPC y el correo general/cola/sendQuote.
 
 --------------------------------------------------------------------
 FASE 5 - PENDIENTE: AGENDA, REUNIONES Y SALAS
