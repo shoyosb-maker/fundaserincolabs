@@ -27,6 +27,7 @@ mod states;
 mod user_admin;
 mod users;
 mod util;
+mod webhooks;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -288,6 +289,43 @@ async fn password_reset_handler(
         Ok(value) => json_response(StatusCode::OK, json!({ "result": value })),
         Err(err) => json_response(err.status, json!({ "error": err.message })),
     }
+}
+
+async fn webhook_meta_handler(
+    State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if method == Method::GET {
+        let mode = query_value(&uri, "hub.mode").unwrap_or_default();
+        let given = query_value(&uri, "hub.verify_token").unwrap_or_default();
+        let challenge = query_value(&uri, "hub.challenge").unwrap_or_default();
+        return match state.db.with_conn_app(|conn| webhooks::webhook_verify(conn, &mode, &given, &challenge)) {
+            Ok(result) => {
+                let mut res = Response::new(Body::from(result.text));
+                *res.status_mut() = result.status;
+                let h = res.headers_mut();
+                h.insert(CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"));
+                h.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+                h.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+                res
+            }
+            Err(err) => json_response(err.status, json!({ "error": err.message })),
+        };
+    }
+    if method == Method::POST {
+        let raw = String::from_utf8_lossy(&body).into_owned();
+        let signature = headers.get("x-hub-signature-256").and_then(|v| v.to_str().ok());
+        let ip = client_ip(&headers, &addr);
+        return match state.db.with_conn_app(|conn| webhooks::webhook_receive(conn, &raw, signature, &ip)) {
+            Ok(result) => json_response(result.status, result.body),
+            Err(err) => json_response(err.status, json!({ "error": err.message })),
+        };
+    }
+    json_response(StatusCode::METHOD_NOT_ALLOWED, json!({ "error": "Método no permitido" }))
 }
 
 async fn demos_handler(State(state): State<AppState>, req: axum::extract::Request) -> Response {
@@ -570,6 +608,7 @@ async fn main() {
         .route("/api/session", get(session_handler))
         .route("/api/login", post(login_handler))
         .route("/api/logout", post(logout_handler))
+        .route("/api/webhooks/meta", any(webhook_meta_handler))
         .route("/api/rpc/requestPasswordReset", any(password_reset_request_handler))
         .route("/api/rpc/resetPassword", any(password_reset_handler))
         .route("/api/rpc/{method}", post(rpc_handler))

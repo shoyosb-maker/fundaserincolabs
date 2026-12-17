@@ -1,12 +1,15 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use chrono::{SecondsFormat, TimeZone, Utc};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Map, Number, Value, json};
 
 use crate::error::{AppError, AppResult};
 use crate::settings::{now_iso, raw_settings};
 use crate::users::js_truthy;
-use crate::util::norm_key;
+use crate::util::{base36, norm_key};
 
-fn js_full_string(value: Option<&Value>) -> String {
+pub(crate) fn js_full_string(value: Option<&Value>) -> String {
     match value {
         None => "undefined".to_string(),
         Some(Value::Null) => "null".to_string(),
@@ -43,7 +46,7 @@ fn format_number(n: f64) -> String {
     n.to_string()
 }
 
-fn js_or_empty(value: Option<&Value>) -> String {
+pub(crate) fn js_or_empty(value: Option<&Value>) -> String {
     if js_truthy(value) {
         js_full_string(value)
     } else {
@@ -125,7 +128,7 @@ fn json_number(value: f64) -> Value {
     Number::from_f64(value).map(Value::Number).unwrap_or(Value::Null)
 }
 
-fn slice_utf16(value: &str, max: usize) -> String {
+pub(crate) fn slice_utf16(value: &str, max: usize) -> String {
     let mut used = 0;
     let mut out = String::new();
     for ch in value.chars() {
@@ -452,6 +455,460 @@ pub fn notificaciones_data(conn: &Connection, payload: &Value, rol: &str) -> App
     let total = items.len();
     items.truncate(limit);
     Ok(json!({ "ok": true, "cuando": now_iso(), "total": total, "items": items }))
+}
+
+fn prop<'a>(value: Option<&'a Value>, key: &str) -> Option<&'a Value> {
+    match value {
+        Some(Value::Object(map)) => map.get(key),
+        _ => None,
+    }
+}
+
+fn wa_digits(value: Option<&Value>) -> String {
+    js_or_empty(value).chars().filter(|c| c.is_ascii_digit()).collect()
+}
+
+fn last_utf16(value: &str, max: usize) -> String {
+    let units: Vec<u16> = value.encode_utf16().collect();
+    if units.len() <= max {
+        value.to_string()
+    } else {
+        String::from_utf16_lossy(&units[units.len() - max..])
+    }
+}
+
+fn iso_from_millis(ms: f64) -> AppResult<String> {
+    if !ms.is_finite() || ms.abs() > 8_640_000_000_000_000.0 {
+        return Err(AppError::internal("Invalid time value"));
+    }
+    let dt = Utc.timestamp_millis_opt(ms.trunc() as i64).single().ok_or_else(|| AppError::internal("Invalid time value"))?;
+    Ok(dt.to_rfc3339_opts(SecondsFormat::Millis, true))
+}
+
+fn generated_message_id(sequence: usize) -> String {
+    let millis = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    format!("MSG-{}-{sequence}", base36(millis).to_uppercase())
+}
+
+fn has_nonempty_length(value: Option<&Value>) -> bool {
+    match value {
+        Some(Value::Array(items)) => !items.is_empty(),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(Value::Object(map)) => map.get("length").map(|v| js_truthy(Some(v))).unwrap_or(false),
+        _ => false,
+    }
+}
+
+fn direct_message_text(ev: &Value, message: &Value) -> String {
+    if let Some(text) = prop(Some(message), "text").filter(|v| js_truthy(Some(v))) {
+        return slice_utf16(&js_full_string(Some(text)), 4000);
+    }
+    if let Some(quick) = prop(Some(message), "quick_reply").filter(|v| js_truthy(Some(v))) {
+        if let Some(payload) = prop(Some(quick), "payload").filter(|v| js_truthy(Some(v))) {
+            return slice_utf16(&js_full_string(Some(payload)), 400);
+        }
+    }
+    if let Some(attachments) = prop(Some(message), "attachments").filter(|v| js_truthy(Some(v))) {
+        if has_nonempty_length(Some(attachments)) {
+            let first = attachments.as_array().and_then(|items| items.first());
+            let tipo = prop(first, "type").filter(|v| js_truthy(Some(v))).map(|v| js_full_string(Some(v))).unwrap_or_else(|| "archivo".to_string());
+            return format!("[adjunto: {tipo}]");
+        }
+    }
+    if let Some(postback) = prop(Some(ev), "postback").filter(|v| js_truthy(Some(v))) {
+        let chosen = [prop(Some(postback), "title"), prop(Some(postback), "payload")]
+            .into_iter()
+            .flatten()
+            .find(|v| js_truthy(Some(*v)));
+        let text = chosen.map(|v| js_full_string(Some(v))).unwrap_or_else(|| "postback".to_string());
+        return slice_utf16(&text, 400);
+    }
+    String::new()
+}
+
+fn whatsapp_message_text(message: &Value) -> String {
+    if let Some(text) = prop(Some(message), "text") {
+        if let Some(body) = prop(Some(text), "body").filter(|v| js_truthy(Some(v))) {
+            return js_full_string(Some(body));
+        }
+    }
+    if let Some(button) = prop(Some(message), "button").filter(|v| js_truthy(Some(v))) {
+        if let Some(text) = prop(Some(button), "text").filter(|v| js_truthy(Some(v))) {
+            return js_full_string(Some(text));
+        }
+    }
+    if let Some(interactive) = prop(Some(message), "interactive").filter(|v| js_truthy(Some(v))) {
+        if let Some(reply) = prop(Some(interactive), "button_reply").filter(|v| js_truthy(Some(v))) {
+            if let Some(title) = prop(Some(reply), "title").filter(|v| js_truthy(Some(v))) {
+                return js_full_string(Some(title));
+            }
+        }
+        if let Some(reply) = prop(Some(interactive), "list_reply").filter(|v| js_truthy(Some(v))) {
+            if let Some(title) = prop(Some(reply), "title").filter(|v| js_truthy(Some(v))) {
+                return js_full_string(Some(title));
+            }
+        }
+    }
+    if let Some(document) = prop(Some(message), "document").filter(|v| js_truthy(Some(v))) {
+        let filename = prop(Some(document), "filename").filter(|v| js_truthy(Some(v))).map(|v| js_full_string(Some(v))).unwrap_or_else(|| "archivo".to_string());
+        let caption = prop(Some(document), "caption").filter(|v| js_truthy(Some(v))).map(|v| format!(" · {}", js_full_string(Some(v)))).unwrap_or_default();
+        return format!("[documento: {filename}]{caption}");
+    }
+    if let Some(image) = prop(Some(message), "image").filter(|v| js_truthy(Some(v))) {
+        let caption = prop(Some(image), "caption").filter(|v| js_truthy(Some(v))).map(|v| format!(" · {}", js_full_string(Some(v)))).unwrap_or_default();
+        return format!("[imagen]{caption}");
+    }
+    if prop(Some(message), "audio").map(|v| js_truthy(Some(v))).unwrap_or(false) || prop(Some(message), "voice").map(|v| js_truthy(Some(v))).unwrap_or(false) {
+        return "[audio de voz]".to_string();
+    }
+    if let Some(video) = prop(Some(message), "video").filter(|v| js_truthy(Some(v))) {
+        let caption = prop(Some(video), "caption").filter(|v| js_truthy(Some(v))).map(|v| format!(" · {}", js_full_string(Some(v)))).unwrap_or_default();
+        return format!("[video]{caption}");
+    }
+    if prop(Some(message), "sticker").map(|v| js_truthy(Some(v))).unwrap_or(false) {
+        return "[sticker]".to_string();
+    }
+    if prop(Some(message), "location").map(|v| js_truthy(Some(v))).unwrap_or(false) {
+        return "[ubicación]".to_string();
+    }
+    let tipo = prop(Some(message), "type").filter(|v| js_truthy(Some(v))).map(|v| js_full_string(Some(v))).unwrap_or_else(|| "mensaje".to_string());
+    format!("[{tipo}]")
+}
+
+fn js_strict_eq(left: Option<&Value>, right: Option<&Value>) -> bool {
+    match (left, right) {
+        (None, None) => true,
+        (Some(Value::Null), Some(Value::Null)) => true,
+        (Some(Value::Bool(a)), Some(Value::Bool(b))) => a == b,
+        (Some(Value::Number(a)), Some(Value::Number(b))) => a.as_f64() == b.as_f64(),
+        (Some(Value::String(a)), Some(Value::String(b))) => a == b,
+        _ => false,
+    }
+}
+
+fn wa_next_thread_id(threads: &[Value]) -> String {
+    let mut max = 4000.0f64;
+    for thread in threads {
+        let digits: String = js_or_empty(thread.get("id")).chars().filter(|c| c.is_ascii_digit()).collect();
+        if let Ok(n) = digits.parse::<f64>() {
+            if n.is_finite() && n > max {
+                max = n;
+            }
+        }
+    }
+    format!("CNV-{}", format_number(max + 1.0))
+}
+
+fn chats_persist_light(conn: &Connection, state: &ChatsState) -> AppResult<()> {
+    let mut data = state.data.clone();
+    data.insert("threads".to_string(), Value::Array(state.threads.clone()));
+    write_state_section(conn, "chatsData", &Value::Object(data))?;
+    if !state.chat_threads.is_empty() {
+        write_state_section(conn, "chatThreads", &Value::Object(state.chat_threads.clone()))?;
+    }
+    Ok(())
+}
+
+fn find_direct_thread(threads: &[Value], canal: &str, externo_id: &str) -> Option<usize> {
+    threads.iter().position(|thread| {
+        norm_key(&js_or_empty(thread.get("canal"))) == canal && js_or_empty(thread.get("externo_id")) == externo_id
+    })
+}
+
+fn ingest_error(message: &str) -> AppError {
+    AppError::internal(message.to_string())
+}
+
+fn ingest_direct_messages(conn: &Connection, data: &Value, canal: &str) -> AppResult<usize> {
+    let expected = if canal == "messenger" { "page" } else { "instagram" };
+    if js_or_empty(data.get("object")) != expected {
+        return Ok(0);
+    }
+    let mut chats = chats_state(conn);
+    let mut nuevos = 0usize;
+    let mut cambio = false;
+    let entries = data.get("entry").and_then(Value::as_array).cloned().unwrap_or_default();
+    for entrada in &entries {
+        let messaging = prop(Some(entrada), "messaging").and_then(Value::as_array).cloned().unwrap_or_default();
+        for ev in &messaging {
+            if !js_truthy(Some(ev)) {
+                continue;
+            }
+            let Some(message) = prop(Some(ev), "message").filter(|v| js_truthy(Some(v))) else { continue };
+            if prop(Some(message), "is_echo").map(|v| js_truthy(Some(v))).unwrap_or(false) {
+                continue;
+            }
+            if ["read", "delivery", "reaction"].iter().any(|key| prop(Some(ev), key).map(|v| js_truthy(Some(v))).unwrap_or(false)) {
+                continue;
+            }
+            let externo_id = js_or_empty(prop(prop(Some(ev), "sender"), "id"));
+            if externo_id.is_empty() {
+                continue;
+            }
+            let texto = direct_message_text(ev, message);
+            if texto.is_empty() {
+                continue;
+            }
+            let index = match find_direct_thread(&chats.threads, canal, &externo_id) {
+                Some(index) => index,
+                None => {
+                    let id = wa_next_thread_id(&chats.threads);
+                    let etiqueta = if canal == "messenger" { "Messenger" } else { "Instagram" };
+                    let participante = format!("{etiqueta} · {}", last_utf16(&externo_id, 6));
+                    let thread = json!({
+                        "id": id,
+                        "canal": canal,
+                        "participante": participante,
+                        "handle": externo_id,
+                        "telefono": "",
+                        "externo_id": externo_id,
+                        "accountId": "",
+                        "cuenta": "",
+                        "contacto": participante,
+                        "estado": "abierto",
+                        "asignado": "",
+                        "no_leidos": 0,
+                        "ultimo": "",
+                        "ultima_fecha": "",
+                    });
+                    chats.threads.push(thread.clone());
+                    chats.chat_threads.insert(id, json!({
+                        "thread": thread,
+                        "messages": [],
+                        "horasDesdeEntrante": 0,
+                        "ventanaAbierta": true,
+                        "cuentas": [],
+                    }));
+                    chats.threads.len() - 1
+                }
+            };
+            let thread_id = js_full_string(chats.threads[index].get("id"));
+            let autor = chats.threads[index].get("participante").cloned().unwrap_or(Value::String(String::new()));
+            let mid = js_or_empty(message.get("mid"));
+            let cuando = if prop(Some(ev), "timestamp").map(|v| js_truthy(Some(v))).unwrap_or(false) {
+                iso_from_millis(js_number(prop(Some(ev), "timestamp")))?
+            } else {
+                now_iso()
+            };
+            let slot = chats.chat_threads.get_mut(&thread_id).ok_or_else(|| ingest_error("No se pudo leer la conversación"))?;
+            let slot_obj = slot.as_object_mut().ok_or_else(|| ingest_error("No se pudo leer la conversación"))?;
+            let mut messages = slot_obj.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+            if !mid.is_empty() && messages.iter().any(|m| js_truthy(Some(m)) && m.get("externo_msg_id").and_then(Value::as_str) == Some(mid.as_str())) {
+                continue;
+            }
+            let registro = json!({
+                "id": generated_message_id(messages.len() + 1),
+                "conversationId": thread_id,
+                "canal": canal,
+                "direccion": "entrante",
+                "autor": autor,
+                "texto": texto,
+                "adjunto": "",
+                "externo_msg_id": mid,
+                "estado": "recibido",
+                "fecha": cuando,
+                "meta": "",
+            });
+            messages.push(registro);
+            slot_obj.insert("messages".to_string(), Value::Array(messages));
+            if !slot_obj.get("thread").map(|v| js_truthy(Some(v))).unwrap_or(false) {
+                slot_obj.insert("thread".to_string(), json!({}));
+            }
+            if let Some(Value::Object(slot_thread)) = slot_obj.get_mut("thread") {
+                let no_leidos = num(slot_thread.get("no_leidos")) + 1.0;
+                slot_thread.insert("ultimo".to_string(), Value::String(texto.clone()));
+                slot_thread.insert("ultima_fecha".to_string(), Value::String(cuando.clone()));
+                slot_thread.insert("estado".to_string(), json!("abierto"));
+                slot_thread.insert("no_leidos".to_string(), json_number(no_leidos));
+            }
+            slot_obj.insert("horasDesdeEntrante".to_string(), json!(0));
+            slot_obj.insert("ventanaAbierta".to_string(), json!(true));
+            if let Some(thread_obj) = chats.threads[index].as_object_mut() {
+                let no_leidos = num(thread_obj.get("no_leidos")) + 1.0;
+                thread_obj.insert("ultimo".to_string(), Value::String(texto));
+                thread_obj.insert("ultima_fecha".to_string(), Value::String(cuando));
+                thread_obj.insert("estado".to_string(), json!("abierto"));
+                thread_obj.insert("no_leidos".to_string(), json_number(no_leidos));
+            }
+            nuevos += 1;
+            cambio = true;
+        }
+    }
+    if cambio {
+        chats_persist_light(conn, &chats)?;
+    }
+    Ok(nuevos)
+}
+
+fn ingest_whatsapp_messages(conn: &Connection, data: &Value) -> AppResult<usize> {
+    if js_or_empty(data.get("object")) != "whatsapp_business_account" {
+        return Ok(0);
+    }
+    let mut chats = chats_state(conn);
+    let mut nuevos = 0usize;
+    let mut cambio = false;
+    let entries = data.get("entry").and_then(Value::as_array).cloned().unwrap_or_default();
+    for entrada in &entries {
+        let changes = prop(Some(entrada), "changes").and_then(Value::as_array).cloned().unwrap_or_default();
+        for change in &changes {
+            let Some(valor) = prop(Some(change), "value").filter(|v| js_truthy(Some(v))) else { continue };
+            let Some(messages) = prop(Some(valor), "messages").and_then(Value::as_array).cloned() else { continue };
+            if messages.is_empty() {
+                continue;
+            }
+            let contactos = prop(Some(valor), "contacts").and_then(Value::as_array).cloned().unwrap_or_default();
+            for msg in &messages {
+                let from = prop(Some(msg), "from").filter(|v| js_truthy(Some(v)));
+                let fallback = prop(contactos.first(), "wa_id");
+                let tel = wa_digits(from.or(fallback));
+                if tel.is_empty() {
+                    continue;
+                }
+                let chosen = contactos
+                    .iter()
+                    .find(|c| wa_digits(prop(Some(c), "wa_id")) == tel)
+                    .or_else(|| contactos.first());
+                let perfil = prop(chosen, "profile").filter(|v| js_truthy(Some(v)));
+                let nombre_raw = prop(perfil, "name").map(|v| js_or_empty(Some(v))).unwrap_or_default();
+                let nombre_trim = nombre_raw.trim();
+                let nombre = if nombre_trim.is_empty() { format!("+{tel}") } else { nombre_trim.to_string() };
+                let index = match chats.threads.iter().position(|t| wa_digits(t.get("telefono")) == tel) {
+                    Some(index) => index,
+                    None => {
+                        let id = wa_next_thread_id(&chats.threads);
+                        let cuenta: Option<(String, String)> = conn
+                            .query_row(
+                                "SELECT id, nombre FROM accounts WHERE REPLACE(REPLACE(REPLACE(telefono, ' ', ''), '-', ''), '+', '') = ?",
+                                [&tel],
+                                |row| {
+                                    Ok((
+                                        row.get::<_, Option<String>>(0)?.unwrap_or_default(),
+                                        row.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                                    ))
+                                },
+                            )
+                            .optional()?;
+                        let account_id = cuenta.as_ref().map(|c| c.0.clone()).unwrap_or_default();
+                        let cuenta_nombre = cuenta.as_ref().map(|c| c.1.clone()).unwrap_or_default();
+                        let thread = json!({
+                            "id": id,
+                            "canal": "whatsapp",
+                            "participante": nombre,
+                            "handle": format!("+{tel}"),
+                            "telefono": tel,
+                            "accountId": account_id,
+                            "cuenta": cuenta_nombre,
+                            "contacto": nombre,
+                            "estado": "abierto",
+                            "asignado": "",
+                            "no_leidos": 0,
+                            "ultimo": "",
+                            "ultima_fecha": "",
+                        });
+                        chats.threads.push(thread.clone());
+                        chats.chat_threads.insert(id, json!({
+                            "thread": thread,
+                            "messages": [],
+                            "horasDesdeEntrante": 0,
+                            "ventanaAbierta": true,
+                            "cuentas": [],
+                        }));
+                        chats.threads.len() - 1
+                    }
+                };
+                let thread_id = js_full_string(chats.threads[index].get("id"));
+                if !chats.chat_threads.get(&thread_id).map(|v| js_truthy(Some(v))).unwrap_or(false) {
+                    chats.chat_threads.insert(thread_id.clone(), json!({
+                        "thread": chats.threads[index].clone(),
+                        "messages": [],
+                    }));
+                }
+                let slot = chats.chat_threads.get_mut(&thread_id).ok_or_else(|| ingest_error("No se pudo leer la conversación"))?;
+                let slot_obj = slot.as_object_mut().ok_or_else(|| ingest_error("No se pudo leer la conversación"))?;
+                let mut messages = slot_obj.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+                if messages.iter().any(|m| js_truthy(Some(m)) && js_strict_eq(m.get("externo_msg_id"), msg.get("id"))) {
+                    continue;
+                }
+                let texto = whatsapp_message_text(msg);
+                let cuando = if prop(Some(msg), "timestamp").map(|v| js_truthy(Some(v))).unwrap_or(false) {
+                    iso_from_millis(js_number(prop(Some(msg), "timestamp")) * 1000.0)?
+                } else {
+                    now_iso()
+                };
+                let audio_meta = prop(Some(msg), "audio").filter(|v| js_truthy(Some(v))).or_else(|| prop(Some(msg), "voice").filter(|v| js_truthy(Some(v))));
+                let audio_id = prop(audio_meta, "id").map(|v| js_truthy(Some(v))).unwrap_or(false);
+                let meta = if audio_id { "Audio de voz · transcribiendo…" } else { "" };
+                let registro = json!({
+                    "id": generated_message_id(messages.len() + 1),
+                    "conversationId": thread_id,
+                    "canal": "whatsapp",
+                    "direccion": "entrante",
+                    "autor": nombre,
+                    "texto": texto,
+                    "adjunto": "",
+                    "externo_msg_id": js_or_empty(prop(Some(msg), "id")),
+                    "estado": "recibido",
+                    "fecha": cuando,
+                    "meta": meta,
+                });
+                messages.push(registro);
+                slot_obj.insert("messages".to_string(), Value::Array(messages));
+                if !slot_obj.get("thread").map(|v| js_truthy(Some(v))).unwrap_or(false) {
+                    slot_obj.insert("thread".to_string(), json!({}));
+                }
+                if let Some(Value::Object(slot_thread)) = slot_obj.get_mut("thread") {
+                    let no_leidos = num(slot_thread.get("no_leidos")) + 1.0;
+                    slot_thread.insert("ultimo".to_string(), Value::String(texto.clone()));
+                    slot_thread.insert("ultima_fecha".to_string(), Value::String(cuando.clone()));
+                    slot_thread.insert("estado".to_string(), json!("abierto"));
+                    slot_thread.insert("no_leidos".to_string(), json_number(no_leidos));
+                }
+                if let Some(thread_obj) = chats.threads[index].as_object_mut() {
+                    let no_leidos = num(thread_obj.get("no_leidos")) + 1.0;
+                    thread_obj.insert("ultimo".to_string(), Value::String(texto));
+                    thread_obj.insert("ultima_fecha".to_string(), Value::String(cuando));
+                    thread_obj.insert("estado".to_string(), json!("abierto"));
+                    thread_obj.insert("no_leidos".to_string(), json_number(no_leidos));
+                }
+                nuevos += 1;
+                cambio = true;
+            }
+        }
+    }
+    if cambio {
+        let counts = wa_recompute_counts(&chats.threads);
+        chats.data.insert("counts".to_string(), counts);
+        if let Some(Value::Array(canales)) = chats.data.get("canales").cloned() {
+            let actualizados: Vec<Value> = canales
+                .into_iter()
+                .map(|canal| {
+                    let mut obj = match canal {
+                        Value::Object(map) => map,
+                        _ => Map::new(),
+                    };
+                    let hilos = chats
+                        .threads
+                        .iter()
+                        .filter(|t| js_strict_eq(t.get("canal"), obj.get("key")))
+                        .count();
+                    obj.insert("hilos".to_string(), json!(hilos));
+                    Value::Object(obj)
+                })
+                .collect();
+            chats.data.insert("canales".to_string(), Value::Array(actualizados));
+        }
+        chats_persist_light(conn, &chats)?;
+    }
+    Ok(nuevos)
+}
+
+pub(crate) fn webhook_ingest(conn: &Connection, object_type: &str, data: &Value) -> AppResult<usize> {
+    match object_type {
+        "whatsapp_business_account" => ingest_whatsapp_messages(conn, data),
+        "page" => ingest_direct_messages(conn, data, "messenger"),
+        "instagram" => ingest_direct_messages(conn, data, "instagram"),
+        _ => Ok(0),
+    }
 }
 
 #[cfg(test)]

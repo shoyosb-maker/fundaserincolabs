@@ -19,8 +19,9 @@ use crate::state::AppState;
 use crate::states;
 use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
+use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 96] = [
+pub const IMPLEMENTED: [&str; 99] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -117,6 +118,9 @@ pub const IMPLEMENTED: [&str; 96] = [
     "chatDelete",
     "chatDeleteMessage",
     "notificacionesData",
+    "webhookInfo",
+    "webhookSelfTest",
+    "clearWebhookEvents",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -190,6 +194,7 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "notificacionesData" => can_access_any(user, &["chats", "dashboard", "sala"]),
         "chatArchive" => can_access_all(user, &["chats", "edit"]),
         "chatDelete" | "chatDeleteMessage" => can_access_all(user, &["chats", "delete"]),
+        "webhookInfo" | "webhookSelfTest" | "clearWebhookEvents" => can_access_any(user, &["integrations", "settings"]),
         _ => false,
     }
 }
@@ -314,6 +319,9 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "chatDelete" => chats::chat_delete(conn, payload),
             "chatDeleteMessage" => chats::chat_delete_message(conn, payload),
             "notificacionesData" => chats::notificaciones_data(conn, payload, &user.rol),
+            "webhookInfo" => webhooks::webhook_info(conn),
+            "webhookSelfTest" => webhooks::webhook_self_test(conn),
+            "clearWebhookEvents" => webhooks::clear_webhook_events(conn),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })
