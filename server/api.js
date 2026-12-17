@@ -2741,6 +2741,93 @@ function updateAccount(payload, session) {
   return { ok: true, id: row.id, cambios };
 }
 
+/** Elimina un cliente y todo lo que quede vinculado a él en su entorno. */
+async function deleteAccount(payload, session) {
+  const p = payload || {};
+  const row = envRow('accounts', p.id || p.accountId, 'Cliente');
+  if (onlyOwnPortfolio(session) && assignedAccountIds(session.user.id).indexOf(String(row.id)) === -1) {
+    throw new Error('No tienes acceso a este cliente: no está en tu cartera');
+  }
+
+  const demo = envFlag();
+  const actor = session && session.user;
+  const nombreKey = normKey(row.nombre);
+  const quotes = db.prepare(
+    "SELECT id FROM quotes WHERE is_demo = ? AND (account_id = ? OR (account_id = '' AND cuenta = ?))"
+  ).all(demo, row.id, row.nombre);
+  const meetings = db.prepare('SELECT id, sala_estado FROM meetings WHERE is_demo = ? AND account_id = ?').all(demo, row.id);
+  const projects = db.prepare('SELECT id FROM projects WHERE is_demo = ? AND account_id = ?').all(demo, row.id);
+  const emails = db.prepare('SELECT id FROM emails WHERE account_id = ?').all(row.id);
+
+  let invitadosRevocados = 0;
+  for (const meeting of meetings) {
+    if (String(meeting.sala_estado || '') === 'abierta' && livekitConfig().listo) {
+      try {
+        await livekitCall('DeleteRoom', { room: salaDeReunion(meeting) });
+      } catch (err) {
+        /* La sala pudo estar vacía: no impide eliminar al cliente. */
+      }
+    }
+    invitadosRevocados += users.revocarInvitadosDeReunion(meeting.id);
+  }
+
+  const pipeline = readStateSection('pipelineData');
+  let dealsEliminados = 0;
+  if (pipeline && Array.isArray(pipeline.stages)) {
+    for (const stage of pipeline.stages) {
+      if (!Array.isArray(stage.deals)) continue;
+      const antes = stage.deals.length;
+      stage.deals = stage.deals.filter((deal) => {
+        if (!deal || typeof deal !== 'object') return true;
+        const mismoId = String(deal.accountId || '') === String(row.id);
+        const mismoNombre = !deal.accountId && nombreKey && normKey(deal.cuenta || '') === nombreKey;
+        return !(mismoId || mismoNombre);
+      });
+      dealsEliminados += antes - stage.deals.length;
+    }
+  }
+
+  db.exec('BEGIN');
+  try {
+    if (dealsEliminados) writeStateSection('pipelineData', pipeline);
+    for (const quote of quotes) db.prepare('DELETE FROM quote_items WHERE quote_id = ?').run(quote.id);
+    db.prepare("DELETE FROM quotes WHERE is_demo = ? AND (account_id = ? OR (account_id = '' AND cuenta = ?))")
+      .run(demo, row.id, row.nombre);
+    for (const meeting of meetings) db.prepare('DELETE FROM meeting_attendance WHERE meeting_id = ?').run(meeting.id);
+    db.prepare('DELETE FROM meetings WHERE is_demo = ? AND account_id = ?').run(demo, row.id);
+    db.prepare('DELETE FROM projects WHERE is_demo = ? AND account_id = ?').run(demo, row.id);
+    db.prepare('DELETE FROM emails WHERE account_id = ?').run(row.id);
+    db.prepare('DELETE FROM account_addresses WHERE account_id = ?').run(row.id);
+    db.prepare('DELETE FROM account_assignments WHERE account_id = ?').run(row.id);
+    db.prepare('DELETE FROM account_contacts WHERE account_id = ?').run(row.id);
+    db.prepare('DELETE FROM account_interactions WHERE account_id = ?').run(row.id);
+    db.prepare('DELETE FROM client_pipeline WHERE account_id = ?').run(row.id);
+    db.prepare('DELETE FROM accounts WHERE id = ?').run(row.id);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  const resumen = `${row.nombre} · contactos, direcciones y cartera eliminados` +
+    ` · reuniones: ${meetings.length} · cotizaciones: ${quotes.length}` +
+    ` · proyectos: ${projects.length} · correos: ${emails.length}` +
+    ` · oportunidades: ${dealsEliminados}` +
+    (invitadosRevocados ? ` · invitados revocados: ${invitadosRevocados}` : '');
+  ops.logAudit(actor, 'eliminar', 'cuenta', row.id, resumen);
+  return {
+    ok: true,
+    id: row.id,
+    eliminados: {
+      reuniones: meetings.length,
+      cotizaciones: quotes.length,
+      proyectos: projects.length,
+      correos: emails.length,
+      oportunidades: dealsEliminados
+    }
+  };
+}
+
 /* Direcciones múltiples del cliente (envío, facturación, bodega). */
 function addressesFor(accountId) {
   return db.prepare('SELECT * FROM account_addresses WHERE account_id = ? ORDER BY predeterminada DESC, created_at')
@@ -8983,6 +9070,7 @@ module.exports = {
   saveState,
   createAccount,
   updateAccount,
+  deleteAccount,
   accountDetail,
   assignableUsers,
   updateAccountOwner,

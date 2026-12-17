@@ -3795,7 +3795,7 @@ var SERVER_METHODS = {
   statesData: 1, saveState: 1,
   createAttachment: 1, deleteAttachment: 1, attachmentsFor: 1,
   webhookInfo: 1, webhookSelfTest: 1, clearWebhookEvents: 1, metaTestConnection: 1, waEmbeddedSignup: 1,
-  setOperationMode: 1, createAccount: 1, updateAccount: 1, accountDetail: 1,
+  setOperationMode: 1, createAccount: 1, updateAccount: 1, deleteAccount: 1, accountDetail: 1,
   aiConfig: 1, aiAgent: 1, aiTest: 1, aiSaveConfig: 1,
   emailData: 1, emailConfig: 1, emailSaveConfig: 1, emailTest: 1, emailSend: 1, emailDraft: 1,
   inboxData: 1, saveDraft: 1, sendDraft: 1, discardDraft: 1, approveAllDrafts: 1, processEmailQueue: 1,
@@ -11332,6 +11332,10 @@ window.CITY_TOWERS_MODEL = null;
     return App.can('edit') && App.can('clients');
   }
 
+  function puedeEliminarCliente() {
+    return App.can('delete') && App.can('clients');
+  }
+
   function opcionesCliente(lista, actual, etiquetaVacio) {
     var vals = lista.slice();
     if (actual && vals.indexOf(actual) < 0) vals.push(actual);
@@ -11475,7 +11479,11 @@ window.CITY_TOWERS_MODEL = null;
   }
 
   function pintarModalClienteEdicion(a) {
-    var footer = '<button class="btn btn-ghost" data-act="client-edit-cancel">' + App.icon('arrow_back') + 'Volver</button>' +
+    var footer = (puedeEliminarCliente()
+      ? '<button class="btn btn-danger" data-act="client-delete" data-id="' + App.esc(a.id) + '" style="margin-right:auto">' +
+          App.icon('delete') + 'Eliminar cliente</button>'
+      : '') +
+      '<button class="btn btn-ghost" data-act="client-edit-cancel">' + App.icon('arrow_back') + 'Volver</button>' +
       '<button class="btn btn-primary" data-act="client-save" data-id="' + App.esc(a.id) + '">' + App.icon('save') + 'Guardar cambios</button>';
     App.modal({ title: 'Editar datos · ' + (a.nombre || ''), size: 'lg', body: modalClienteEdicion(a), footer: footer });
   }
@@ -11527,6 +11535,33 @@ window.CITY_TOWERS_MODEL = null;
       el.disabled = false;
       App.toast(err.message || 'No se pudieron guardar los cambios', 'err');
     });
+  });
+
+  App.on('client-delete', function (el) {
+    if (!CLIENTE_MODAL.data) return;
+    var a = CLIENTE_MODAL.data.account || {};
+    var id = el.getAttribute('data-id') || CLIENTE_MODAL.id;
+    var nombre = a.nombre || 'este cliente';
+    App.confirm(
+      'Eliminar cliente',
+      'Se eliminará "' + nombre + '" y sus datos vinculados: contactos, direcciones, cartera, oportunidades, reuniones, cotizaciones, proyectos y correos. Esta acción no se puede deshacer.',
+      'Eliminar cliente',
+      function () {
+        return App.api('deleteAccount', { id: id }).then(function () {
+          App.closeModal();
+          App.toast('Cliente eliminado', 'ok');
+          if (typeof App.repoClientesRefresh === 'function') {
+            return Promise.resolve(App.repoClientesRefresh()).then(function () {
+              return typeof App.render === 'function' ? App.render() : undefined;
+            });
+          }
+          return typeof App.render === 'function' ? App.render() : undefined;
+        }).catch(function (err) {
+          App.toast(err.message || 'No se pudo eliminar el cliente', 'err', 6500);
+        });
+      },
+      true
+    );
   });
 
   Views.account = function (params) {

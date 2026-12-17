@@ -869,6 +869,7 @@ const METHOD_RULES = {
 
   createAccount: ['account', 'edit'],
   updateAccount: ['clients', 'edit'],
+  deleteAccount: ['clients', 'delete'],
   accountDetail: ['account'],
   assignableUsers: { any: ['account', 'analytics', 'clients'] },
   clientsRepo: ['clients'],
