@@ -29,10 +29,11 @@ ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
 Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
-6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (91 metodos RPC y
+6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (96 metodos RPC y
 rutas HTTP de demos/legales/avatares/archivos/media). Dentro de 7B-2C ya
-esta completada y validada la recuperacion publica de contrasena. Quedan
-automatizaciones, webhooks, Meta/WhatsApp, chats, notificaciones y demas
+estan completadas y validadas la recuperacion publica de contrasena y la
+gestion/consulta de conversaciones y notificaciones. Quedan
+automatizaciones, webhooks, Meta/WhatsApp, deliverChatMessage y demas
 pendientes de 7B-2C.
 
 --------------------------------------------------------------------
@@ -812,12 +813,70 @@ Hallazgo importante en Node:
 - Conviene corregir el envio de correo en Node antes del corte o adelantar
   el corte de esta seccion a Rust.
 
+--------------------------------------------------------------------
+FASE 7B-2C (PARCIAL 2) - CONVERSACIONES Y NOTIFICACIONES COMPLETADAS
+(commit 11faad4 en main)
+--------------------------------------------------------------------
+Alcance: estado de conversaciones por canal, archivado, eliminacion de
+conversaciones y mensajes, informacion de canales y avisos de campanita.
+Archivos nuevos/modificados:
+- rust-backend/src/chats.rs        (nuevo: helpers de estado/coercion JS,
+                                    contadores, snapshot y 5 RPC)
+- rust-backend/src/rpc.rs          (5 metodos nuevos; 96 en total,
+                                    permisos y dispatch)
+- rust-backend/src/main.rs         (mod chats)
+
+Metodos RPC portados:
+- chatsWebhookInfo (permiso chats): URL publica, verify token, firma,
+  appId, modo simulacion/real y estado de Messenger, Instagram y WhatsApp
+  (token + cuenta configurados). wa_phone_id se reduce a digitos y dry_run
+  replica boolOf de Node (solo "true" exacto sin recortar espacios).
+- chatArchive (chats + edit): busca por id sin distinguir mayusculas ni
+  espacios externos. Sin "archivada" alterna segun el estado normalizado;
+  con valor explicito usa su truthiness JS. Actualiza hilo principal y
+  copia en chatThreads, recalcula counts y persiste ambas secciones.
+- chatDelete (chats + delete): elimina solo el primer hilo con ese id y su
+  entrada en chatThreads, recalcula counts y devuelve eliminada/total.
+- chatDeleteMessage (chats + delete): busca el hilo cuando existe o la
+  clave exacta de chatThreads para huerfanos; elimina el mensaje por
+  mensajeId/messageId con la misma precedencia y truthiness JS. Si queda
+  ultimo actualiza ultimo/ultima_fecha en hilo y slot; si no quedan
+  mensajes conserva la ultima fecha. Recalcula counts y persiste.
+- notificacionesData (alguno de chats/dashboard/sala): los invitados
+  reciben lista vacia. Genera un aviso por conversacion con no_leidos
+  truthy, titulo singular/plural y ruta #/chats/<id>. Ordena por cuando
+  descendente, limita entre 5 y 40 (default 20) y trunca detalle a 120
+  unidades UTF-16 como slice de Node.
+- counts se recalcula en cada guardado: todos/total, noLeidos, abiertos,
+  pendientes, cerrados, archivados y sin_leer.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de crm.db: 103 PASS / 0 FAIL.
+- Cubiertos permisos por metodo (super, chats, edicion, eliminacion,
+  dashboard, sala, invitado, sin permisos y sin sesion), settings en modo
+  real/simulacion y errores 400/401/403.
+- Notificaciones: coercion de numeros/booleanos/arrays/objetos/nulos,
+  titulos, detalle con emojis, orden estable, limites 1/5.9/7/-3/40/100/
+  texto/null/[8], payload null y chatsData invalido/escalar/no array.
+- Archivado: default abre/cierra, explicitos false/null/0/cadena vacia/
+  "false"/[]/{}/"0"/true, id con espacios/mayusculas, hilos sin slot,
+  duplicados, estado ARCHIVADO en mayusculas y canal objeto.
+- Eliminacion: conversaciones inexistentes, duplicados (solo primero),
+  hilos sin slot y claves en chatThreads; mensajes con mensajeId vacio/0/
+  false/[] y fallback messageId, id numerico, ultimo sin fecha (elimina
+  campo) o con fecha null, slot huerfano exacto y messages no array.
+- Estado SQLite comparado tras cada mutacion en chatsData y chatThreads:
+  identico en contenido, contadores y estructura; solo se normalizo
+  updated_at generado.
+- cargo test OK: 51 pruebas unitarias en total (5 nuevas de chats).
+- Archivos, procesos, puertos y bases temporales eliminados.
+
 Pendiente dentro de 7B-2C:
 - Bloqueo de acceso y automatizaciones.
 - Webhooks publicos /api/webhooks/meta, webhookVerify/webhookReceive,
   webhookInfo, selfTest y limpieza de eventos.
 - Meta/WhatsApp: metaData/config/templates/leads/embedded signup/test.
-- Chats, notificaciones, archivado, eliminacion y deliverChatMessage.
+- deliverChatMessage y envio saliente a canales de Meta.
 - Aceptaciones legales; reportes/CSV/IA/analitica restantes.
 
 --------------------------------------------------------------------
