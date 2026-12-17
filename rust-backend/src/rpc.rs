@@ -14,10 +14,11 @@ use crate::portfolio;
 use crate::quotes;
 use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
+use crate::states;
 use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 86] = [
+pub const IMPLEMENTED: [&str; 88] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -104,6 +105,8 @@ pub const IMPLEMENTED: [&str; 86] = [
     "demoData",
     "setAccountsDemo",
     "auditData",
+    "statesData",
+    "saveState",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -171,6 +174,7 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "demoData" => has_perm(user, "settings"),
         "setAccountsDemo" => can_access_all(user, &["settings", "edit"]),
         "auditData" => can_access_any(user, &["settings", "reports"]),
+        "statesData" | "saveState" => true,
         _ => false,
     }
 }
@@ -285,6 +289,8 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "demoData" => admin_ops::demo_data(conn),
             "setAccountsDemo" => admin_ops::set_accounts_demo(conn, payload),
             "auditData" => admin_ops::audit_data(conn, payload),
+            "statesData" => states::states_data(conn, user, flag),
+            "saveState" => states::save_state(conn, payload, user, flag),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

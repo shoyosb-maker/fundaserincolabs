@@ -20,6 +20,7 @@ mod rpc;
 mod settings;
 mod smtp;
 mod state;
+mod states;
 mod user_admin;
 mod users;
 mod util;
