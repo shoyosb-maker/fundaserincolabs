@@ -29,9 +29,10 @@ ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
 Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
-6B, 7A, 7B-1 y 7B-2A completadas y validadas (88 metodos RPC y rutas HTTP
-de demos/legales/avatares). La siguiente fase es 7B-2B: archivos/adjuntos,
-recuperacion de contrasena, automatizaciones, Meta/WhatsApp y demas.
+6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (91 metodos RPC y
+rutas HTTP de demos/legales/avatares/archivos/media). La siguiente fase es
+7B-2C: recuperacion de contrasena, automatizaciones, Meta/WhatsApp,
+webhooks, chats, notificaciones y demas pendientes.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -691,10 +692,70 @@ Nota tecnica:
   replica el mismo status.
 
 --------------------------------------------------------------------
-FASE 7B-2B - PENDIENTE: MEDIOS, RECUPERACION Y DEMAS
+FASE 7B-2B - COMPLETADA Y VALIDADA (commit 9a3c990 en main)
 --------------------------------------------------------------------
-- Archivos/adjuntos: /api/files, /api/media, fileMeta, createAttachment,
-  deleteAttachment, attachmentsFor (revisar limite MAX_FILE_BYTES en Node).
+Alcance: archivos adjuntos, servido autenticado /api/files y medios
+publicos /api/media.
+Archivos modificados:
+- rust-backend/src/attachments.rs  (nuevo: parseo data URI, MIME,
+                                    adjuntos, fileMeta y vistas)
+- rust-backend/src/main.rs         (rutas /api/files y /api/media,
+                                    Content-Disposition, CSP SVG, limite
+                                    de cuerpo 20 MB para RPC)
+- rust-backend/src/rpc.rs          (3 metodos nuevos; 91 en total)
+
+Metodos RPC portados:
+- createAttachment: cualquier autenticado. Limpia nombre (basename,
+  caracteres invalidos, 140), detecta extension permitida o la adivina
+  por MIME, valida data URI base64 o percent-encoded, exige no vacio,
+  limite de 3 MB de parseo (y 12 MB final), guarda binario en FILES_DIR
+  con nombre ATT-<hex>.<ext>, extrae texto UTF-8 (400000 unidades) para
+  documentos no PDF, inserta metadatos y devuelve attachmentView.
+- deleteAttachment: cualquier autenticado. Busca id/attachmentId, borra
+  archivo ignorando inexistente y elimina fila; devuelve eliminado.
+- attachmentsFor: cualquier autenticado. Lista adjuntos por ref_id
+  ordenados por created_at con URLs /api/files/<id>?inline=1/download=1.
+- fileMeta queda como helper interno (no RPC), igual que Node.
+
+Rutas HTTP portadas:
+- GET /api/files/<id>: requiere sesion; valida id [A-Za-z0-9-]+, lee
+  metadatos y binario; 404 JSON si falta registro/archivo; entrega
+  Content-Type, Content-Disposition inline/attachment con asciiName y
+  filename* UTF-8, Cache-Control private max-age=60, nosniff y CSP para
+  SVG; kind vector descarga por defecto salvo inline=1.
+- GET /api/media/<archivo>: publico; solo nombres [A-Za-z0-9._-] y MIME
+  estatico conocido desde server/media; cache publica 86400, sin rangos
+  y nosniff. Otros metodos/rutas conservan el flujo de sesion de Node.
+- Limite de cuerpo global elevado a 20 MB (igual MAX_BODY de Node) para
+  permitir adjuntos base64 grandes por RPC.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales con FILES_DIR separados:
+  82 PASS / 0 FAIL.
+- Cubiertos creacion de txt/csv/json/xml/pdf/png/audio/base64/URI,
+  MIME adivinado, nombres con acentos y traversal, scope/refId alias,
+  errores de data URI, extension no permitida y archivo >3 MB.
+- Comparadas respuestas, listados, borrado con alias, GET de archivos
+  (binarios y cabeceras), SVG legacy vector, registro sin archivo,
+  /api/media publico y errores de permisos/metodos.
+- Estado final SQLite identico: attachments (11 filas) y archivos en
+  disco identicos (11 archivos, nombre normalizado y contenido).
+- cargo test OK: 43 pruebas unitarias en total (3 nuevas de attachments).
+- Archivos, procesos y bases temporales eliminados.
+
+Hallazgo importante en Node:
+- server/api.js usa MAX_FILE_BYTES en createAttachment pero no lo declara;
+  en Node sin parche lanza ReferenceError y responde 500, por lo que hoy
+  la subida de adjuntos queda rota en produccion Node. Rust implementa el
+  limite previsto (12 MB, aunque antes aplica el de 3 MB del parser).
+  Para la prueba de paridad se precargo globalThis.MAX_FILE_BYTES con
+  node -r en el proceso Node de test, sin modificar el repositorio ni
+  produccion. Conviene corregir Node antes del corte o adelantar el corte
+  de esta seccion a Rust.
+
+--------------------------------------------------------------------
+FASE 7B-2C - PENDIENTE: RECUPERACION, AUTOMATIZACIONES Y DEMAS
+--------------------------------------------------------------------
 - requestPasswordReset/resetPassword publicos y bloqueo de acceso.
 - Automatizaciones, webhooks, Meta/WhatsApp, chats y notificaciones.
 - Aceptaciones legales; reportes/CSV/IA/analitica restantes.
