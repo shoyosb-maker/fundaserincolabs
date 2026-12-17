@@ -8,8 +8,10 @@ mod auth;
 mod config;
 mod content;
 mod db;
+mod demos;
 mod email;
 mod error;
+mod legal;
 mod pipeline;
 mod portfolio;
 mod quotes;
@@ -30,7 +32,7 @@ use axum::extract::{ConnectInfo, Path, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::Response;
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use serde_json::{Value, json};
 
 use crate::api::{VERSION, health};
@@ -40,7 +42,7 @@ use crate::db::Db;
 use crate::state::AppState;
 use crate::users::{AuthOutcome, PublicUser, acceso_vencido, authenticate, find_by_id, to_public, touch_last_access};
 
-fn json_response(status: StatusCode, body: Value) -> Response {
+pub(crate) fn json_response(status: StatusCode, body: Value) -> Response {
     let bytes = serde_json::to_vec(&body).unwrap_or_else(|_| b"{\"error\":\"Error interno\"}".to_vec());
     let mut res = Response::new(Body::from(bytes));
     *res.status_mut() = status;
@@ -229,6 +231,49 @@ fn static_response(body: Vec<u8>, mime: &'static str, cache: &'static str) -> Re
     res
 }
 
+async fn demos_handler(State(state): State<AppState>, req: axum::extract::Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let Some(user) = session_from(&state, &parts.headers) else {
+        return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
+    };
+    demos::handle(&state, &user, &parts.method, &parts.uri, &parts.headers, body).await
+}
+
+fn public_html_response(body: String, cache: &'static str) -> Response {
+    static_response(body.into_bytes(), "text/html; charset=utf-8", cache)
+}
+
+async fn legal_handler(State(state): State<AppState>, method: Method, uri: Uri, headers: HeaderMap) -> Response {
+    if method != Method::GET {
+        if session_from(&state, &headers).is_none() {
+            return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
+        }
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": "Ruta no encontrada" }));
+    }
+    let es_privacidad = uri.path() == "/api/privacidad";
+    let html = state.db.with_conn(|conn| {
+        Ok(if es_privacidad { legal::privacidad(conn) } else { legal::eliminacion(conn) })
+    });
+    match html {
+        Ok(body) => public_html_response(body, "public, max-age=3600"),
+        Err(err) => json_response(StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": err.to_string() })),
+    }
+}
+
+async fn guia_handler(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Response {
+    if method != Method::GET {
+        if session_from(&state, &headers).is_none() {
+            return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
+        }
+        return json_response(StatusCode::NOT_FOUND, json!({ "error": "Ruta no encontrada" }));
+    }
+    let file = state.config.root_dir.join("server").join("guia-publicacion.html");
+    match tokio::fs::read(&file).await {
+        Ok(bytes) => static_response(bytes, "text/html; charset=utf-8", "no-cache"),
+        Err(_) => json_response(StatusCode::NOT_FOUND, json!({ "error": "Guía no encontrada" })),
+    }
+}
+
 async fn fallback(State(state): State<AppState>, method: Method, uri: Uri) -> Response {
     let path = uri.path();
     if method == Method::GET && state.config.serve_static {
@@ -262,7 +307,7 @@ async fn main() {
     let _ = std::fs::create_dir_all(&config.files_dir);
     let db = Arc::new(Db::open(&config.db_path).expect("no se pudo abrir la base de datos"));
     let auth = Arc::new(auth::Auth::new(&config.auth_secret, config.auth_ttl_hours));
-    let state = AppState { config: config.clone(), db, auth };
+    let state = AppState { config: config.clone(), db, auth, demos: Arc::new(demos::DemosState::new()) };
 
     let app = Router::new()
         .route("/api/health", get(health_handler))
@@ -270,6 +315,12 @@ async fn main() {
         .route("/api/login", post(login_handler))
         .route("/api/logout", post(logout_handler))
         .route("/api/rpc/{method}", post(rpc_handler))
+        .route("/api/privacidad", any(legal_handler))
+        .route("/api/eliminacion-de-datos", any(legal_handler))
+        .route("/api/guia-publicacion", any(guia_handler))
+        .route("/api/demos", any(demos_handler))
+        .route("/api/demos/", any(demos_handler))
+        .route("/api/demos/{*rest}", any(demos_handler))
         .fallback(fallback)
         .with_state(state);
 

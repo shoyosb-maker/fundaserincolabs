@@ -5,6 +5,7 @@ use crate::accounts;
 use crate::agenda;
 use crate::api;
 use crate::content;
+use crate::demos;
 use crate::email;
 use crate::error::{AppError, AppResult};
 use crate::pipeline;
@@ -14,7 +15,7 @@ use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 66] = [
+pub const IMPLEMENTED: [&str; 67] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -81,6 +82,7 @@ pub const IMPLEMENTED: [&str; 66] = [
     "libraryData",
     "saveLibraryItem",
     "deleteLibraryItem",
+    "demosData",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -130,6 +132,7 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "saveProject" => can_access_all(user, &["projects", "edit"]),
         "libraryData" | "deleteLibraryItem" => has_perm(user, "library"),
         "saveLibraryItem" => can_access_all(user, &["library", "edit"]),
+        "demosData" => has_perm(user, "demos"),
         _ => false,
     }
 }
@@ -224,6 +227,7 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "libraryData" => content::library_data(conn, actor, flag),
             "saveLibraryItem" => content::save_library_item(conn, payload, actor, flag),
             "deleteLibraryItem" => content::delete_library_item(conn, payload, actor, flag),
+            "demosData" => demos::catalog_data(conn, actor),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })
