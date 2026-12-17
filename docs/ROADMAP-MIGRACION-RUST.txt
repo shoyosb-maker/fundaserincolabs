@@ -30,9 +30,10 @@ ESTADO GENERAL
 Produccion: Node.js activo y sin cambios de arranque.
 Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
 6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (91 metodos RPC y
-rutas HTTP de demos/legales/avatares/archivos/media). La siguiente fase es
-7B-2C: recuperacion de contrasena, automatizaciones, Meta/WhatsApp,
-webhooks, chats, notificaciones y demas pendientes.
+rutas HTTP de demos/legales/avatares/archivos/media). Dentro de 7B-2C ya
+esta completada y validada la recuperacion publica de contrasena. Quedan
+automatizaciones, webhooks, Meta/WhatsApp, chats, notificaciones y demas
+pendientes de 7B-2C.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -754,10 +755,69 @@ Hallazgo importante en Node:
   de esta seccion a Rust.
 
 --------------------------------------------------------------------
-FASE 7B-2C - PENDIENTE: RECUPERACION, AUTOMATIZACIONES Y DEMAS
+FASE 7B-2C (PARCIAL) - RECUPERACION DE CONTRASENA COMPLETADA Y VALIDADA
+(commit 9b39835 en main)
 --------------------------------------------------------------------
-- requestPasswordReset/resetPassword publicos y bloqueo de acceso.
-- Automatizaciones, webhooks, Meta/WhatsApp, chats y notificaciones.
+Alcance: solicitud y restablecimiento publicos de contrasena, sin sesion.
+Archivos nuevos/modificados:
+- rust-backend/src/password_reset.rs  (nuevo: solicitud, reset, rate limit
+                                        por IP, hash SHA-256 del token y
+                                        armado del correo)
+- rust-backend/src/main.rs            (handlers y rutas estaticas any)
+
+Rutas HTTP portadas (antes de /api/rpc/{method}):
+- POST /api/rpc/requestPasswordReset: publica. Cualquier otro metodo
+  responde 405 "Usa POST". Cuenta intentos por IP antes de parsear JSON:
+  maximo 5 en 10 minutos; desde el sexto responde 429 "Demasiadas
+  solicitudes. Espera unos minutos." La respuesta es siempre {result:{ok:true}}
+  para no revelar si el usuario existe, esta inactivo o tiene correo
+  invalido. Para usuario activo con correo valido genera token aleatorio
+  de 24 bytes en hex, guarda solo su SHA-256 en password_resets con
+  expiracion a 30 minutos, reemplaza tokens previos del usuario y envia
+  el codigo por SMTP en segundo plano si hay remitente y contrasena
+  configurados.
+- POST /api/rpc/resetPassword: publica; otros metodos 405 "Usa POST".
+  Exige contrasena de al menos 6 unidades UTF-16 y codigo no vacio (400).
+  Valida token no usado y no expirado; si no es valido responde el mismo
+  500 "El código no es válido o expiró" que Node. Actualiza password_hash
+  con scrypt, limpia debe_cambiar, marca el token usado y registra
+  auditoria accion "recuperar", entidad "usuario", actor "sistema".
+- Ambos aceptan cuerpo vacio como {} y detectan JSON invalido (400
+  "JSON inválido"), incluido BOM inicial.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de crm.db: 33 PASS / 0 FAIL.
+- Cubiertos metodos no permitidos, JSON invalido, payload null/vacio,
+  usuario inexistente/inactivo/correo invalido, solicitud valida, limite
+  por IP (429 en intentos 6 y 7), password corta, codigo ausente o con
+  espacios, token desconocido, token valido, reutilizacion, token marcado
+  usado, expirado, expiracion malformada y espacios alrededor del codigo.
+- Verificado login posterior con contrasena nueva, rechazo de la vieja y
+  que resetPassword funciona sin sesion.
+- Estado final SQLite identico: users (10 filas, incluido password_hash,
+  debe_cambiar y pass_temporal), password_resets (6 filas) y audit_log
+  (3 filas). Solo se normalizaron hashes/tokens y timestamps generados.
+- cargo test OK: 46 pruebas unitarias en total (3 nuevas de password_reset).
+- Archivos, procesos, puertos y bases temporales eliminados.
+
+Hallazgo importante en Node:
+- requestPasswordReset llama emailer.sendMail sin host/usuario/contrasena;
+  al fallar antes de conectar, el .catch(()=>{}) oculta el error y el
+  correo no se envia realmente. Rust implementa el envio previsto usando
+  la configuracion SMTP de settings, de forma asincrona e ignorando
+  errores para no alterar la respuesta publica. En la prueba de paridad se
+  dejo email_pass ausente para que ambos no enviasen correo.
+- Node acepta tokens cuya fecha expira no es parseable porque NaN < Date.now()
+  es false; Rust replica ese comportamiento.
+- Conviene corregir el envio de correo en Node antes del corte o adelantar
+  el corte de esta seccion a Rust.
+
+Pendiente dentro de 7B-2C:
+- Bloqueo de acceso y automatizaciones.
+- Webhooks publicos /api/webhooks/meta, webhookVerify/webhookReceive,
+  webhookInfo, selfTest y limpieza de eventos.
+- Meta/WhatsApp: metaData/config/templates/leads/embedded signup/test.
+- Chats, notificaciones, archivado, eliminacion y deliverChatMessage.
 - Aceptaciones legales; reportes/CSV/IA/analitica restantes.
 
 --------------------------------------------------------------------
