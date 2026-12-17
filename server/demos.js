@@ -117,7 +117,7 @@ function telephonyPublic() {
     agentName: AGENT_DEFAULT_NAME,
     phoneNumber: a.phoneNumber,
     voiceName: a.voiceName || 'Estefania · Colombia',
-    provider: 'ElevenLabs Agents + Twilio'
+    provider: 'Telefonía + Modelo de voz IA'
   };
 }
 
@@ -159,14 +159,14 @@ function catalog(session) {
   const proveedores = [
     {
       key: 'elevenlabs',
-      label: 'ElevenLabs',
-      funcion: 'Voz clonada y síntesis de voz',
+      label: 'Modelo de voz IA',
+      funcion: 'Voz y síntesis de voz',
       configurado: estado.elevenlabs.configured,
       enmascarado: estado.elevenlabs.masked
     },
     {
       key: 'deepseek',
-      label: 'DeepSeek',
+      label: 'Modelo neural',
       funcion: 'Conversación y estudio de mercado',
       configurado: estado.deepseek.configured,
       enmascarado: estado.deepseek.masked,
@@ -174,7 +174,7 @@ function catalog(session) {
     },
     {
       key: 'telefonia',
-      label: 'Twilio + ElevenLabs Agents',
+      label: 'Teléfono',
       funcion: 'Llamadas reales, transcripción y voz IA',
       configurado: estado.agents.configured,
       enmascarado: estado.agents.phoneNumber ? 'Número ' + estado.agents.phoneNumber : 'Pendiente importar número'
@@ -186,8 +186,8 @@ function catalog(session) {
     categoria: 'IA y voz',
     icono: 'record_voice_over',
     estado: 'disponible',
-    descripcion: 'Agente telefónico con inteligencia artificial y voz femenina colombiana. Atiende llamadas reales por Twilio, transcribe cada conversación y la convierte en insights de mercado.',
-    etiquetas: ['Voz clonada', 'Llamadas reales', 'Twilio + ElevenAgents', 'Estudio de mercado'],
+    descripcion: 'Agente telefónico con inteligencia artificial y voz femenina colombiana. Atiende llamadas reales por teléfono, transcribe cada conversación y la convierte en insights de mercado.',
+    etiquetas: ['Voz clonada', 'Llamadas reales', 'Teléfono', 'Estudio de mercado'],
     proveedores,
     preparacion: {
       lista: proveedores.every((p) => p.configurado),
@@ -197,13 +197,13 @@ function catalog(session) {
       id: 'llamadas-voz-clonada',
       nombre: 'Llamadas con clon de voz IA',
       icono: 'call',
-      descripcion: 'Recibe llamadas reales en el número de Twilio o deja que Sofía te llame por teléfono. Obtén la transcripción de cada llamada y analízala con DeepSeek.',
-      capacidades: ['Llamadas telefónicas reales con Twilio y ElevenLabs Agents', 'Voz femenina colombiana de ElevenLabs', 'Llamadas salientes de prueba desde el CRM', 'Transcripción automática y análisis con DeepSeek'],
+      descripcion: 'Recibe llamadas reales en el número de demostración o deja que Sofía te llame por teléfono. Obtén la transcripción de cada llamada y analízala con el modelo neural.',
+      capacidades: ['Llamadas telefónicas reales con IA', 'Voz femenina colombiana natural', 'Llamadas salientes de prueba desde el CRM', 'Transcripción automática y análisis con IA'],
       pasos: [
         'Llama al número de demostración que aparece en la tarjeta de llamada real o escribe tu número y pulsa «Llamar».',
-        'Habla con Sofía; ElevenLabs Agents atiende la llamada y transcribe la conversación.',
+        'Habla con Sofía; la IA atiende la llamada y transcribe la conversación.',
         'Vuelve al CRM y pulsa «Actualizar llamadas» para ver la transcripción.',
-        'Analiza la llamada con DeepSeek y revisa el historial guardado en tu usuario.'
+        'Analiza la llamada con el modelo neural y revisa el historial guardado en tu usuario.'
       ],
       proveedores: ['elevenlabs', 'telefonia', 'deepseek'],
       ruta: '/api/demos/vozia/'
@@ -367,10 +367,10 @@ async function forward(res, json, opts) {
   } catch (err) {
     const text = String((err && (err.name + ' ' + err.message)) || err);
     if (/timeout|abort/i.test(text)) {
-      const msg = `${opts.provider} tardó demasiado en responder. Intenta de nuevo.`;
+      const msg = 'El servicio de IA tardó demasiado en responder. Intenta de nuevo.';
       return json(res, 504, { error: msg, detail: msg });
     }
-    const msg = `No se pudo conectar con ${opts.provider}: ${(err && err.message) || err}`;
+    const msg = `No se pudo conectar con el servicio de IA: ${(err && err.message) || err}`;
     return json(res, 502, { error: msg, detail: msg });
   }
   const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
@@ -398,13 +398,13 @@ async function elevenLabsProxy(req, res, url, session, helpers) {
   const esClonar = method === 'POST' && sub === 'v1/voices/add';
   const esTts = method === 'POST' && Boolean(ttsMatch);
   if (!esSuscripcion && !esVoces && !esClonar && !esTts) {
-    return json(res, 404, { error: 'Ruta de ElevenLabs no permitida para el demo' });
+    return json(res, 404, { error: 'Ruta del modelo de voz IA no permitida para el demo' });
   }
 
   const key = getSetting(SETTING_EL);
   if (!key) {
-    return noKey(res, json, 'ElevenLabs',
-      'Falta configurar la API key de ElevenLabs. Escríbela en el paso 1 del demo y pulsa «Probar».');
+    return noKey(res, json, 'modelo de voz IA',
+      'Falta configurar el modelo de voz IA en el servidor del CRM.');
   }
 
   const headers = { 'xi-api-key': key, Accept: req.headers.accept || '*/*' };
@@ -429,7 +429,7 @@ async function elevenLabsProxy(req, res, url, session, helpers) {
     headers['Content-Type'] = req.headers['content-type'] || 'application/json';
     timeoutMs = 90000;
   }
-  return forward(res, json, { url: target, method, headers, body, timeoutMs, provider: 'ElevenLabs' });
+  return forward(res, json, { url: target, method, headers, body, timeoutMs, provider: 'Modelo de voz IA' });
 }
 
 async function deepseekProxy(req, res, url, session, helpers) {
@@ -441,12 +441,12 @@ async function deepseekProxy(req, res, url, session, helpers) {
     return json(res, 400, { error: 'Ruta inválida' });
   }
   if (req.method !== 'POST' || sub !== 'chat/completions') {
-    return json(res, 404, { error: 'Ruta de DeepSeek no permitida para el demo' });
+    return json(res, 404, { error: 'Ruta del modelo neural no permitida para el demo' });
   }
   const key = getSetting(SETTING_DS) || getSetting(SETTING_DS_CRM);
   if (!key) {
-    return noKey(res, json, 'DeepSeek',
-      'Falta configurar la API key de DeepSeek. Escríbela en el paso 1 del demo y pulsa «Probar».');
+    return noKey(res, json, 'modelo neural',
+      'Falta configurar el modelo neural en el servidor del CRM.');
   }
   const body = await readRaw(req, 1024 * 1024);
   const headers = {
@@ -460,7 +460,7 @@ async function deepseekProxy(req, res, url, session, helpers) {
     headers,
     body,
     timeoutMs: 150000,
-    provider: 'DeepSeek'
+    provider: 'Modelo neural'
   });
 }
 
@@ -478,7 +478,7 @@ function agentRequestError(message, code, status) {
 async function elevenJson(method, apiPath, { body, timeoutMs = 60000 } = {}) {
   const key = getSetting(SETTING_EL);
   if (!key) {
-    throw agentRequestError('Falta configurar la API key de ElevenLabs en el paso 1 del demo.', 'NO_KEY', 400);
+    throw agentRequestError('Falta configurar el modelo de voz IA en el servidor del CRM.', 'NO_KEY', 400);
   }
   let upstream;
   let raw;
@@ -496,9 +496,9 @@ async function elevenJson(method, apiPath, { body, timeoutMs = 60000 } = {}) {
   } catch (err) {
     const text = String((err && (err.name + ' ' + err.message)) || err);
     if (/timeout|abort/i.test(text)) {
-      throw agentRequestError('ElevenLabs tardó demasiado en responder. Intenta de nuevo.', 'TIMEOUT', 504);
+      throw agentRequestError('El modelo de voz IA tardó demasiado en responder. Intenta de nuevo.', 'TIMEOUT', 504);
     }
-    throw agentRequestError('No se pudo conectar con ElevenLabs: ' + ((err && err.message) || err), 'UNAVAILABLE', 502);
+    throw agentRequestError('No se pudo conectar con el modelo de voz IA: ' + ((err && err.message) || err), 'UNAVAILABLE', 502);
   }
   let data = null;
   if (raw) {
@@ -512,7 +512,7 @@ async function elevenJson(method, apiPath, { body, timeoutMs = 60000 } = {}) {
       else detail = data.message || '';
     }
     if (!detail) detail = raw ? raw.slice(0, 300) : '';
-    throw agentRequestError(detail || `ElevenLabs respondió con error ${upstream.status}`, 'ELEVENLABS_ERROR', upstream.status);
+    throw agentRequestError(detail || `El modelo de voz IA respondió con error ${upstream.status}`, 'ELEVENLABS_ERROR', upstream.status);
   }
   return data && typeof data === 'object' ? data : {};
 }
@@ -524,7 +524,7 @@ function agentError(res, json, err, fallback) {
   else if (code === 'TIMEOUT') status = 504;
   else if (code === 'ELEVENLABS_ERROR' && err.status === 404) status = 404;
   else if (code === 'ELEVENLABS_ERROR' && (err.status === 401 || err.status === 403)) status = 502;
-  const message = (err && err.message) || fallback || 'No se pudo completar la consulta a ElevenLabs.';
+  const message = (err && err.message) || fallback || 'No se pudo completar la consulta al modelo de voz IA.';
   return json(res, status, { error: message, detail: message });
 }
 
@@ -598,13 +598,13 @@ async function agentCallsList(req, res, url, session, helpers) {
   const cfg = agentState();
   if (!cfg.hasKey) {
     return json(res, 400, {
-      error: 'Falta configurar la API key de ElevenLabs en el paso 1 del demo.',
+      error: 'Falta configurar el modelo de voz IA en el servidor del CRM.',
       code: 'missing_key'
     });
   }
   if (!cfg.hasAgent) {
     return json(res, 400, {
-      error: 'Falta configurar el agente de llamadas reales de ElevenLabs.',
+      error: 'Falta configurar el agente de llamadas reales en el servidor del CRM.',
       code: 'missing_agent'
     });
   }
@@ -638,10 +638,10 @@ async function agentCallDetail(req, res, conversationId, session, helpers) {
   }
   const cfg = agentState();
   if (!cfg.hasKey) {
-    return json(res, 400, { error: 'Falta configurar la API key de ElevenLabs en el paso 1 del demo.' });
+    return json(res, 400, { error: 'Falta configurar el modelo de voz IA en el servidor del CRM.' });
   }
   if (!cfg.hasAgent) {
-    return json(res, 400, { error: 'Falta configurar el agente de llamadas reales de ElevenLabs.' });
+    return json(res, 400, { error: 'Falta configurar el agente de llamadas reales en el servidor del CRM.' });
   }
   try {
     const data = await elevenJson('GET', '/v1/convai/conversations/' + encodeURIComponent(conversationId));
@@ -669,10 +669,10 @@ async function agentOutboundCall(req, res, session, helpers) {
   }
   const cfg = agentState();
   if (!cfg.hasKey) {
-    return json(res, 400, { error: 'Falta configurar la API key de ElevenLabs en el paso 1 del demo.' });
+    return json(res, 400, { error: 'Falta configurar el modelo de voz IA en el servidor del CRM.' });
   }
   if (!cfg.hasAgent || !cfg.phoneNumberId) {
-    return json(res, 400, { error: 'Falta configurar el agente y el número de prueba de ElevenLabs Agents.' });
+    return json(res, 400, { error: 'Falta configurar el agente y el número de prueba en el servidor del CRM.' });
   }
   const raw = await readRaw(req, 8 * 1024);
   let payload;
@@ -708,7 +708,7 @@ async function agentOutboundCall(req, res, session, helpers) {
     });
     if (data.success === false) {
       outboundLastCall.delete(actorId);
-      const message = data.message || 'ElevenLabs no pudo iniciar la llamada';
+      const message = data.message || 'El modelo de voz IA no pudo iniciar la llamada';
       return json(res, 502, { error: message, detail: message });
     }
     if (ops && typeof ops.logAudit === 'function') {

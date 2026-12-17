@@ -590,9 +590,9 @@
         <span class="brand-tag">Fundaserinco</span>
       </a>
       <div class="top-status">
-        <button class="status-pill" id="pillEl" type="button" title="Ir a la configuración de ElevenLabs"><span class="dot"></span><span class="pill-label">ElevenLabs</span><span class="pill-state" id="pillElState">Sin conectar</span></button>
-        <button class="status-pill" id="pillDs" type="button" title="Ir a la configuración de DeepSeek"><span class="dot"></span><span class="pill-label">DeepSeek</span><span class="pill-state" id="pillDsState">Sin conectar</span></button>
-        <button class="status-pill" id="pillTel" type="button" title="Ir a la llamada real por teléfono"><span class="dot"></span><span class="pill-label">Teléfono IA</span><span class="pill-state" id="pillTelState">Sin configurar</span></button>
+        <button class="status-pill" id="pillEl" type="button" title="Estado del modelo de voz IA"><span class="dot"></span><span class="pill-label">Modelo de voz IA</span><span class="pill-state" id="pillElState">Sin conectar</span></button>
+        <button class="status-pill" id="pillDs" type="button" title="Estado del modelo neural"><span class="dot"></span><span class="pill-label">Modelo neural</span><span class="pill-state" id="pillDsState">Sin conectar</span></button>
+        <button class="status-pill" id="pillTel" type="button" title="Ir a la sección de teléfono"><span class="dot"></span><span class="pill-label">Teléfono</span><span class="pill-state" id="pillTelState">Sin configurar</span></button>
         <span class="brand-tag" title="Demo servida por el backend del CRM de Fundaserinco">Servidor CRM</span>
       </div>
     </div>
@@ -603,7 +603,7 @@
       <div>
         <div class="eyebrow">Demo integrada · servidor del CRM</div>
         <h1>Habla por teléfono con una IA y <span class="grad">analiza cada llamada</span></h1>
-        <p>Llama al número de demostración y conversa con Sofía, una voz femenina colombiana de ElevenLabs. Al colgar, consulta la transcripción y deja que DeepSeek convierta la conversación en insights de mercado.</p>
+        <p>Llama al número de demostración y conversa con Sofía, una voz femenina colombiana con IA. Al colgar, consulta la transcripción y deja que el modelo neural convierta la conversación en insights de mercado.</p>
       </div>
       <div class="hero-steps" aria-label="Pasos de la demo">
         <div class="hero-step"><b>1</b><span>Llama a Sofía</span></div>
@@ -615,9 +615,9 @@
     <section class="card real-call-card" id="realCallSection" aria-labelledby="realCallTitle">
       <div class="real-call-head">
         <div>
-          <div class="kicker">Llamada real · Twilio + ElevenLabs Agents</div>
+          <div class="kicker">Llamada real · Telefonía + Modelo de voz IA</div>
           <h2 id="realCallTitle">Habla por teléfono con Sofía</h2>
-          <p class="sub">Nuestro agente atiende la llamada con IA y voz femenina colombiana. Al terminar, la transcripción de la conversación aparece aquí para analizarla con DeepSeek.</p>
+          <p class="sub">Nuestro agente atiende la llamada con IA y voz femenina colombiana. Al terminar, la transcripción de la conversación aparece aquí para analizarla con el modelo neural.</p>
         </div>
         <div class="real-call-actions">
           <button class="btn ghost small" id="btnRealRefresh" type="button">
@@ -667,7 +667,7 @@
           </div>
           <div class="real-transcript-actions">
             <button class="btn primary small" id="btnRealAnalyze" type="button" disabled>Analizar esta llamada real</button>
-            <span class="muted" id="realAnalyzeHint">Selecciona una llamada finalizada para analizarla con DeepSeek.</span>
+            <span class="muted" id="realAnalyzeHint">Selecciona una llamada finalizada para analizarla con el modelo neural.</span>
           </div>
         </div>
       </div>
@@ -1209,10 +1209,10 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
     async function apiError(res, provider) {
       let data = null;
       try { data = await res.json(); } catch (e) { /* cuerpo no JSON */ }
-      const providerName = provider === 'ElevenLabs' ? 'ElevenLabs' : 'DeepSeek';
+      const providerName = provider === 'ElevenLabs' ? 'Modelo de voz IA' : 'Modelo neural';
       const map = {
-        400: 'Solicitud inválida', 401: `API key de ${providerName} inválida o revocada`,
-        402: 'Tu cuenta de DeepSeek no tiene saldo disponible', 403: `La API key de ${providerName} no tiene permisos para esta operación`,
+        400: 'Solicitud inválida', 401: `${providerName}: credenciales inválidas o revocadas`,
+        402: 'El modelo neural no tiene saldo disponible', 403: `${providerName}: la configuración no tiene permisos para esta operación`,
         404: 'El recurso solicitado no existe', 422: 'Datos inválidos',
         429: 'Demasiadas solicitudes o límite alcanzado', 500: 'Error interno del proveedor',
         502: 'El proveedor no está disponible temporalmente', 503: 'Servicio temporalmente no disponible',
@@ -1224,13 +1224,13 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
       const low = detail.toLowerCase();
       const codeMap = {
         voice_not_found: 'La voz seleccionada no existe en tu cuenta',
-        quota_exceeded: 'Se agotó la cuota de caracteres de tu plan de ElevenLabs',
+        quota_exceeded: 'Se agotó la cuota de caracteres del modelo de voz IA',
         insufficient_quota: 'Saldo insuficiente en tu cuenta'
       };
       if (codeMap[low]) msg += ': ' + codeMap[low];
       else if (detail && !['invalid_api_key', 'invalid_api_key_type', 'authentication_error', 'rate_limit_exceeded', 'not_found', 'bad_request', 'unprocessable_entity', 'validation_error'].includes(low)) msg += ': ' + detail;
-      if (res.status === 401) msg += '. Revisa que la clave esté completa y activa.';
-      else if (res.status === 402) msg += '. Recarga tu cuenta en platform.deepseek.com.';
+      if (res.status === 401) msg += '. Revisa la configuración del servidor.';
+      else if (res.status === 402) msg += '. Revisa el saldo del modelo neural en el servidor.';
       else if (res.status === 429) msg += '. Espera unos segundos o revisa el límite de tu plan.';
       if (msg.length > 320) msg = msg.slice(0, 320) + '…';
       return `${msg} (HTTP ${res.status})`;
@@ -1345,14 +1345,14 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
 
     /* ------------------------------------------------------------ DeepSeek */
     async function deepseekChat(messages, { json = false, temperature = 0.7, maxTokens = 400, timeoutMs = 60000 } = {}) {
-      if (!state.cfg.dsKey.trim()) throw new Error('Falta configurar la API key de DeepSeek en el paso 1.');
+      if (!state.cfg.dsKey.trim()) throw new Error('Falta configurar el modelo neural en el servidor del CRM.');
       const body = { model: DS_MODEL, messages, temperature, max_tokens: maxTokens, stream: false };
       if (json) body.response_format = { type: 'json_object' };
       const res = await dsFetch('/chat/completions', { method: 'POST', body: JSON.stringify(body) }, timeoutMs);
       if (!res.ok) throw new Error(await apiError(res, 'DeepSeek'));
       const data = await res.json();
       const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-      if (!content || !String(content).trim()) throw new Error('DeepSeek devolvió una respuesta vacía.');
+      if (!content || !String(content).trim()) throw new Error('El modelo neural devolvió una respuesta vacía.');
       return String(content).trim();
     }
 
@@ -2216,7 +2216,7 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
       const first = s.indexOf('{'); const last = s.lastIndexOf('}');
       if (first >= 0 && last > first) s = s.slice(first, last + 1);
       try { return JSON.parse(s); }
-      catch (e) { throw new Error('DeepSeek devolvió un formato inesperado. Intenta analizar de nuevo.'); }
+      catch (e) { throw new Error('El modelo neural devolvió un formato inesperado. Intenta analizar de nuevo.'); }
     }
 
     function renderAnalysis(entry) {
@@ -2325,8 +2325,8 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
     }
 
     function requireDeepSeekForAnalysis() {
-      if (!state.cfg.dsKey.trim()) { toast('Falta configurar la API key de DeepSeek en el servidor del CRM para analizar.', 'error', 6000); return false; }
-      if (!state.ds.ready) { toast('DeepSeek no está listo. Revisa la conexión del servidor del CRM e intenta de nuevo.', 'error', 6000); return false; }
+      if (!state.cfg.dsKey.trim()) { toast('Falta configurar el modelo neural en el servidor del CRM para analizar.', 'error', 6000); return false; }
+      if (!state.ds.ready) { toast('El modelo neural no está listo. Revisa la conexión del servidor del CRM e intenta de nuevo.', 'error', 6000); return false; }
       return true;
     }
 
@@ -2340,7 +2340,7 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
         phoneNumber: String(t.phoneNumber || ''),
         agentName: String(t.agentName || 'Sofía'),
         voiceName: String(t.voiceName || ''),
-        provider: String(t.provider || 'ElevenLabs Agents + Twilio')
+        provider: String(t.provider || 'Telefonía + Modelo de voz IA')
       };
     }
 
@@ -2409,11 +2409,11 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
           live.classList.add('ok');
           liveText.textContent = 'Línea activa · lista para recibir y hacer llamadas';
         } else if (!state.cfg.elConfigured) {
-          liveText.textContent = 'Falta configurar ElevenLabs en el servidor del CRM';
+          liveText.textContent = 'Falta configurar el modelo de voz IA en el servidor del CRM';
         } else if (!t.agentConfigured) {
           liveText.textContent = 'Agente de voz pendiente de configurar';
         } else if (!t.phoneConfigured) {
-          liveText.textContent = 'Falta importar el número de Twilio';
+          liveText.textContent = 'Falta configurar el número de teléfono';
         } else {
           live.classList.add('error');
           liveText.textContent = 'Configuración telefónica incompleta';
@@ -2449,11 +2449,11 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
         el.textContent = state.analysis.busy ? 'Analizando…' : 'Analizar esta llamada real';
       });
       set('realAnalyzeHint', (el) => {
-        if (state.analysis.busy) el.textContent = 'DeepSeek está analizando la transcripción…';
+        if (state.analysis.busy) el.textContent = 'El modelo neural está analizando la transcripción…';
         else if (state.real.detailLoading) el.textContent = 'Cargando transcripción…';
-        else if (!state.real.selected) el.textContent = t.configured ? 'Selecciona una llamada de la lista para ver y analizar su transcripción.' : 'La línea aparecerá activa cuando Twilio y ElevenLabs estén conectados.';
+        else if (!state.real.selected) el.textContent = t.configured ? 'Selecciona una llamada de la lista para ver y analizar su transcripción.' : 'La línea aparecerá activa cuando la telefonía y el modelo de voz IA estén conectados.';
         else if (!hasTranscript) el.textContent = 'La llamada aún no tiene transcripción disponible. Actualiza la lista en unos segundos.';
-        else el.textContent = 'La transcripción se envía a DeepSeek y el análisis queda en tu historial del CRM.';
+        else el.textContent = 'La transcripción se envía al modelo neural y el análisis queda en tu historial del CRM.';
       });
       const liveBox = document.getElementById('realCallLive');
       if (liveBox && !t.configured) liveBox.classList.remove('ok');
@@ -2466,12 +2466,12 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
       const t = realTelephony();
       if (count) count.textContent = state.real.items.length ? `${state.real.items.length} ${state.real.items.length === 1 ? 'llamada' : 'llamadas'}` : '';
       if (!state.cfg.elConfigured) {
-        list.innerHTML = '<div class="real-call-empty"><b>Falta conectar ElevenLabs</b>La API key de ElevenLabs debe configurarse en el servidor del CRM para consultar las llamadas reales.</div>';
+        list.innerHTML = '<div class="real-call-empty"><b>Falta conectar el modelo de voz IA</b>Debe configurarse en el servidor del CRM para consultar las llamadas reales.</div>';
         syncRealCallUi();
         return;
       }
       if (!t.agentConfigured) {
-        list.innerHTML = '<div class="real-call-empty"><b>Agente de voz pendiente</b>El agente de ElevenLabs Agents todavía no está configurado en este CRM.</div>';
+        list.innerHTML = '<div class="real-call-empty"><b>Agente de voz pendiente</b>El agente de voz todavía no está configurado en este CRM.</div>';
         syncRealCallUi();
         return;
       }
@@ -2488,7 +2488,7 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
       if (!state.real.items.length) {
         const configuredMsg = t.configured
           ? `Aún no hay llamadas registradas.<br>Llama a <b>${esc(prettyPhone(t.phoneNumber))}</b>, habla con ${esc(t.agentName)} y pulsa «Actualizar llamadas» al colgar.`
-          : 'La línea telefónica aún no está activa en este CRM. Cuando el número de Twilio esté importado en ElevenLabs Agents aparecerá aquí.';
+          : 'La línea telefónica aún no está activa en este CRM. Cuando el número de teléfono esté configurado aparecerá aquí.';
         list.innerHTML = `<div class="real-call-empty"><b>${t.configured ? 'Esperando la primera llamada' : 'Línea pendiente de configurar'}</b>${configuredMsg}</div>`;
         syncRealCallUi();
         return;
@@ -2781,11 +2781,11 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
       }
       state.analysis.busy = true;
       syncCallUi(); syncMarketUi();
-      setAnalysisStatus('busy', sample ? 'DeepSeek está analizando la conversación de ejemplo…' : 'DeepSeek está analizando la conversación…');
+      setAnalysisStatus('busy', sample ? 'El modelo neural está analizando la conversación de ejemplo…' : 'El modelo neural está analizando la conversación…');
       const box = $('#analysisResult');
       box.innerHTML = '<div class="kpi-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><div class="skeleton" style="height:140px"></div>';
       try {
-        const sourceKind = data.source === 'real' ? 'llamada telefónica real (transcrita por ElevenLabs Agents)' : (data.source === 'sample' ? 'conversación telefónica de ejemplo' : 'llamada telefónica simulada');
+        const sourceKind = data.source === 'real' ? 'llamada telefónica real (transcrita por el servicio de voz IA)' : (data.source === 'sample' ? 'conversación telefónica de ejemplo' : 'llamada telefónica simulada');
         const userPrompt = `Analiza la siguiente ${sourceKind} y devuelve el objeto JSON.\n\nMetadatos:\n- Agente: ${data.agentName}\n- Duración: ${fmtTime(data.duration)} (${data.duration} segundos)\n- Mensajes: ${data.turns}\n\nTranscripción:\n${data.transcriptText}`;
         const raw = await deepseekChat([
           { role: 'system', content: MARKET_SYSTEM },
@@ -2827,7 +2827,7 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
       } catch (e) {
         const msg = (e && e.message) || 'No se pudo analizar la conversación.';
         setAnalysisStatus('error', 'No se pudo analizar: ' + msg);
-        box.innerHTML = `<div class="analysis-empty"><div class="ae-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></div><b>El análisis no se completó</b><span>${esc(msg)}</span><span class="muted">Revisa tu saldo y conexión de DeepSeek, o inténtalo de nuevo.</span></div>`;
+        box.innerHTML = `<div class="analysis-empty"><div class="ae-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></div><b>El análisis no se completó</b><span>${esc(msg)}</span><span class="muted">Revisa la conexión del modelo neural o inténtalo de nuevo.</span></div>`;
         toast(msg, 'error', 6500);
       } finally {
         state.analysis.busy = false;
