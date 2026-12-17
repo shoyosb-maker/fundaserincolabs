@@ -96,7 +96,7 @@ pub fn public_settings(conn: &Connection) -> Value {
     let raw = raw_settings(conn);
     let wa_phone = wa_phone_id(s(&raw, "wa_phone_id"));
     let provider_raw = s(&raw, "ai_provider");
-    let provider = if AI_PROVIDERS.iter().any(|(name, _)| *name == provider_raw) { provider_raw } else { "deepseek" };
+    let provider = if provider_raw.is_empty() { "deepseek" } else { provider_raw };
 
     let mut ai_keys = Map::new();
     let mut ai_keys_masked = Map::new();

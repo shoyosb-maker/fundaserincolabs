@@ -2,6 +2,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use crate::accounts;
+use crate::admin_ops;
 use crate::agenda;
 use crate::api;
 use crate::content;
@@ -16,7 +17,7 @@ use crate::state::AppState;
 use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 79] = [
+pub const IMPLEMENTED: [&str; 86] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -96,6 +97,13 @@ pub const IMPLEMENTED: [&str; 79] = [
     "saveUserAvatar",
     "userTheme",
     "saveUserTheme",
+    "settingsData",
+    "saveSettings",
+    "clearData",
+    "setOperationMode",
+    "demoData",
+    "setAccountsDemo",
+    "auditData",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -157,6 +165,12 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "usersData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
         | "provisionalPassword" => user.is_super,
         "changePassword" | "saveUserAvatar" | "userTheme" | "saveUserTheme" => true,
+        "settingsData" => can_access_any(user, &["settings", "integrations"]),
+        "saveSettings" => can_access_all(user, &["settings", "edit"]),
+        "clearData" | "setOperationMode" => has_perm(user, "data"),
+        "demoData" => has_perm(user, "settings"),
+        "setAccountsDemo" => can_access_all(user, &["settings", "edit"]),
+        "auditData" => can_access_any(user, &["settings", "reports"]),
         _ => false,
     }
 }
@@ -264,6 +278,13 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "saveUserAvatar" => user_admin::save_user_avatar(conn, payload, user),
             "userTheme" => Ok(user_admin::user_theme(user)),
             "saveUserTheme" => user_admin::save_user_theme(conn, payload, user),
+            "settingsData" => admin_ops::settings_data(conn),
+            "saveSettings" => admin_ops::save_settings(conn, payload),
+            "clearData" => admin_ops::clear_data(conn),
+            "setOperationMode" => admin_ops::set_operation_mode(conn, payload),
+            "demoData" => admin_ops::demo_data(conn),
+            "setAccountsDemo" => admin_ops::set_accounts_demo(conn, payload),
+            "auditData" => admin_ops::audit_data(conn, payload),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })
