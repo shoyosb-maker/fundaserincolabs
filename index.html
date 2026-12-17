@@ -19064,7 +19064,7 @@ window.CITY_TOWERS_MODEL = null;
     return '<div class="demo-prov">' +
       '<span class="demo-prov-ico' + (p.configurado ? ' ok' : '') + '">' + App.icon(p.configurado ? 'check_circle' : 'pending') + '</span>' +
       '<div class="grow"><b class="small">' + esc(p.label) + '</b>' +
-        '<div class="xs muted">' + esc(p.funcion || '') + (p.configurado && p.enmascarado ? ' · clave ' + esc(p.enmascarado) : '') + '</div></div>' +
+        '<div class="xs muted">' + esc(p.funcion || '') + (p.configurado && p.enmascarado ? (p.key === 'telefonia' ? ' · ' : ' · clave ') + esc(p.enmascarado) : '') + '</div></div>' +
       badge(p.configurado ? (p.origen === 'crm' ? 'Clave del CRM' : 'Configurada') : 'Falta configurar', p.configurado ? 'success' : 'warn') +
     '</div>';
   }
