@@ -483,7 +483,7 @@
     .real-call-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
     .real-call-side .badge { font-size: 10px; padding: 3px 7px; }
     .real-call-empty { border: 1px dashed var(--border); border-radius: 12px; padding: 22px 16px; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
-    .real-call-empty b { display: block; color: #e4e4f4; margin-bottom: 4px; }
+    .real-call-empty > b:first-child { display: block; color: #e4e4f4; margin-bottom: 4px; }
     .real-transcript {
       min-height: 190px; max-height: 330px; overflow-y: auto; border: 1px solid var(--border-soft);
       border-radius: 12px; background: rgba(8, 8, 15, 0.45); padding: 12px;
@@ -500,6 +500,20 @@
     .real-transcript-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
     .real-transcript-actions .muted { font-size: 11.5px; }
     .real-call-summary { margin: 0 0 10px; color: #dcdcf0; font-size: 12.5px; line-height: 1.55; padding: 10px 12px; border-radius: 10px; background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.18); }
+    .real-call-dialer { margin: -4px 0 16px; padding: 14px 16px; border: 1px solid var(--border-soft); border-radius: 14px; background: rgba(8, 8, 15, 0.45); }
+    .real-call-dialer-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .real-call-dialer-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted-2); }
+    .real-call-dialer-from { font-size: 12px; color: var(--muted); }
+    .real-call-dialer-from b { color: #ddd6fe; font-weight: 600; }
+    .real-call-input-row { display: flex; gap: 8px; align-items: stretch; }
+    .real-call-input-row input { flex: 1 1 auto; min-width: 0; padding: 11px 13px; border-radius: 11px; border: 1px solid var(--border); background: #0a0a13; color: var(--text); font-size: 14px; outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+    .real-call-input-row input:focus { border-color: rgba(139, 92, 246, 0.65); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15); }
+    .real-call-input-row input:disabled { opacity: 0.55; }
+    .real-call-input-row input::placeholder { color: var(--muted-2); }
+    .real-call-input-row .btn { flex: 0 0 auto; min-width: 122px; justify-content: center; }
+    .real-call-dialer-hint { margin-top: 7px; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+    .real-call-dialer-hint.ok { color: var(--green); }
+    .real-call-dialer-hint.error { color: #fecaca; }
     .analysis-transcript-wrap { margin: 0 0 16px; }
     .analysis-transcript-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
     .analysis-transcript-head .a-title { margin: 0; }
@@ -527,6 +541,8 @@
       .preset-row { justify-content: flex-start; }
       .real-call-banner { padding: 14px; }
       .real-call-number { font-size: 23px; }
+      .real-call-input-row { flex-wrap: wrap; }
+      .real-call-input-row .btn { flex: 1 1 100%; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
@@ -584,12 +600,27 @@
 
       <div class="real-call-banner">
         <div class="real-call-number-wrap">
-          <div class="real-call-label">Número directo de demostración</div>
+          <div class="real-call-label">Número de prueba · Sofía llama desde</div>
           <a class="real-call-number disabled" id="realCallNumber" href="#realCallSection">Configurando…</a>
-          <div class="real-call-steps" id="realCallSteps">Llama desde tu teléfono · Habla con Sofía · Vuelve aquí y analiza la transcripción</div>
+          <div class="real-call-steps" id="realCallSteps">Puedes llamar a este número o escribir abajo tu teléfono para que Sofía te llame</div>
         </div>
         <div class="real-call-live" id="realCallLive"><span class="dot"></span><span id="realCallLiveText">Verificando conexión telefónica…</span></div>
       </div>
+
+      <form class="real-call-dialer" id="realCallForm" novalidate>
+        <div class="real-call-dialer-head">
+          <label class="real-call-dialer-title" for="realCallTo">Número al que quieres que Sofía te llame</label>
+          <span class="real-call-dialer-from" id="realCallDialerFrom">Número de prueba: —</span>
+        </div>
+        <div class="real-call-input-row">
+          <input id="realCallTo" name="toNumber" type="tel" inputmode="tel" placeholder="+57 300 123 4567" autocomplete="tel" spellcheck="false" maxlength="30" />
+          <button class="btn primary" id="btnRealCall" type="submit" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l1.8 4.2-2.2 1.6a12.5 12.5 0 0 0 5.6 5.6l1.6-2.2L19 15v3a3 3 0 0 1-3.2 3A16.5 16.5 0 0 1 2 7.2 3 3 0 0 1 5 4Z" /></svg>
+            <span id="btnRealCallText">Llamar</span>
+          </button>
+        </div>
+        <div class="real-call-dialer-hint" id="realCallDialerHint">Escribe el número en formato internacional y pulsa «Llamar». Sofía te llamará desde el número de prueba.</div>
+      </form>
 
       <div class="real-call-grid">
         <div class="real-calls-panel">
@@ -977,7 +1008,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
         recognizing: false, speechSupported: false
       },
       analysis: { busy: false, current: null, history: [] },
-      real: { config: null, items: [], loaded: false, loading: false, selectedId: '', selected: null, detailLoading: false, error: '', requestSeq: 0, timer: null }
+      real: { config: null, items: [], loaded: false, loading: false, selectedId: '', selected: null, detailLoading: false, dialing: false, error: '', requestSeq: 0, timer: null }
     };
 
     /* ------------------------------------------------------------ toasts */
@@ -2204,7 +2235,26 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
       if (/^\+1\d{10}$/.test(digits)) {
         return '+1 (' + digits.slice(2, 5) + ') ' + digits.slice(5, 8) + '-' + digits.slice(8);
       }
+      if (/^\+57\d{10}$/.test(digits)) {
+        return '+57 ' + digits.slice(3, 6) + ' ' + digits.slice(6, 9) + ' ' + digits.slice(9);
+      }
       return raw || '—';
+    }
+
+    function normalizeDialNumber(value) {
+      let s = String(value || '').trim().replace(/[\s().-]/g, '');
+      if (!s || /[^\d+]/.test(s)) return '';
+      if (s.startsWith('00')) s = '+' + s.slice(2);
+      else if (!s.startsWith('+')) s = '+' + s;
+      return /^\+[1-9]\d{6,14}$/.test(s) ? s : '';
+    }
+
+    function setRealDialerHint(text, cls = '') {
+      const el = document.getElementById('realCallDialerHint');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('ok', 'error');
+      if (cls) el.classList.add(cls);
     }
 
     function telHref(phone) {
@@ -2242,7 +2292,7 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
         live.classList.remove('ok', 'error');
         if (t.configured) {
           live.classList.add('ok');
-          liveText.textContent = 'Línea activa · lista para recibir llamadas';
+          liveText.textContent = 'Línea activa · lista para recibir y hacer llamadas';
         } else if (!state.cfg.elConfigured) {
           liveText.textContent = 'Falta configurar ElevenLabs en el paso 1';
         } else if (!t.agentConfigured) {
@@ -2263,6 +2313,20 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
         el.disabled = state.real.loading || !state.cfg.elConfigured || !t.agentConfigured;
         const label = document.getElementById('btnRealRefreshText');
         if (label) label.textContent = state.real.loading ? 'Actualizando…' : 'Actualizar llamadas';
+      });
+      const dialerFrom = document.getElementById('realCallDialerFrom');
+      if (dialerFrom) {
+        dialerFrom.innerHTML = t.phoneNumber
+          ? 'Sofía llama desde <b>' + esc(prettyPhone(t.phoneNumber)) + '</b>'
+          : 'Número de prueba pendiente';
+      }
+      const dialInput = document.getElementById('realCallTo');
+      if (dialInput) dialInput.disabled = state.real.dialing || !t.configured;
+      set('btnRealCall', (el) => {
+        const valid = Boolean(dialInput && normalizeDialNumber(dialInput.value));
+        el.disabled = state.real.dialing || !t.configured || !valid;
+        const label = document.getElementById('btnRealCallText');
+        if (label) label.textContent = state.real.dialing ? 'Llamando…' : 'Llamar';
       });
       const hasTranscript = Boolean(state.real.selected && Array.isArray(state.real.selected.transcript) && state.real.selected.transcript.length);
       set('btnRealAnalyze', (el) => {
@@ -2461,6 +2525,58 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
           renderRealTranscript();
           syncRealCallUi();
         }
+      }
+    }
+
+    async function callRealNumber(event) {
+      if (event) event.preventDefault();
+      if (state.real.dialing) return;
+      const input = document.getElementById('realCallTo');
+      const raw = input ? input.value.trim() : '';
+      const t = realTelephony();
+      if (!t.configured) {
+        setRealDialerHint('La línea telefónica aún no está configurada.', 'error');
+        toast('La línea telefónica aún no está configurada.', 'error', 5000);
+        return;
+      }
+      const toNumber = normalizeDialNumber(raw);
+      if (!toNumber) {
+        setRealDialerHint('Escribe un número válido en formato internacional. Ejemplo: +57 300 123 4567.', 'error');
+        toast('Escribe un número válido en formato internacional. Ejemplo: +57 300 123 4567.', 'error', 6000);
+        if (input) input.focus();
+        return;
+      }
+      if (t.phoneNumber && toNumber === normalizeDialNumber(t.phoneNumber)) {
+        setRealDialerHint('El número destino no puede ser el mismo número de prueba.', 'error');
+        toast('El número destino no puede ser el mismo número de prueba.', 'error', 5000);
+        return;
+      }
+      state.real.dialing = true;
+      setRealDialerHint('Iniciando llamada de Sofía desde ' + prettyPhone(t.phoneNumber) + ' hacia ' + prettyPhone(toNumber) + '…');
+      syncRealCallUi();
+      try {
+        const data = await serverJson('/agents/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ toNumber }),
+          timeoutMs: 35000
+        });
+        if (data && data.success === false) throw new Error(data.message || 'No se pudo iniciar la llamada');
+        const from = data.fromNumber || t.phoneNumber;
+        const to = data.toNumber || toNumber;
+        if (input) input.value = to;
+        setRealDialerHint('Llamada lanzada: Sofía te está llamando al ' + prettyPhone(to) + ' desde el ' + prettyPhone(from) + '. Contesta y habla con ella.', 'ok');
+        toast('Sofía está llamando al ' + prettyPhone(to) + ' desde ' + prettyPhone(from), 'success', 6500);
+        window.setTimeout(() => {
+          if (!state.real.loading) loadRealCalls({ silent: true });
+        }, 4000);
+      } catch (e) {
+        const msg = (e && e.message) || 'No se pudo iniciar la llamada de prueba.';
+        setRealDialerHint(msg, 'error');
+        toast(msg, 'error', 7500);
+      } finally {
+        state.real.dialing = false;
+        syncRealCallUi();
       }
     }
 
@@ -2736,6 +2852,17 @@ Reglas: sentimiento_score es un entero de -100 a 100; interes es un entero de 0 
       if (btnRealRefresh) btnRealRefresh.addEventListener('click', () => loadRealCalls());
       const btnRealAnalyze = document.getElementById('btnRealAnalyze');
       if (btnRealAnalyze) btnRealAnalyze.addEventListener('click', analyzeRealCall);
+      const realCallForm = document.getElementById('realCallForm');
+      if (realCallForm) realCallForm.addEventListener('submit', callRealNumber);
+      const realCallTo = document.getElementById('realCallTo');
+      if (realCallTo) realCallTo.addEventListener('input', () => {
+        const hint = document.getElementById('realCallDialerHint');
+        if (hint && hint.classList.contains('error')) {
+          hint.classList.remove('error', 'ok');
+          hint.textContent = 'Escribe el número en formato internacional y pulsa «Llamar». Sofía te llamará desde el número de prueba.';
+        }
+        syncRealCallUi();
+      });
 
       $('#voiceSelect').addEventListener('change', (e) => {
         state.cfg.voiceId = e.target.value;

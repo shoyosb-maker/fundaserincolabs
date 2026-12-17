@@ -28,10 +28,12 @@ const SETTING_AGENT_VOICE = 'vozia_agents_voice_id';
 const SETTING_AGENT_VOICE_NAME = 'vozia_agents_voice_name';
 const AGENT_DEFAULT_NAME = 'Sofía';
 const CONVERSATION_ID_RE = /^[A-Za-z0-9_-]{6,120}$/;
+const OUTBOUND_COOLDOWN_MS = 15000;
 const VOZIA_MAX_BODY = 24 * 1024 * 1024;
 const HISTORY_LIMIT = 20;
 const SENTIMIENTOS = new Set(['positivo', 'neutro', 'negativo']);
 const URGENCIAS = new Set(['alta', 'media', 'baja']);
+const outboundLastCall = new Map();
 
 /* ------------------------------------------------------------------ */
 /* Utilidades                                                          */
@@ -631,6 +633,82 @@ async function agentCallDetail(req, res, conversationId, session, helpers) {
   }
 }
 
+function normalizeDialNumber(value) {
+  let s = String(value || '').trim().replace(/[\s().-]/g, '');
+  if (!s || /[^\d+]/.test(s)) return '';
+  if (s.startsWith('00')) s = '+' + s.slice(2);
+  else if (!s.startsWith('+')) s = '+' + s;
+  return /^\+[1-9]\d{6,14}$/.test(s) ? s : '';
+}
+
+async function agentOutboundCall(req, res, session, helpers) {
+  const { json, readRaw } = helpers;
+  if (!canConfigure(session)) {
+    return json(res, 403, { error: 'No tienes permiso para lanzar llamadas desde el demo' });
+  }
+  const cfg = agentState();
+  if (!cfg.hasKey) {
+    return json(res, 400, { error: 'Falta configurar la API key de ElevenLabs en el paso 1 del demo.' });
+  }
+  if (!cfg.hasAgent || !cfg.phoneNumberId) {
+    return json(res, 400, { error: 'Falta configurar el agente y el número de prueba de ElevenLabs Agents.' });
+  }
+  const raw = await readRaw(req, 8 * 1024);
+  let payload;
+  try {
+    payload = JSON.parse(raw.toString('utf8') || '{}') || {};
+  } catch (err) {
+    return json(res, 400, { error: 'JSON inválido' });
+  }
+  const toNumber = normalizeDialNumber(payload.toNumber !== undefined ? payload.toNumber : payload.phoneNumber);
+  if (!toNumber) {
+    return json(res, 400, { error: 'Escribe un número destino válido en formato internacional. Ejemplo: +573001234567.' });
+  }
+  if (cfg.phoneNumber && toNumber === normalizeDialNumber(cfg.phoneNumber)) {
+    return json(res, 400, { error: 'El número destino no puede ser el mismo número de prueba.' });
+  }
+  const actorId = String((session.user && (session.user.id || session.user.usuario)) || 'demo');
+  const now = Date.now();
+  const last = outboundLastCall.get(actorId) || 0;
+  if (now - last < OUTBOUND_COOLDOWN_MS) {
+    const wait = Math.ceil((OUTBOUND_COOLDOWN_MS - (now - last)) / 1000);
+    return json(res, 429, { error: `Espera ${wait} segundo${wait === 1 ? '' : 's'} antes de lanzar otra llamada.` });
+  }
+  outboundLastCall.set(actorId, now);
+  try {
+    const data = await elevenJson('POST', '/v1/convai/twilio/outbound-call', {
+      body: {
+        agent_id: cfg.agentId,
+        agent_phone_number_id: cfg.phoneNumberId,
+        to_number: toNumber,
+        telephony_call_config: { ringing_timeout_secs: 45 }
+      },
+      timeoutMs: 30000
+    });
+    if (data.success === false) {
+      outboundLastCall.delete(actorId);
+      const message = data.message || 'ElevenLabs no pudo iniciar la llamada';
+      return json(res, 502, { error: message, detail: message });
+    }
+    if (ops && typeof ops.logAudit === 'function') {
+      ops.logAudit(session.user, 'llamar', 'demo_vozia', 'vozia', 'llamada saliente de prueba lanzada');
+    }
+    return json(res, 200, {
+      ok: true,
+      success: true,
+      message: data.message || 'Llamada iniciada',
+      conversationId: txt(data.conversation_id, 120),
+      callSid: txt(data.callSid, 120),
+      toNumber,
+      fromNumber: cfg.phoneNumber || '',
+      telephony: telephonyPublic()
+    });
+  } catch (err) {
+    outboundLastCall.delete(actorId);
+    return agentError(res, json, err, 'No se pudo iniciar la llamada de prueba.');
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Configuración de claves del demo                                    */
 /* ------------------------------------------------------------------ */
@@ -737,6 +815,11 @@ async function handle(req, res, url, session, helpers) {
   if (pathname === '/api/demos/vozia/agents') {
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Método no permitido' });
     return json(res, 200, { ok: true, telephony: telephonyPublic() });
+  }
+
+  if (pathname === '/api/demos/vozia/agents/call') {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Método no permitido' });
+    return agentOutboundCall(req, res, session, helpers);
   }
 
   if (pathname === '/api/demos/vozia/agents/calls') {
