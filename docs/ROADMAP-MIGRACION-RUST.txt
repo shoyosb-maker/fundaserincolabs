@@ -28,8 +28,8 @@ Reglas de la migracion:
 ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
-Rust: backend paralelo compilable, con fases 1, 2, 3 y 4 completadas y
-validadas. La siguiente fase es agenda, reuniones y salas (fase 5).
+Rust: backend paralelo compilable, con fases 1, 2, 3, 4 y 5A completadas
+y validadas. La siguiente parte es salas LiveKit e invitados (fase 5B).
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -240,11 +240,74 @@ transaccional.js por eventos) no se portaron en esta fase; solo las
 plantillas/eventos expuestos por RPC y el correo general/cola/sendQuote.
 
 --------------------------------------------------------------------
-FASE 5 - PENDIENTE: AGENDA, REUNIONES Y SALAS
+FASE 5A - COMPLETADA Y VALIDADA (commit de fase 5A en main)
 --------------------------------------------------------------------
-- Agenda, reuniones, asistentes, disponibilidad y recordatorios.
-- Salas/invitados, enlaces y flujos LiveKit.
-- Tablas meetings, meeting_attendance y permisos asociados.
+Alcance: agenda, reuniones y configuracion de la sala.
+Archivos nuevos/modificados:
+- rust-backend/src/agenda.rs  (nuevo)
+- rust-backend/src/main.rs    (mod agenda)
+- rust-backend/src/rpc.rs     (6 metodos nuevos y permisos)
+
+Metodos RPC portados:
+- agendaData, saveMeeting, deleteMeeting, accountMeetings
+- salaConfigData, saveSalaConfig
+Permisos replicados de Node:
+- agendaData/deleteMeeting: agenda (deleteMeeting valida ademas creador,
+  super usuario o agenda+delete dentro de puedeEliminar)
+- saveMeeting: agenda + edit
+- accountMeetings: account o agenda
+- salaConfigData/saveSalaConfig: settings
+
+Implementado:
+- agendaData con rango local de fechas, visibilidad por creador/asistente/
+  cartera, equipo activo y clientes visibles; flags verTodo, puedeEditar,
+  puedeBorrar, yo, mia, puedeBorrar por reunion.
+- saveMeeting con validacion de fecha real, hora, duracion 5..600, enlaces
+  http/https, tipos/proveedores/estados permitidos y normalizacion de
+  asistentes (usuarios activos por id, externos por correo, deduplicados,
+  maximo 40) con almacenamiento JSON en el mismo orden que Node.
+- deleteMeeting con permiso creador/administrador, revocacion de invitados
+  (users.acceso_hasta), borrado de meeting_attendance y auditoria.
+- accountMeetings con proximas (max 6), total y ultima reunion.
+- Configuracion LiveKit: lectura con prioridad de variables de entorno
+  LIVEKIT_URL/LIVEKIT_API_KEY/LIVEKIT_API_SECRET sobre settings, mascaras
+  de key/secreto, validacion de URL ws/wss, key alfanumerica 8..64 y
+  secreto >=24; guardado parcial, clear true/'true' y livekit_updated.
+- Migracion defensiva de columnas sala_* si faltan en meetings.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de crm.db con usuarios admin,
+  cartera, agenda.solo, solo.settings y consulta.
+- Resultado: 58 PASS / 0 FAIL.
+- Estado final SQLite identico: meetings (5 filas), meeting_attendance (0),
+  audit_log (10), settings (30) y usuario invitado de prueba; los IDs
+  generados MTG-* se normalizaron por contexto en la comparacion.
+- cargo test OK (se agregaron pruebas de fechas, horas, fin de reunion
+  cruzando medianoche, URL de sala y mascara de secreto).
+- Archivos y procesos temporales eliminados.
+
+Notas / pendiente de Fase 5B:
+- deleteMeeting aun NO llama a LiveKit DeleteRoom cuando la sala esta
+  abierta y LiveKit configurado; Node intenta borrar la sala alli. Se
+  portara junto con el cliente HTTP/Twirp de salas en 5B.
+- Los correos de invitacion/recordatorios de agenda no se disparan aun
+  (Node tampoco los envia en estos metodos; solo transaccional.dispatch
+  externo).
+- La creacion de invitados externos en users y la respuesta con
+  credenciales se hara junto con invitarExterno/invitablesReunion/
+  invitarColaborador en 5B.
+
+--------------------------------------------------------------------
+FASE 5B - PENDIENTE: SALAS LIVEKIT E INVITADOS
+--------------------------------------------------------------------
+- Portar users.crearInvitadoDeReunion, revocar/invitados y credenciales.
+- Portar livekitCall (Twirp HTTP), JWT HS256 de servidor y de sala.
+- Portar salaData, salasAbiertas, salaEstado, iniciarSala, terminarSala,
+  invitarExterno, invitablesReunion, invitarColaborador,
+  admitirInvitado, expulsarParticipante, registrarAsistencia, probarSala.
+- Considerar cliente HTTP Rust (reqwest/hyper con rustls) y pruebas con
+  servidor Twirp falso local; despues completar deleteMeeting con
+  DeleteRoom cuando corresponda.
 
 --------------------------------------------------------------------
 FASE 6 - PENDIENTE: PROYECTOS, BIBLIOTECA, LEGALES Y DEMOS

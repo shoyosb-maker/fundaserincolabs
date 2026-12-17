@@ -2,6 +2,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use crate::accounts;
+use crate::agenda;
 use crate::api;
 use crate::email;
 use crate::error::{AppError, AppResult};
@@ -12,7 +13,7 @@ use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 
-pub const IMPLEMENTED: [&str; 42] = [
+pub const IMPLEMENTED: [&str; 48] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -55,6 +56,12 @@ pub const IMPLEMENTED: [&str; 42] = [
     "emailTemplatesData",
     "saveEmailTemplate",
     "emailEventsData",
+    "agendaData",
+    "saveMeeting",
+    "deleteMeeting",
+    "accountMeetings",
+    "salaConfigData",
+    "saveSalaConfig",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -91,6 +98,10 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "sendDraft" | "approveAllDrafts" | "processEmailQueue" => can_access_all(user, &["inbox", "email"]),
         "emailTemplatesData" | "emailEventsData" => can_access_any(user, &["settings", "integrations"]),
         "saveEmailTemplate" => can_access_any(user, &["settings", "integrations", "edit"]),
+        "agendaData" | "deleteMeeting" => has_perm(user, "agenda"),
+        "saveMeeting" => can_access_all(user, &["agenda", "edit"]),
+        "accountMeetings" => can_access_any(user, &["account", "agenda"]),
+        "salaConfigData" | "saveSalaConfig" => has_perm(user, "settings"),
         _ => false,
     }
 }
@@ -154,6 +165,12 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "emailTemplatesData" => email::email_templates_data(conn),
             "saveEmailTemplate" => email::save_email_template(conn, payload, actor),
             "emailEventsData" => email::email_events_data(conn, payload),
+            "agendaData" => agenda::agenda_data(conn, payload, actor, flag),
+            "saveMeeting" => agenda::save_meeting(conn, payload, actor, flag),
+            "deleteMeeting" => agenda::delete_meeting(conn, payload, actor, flag),
+            "accountMeetings" => agenda::account_meetings(conn, payload, actor, flag),
+            "salaConfigData" => agenda::sala_config_data(conn),
+            "saveSalaConfig" => agenda::save_sala_config(conn, payload),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

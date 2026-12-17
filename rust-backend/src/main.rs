@@ -1,6 +1,7 @@
 #![recursion_limit = "512"]
 
 mod accounts;
+mod agenda;
 mod api;
 mod audit;
 mod auth;
