@@ -28,9 +28,9 @@ Reglas de la migracion:
 ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
-Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A y 5B
-completadas y validadas. La siguiente fase es proyectos, biblioteca,
-legales y demos (fase 6).
+Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B y 6A
+completadas y validadas. La siguiente fase es el catalogo/demos y
+legales publicos (fase 6B).
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -367,13 +367,75 @@ Fase 5 completa (5A + 5B): agenda, reuniones, salas LiveKit, invitados,
 asistencia y configuracion de sala portados y validados.
 
 --------------------------------------------------------------------
-FASE 6 - PENDIENTE: PROYECTOS, BIBLIOTECA, LEGALES Y DEMOS
+FASE 6A - COMPLETADA Y VALIDADA (commit 3b004a6 en main)
 --------------------------------------------------------------------
-- Proyectos y material de apoyo/biblioteca.
-- Documentos legales y aceptaciones.
-- Demos y VozIA: historial, demo de voz, llamadas, transcripciones y
-  consumo de proveedores (respetando renombrado white-label ya aplicado).
-- Archivos/adjuntos/avatares y servido de medios.
+Alcance: proyectos (portafolio compartido) y biblioteca de material.
+Archivos modificados:
+- rust-backend/src/content.rs  (nuevo: proyectos y biblioteca)
+- rust-backend/src/agenda.rs   (fecha_iso_valida, puede_eliminar y
+                                url_valida accesibles para content.rs)
+- rust-backend/src/main.rs     (modulo content)
+- rust-backend/src/rpc.rs      (6 metodos nuevos, permisos y dispatch)
+
+Metodos RPC portados:
+- projectsData, saveProject, deleteProject
+- libraryData, saveLibraryItem, deleteLibraryItem
+Permisos replicados de Node:
+- projectsData/deleteProject: projects
+- saveProject: projects + edit
+- libraryData/deleteLibraryItem: library
+- saveLibraryItem: library + edit
+
+Implementado:
+- projectsData: filtra is_demo, ordena por estado (vigente, pendiente,
+  resto), destacado, fecha y titulo; sectores unicos; stats; clientes
+  visibles; yo/puedeEditar/puedeBorrar.
+- saveProject: titulo >= 3 y resumen >= 10; si el accountId esta en
+  cartera completa cliente/ciudad/departamento; fecha vacia conserva la
+  previa; estado invalido conserva el previo o vigente; valor redondeado
+  y limitado a 0..999999999; destacado true por defecto salvo false o
+  "false"; IDs PRY-*; auditoria crear/editar.
+- deleteProject: por is_demo; permite creador, super o projects+delete;
+  403 "Solo quien creo el proyecto o un administrador puede eliminarlo".
+- libraryData: orden fijado DESC, categoria y titulo NOCASE; categorias
+  unicas; stats total/categorias/fijados/documentos.
+- saveLibraryItem: categorias whitelist con fallback "Otro"; tipos
+  guia/documento/video/enlace/plantilla con fallback guia; exige
+  contenido o enlace; fijado true por defecto salvo false o "false";
+  etiquetas separadas por coma, punto y coma o salto de linea (max 12,
+  sin deduplicar); IDs MAT-*; auditoria crear/editar.
+- deleteLibraryItem: permite creador, super o library+delete; 403 "Solo
+  quien creo el material o un administrador puede eliminarlo".
+- Helpers reutilizados: validacion de fecha ISO, URL http/https y
+  regla de eliminacion (puede_eliminar).
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de la base con usuarios y
+  roles de prueba (admin, cartera, proyectos.solo, material.solo,
+  consulta): 50 PASS / 0 FAIL.
+- Cubre permisos, validaciones, defaults, creacion, edicion, borrado,
+  listados, stats, filtros de cartera y auditoria.
+- Estado final SQLite identico: projects (1), library_items (1) y
+  audit_log (12).
+- cargo test OK: 19 pruebas unitarias en total (5 nuevas de content:
+  etiquetas, banderas por defecto, normalizacion de proyecto, total de
+  valor y defaults de material).
+- Archivos temporales y procesos de prueba eliminados.
+
+Nota tecnica:
+- La suma Rust de un iterador vacio de f64 puede producir -0.0; en
+  projectsData se normaliza a 0.0 para que el JSON coincida con Node
+  (serde serializaba -0.0 y JavaScript lo leia como -0).
+
+--------------------------------------------------------------------
+FASE 6B - PENDIENTE: DEMOS, VOZIA Y LEGALES PUBLICOS
+--------------------------------------------------------------------
+- Catalogo y endpoints de demos (/api/demos/*), VozIA e historial,
+  demo de voz, llamadas, transcripciones y consumo de proveedores
+  (respetando renombrado white-label ya aplicado).
+- Documentos legales y aceptaciones; paginas publicas /api/privacidad
+  y /api/eliminacion-de-datos.
+- Archivos/adjuntos/avatares y servido de medios asociados.
 
 --------------------------------------------------------------------
 FASE 7 - PENDIENTE: USUARIOS, ROLES Y AJUSTES
