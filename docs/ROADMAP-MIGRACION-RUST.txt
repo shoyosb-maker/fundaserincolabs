@@ -29,9 +29,9 @@ ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
 Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
-6B, 7A y 7B-1 completadas y validadas (86 metodos RPC y rutas HTTP de
-demos/legales/avatares). La siguiente fase es 7B-2: estados compartidos,
-archivos/adjuntos, automatizaciones, Meta/WhatsApp y demas pendientes.
+6B, 7A, 7B-1 y 7B-2A completadas y validadas (88 metodos RPC y rutas HTTP
+de demos/legales/avatares). La siguiente fase es 7B-2B: archivos/adjuntos,
+recuperacion de contrasena, automatizaciones, Meta/WhatsApp y demas.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -640,15 +640,64 @@ Nota tecnica:
   coincide con su regex de validacion; Rust replica ese status.
 
 --------------------------------------------------------------------
-FASE 7B-2 - PENDIENTE: ESTADOS, MEDIOS, AUTOMATIZACIONES Y DEMAS
+FASE 7B-2A - COMPLETADA Y VALIDADA (commit 88f7195 en main)
 --------------------------------------------------------------------
-- Estados compartidos: statesData, saveState (app_state con filtros de
-  cartera para pipeline).
-- Archivos/adjuntos: /api/files, fileMeta, createAttachment,
-  deleteAttachment, attachmentsFor.
+Alcance: estados compartidos (app_state) y fusion de pipeline por cartera.
+Archivos modificados:
+- rust-backend/src/states.rs   (nuevo: statesData, saveState, filtrado y
+                                fusion de pipeline)
+- rust-backend/src/main.rs     (modulo states)
+- rust-backend/src/rpc.rs      (2 metodos nuevos y permisos)
+
+Metodos RPC portados:
+- statesData: cualquier autenticado; devuelve secciones de app_state
+  filtradas por permiso de seccion (pipeline, dashboard, chats, inbox,
+  automations, analytics, integrations; globalSearch/catalog y claves
+  desconocidas permitidas como Node), omite JSON invalido y recorta
+  pipelineData a la cartera del comercial.
+- saveState: valida las 14 claves conocidas, exige permiso de seccion +
+  edit (403 "No tienes permiso para guardar esta sección"), serializa el
+  valor, rechaza ausente/null con el mismo 500 de Node, limita a 2 MB
+  (longitud UTF-16 del JSON), guarda updated_at y devuelve bytes.
+
+Implementado:
+- Equivalencia con alcanceCartera de Node: si el usuario tiene clients y
+  no assign, solo ve oportunidades con accountId asignado o nombre
+  normalizado de cuenta asignada en el entorno activo (is_demo).
+- pipelineFiltrado: copia el JSON y conserva solo oportunidades propias
+  en cada etapa.
+- pipelineFusionado: al guardar desde la vista filtrada, conserva ajenas
+  (siempre antes que las propias), aplica altas/cambios/movimientos/borrado
+  de las propias segun id y etapa, mantiene el resto de campos guardados y
+  agrega etapas nuevas sin mezclar sus oportunidades.
+- Sin alcance de cartera (super, gerente con assign), saveState guarda el
+  valor entrante tal cual.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales: 42 PASS / 0 FAIL.
+- Cubiertos statesData para admin, comercial con cartera, gerente con
+  assign, consulta, editor de chats e integrador; permisos y errores de
+  saveState; valores escalares/arrays/objetos; fusion compleja con altas,
+  edicion, movimiento, borrado y etapas nuevas; guardado directo sin
+  alcance; y filtrado/guardado en modo real (is_demo=0).
+- Estado final SQLite identico en app_state (3 filas, JSON normalizado).
+- cargo test OK: 40 pruebas unitarias en total (2 nuevas de states:
+  filtrado y fusion).
+- Archivos, procesos y bases temporales eliminados.
+
+Nota tecnica:
+- saveState con valor ausente/null responde 500 en Node porque el mensaje
+  "La sección está vacía" no coincide con su regex de validacion; Rust
+  replica el mismo status.
+
+--------------------------------------------------------------------
+FASE 7B-2B - PENDIENTE: MEDIOS, RECUPERACION Y DEMAS
+--------------------------------------------------------------------
+- Archivos/adjuntos: /api/files, /api/media, fileMeta, createAttachment,
+  deleteAttachment, attachmentsFor (revisar limite MAX_FILE_BYTES en Node).
+- requestPasswordReset/resetPassword publicos y bloqueo de acceso.
 - Automatizaciones, webhooks, Meta/WhatsApp, chats y notificaciones.
-- requestPasswordReset/resetPassword publicos, bloqueo de acceso y
-  aceptaciones legales; reportes/CSV/IA/analitica restantes.
+- Aceptaciones legales; reportes/CSV/IA/analitica restantes.
 
 --------------------------------------------------------------------
 FASE 8 - PENDIENTE: IA, ANALITICA E IMPORTACIONES
