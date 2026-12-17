@@ -29,9 +29,9 @@ ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
 Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
-6B y 7A completadas y validadas (79 metodos RPC y rutas HTTP de
-demos/legales/avatares). La siguiente fase es 7B: ajustes, automatizaciones,
-medios y demas pendientes de la fase 7.
+6B, 7A y 7B-1 completadas y validadas (86 metodos RPC y rutas HTTP de
+demos/legales/avatares). La siguiente fase es 7B-2: estados compartidos,
+archivos/adjuntos, automatizaciones, Meta/WhatsApp y demas pendientes.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -589,14 +589,66 @@ Nota tecnica:
 - Falta portar /api/files y adjuntos (FASE 7B).
 
 --------------------------------------------------------------------
-FASE 7B - PENDIENTE: AJUSTES, AUTOMATIZACIONES, MEDIOS Y DEMAS
+FASE 7B-1 - COMPLETADA Y VALIDADA (commit 048b132 en main)
 --------------------------------------------------------------------
-- Guardado de ajustes privados y claves (settingsData, saveSettings).
-- Limpiar datos, modo operacion, estados, demoData/setAccountsDemo.
+Alcance: ajustes, modo de operacion, datos demo y auditoria.
+Archivos modificados:
+- rust-backend/src/admin_ops.rs  (nuevo: settings, clearData, modo,
+                                  demoData/setAccountsDemo y auditData)
+- rust-backend/src/settings.rs   (ai_provider/ai_api_key sin coercion,
+                                  igual que Node, para valores invalidos)
+- rust-backend/src/main.rs       (modulo admin_ops)
+- rust-backend/src/rpc.rs        (7 metodos nuevos y permisos)
+
+Metodos RPC portados:
+- settingsData: settings publicos, cuota, triggers, catalogCount, URLs y
+  version. Permiso any settings/integrations.
+- saveSettings: settings+edit. Guarda clave IA en ranura del proveedor
+  (deepseek/openai/anthropic, fallback deepseek), email_pass sin espacios
+  con clear booleano/"true", omite dry_run y claves desconocidas, no borra
+  claves IA vacias, numeros JS para daily_cap/batch_size/meta_q4, solo
+  digitos en wa_phone_id, timestamps de claves y devuelve settings.
+- clearData: permiso data; vacia asignaciones, pipeline, interacciones,
+  contactos, items/cotizaciones, direcciones y cuentas.
+- setOperationMode: permiso data; modo real/simulacion, dry_run booleano,
+  limpia las 14 secciones demo de app_state en modo real y devuelve purged.
+- demoData: permiso settings; listado de cuentas por entorno, conteos demo
+  y bandera real derivada de dry_run.
+- setAccountsDemo: settings+edit; valida ids, marca/desmarca cuentas y
+  cotizaciones relacionadas (por account_id o nombre), conserva duplicados
+  y semantica JS de Boolean; mensaje de seleccion responde 500 como Node.
+- auditData: permiso any settings/reports; filtros entidad, entidadId,
+  actor LIKE, q en accion/detalle/entidad_id, rango de fechas UTC y limite
+  con redondeo JS (max 500, default 200).
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de la base: 127 PASS / 0 FAIL.
+- Cubiertos permisos de cada metodo, baseline y multiples guardados de
+  ajustes (proveedor invalido, claves IA, email pass/clear, numeros,
+  wa_phone_id, editor), mode real/simulacion/purga, demoData y cambios de
+  banderas demo, filtros/rangos/limites de auditoria y clearData.
+- Estado final SQLite identico: settings (55 filas), audit_log (5),
+  app_state (1) y tablas de clientes/cotizaciones vacias tras clearData.
+- cargo test OK: 38 pruebas unitarias en total (4 nuevas de admin_ops).
+- Archivos, procesos y bases temporales eliminados.
+
+Nota tecnica:
+- Node ejecuta syncDemoLinks al arrancar y sincroniza quotes.is_demo con
+  la cuenta; la base migrada por Node ya lo refleja. En pruebas se alineo
+  el fixture de cotizaciones para comparar ambos backends.
+- Node responde 500 en setAccountsDemo sin ids porque el mensaje no
+  coincide con su regex de validacion; Rust replica ese status.
+
+--------------------------------------------------------------------
+FASE 7B-2 - PENDIENTE: ESTADOS, MEDIOS, AUTOMATIZACIONES Y DEMAS
+--------------------------------------------------------------------
+- Estados compartidos: statesData, saveState (app_state con filtros de
+  cartera para pipeline).
+- Archivos/adjuntos: /api/files, fileMeta, createAttachment,
+  deleteAttachment, attachmentsFor.
 - Automatizaciones, webhooks, Meta/WhatsApp, chats y notificaciones.
-- Archivos/adjuntos/avatares: /api/files, createAttachment, deleteAttachment,
-  attachmentsFor; aceptaciones legales y RPC restantes.
-- requestPasswordReset/resetPassword publicos y bloqueo de acceso.
+- requestPasswordReset/resetPassword publicos, bloqueo de acceso y
+  aceptaciones legales; reportes/CSV/IA/analitica restantes.
 
 --------------------------------------------------------------------
 FASE 8 - PENDIENTE: IA, ANALITICA E IMPORTACIONES
