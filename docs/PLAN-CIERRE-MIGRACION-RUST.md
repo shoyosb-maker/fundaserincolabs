@@ -48,4 +48,7 @@ Estado de partida: Rust es backend paralelo con 135 RPC y 66 pruebas; producció
 - Fase 1: agente con 37 herramientas, envíos, TTS, Anthropic y contexto amplio de estudio de mercado con fallback determinista.
   Falta validación real y paridad exacta del estudio.
 - Fase 2 en curso: arnés `tools/parity_node_rust.py` creado. Suite smoke 12/0; suite core 18/0 sobre copias temporales migradas.
-  Corregida colación española de reportes (primario→acento→mayúsculas). Siguiente: ampliar matriz a escritura, permisos, IA y webhooks.
+  Corregida colación española de reportes (primario→acento→mayúsculas).
+- Matriz ampliada: write 6/0 (config Meta, plantilla, oportunidad y pipeline),
+  permissions 24/0 (comercial, gerente, admin y 8 RPC por rol) y webhook
+  firmado 2/0 (POST + webhookInfo). Siguiente: IA/proveedor controlado y staging.

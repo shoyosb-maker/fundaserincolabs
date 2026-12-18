@@ -19,7 +19,7 @@ def fixture_db(tmp, name):
     salt = b"0123456789abcdef"
     dk = hashlib.scrypt(b"TestPass123!", salt=salt, n=16384, r=8, p=1, dklen=64)
     enc = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
-    c.execute("UPDATE users SET password_hash=?, activo=1 WHERE usuario='admin'", (f"s1${enc(salt)}${enc(dk)}",))
+    c.execute("UPDATE users SET password_hash=?, activo=1", (f"s1${enc(salt)}${enc(dk)}",))
     c.commit(); c.close()
     return d
 
@@ -71,6 +71,11 @@ def main():
             shutil.copy2(os.path.join(base, "crm.db"), os.path.join(dst, "crm.db"))
             for suffix in ("-wal", "-shm"):
                 if os.path.exists(os.path.join(base, "crm.db" + suffix)): shutil.copy2(os.path.join(base, "crm.db" + suffix), os.path.join(dst, "crm.db" + suffix))
+        for dst in (nd, rd):
+            c = sqlite3.connect(os.path.join(dst, "crm.db"))
+            for k, v in (("meta_app_secret", "parity-webhook-secret"), ("meta_verify_token", "verify-parity"), ("dry_run", "true")):
+                c.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (k, v))
+            c.commit(); c.close()
         pn, pr = free_port(), free_port()
         env_n = {**env, "DB_PATH": os.path.join(nd, "crm.db"), "PORT": str(pn)}
         env_r = {**env, "DB_PATH": os.path.join(rd, "crm.db"), "PORT": str(pr)}
@@ -94,16 +99,65 @@ def main():
         cn, cr = login(pn), login(pr)
         core = [("aiConfig", {}), ("aiUsageData", {}), ("aiMarketStudyData", {}), ("metaData", {}), ("webhookInfo", {}), ("settingsData", {}), ("accountsList", {}), ("assignableUsers", {}), ("pipelineData", {}), ("quotesData", {}), ("analyticsData", {}), ("reportsData", {}), ("demosData", {}), ("projectsData", {}), ("libraryData", {}), ("agendaData", {}), ("usersData", {}), ("notificacionesData", {})]
         smoke = [("aiConfig", {}), ("aiUsageData", {}), ("metaData", {}), ("webhookInfo", {}), ("settingsData", {}), ("accountsList", {}), ("assignableUsers", {}), ("pipelineData", {}), ("quotesData", {}), ("demosData", {}), ("projectsData", {}), ("usersData", {})]
-        checks = core if args.suite == "core" else smoke
+        write_checks = [
+            ("metaSaveConfig", {"ownerId": "USR-MXMQ4NX862", "autoDeal": False, "ownerMode": "round"}),
+            ("metaSaveConfig", {"ownerId": "USR-MXMQ4NX862", "autoDeal": True, "ownerMode": "fixed"}),
+            ("metaSaveTemplate", {"key": "wa_bienvenida", "cuerpo": "Hola {{cliente}}, mensaje de paridad"}),
+            ("saveDeal", {"cuenta": "Cliente Paridad", "contacto": "Ana", "valor": 125000}),
+            ("pipelineData", {}),
+            ("metaData", {}),
+        ]
         passed = 0; failures = []
-        for method, payload in checks:
-            a, b = rpc(pn, cn, method, payload), rpc(pr, cr, method, payload)
+        if args.suite == "webhook":
+            checks = []
+            raw_body = json.dumps({"object": "whatsapp_business_account", "entry": [{"id": "WABA1", "changes": [{"field": "messages", "value": {"messaging_product": "whatsapp", "metadata": {"display_phone_number": "573001112233", "phone_number_id": "PHONE1"}, "contacts": [{"profile": {"name": "Cliente Paridad"}, "wa_id": "573001112233"}], "messages": [{"from": "573001112233", "id": "wamid.parity.1", "timestamp": "1700000000", "type": "text", "text": {"body": "Hola paridad"}}]}}]}]}, separators=(",", ":")).encode()
+            def wh(port, raw_body):
+                sig = "sha256=" + __import__("hmac").new(b"parity-webhook-secret", raw_body, hashlib.sha256).hexdigest()
+                req = urllib.request.Request(f"http://127.0.0.1:{port}/api/webhooks/meta", data=raw_body, headers={"Content-Type": "application/json", "X-Hub-Signature-256": sig, "X-Forwarded-For": "10.9.0.1"})
+                try:
+                    with urllib.request.urlopen(req, timeout=15) as r: return r.status, r.read().decode()
+                except urllib.error.HTTPError as e: return e.code, e.read().decode(errors="replace")
+            a, b = wh(pn, raw_body), wh(pr, raw_body)
             diffs = []
             if a[0] != b[0]: diffs.append(("/status", str(a[0]), str(b[0])))
-            diffs += differences(normalize(a[1]), normalize(b[1]))
+            diffs += differences(normalize(json.loads(a[1])), normalize(json.loads(b[1])))
             if diffs:
-                failures.append((method, diffs)); print(f"FAIL {method} status {a[0]}/{b[0]} diffs={len(diffs)}")
-            else: passed += 1; print(f"PASS {method} ({a[0]})")
+                failures.append(("webhook POST firmado", diffs)); print(f"FAIL webhook POST status {a[0]}/{b[0]}")
+            else: passed += 1; print(f"PASS webhook POST firmado ({a[0]})")
+            time.sleep(1.2)
+            ra, rb = rpc(pn, cn, "webhookInfo", {}), rpc(pr, cr, "webhookInfo", {})
+            # Solo se compara el último evento del webhook, no el estado global de conversaciones.
+            ea = (ra[1].get("result", {}).get("eventos") or ra[1].get("result", {}).get("events") or [{}])[0]
+            eb = (rb[1].get("result", {}).get("eventos") or rb[1].get("result", {}).get("events") or [{}])[0]
+            diffs = differences(normalize(ea), normalize(eb))
+            if diffs:
+                failures.append(("webhookInfo", diffs)); print("FAIL webhookInfo")
+            else: passed += 1; print("PASS webhookInfo")
+        elif args.suite == "write": checks = write_checks
+        elif args.suite == "core": checks = core
+        else: checks = smoke
+        if args.suite == "permissions":
+            users = ["comercial.a", "gerente.c", "admin"]
+            methods = [("settingsData", {}), ("usersData", {}), ("aiConfig", {}), ("aiSaveConfig", {"provider": "openai"}), ("metaSaveConfig", {"ownerId": ""}), ("saveDeal", {"cuenta": "Permiso", "valor": 1}), ("reportsData", {}), ("analyticsData", {})]
+            def user_login(port, usuario):
+                req = urllib.request.Request(f"http://127.0.0.1:{port}/api/login", data=json.dumps({"usuario": usuario, "password": "TestPass123!"}).encode(), headers={"Content-Type": "application/json", "X-Forwarded-For": "10.2.0." + str(port % 200)})
+                return urllib.request.urlopen(req, timeout=10).headers.get("Set-Cookie").split(";")[0]
+            for usuario in users:
+                un, ur = user_login(pn, usuario), user_login(pr, usuario)
+                for method, payload in methods:
+                    a, b = rpc(pn, un, method, payload), rpc(pr, ur, method, payload)
+                    label = f"{usuario}:{method}"
+                    if a[0] != b[0]: failures.append((label, [("/status", str(a[0]), str(b[0]))])); print(f"FAIL {label} status {a[0]}/{b[0]}")
+                    else: passed += 1; print(f"PASS {label} ({a[0]})")
+        else:
+            for method, payload in checks:
+                a, b = rpc(pn, cn, method, payload), rpc(pr, cr, method, payload)
+                diffs = []
+                if a[0] != b[0]: diffs.append(("/status", str(a[0]), str(b[0])))
+                diffs += differences(normalize(a[1]), normalize(b[1]))
+                if diffs:
+                    failures.append((method, diffs)); print(f"FAIL {method} status {a[0]}/{b[0]} diffs={len(diffs)}")
+                else: passed += 1; print(f"PASS {method} ({a[0]})")
         for method, diffs in failures:
             print(f"\n[{method}]")
             for p, x, y in diffs[:args.max_diffs]: print(f"  {p}: NODE={x!r} RUST={y!r}")
