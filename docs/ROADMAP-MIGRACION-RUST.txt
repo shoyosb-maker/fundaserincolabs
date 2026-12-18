@@ -29,15 +29,16 @@ ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
 Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
-6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (99 metodos RPC y
+6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (105 metodos RPC y
 rutas HTTP de demos/legales/avatares/archivos/media/webhooks). Dentro de
-7B-2C ya estan completadas y validadas la recuperacion publica de
+7B-2C/8 ya estan completadas y validadas la recuperacion publica de
 contrasena, la gestion/consulta de conversaciones y notificaciones, la
-base publica de webhooks Meta con recepcion de mensajes y el procesamiento
-de Lead Ads. Tambien se corrigieron en Node el limite de adjuntos y el
-envio SMTP de recuperacion. Quedan automatizaciones, Meta/WhatsApp,
-deliverChatMessage, tareas asincronas de audio/IA/perfil y demas
-pendientes de 7B-2C.
+base publica de webhooks Meta con recepcion de mensajes, el procesamiento
+de Lead Ads, los reportes de cartera, la importacion CSV y la
+conversion/perdida de prospectos. Tambien se corrigieron en Node el limite
+de adjuntos y el envio SMTP de recuperacion. Quedan automatizaciones,
+Meta/WhatsApp, deliverChatMessage, tareas asincronas de audio/IA/perfil,
+IA/analitica y el cierre a produccion.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -1040,18 +1041,94 @@ Pendiente de webhooks/Meta fuera de esta subfase:
 - Ordenes por WhatsApp a la IA y respuestas salientes automaticas.
 Estas tareas no afectan la ingesta ni el procesamiento Lead Ads validados.
 
+--------------------------------------------------------------------
+FASE 7B-2C/8 (PARCIAL 5) - REPORTES, CSV Y PROSPECTOS COMPLETADOS
+(commit 342dec0 en main)
+--------------------------------------------------------------------
+Alcance: informe de cartera, importacion/exportacion CSV de clientes y
+prospectos, conversion de oportunidad a cliente y perdida de oportunidad.
+Archivos nuevos/modificados:
+- rust-backend/src/reports.rs   (nuevo: reporte, plantillas, parser CSV,
+                                  preview/commit, jobs y pruebas)
+- rust-backend/src/pipeline.rs  (convertProspect/loseProspect y helpers
+                                  de pipeline pub(crate))
+- rust-backend/src/rpc.rs       (6 metodos nuevos; 105 en total,
+                                  permisos y dispatch)
+- rust-backend/src/main.rs      (mod reports)
+- rust-backend/src/admin_ops.rs (date_only pub(crate))
+- rust-backend/src/chats.rs     (format_number pub(crate))
+
+Metodos RPC portados:
+- reportsData (reports o analytics): respeta alcance de cartera propio
+  (cuentaIds de asignaciones activas reemplaza los del payload). Filtros
+  por is_demo segun modo, estado, ciudad, owner (LIKE + owner_id),
+  cliente (LIKE nombre + id), cuentaIds (vacio => sin resultados), desde y
+  hasta. Ordena por nombre, suma cartera con redondeo por fila, calcula
+  total/sinAsignar/enRiesgo y agrupaciones por departamento, ciudad,
+  propietario y riesgo con orden y limites de Node; incluye items, CSV y
+  generatedAt.
+- csvTemplate (imports): plantillas clientes y prospectos con columnas,
+  columnas obligatorias y ejemplo CSV con CRLF; default clientes.
+- csvPreview (imports): parser con BOM, deteccion de delimitador coma/
+  punto y coma/tab, comillas escapadas, saltos internos, encabezados en
+  minusculas, filas vacias omitidas y __fila. Valida tipo, encabezados,
+  limite de 2000 filas, campos obligatorios, email, codigo postal, duplicado
+  contra accounts y fila repetida en archivo; devuelve preview de hasta 50
+  validos, rechazos y rechazosCsv.
+- csvCommit (imports + edit): crea clientes/personas con direccion principal,
+  reutiliza duplicados para completar email/telefono, o crea oportunidades
+  en pipeline para prospectos respetando etapa y fallback primera etapa.
+  Registra import_jobs, auditoria importar/csv y rechazos por fila.
+- convertProspect (pipeline + edit): busca oportunidad por id sin distinguir
+  mayusculas/espacios; si accountId ya existe devuelve yaCliente sin mutar.
+  Busca cuenta por nombre e is_demo; crea CTE si no existe con salud 60,
+  riesgo Medio, contacto, owner, notas y bandera de entorno. Actualiza
+  contacto si la cuenta existente carece de el, marca ganado/convertido_at,
+  mueve a etapa ganado y recalcula pipeline; registra auditoria convertir.
+- loseProspect (pipeline + edit): exige motivo, marca perdido/motivo_perdida/
+  perdido_at, mueve a etapa perdido cuando aplica, recalcula pipeline y
+  registra auditoria perder.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de crm.db: 55 PASS / 0 FAIL.
+- Reportes: admin, permisos reports/analytics/403/401, filtros individuales
+  y combinados, cuentaIds, cartera propia por asignaciones, modo real y
+  simulacion; comparacion completa de respuesta y CSV.
+- CSV: plantillas, permisos, preview clientes/prospectos con BOM, comillas,
+  delimitadores, duplicados, campos invalidos, filas repetidas y >2000;
+  commit de ambos tipos comparando respuesta y estado SQLite de accounts,
+  account_addresses, pipelineData, import_jobs y audit_log.
+- Prospectos: permisos, 400/500, yaCliente, cuenta nueva, reutilizacion por
+  nombre, actualizacion de contacto, ganado, perdido, etapa ganado/perdido
+  y auditoria. Estado SQLite comparado tras cada mutacion.
+- Solo se normalizaron timestamps generados e ids aleatorios CTE/IMP.
+- cargo test OK: 59 pruebas unitarias en total (3 nuevas de reports).
+- Archivos, procesos, puertos y bases temporales eliminados.
+
+Quirks de Node replicados:
+- Faltan columnas obligatorias en CSV responde 500 (el mensaje no coincide
+  con su regex de validacion); Rust devuelve el mismo status y mensaje.
+- convertProspect sin nombre de cliente responde 500 con el mismo mensaje.
+- La agrupacion de reportes reproduce localeCompare de Node para nombres
+  con acentos/mayusculas mediante comparacion por niveles base/acento/caja.
+
 Pendiente dentro de 7B-2C:
 - Bloqueo de acceso y automatizaciones.
 - Meta/WhatsApp: metaData/config/templates/leads/embedded signup/test.
 - deliverChatMessage y envio saliente a canales de Meta.
-- Aceptaciones legales; reportes/CSV/IA/analitica restantes.
+- Aceptaciones legales pendientes del roadmap.
 
 --------------------------------------------------------------------
-FASE 8 - PENDIENTE: IA, ANALITICA E IMPORTACIONES
+FASE 8 (PARCIAL) - PENDIENTE: IA Y ANALITICA
 --------------------------------------------------------------------
-- Rutas de IA (proveedores/modelos), auditoria IA y herramientas.
-- Analitica, reportes, centro de mando e insights.
-- Importacion CSV/XLSX, historial e jobs de importacion.
+- Quedan 30 RPC: 8 de Meta/WhatsApp y 22 de IA/analitica/dashboards.
+- IA: aiConfig, aiSaveConfig, aiAgent, aiTest, transcribeBuffer,
+  aiPriorityPanel, aiSaveScoring, aiClientSummary, aiDailyBrief,
+  aiExtractDocument, aiUsageData, aiSaveLimit, aiMarketStudyData,
+  aiMarketStudyRun y rutas/auditoria/herramientas asociadas.
+- Analitica/dashboards: analyticsData, citySales, saveUserQuotas,
+  realDashboardData, realTeamData, realMemberProfile, realAudienceData,
+  realGlobalSearch.
 - Cualquier endpoint restante hasta cubrir todos los metodos RPC de Node.
 
 --------------------------------------------------------------------
