@@ -42,7 +42,7 @@ pub async fn agent(conn: &Connection, payload: &Value, actor: Option<&PublicUser
         return Err(AppError::bad(format!("Falta la API key de IA. Cárgala en Ajustes → Inteligencia artificial (proveedor: {label}).")));
     }
     let note = if entorno.is_empty() { " [Entorno de datos sin definir: pregunta al usuario si quiere trabajar con datos reales o de simulación.]" } else { "" };
-    if !ask_env && provider != "anthropic" {
+    if !ask_env {
         let sys = format!("{SYSTEM}{note} Entorno activo: {}. Usa las herramientas disponibles cuando necesites datos reales del CRM.", if entorno == "real" { "DATOS REALES" } else { "DATOS DE SIMULACIÓN" });
         let result = crate::ai_tools::run(conn, &sys, payload.get("history").unwrap_or(&json!([])), actor, root).await?;
         let steps = result.get("steps").cloned().unwrap_or(json!([]));

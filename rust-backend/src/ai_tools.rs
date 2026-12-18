@@ -494,6 +494,7 @@ async fn post(client: &reqwest::Client, url: &str, key: &str, body: &Value) -> R
 
 pub async fn run(conn: &Connection, system: &str, history: &Value, actor: Option<&PublicUser>, root: &Path) -> AppResult<Value> {
     let raw = raw_settings(conn); let provider = raw.get("ai_provider").map(String::as_str).filter(|s| !s.is_empty()).unwrap_or("deepseek");
+    if provider == "anthropic" { return run_anthropic(conn, system, history, actor, root, &raw).await; }
     let key_name = format!("ai_key_{provider}"); let key = raw.get(&key_name).cloned().unwrap_or_default();
     let url = if provider == "qwen" { format!("{}/chat/completions", crate::ai_core::qwen_base_for(&key, raw.get("qwen_base_url").map(String::as_str).unwrap_or(""))) } else { crate::ai_core::provider_url(provider).to_string() };
     let model = crate::ai_core::model_for_task(conn, provider, "smart");
@@ -528,6 +529,37 @@ pub async fn run(conn: &Connection, system: &str, history: &Value, actor: Option
             steps.push(json!({"name": name, "ok": result.get("ok") == Some(&Value::Bool(true)), "detalle": if result.get("ok") == Some(&Value::Bool(true)) { String::new() } else { js_or_empty(result.get("error")) }, "readonly": READONLY.contains(&name.as_str())}));
             messages.push(json!({"role": "tool", "tool_call_id": call.get("id"), "name": name, "content": result.to_string()}));
         }
+    }
+    Err(AppError::bad("La IA superó el máximo de pasos permitido."))
+}
+
+async fn run_anthropic(conn: &Connection, system: &str, history: &Value, actor: Option<&PublicUser>, root: &Path, raw: &std::collections::HashMap<String, String>) -> AppResult<Value> {
+    let key = raw.get("ai_key_anthropic").cloned().unwrap_or_default(); let model = crate::ai_core::model_for_task(conn, "anthropic", "smart");
+    let anthropic_tools: Vec<Value> = offered(actor).into_iter().filter_map(|t| { let f = t.get("function")?; Some(json!({"name": f.get("name")?, "description": f.get("description")?, "input_schema": f.get("parameters")?})) }).collect();
+    let mut messages: Vec<Value> = history.as_array().cloned().unwrap_or_default().into_iter().filter_map(|m| { let role = js_or_empty(m.get("role")); let content = js_full_string(m.get("content")).chars().take(4000).collect::<String>(); if (role == "user" || role == "assistant") && !content.is_empty() { Some(json!({"role": role, "content": content})) } else { None } }).collect();
+    if messages.is_empty() { return Err(AppError::bad("Escribe un mensaje para la IA")); }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(45)).build().map_err(|e| AppError::internal(e.to_string()))?;
+    let started = Instant::now(); let mut steps: Vec<Value> = Vec::new(); let mut input_tokens = 0i64; let mut output_tokens = 0i64;
+    for _ in 0..5 {
+        let mut body = json!({"model": model, "max_tokens": 2000, "system": system, "messages": messages, "temperature": 0.3}); if !anthropic_tools.is_empty() { body["tools"] = Value::Array(anthropic_tools.clone()); }
+        let res = client.post(crate::ai_core::provider_url("anthropic")).header("x-api-key", &key).header("anthropic-version", "2023-06-01").json(&body).send().await.map_err(|e| { let msg = if e.is_timeout() { "La IA tardó demasiado en responder. Intenta de nuevo.".to_string() } else { format!("No se pudo conectar con el proveedor de IA: {e}") }; AppError::bad(msg) })?;
+        let status = res.status(); let text = res.text().await.unwrap_or_default(); let data: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        if !status.is_success() { let detail = data.pointer("/error/message").and_then(Value::as_str).unwrap_or("sin detalle"); return Err(AppError::bad(match status.as_u16() { 401 | 403 => format!("La API key de la IA no es válida o no tiene permisos ({}): {detail}", status.as_u16()), 402 => "La cuenta de IA no tiene saldo disponible (402).".into(), 429 => "Límite de uso de la IA alcanzado (429). Espera un momento.".into(), c => format!("Error {c} del proveedor de IA: {detail}") })); }
+        input_tokens += data.pointer("/usage/input_tokens").and_then(Value::as_i64).unwrap_or(0); output_tokens += data.pointer("/usage/output_tokens").and_then(Value::as_i64).unwrap_or(0);
+        let blocks = data.get("content").and_then(Value::as_array).cloned().unwrap_or_default(); let calls: Vec<Value> = blocks.iter().filter(|b| b.get("type").and_then(Value::as_str) == Some("tool_use")).cloned().collect();
+        if calls.is_empty() {
+            let reply = blocks.iter().filter(|b| b.get("type").and_then(Value::as_str) == Some("text")).filter_map(|b| b.get("text").and_then(Value::as_str)).collect::<Vec<_>>().join("\n").trim().to_string();
+            let _ = conn.execute("INSERT INTO ai_audit (proposito, proveedor, modelo, ok, tokens, ms, actor, detalle, ts) VALUES ('agente', 'anthropic', ?, 1, ?, ?, ?, ?, ?)", rusqlite::params![model, input_tokens + output_tokens, started.elapsed().as_millis() as i64, actor.map(|u| if u.nombre.is_empty() { u.usuario.clone() } else { u.nombre.clone() }).unwrap_or_default(), if steps.is_empty() { "sin herramientas" } else { "con herramientas" }, crate::settings::now_iso()]);
+            return Ok(json!({"reply": reply, "steps": steps, "changed": steps.iter().any(|s| s["readonly"] == false), "inputTokens": input_tokens, "outputTokens": output_tokens}));
+        }
+        messages.push(json!({"role": "assistant", "content": blocks}));
+        let mut results = Vec::new();
+        for call in calls {
+            let name = js_or_empty(call.get("name")); let args = call.get("input").cloned().unwrap_or_else(|| json!({})); let result = execute(conn, &name, &args, actor, root); let ok = result.get("ok") == Some(&Value::Bool(true));
+            steps.push(json!({"name": name, "ok": ok, "detalle": if ok { String::new() } else { js_or_empty(result.get("error")) }, "readonly": READONLY.contains(&name.as_str())}));
+            results.push(json!({"type": "tool_result", "tool_use_id": call.get("id"), "content": result.to_string(), "is_error": !ok}));
+        }
+        messages.push(json!({"role": "user", "content": results}));
     }
     Err(AppError::bad("La IA superó el máximo de pasos permitido."))
 }
