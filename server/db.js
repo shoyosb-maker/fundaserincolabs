@@ -120,9 +120,10 @@ CREATE TABLE IF NOT EXISTS attachments (
   mime       TEXT NOT NULL,
   ext        TEXT NOT NULL,
   bytes      INTEGER NOT NULL,
-  kind       TEXT NOT NULL DEFAULT 'documento',
-  extracted  TEXT DEFAULT '',
-  created_at TEXT NOT NULL
+  kind        TEXT NOT NULL DEFAULT 'documento',
+  extracted   TEXT DEFAULT '',
+  created_at  TEXT NOT NULL,
+  uploaded_by TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_attach_ref ON attachments(ref_id);
 
@@ -215,6 +216,7 @@ ensureColumn('users', 'pass_temporal', "pass_temporal TEXT NOT NULL DEFAULT ''")
 ensureColumn('accounts', 'gestion', "gestion TEXT NOT NULL DEFAULT 'frio'");
 ensureColumn('accounts', 'notas_at', "notas_at TEXT NOT NULL DEFAULT ''");
 ensureColumn('accounts', 'notas_por', "notas_por TEXT NOT NULL DEFAULT ''");
+ensureColumn('attachments', 'uploaded_by', "uploaded_by TEXT NOT NULL DEFAULT ''");
 
 db.exec(`
 -- Bitácora de auditoría de cambios relevantes.

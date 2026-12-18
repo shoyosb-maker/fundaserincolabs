@@ -3794,6 +3794,7 @@ var SERVER_METHODS = {
   pipelineData: 1, saveDeal: 1, moveDeal: 1, clientPipelineData: 1, clientPipelineMove: 1,
   statesData: 1, saveState: 1,
   createAttachment: 1, deleteAttachment: 1, attachmentsFor: 1,
+  legalDocsData: 1, uploadLegalDoc: 1, deleteLegalDoc: 1,
   webhookInfo: 1, webhookSelfTest: 1, clearWebhookEvents: 1, metaTestConnection: 1, waEmbeddedSignup: 1,
   setOperationMode: 1, createAccount: 1, updateAccount: 1, deleteAccount: 1, accountDetail: 1,
   aiConfig: 1, aiAgent: 1, aiTest: 1, aiSaveConfig: 1,
@@ -6811,9 +6812,10 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'En <b>Asuntos legales</b> registra cada tema: categoría, contraparte, responsable, prioridad, estado, próxima acción y notas.',
           'En <b>Contratos</b> crea cada contrato y entra a su ficha para agregar <b>observaciones</b> con severidad y marcarlas como resueltas.',
           'En <b>Pólizas y seguros</b> lleva el control de aseguradora, número, cobertura, valor asegurado, prima y vigencias; el sistema avisa cuando están por vencer.',
-          'En <b>Checklist legal</b> está el plan paso a paso para organizar la documentación, contratos, pólizas, protección de datos y propiedad intelectual.'
+          'En <b>Checklist legal</b> está el plan paso a paso para organizar la documentación, contratos, pólizas, protección de datos y propiedad intelectual.',
+          'En cada asunto, contrato, póliza o tarea usa el botón <b>Documentos</b> (o el clip en el checklist) para subir, abrir, descargar y conservar los soportes en el CRM.'
         ] },
-        { type: 'note', text: 'Todo lo que registres se guarda en el servidor del CRM y lo ven las personas con permiso de la sección Jurídico. La información legal es confidencial: no la compartas fuera del equipo autorizado.' },
+        { type: 'note', text: 'Todo lo que registres se guarda en el servidor del CRM y lo ven las personas con permiso de la sección Jurídico. Los documentos de soporte también quedan protegidos: solo usuarios con permiso Jurídico pueden consultarlos o descargarlos. La información legal es confidencial: no la compartas fuera del equipo autorizado.' },
         { type: 'tip', text: 'La abogada se crea desde <b>Usuarios</b> con el rol <b>Jurídico</b>: solo verá esta sección. Carlos ya tiene acceso por su rol de Gerente comercial y el super usuario conserva acceso total.' }
       ],
       quick: []
@@ -22576,7 +22578,7 @@ window.CITY_TOWERS_MODEL = null;
   .jur-tab.on { background: var(--primary-container); color: #082234; border-color: transparent; }
   .jur-tab .ms { font-size: 18px; }
   .jur-tab-count { background: rgba(0,0,0,.18); border-radius: 999px; padding: 1px 7px; font-size: 11px; }
-  .jur-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .jur-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
   .jur-kpi { padding: 16px 18px; border-radius: 16px; background: var(--surface, var(--card)); border: 1px solid var(--outline-variant); }
   .jur-kpi .kpi-value { font-size: 28px; font-family: var(--font-display); margin: 4px 0 2px; }
   .jur-kpi-foot { font-size: 11.5px; color: var(--on-variant); }
@@ -22600,7 +22602,7 @@ window.CITY_TOWERS_MODEL = null;
   .jur-alert:hover { border-color: var(--primary); }
   .jur-alert > .ms { color: var(--primary); flex: 0 0 auto; }
   .jur-alert-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .jur-guide-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+  .jur-guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 8px; }
   .jur-guide-item { display: flex; gap: 9px; align-items: flex-start; }
   .jur-guide-num { width: 26px; height: 26px; border-radius: 99px; background: var(--primary-container); color: #082234; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; flex: 0 0 auto; }
   .jur-guide-item b { display: block; font-size: 12.5px; margin-bottom: 2px; }
@@ -22675,6 +22677,36 @@ window.CITY_TOWERS_MODEL = null;
   .jur-task-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
   .jur-task-arrow { display: flex; align-items: center; color: var(--on-variant); padding-right: 2px; }
   .jur-task.overdue .jur-task-title { color: var(--error, #ff8a80); }
+  .jur-task-doc { border: 0; background: transparent; color: var(--on-variant); display: inline-flex; align-items: center; gap: 2px; padding: 4px; cursor: pointer; font-family: inherit; border-radius: 8px; flex: 0 0 auto; }
+  .jur-task-doc:hover { color: var(--primary); background: rgba(var(--primary-rgb), .10); }
+  .jur-task-doc.has-docs { color: var(--primary); }
+  .jur-task-doc .ms { font-size: 18px; }
+  .jur-task-doc-count { font-size: 10.5px; font-weight: 700; }
+  .jur-docs-modal { display: flex; flex-direction: column; gap: 12px; }
+  .jur-doc-status { border-radius: 12px; padding: 9px 12px; font-size: 12px; border: 1px solid var(--outline-variant); background: var(--container); display: flex; gap: 8px; align-items: center; }
+  .jur-doc-status[hidden] { display: none !important; }
+  .jur-doc-status.ok { border-color: rgba(74, 222, 128, .35); }
+  .jur-doc-status.err { border-color: rgba(255, 138, 128, .4); }
+  .jur-doc-zone { border: 1px dashed var(--outline-variant); border-radius: 14px; padding: 14px 16px; background: rgba(255, 255, 255, .02); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .jur-doc-zone-ico { width: 40px; height: 40px; border-radius: 12px; background: rgba(var(--primary-rgb), .14); color: var(--primary); display: grid; place-items: center; flex: 0 0 auto; }
+  .jur-doc-zone-ico .ms { font-size: 22px; }
+  .jur-doc-zone-main { flex: 1; min-width: 200px; }
+  .jur-doc-zone-main b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .jur-doc-zone-main span { font-size: 11.5px; color: var(--on-variant); line-height: 1.45; display: block; }
+  .jur-doc-section-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .jur-doc-section-title h4 { margin: 0; font-family: var(--font-display); font-size: 13.5px; }
+  .jur-doc-section-title span { font-size: 11.5px; color: var(--on-variant); }
+  .jur-doc-list { display: flex; flex-direction: column; gap: 8px; }
+  .jur-doc-item { display: flex; align-items: center; gap: 10px; border: 1px solid var(--outline-variant); border-radius: 12px; padding: 10px 12px; background: var(--container); min-width: 0; flex-wrap: wrap; }
+  .jur-doc-ico { width: 38px; height: 38px; border-radius: 10px; background: rgba(var(--primary-rgb), .12); color: var(--primary); display: grid; place-items: center; flex: 0 0 auto; }
+  .jur-doc-ico .ms { font-size: 21px; }
+  .jur-doc-main { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+  .jur-doc-name { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .jur-doc-meta { font-size: 11px; color: var(--on-variant); line-height: 1.4; }
+  .jur-doc-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; align-items: center; flex: 0 0 auto; }
+  .jur-doc-strip { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; border: 1px dashed var(--outline-variant); border-radius: 14px; padding: 11px 13px; background: rgba(255, 255, 255, .02); }
+  .jur-doc-strip-main { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--on-variant); }
+  .jur-doc-strip-main > .ms { color: var(--primary); font-size: 22px; }
   @media (max-width: 900px) {
     .jur-kpi-grid, .jur-grid-2, .jur-grid-3, .jur-list, .jur-guide-grid, .jur-detail-grid, .jur-form-grid { grid-template-columns: 1fr; }
     .jur-phase-head { flex-direction: column; }
@@ -22682,15 +22714,74 @@ window.CITY_TOWERS_MODEL = null;
     .jur-obs-form { grid-template-columns: 1fr; }
     .jur-item-head { flex-direction: column; }
     .jur-badges { justify-content: flex-start; }
+    .jur-doc-actions { width: 100%; justify-content: flex-start; }
   }
 </style>
 <script>
 (function () {
   'use strict';
 
-  var JUR_DEFAULT = {"version": 1, "titulo": "Gestión Jurídica — Fundaserinco", "objetivo": "Centralizar los asuntos legales de Fundaserinco: contratos y sus observaciones, pólizas y seguros, conceptos, riesgos y el plan de organización jurídica, con responsables, fechas y trazabilidad.", "inicio": "2026-12-19", "actualizado": "2026-12-18T20:00:00.000Z", "equipo": [{"id": "super", "nombre": "Super usuario", "rol": "Administrador legal", "descripcion": "Control total de la sección, permisos, aprobaciones finales y acceso a toda la información jurídica.", "icono": "shield_person"}, {"id": "carlos", "nombre": "Carlos Rueda", "rol": "Gerente comercial", "descripcion": "Lidera contratos con clientes, pólizas y seguros, y coordina las consultas y revisiones con la abogada.", "icono": "business_center"}, {"id": "abogada", "nombre": "Abogada · Asesoría jurídica", "rol": "Jurídico · usuario por asignar", "descripcion": "Revisa contratos, registra observaciones, emite conceptos y hace seguimiento al checklist legal.", "icono": "gavel"}], "fases": [{"id": "f1", "orden": 1, "nombre": "Fase 1 · Bases y documentación corporativa", "resumen": "Ordenar los documentos societarios, la representación legal y el protocolo de consultas jurídicas.", "semanas": "Semana 1", "color": "#4EA8DE"}, {"id": "f2", "orden": 2, "nombre": "Fase 2 · Pólizas y seguros", "resumen": "Inventariar, revisar coberturas y programar renovaciones de las pólizas y seguros de la empresa.", "semanas": "Semanas 1 a 2", "color": "#F48A56"}, {"id": "f3", "orden": 3, "nombre": "Fase 3 · Contratos y observaciones", "resumen": "Estandarizar plantillas, revisar contratos vigentes y gestionar observaciones con responsables y cierre.", "semanas": "Semanas 2 a 3", "color": "#0086C8"}, {"id": "f4", "orden": 4, "nombre": "Fase 4 · Protección de datos y cumplimiento", "resumen": "Revisar protección de datos personales, privacidad, confidencialidad y obligaciones laborales.", "semanas": "Semanas 3 a 4", "color": "#8B5CF6"}, {"id": "f5", "orden": 5, "nombre": "Fase 5 · Propiedad intelectual y marca", "resumen": "Verificar la marca, derechos de autor sobre software y contenidos, licencias y activos digitales.", "semanas": "Semanas 4 a 5", "color": "#10B981"}, {"id": "f6", "orden": 6, "nombre": "Fase 6 · Seguimiento y control", "resumen": "Definir revisiones periódicas, informe de riesgos legales y archivo de conceptos y soportes.", "semanas": "Semanas 5 a 6", "color": "#EAB308"}], "asuntos": [], "contratos": [], "polizas": [], "checklist": [{"id": "j1", "fase": "f1", "titulo": "Confirmar documentos societarios y representación legal", "paso": "1. Descarga el certificado de existencia y representación legal actualizado de la Cámara de Comercio.\n2. Revisa el RUT y confirma que la actividad económica corresponda a ingeniería y tecnología.\n3. Verifica quién es el representante legal y si existen poderes o facultades para firmar contratos.\n4. Guarda los soportes en la carpeta legal digital.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-19", "nota": ""}, {"id": "j2", "fase": "f1", "titulo": "Crear la carpeta legal digital organizada", "paso": "1. Crea una carpeta en Drive llamada «Fundaserinco · Jurídico».\n2. Crea subcarpetas: 01 Societario y tributario, 02 Contratos, 03 Pólizas y seguros, 04 Laboral, 05 Propiedad intelectual y 06 Conceptos y actas.\n3. Compártela con el super usuario, Carlos y la abogada con permisos de edición.\n4. Registra el enlace en la nota de este espacio.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-20", "nota": ""}, {"id": "j3", "fase": "f1", "titulo": "Definir protocolo de consultas y aprobaciones legales", "paso": "1. Define qué asuntos debe revisar siempre la abogada: contratos nuevos, cambios de alcance, reclamaciones, pólizas y temas laborales.\n2. Acuerda el canal de solicitud (correo o este espacio del CRM) y la información mínima: contraparte, documento, monto, fecha límite y riesgo.\n3. Define quién aprueba cada tipo de contrato y quién autoriza la firma.\n4. Comunica el protocolo al equipo.", "responsable": "Super usuario y Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-22", "nota": ""}, {"id": "j4", "fase": "f1", "titulo": "Elaborar el inventario de contratos vigentes", "paso": "1. Reúne todos los contratos activos con clientes, proveedores, aliados y colaboradores.\n2. Anota para cada uno: contraparte, objeto, valor, vigencia, responsable y estado de firma.\n3. Regístralos en la pestaña «Contratos» de este espacio.\n4. Marca cuáles tienen observaciones pendientes o cláusulas por revisar.", "responsable": "Carlos y Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-23", "nota": ""}, {"id": "j5", "fase": "f2", "titulo": "Inventariar las pólizas y seguros vigentes", "paso": "1. Solicita a la aseguradora o corredor la lista de pólizas activas de Fundaserinco.\n2. Revisa cuáles existen: responsabilidad civil profesional o general, todo riesgo, cumplimiento, vehículos, vida o salud, arrendamiento, equipos.\n3. Anota aseguradora, número, cobertura, valor asegurado, prima y vigencia.\n4. Identifica qué riesgos del negocio están cubiertos y cuáles no.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-24", "nota": ""}, {"id": "j6", "fase": "f2", "titulo": "Registrar cada póliza en la pestaña Pólizas y seguros", "paso": "1. Entra a la pestaña «Pólizas y seguros» y pulsa «Nueva póliza».\n2. Completa nombre, tipo, aseguradora, número, cobertura, valor asegurado, prima y vigencias.\n3. Adjunta el enlace del PDF de la carátula y condiciones en «Enlace del documento».\n4. Asigna un responsable de seguimiento y guarda.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-27", "nota": ""}, {"id": "j7", "fase": "f2", "titulo": "Revisar coberturas frente a actividades y riesgos reales", "paso": "1. La abogada revisa exclusiones, límites de responsabilidad, deducibles y requisitos de reclamación.\n2. Compara las coberturas con los proyectos, servicios, trabajos en campo y uso de tecnología que realiza Fundaserinco.\n3. Anota recomendaciones y riesgos no cubiertos en «Notas» de cada póliza.\n4. Comparte conclusiones con Carlos y el super usuario.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-30", "nota": ""}, {"id": "j8", "fase": "f2", "titulo": "Cotizar pólizas faltantes según el riesgo del negocio", "paso": "1. Con base en la revisión anterior, define qué pólizas faltan o deben ampliarse (por ejemplo RC profesional, cumplimiento de contratos o equipos).\n2. Solicita cotizaciones a por lo menos dos corredores de seguros.\n3. Compara cobertura, prima, deducible y requisitos.\n4. Presenta la recomendación al super usuario para decisión.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-08", "nota": ""}, {"id": "j9", "fase": "f2", "titulo": "Programar renovaciones y alertas de vencimiento", "paso": "1. Revisa en el resumen de este espacio las pólizas «Por vencer».\n2. Anota en el calendario recordatorios a 60, 30 y 8 días antes del vencimiento.\n3. Define quién solicita la renovación y quién revisa las nuevas condiciones.\n4. Actualiza la póliza en el CRM cuando se renueve.", "responsable": "Carlos y Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-12", "nota": ""}, {"id": "j10", "fase": "f3", "titulo": "Estandarizar plantillas de contratos", "paso": "1. Crea plantillas base: prestación de servicios, suministro, orden de compra o trabajo, confidencialidad (NDA) y acuerdo comercial.\n2. Incluye cláusulas de objeto, alcance, entregables, pagos, garantía, responsabilidad, confidencialidad, protección de datos, terminación y solución de controversias.\n3. La abogada revisa y aprueba cada plantilla.\n4. Guarda las versiones oficiales en la carpeta legal y enlázalas en la nota del espacio.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-05", "nota": ""}, {"id": "j11", "fase": "f3", "titulo": "Revisar los contratos vigentes con clientes", "paso": "1. Prioriza los contratos de mayor valor o con cláusulas especiales.\n2. Revisa alcance, plazos, entregables, pagos, garantías, multas, responsabilidad e indemnidad.\n3. Registra cada observación en la ficha del contrato con severidad alta, media o baja.\n4. Acuerda con Carlos las respuestas o ajustes con el cliente y marca cada observación como resuelta al cerrarla.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-09", "nota": ""}, {"id": "j12", "fase": "f3", "titulo": "Revisar contratos con proveedores y subcontratistas", "paso": "1. Verifica que los proveedores y subcontratistas tengan contrato escrito con alcance, plazos y valor.\n2. Revisa que exijan confidencialidad, cumplimiento legal, seguridad en el trabajo y protección de datos.\n3. Registra los contratos y sus observaciones en el CRM.\n4. Solicita actualizar los que estén desactualizados o sin firmar.", "responsable": "Carlos y Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-13", "nota": ""}, {"id": "j13", "fase": "f3", "titulo": "Poner en marcha el flujo de observaciones a contratos", "paso": "1. Cuando llegue un contrato, créalo en la pestaña «Contratos» con estado «En revisión».\n2. La abogada agrega cada observación en la ficha con severidad y la deja «Abierta».\n3. Carlos responde o negocia con la contraparte y comenta la respuesta en la observación.\n4. Cuando se resuelva, marca la observación como «Resuelta» y cambia el contrato a «Aprobado» o «Firmado».", "responsable": "Super usuario y Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-15", "nota": ""}, {"id": "j14", "fase": "f3", "titulo": "Definir la matriz de aprobación y firma de contratos", "paso": "1. Define por monto y tipo de contrato quién revisa, quién aprueba y quién firma.\n2. Verifica las facultades del representante legal para firmar.\n3. Deja copia firmada y versión final en la carpeta legal.\n4. Actualiza el estado del contrato en el CRM y guarda el enlace del documento final.", "responsable": "Super usuario y Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-16", "nota": ""}, {"id": "j15", "fase": "f3", "titulo": "Revisar acuerdos de confidencialidad del equipo y aliados", "paso": "1. Verifica que colaboradores, desarrolladores, diseñadores y aliados tengan acuerdo de confidencialidad y cesión de derechos sobre entregables.\n2. Revisa que los contratos incluyan confidencialidad durante y después de la relación.\n3. Identifica quién falta por firmar y envía el documento.\n4. Archiva los acuerdos firmados en la carpeta legal.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-20", "nota": ""}, {"id": "j16", "fase": "f4", "titulo": "Revisar la política de tratamiento de datos personales", "paso": "1. Identifica qué datos personales maneja Fundaserinco: clientes, prospectos, empleados, proveedores y usuarios del CRM.\n2. Revisa la política de tratamiento y el aviso de privacidad conforme a la Ley 1581 de 2012 y normas colombianas aplicables.\n3. Define finalidades, tiempo de conservación, responsable del tratamiento y canal para ejercer derechos.\n4. Publica la política en el sitio web y en los canales donde se recojan datos.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-22", "nota": ""}, {"id": "j17", "fase": "f4", "titulo": "Revisar avisos de privacidad en el sitio web y el CRM", "paso": "1. Verifica que el sitio web, formularios, WhatsApp y CRM informen cómo se tratan los datos.\n2. Revisa que exista autorización o base legal para el tratamiento y para el envío de comunicaciones comerciales.\n3. Ajusta textos y enlaces de privacidad que hagan falta.\n4. Documenta los cambios en la carpeta legal.", "responsable": "Carlos y Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-25", "nota": ""}, {"id": "j18", "fase": "f4", "titulo": "Revisar accesos, permisos y confidencialidad de la información", "paso": "1. Revisa quién tiene acceso al CRM, correo, archivos y herramientas internas.\n2. Confirma que cada persona tenga solo los permisos necesarios para su rol.\n3. Define qué información es confidencial y cómo se comparte con terceros.\n4. Desactiva accesos de personas que ya no colaboran con la empresa.", "responsable": "Super usuario", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-27", "nota": ""}, {"id": "j19", "fase": "f4", "titulo": "Verificar obligaciones laborales y de seguridad social", "paso": "1. Revisa contratos de trabajo, afiliaciones a EPS, pensión y ARL de los colaboradores.\n2. Confirma que existan reglamento interno y elementos de protección cuando aplique.\n3. Revisa el calendario de obligaciones laborales y parafiscales.\n4. Anota vencimientos o pendientes en este espacio.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-29", "nota": ""}, {"id": "j20", "fase": "f5", "titulo": "Verificar el registro de la marca Fundaserinco ante la SIC", "paso": "1. Consulta en la Superintendencia de Industria y Comercio si la marca Fundaserinco está registrada o en trámite.\n2. Identifica las clases de Niza que cubren los servicios y productos actuales.\n3. Si no está registrada, solicita cotización y prepara la solicitud de registro.\n4. Archiva el certificado o número de radicado en la carpeta legal.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-02-02", "nota": ""}, {"id": "j21", "fase": "f5", "titulo": "Revisar derechos de autor sobre software, diseños y contenidos", "paso": "1. Identifica el software, diseños, planos, fotografías, videos y contenidos que produce Fundaserinco.\n2. Verifica que los contratos con colaboradores y proveedores cedan o licencien claramente los derechos de uso.\n3. Registra o protege los activos más importantes cuando aplique.\n4. Archiva soportes de autoría y licencias.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-05", "nota": ""}, {"id": "j22", "fase": "f5", "titulo": "Revisar licencias de software y cuentas digitales", "paso": "1. Haz una lista de software y servicios que usa la empresa: CRM, IA, diseño, nube, correo, dominios y hosting.\n2. Verifica que las licencias sean legales y estén a nombre de Fundaserinco, no de una persona particular.\n3. Revisa métodos de pago, renovaciones y accesos de administrador.\n4. Documenta las licencias críticas en la carpeta legal.", "responsable": "Super usuario", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-06", "nota": ""}, {"id": "j23", "fase": "f6", "titulo": "Definir revisión legal trimestral e informe de riesgos", "paso": "1. Agenda una reunión trimestral entre super usuario, Carlos y la abogada.\n2. Revisa el resumen de este espacio: asuntos activos, contratos, observaciones abiertas, pólizas por vencer y checklist.\n3. Anota riesgos legales, decisiones y acciones en la nota del equipo.\n4. Actualiza el checklist y las fechas cuando sea necesario.", "responsable": "Super usuario y Carlos", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-10", "nota": ""}, {"id": "j24", "fase": "f6", "titulo": "Archivar conceptos, actas y soportes legales", "paso": "1. Guarda en la carpeta legal los conceptos de la abogada, actas, acuerdos y comunicaciones relevantes.\n2. Nombra los archivos con fecha y tema para encontrarlos fácilmente.\n3. Registra en este espacio los asuntos cerrados y las conclusiones importantes.\n4. Conserva los documentos según los plazos legales aplicables.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "baja", "fechaLimite": "2027-02-12", "nota": ""}], "nota": "Canal de coordinación legal: Carlos y la abogada registran aquí cada asunto, contrato, observación o póliza. El super usuario controla los permisos y las aprobaciones finales. Revisión semanal los viernes."};
+  var JUR_DEFAULT = {
+  "version": 1,
+  "titulo": "Gestión Jurídica — Fundaserinco",
+  "objetivo": "Centralizar los asuntos legales de Fundaserinco: contratos y sus observaciones, pólizas y seguros, conceptos, riesgos y el plan de organización jurídica, con responsables, fechas y trazabilidad.",
+  "inicio": "2026-12-19",
+  "actualizado": "2026-12-18T20:00:00.000Z",
+  "equipo": [
+    {"id": "super", "nombre": "Super usuario", "rol": "Administrador legal", "descripcion": "Control total de la sección, permisos, aprobaciones finales y acceso a toda la información jurídica.", "icono": "shield_person"},
+    {"id": "carlos", "nombre": "Carlos Rueda", "rol": "Gerente comercial", "descripcion": "Lidera contratos con clientes, pólizas y seguros, y coordina las consultas y revisiones con la abogada.", "icono": "business_center"},
+    {"id": "abogada", "nombre": "Abogada · Asesoría jurídica", "rol": "Jurídico · usuario por asignar", "descripcion": "Revisa contratos, registra observaciones, emite conceptos y hace seguimiento al checklist legal.", "icono": "gavel"}
+  ],
+  "fases": [
+    {"id": "f1", "orden": 1, "nombre": "Fase 1 · Bases y documentación corporativa", "resumen": "Ordenar los documentos societarios, la representación legal y el protocolo de consultas jurídicas.", "semanas": "Semana 1", "color": "#4EA8DE"},
+    {"id": "f2", "orden": 2, "nombre": "Fase 2 · Pólizas y seguros", "resumen": "Inventariar, revisar coberturas y programar renovaciones de las pólizas y seguros de la empresa.", "semanas": "Semanas 1 a 2", "color": "#F48A56"},
+    {"id": "f3", "orden": 3, "nombre": "Fase 3 · Contratos y observaciones", "resumen": "Estandarizar plantillas, revisar contratos vigentes y gestionar observaciones con responsables y cierre.", "semanas": "Semanas 2 a 3", "color": "#0086C8"},
+    {"id": "f4", "orden": 4, "nombre": "Fase 4 · Protección de datos y cumplimiento", "resumen": "Revisar protección de datos personales, privacidad, confidencialidad y obligaciones laborales.", "semanas": "Semanas 3 a 4", "color": "#8B5CF6"},
+    {"id": "f5", "orden": 5, "nombre": "Fase 5 · Propiedad intelectual y marca", "resumen": "Verificar la marca, derechos de autor sobre software y contenidos, licencias y activos digitales.", "semanas": "Semanas 4 a 5", "color": "#10B981"},
+    {"id": "f6", "orden": 6, "nombre": "Fase 6 · Seguimiento y control", "resumen": "Definir revisiones periódicas, informe de riesgos legales y archivo de conceptos y soportes.", "semanas": "Semanas 5 a 6", "color": "#EAB308"}
+  ],
+  "asuntos": [],
+  "contratos": [],
+  "polizas": [],
+  "checklist": [
+    {"id": "j1", "fase": "f1", "titulo": "Confirmar documentos societarios y representación legal", "paso": "1. Descarga el certificado de existencia y representación legal actualizado de la Cámara de Comercio.\n2. Revisa el RUT y confirma que la actividad económica corresponda a ingeniería y tecnología.\n3. Verifica quién es el representante legal y si existen poderes o facultades para firmar contratos.\n4. Guarda los soportes en la carpeta legal digital.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-19", "nota": ""},
+    {"id": "j2", "fase": "f1", "titulo": "Crear la carpeta legal digital organizada", "paso": "1. Crea una carpeta en Drive llamada «Fundaserinco · Jurídico».\n2. Crea subcarpetas: 01 Societario y tributario, 02 Contratos, 03 Pólizas y seguros, 04 Laboral, 05 Propiedad intelectual y 06 Conceptos y actas.\n3. Compártela con el super usuario, Carlos y la abogada con permisos de edición.\n4. Registra el enlace en la nota de este espacio.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-20", "nota": ""},
+    {"id": "j3", "fase": "f1", "titulo": "Definir protocolo de consultas y aprobaciones legales", "paso": "1. Define qué asuntos debe revisar siempre la abogada: contratos nuevos, cambios de alcance, reclamaciones, pólizas y temas laborales.\n2. Acuerda el canal de solicitud (correo o este espacio del CRM) y la información mínima: contraparte, documento, monto, fecha límite y riesgo.\n3. Define quién aprueba cada tipo de contrato y quién autoriza la firma.\n4. Comunica el protocolo al equipo.", "responsable": "Super usuario y Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-22", "nota": ""},
+    {"id": "j4", "fase": "f1", "titulo": "Elaborar el inventario de contratos vigentes", "paso": "1. Reúne todos los contratos activos con clientes, proveedores, aliados y colaboradores.\n2. Anota para cada uno: contraparte, objeto, valor, vigencia, responsable y estado de firma.\n3. Regístralos en la pestaña «Contratos» de este espacio.\n4. Marca cuáles tienen observaciones pendientes o cláusulas por revisar.", "responsable": "Carlos y Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-23", "nota": ""},
+    {"id": "j5", "fase": "f2", "titulo": "Inventariar las pólizas y seguros vigentes", "paso": "1. Solicita a la aseguradora o corredor la lista de pólizas activas de Fundaserinco.\n2. Revisa cuáles existen: responsabilidad civil profesional o general, todo riesgo, cumplimiento, vehículos, vida o salud, arrendamiento, equipos.\n3. Anota aseguradora, número, cobertura, valor asegurado, prima y vigencia.\n4. Identifica qué riesgos del negocio están cubiertos y cuáles no.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-24", "nota": ""},
+    {"id": "j6", "fase": "f2", "titulo": "Registrar cada póliza en la pestaña Pólizas y seguros", "paso": "1. Entra a la pestaña «Pólizas y seguros» y pulsa «Nueva póliza».\n2. Completa nombre, tipo, aseguradora, número, cobertura, valor asegurado, prima y vigencias.\n3. Adjunta el enlace del PDF de la carátula y condiciones en «Enlace del documento».\n4. Asigna un responsable de seguimiento y guarda.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-27", "nota": ""},
+    {"id": "j7", "fase": "f2", "titulo": "Revisar coberturas frente a actividades y riesgos reales", "paso": "1. La abogada revisa exclusiones, límites de responsabilidad, deducibles y requisitos de reclamación.\n2. Compara las coberturas con los proyectos, servicios, trabajos en campo y uso de tecnología que realiza Fundaserinco.\n3. Anota recomendaciones y riesgos no cubiertos en «Notas» de cada póliza.\n4. Comparte conclusiones con Carlos y el super usuario.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-30", "nota": ""},
+    {"id": "j8", "fase": "f2", "titulo": "Cotizar pólizas faltantes según el riesgo del negocio", "paso": "1. Con base en la revisión anterior, define qué pólizas faltan o deben ampliarse (por ejemplo RC profesional, cumplimiento de contratos o equipos).\n2. Solicita cotizaciones a por lo menos dos corredores de seguros.\n3. Compara cobertura, prima, deducible y requisitos.\n4. Presenta la recomendación al super usuario para decisión.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-08", "nota": ""},
+    {"id": "j9", "fase": "f2", "titulo": "Programar renovaciones y alertas de vencimiento", "paso": "1. Revisa en el resumen de este espacio las pólizas «Por vencer».\n2. Anota en el calendario recordatorios a 60, 30 y 8 días antes del vencimiento.\n3. Define quién solicita la renovación y quién revisa las nuevas condiciones.\n4. Actualiza la póliza en el CRM cuando se renueve.", "responsable": "Carlos y Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-12", "nota": ""},
+    {"id": "j10", "fase": "f3", "titulo": "Estandarizar plantillas de contratos", "paso": "1. Crea plantillas base: prestación de servicios, suministro, orden de compra o trabajo, confidencialidad (NDA) y acuerdo comercial.\n2. Incluye cláusulas de objeto, alcance, entregables, pagos, garantía, responsabilidad, confidencialidad, protección de datos, terminación y solución de controversias.\n3. La abogada revisa y aprueba cada plantilla.\n4. Guarda las versiones oficiales en la carpeta legal y enlázalas en la nota del espacio.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-05", "nota": ""},
+    {"id": "j11", "fase": "f3", "titulo": "Revisar los contratos vigentes con clientes", "paso": "1. Prioriza los contratos de mayor valor o con cláusulas especiales.\n2. Revisa alcance, plazos, entregables, pagos, garantías, multas, responsabilidad e indemnidad.\n3. Registra cada observación en la ficha del contrato con severidad alta, media o baja.\n4. Acuerda con Carlos las respuestas o ajustes con el cliente y marca cada observación como resuelta al cerrarla.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-09", "nota": ""},
+    {"id": "j12", "fase": "f3", "titulo": "Revisar contratos con proveedores y subcontratistas", "paso": "1. Verifica que los proveedores y subcontratistas tengan contrato escrito con alcance, plazos y valor.\n2. Revisa que exijan confidencialidad, cumplimiento legal, seguridad en el trabajo y protección de datos.\n3. Registra los contratos y sus observaciones en el CRM.\n4. Solicita actualizar los que estén desactualizados o sin firmar.", "responsable": "Carlos y Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-13", "nota": ""},
+    {"id": "j13", "fase": "f3", "titulo": "Poner en marcha el flujo de observaciones a contratos", "paso": "1. Cuando llegue un contrato, créalo en la pestaña «Contratos» con estado «En revisión».\n2. La abogada agrega cada observación en la ficha con severidad y la deja «Abierta».\n3. Carlos responde o negocia con la contraparte y comenta la respuesta en la observación.\n4. Cuando se resuelva, marca la observación como «Resuelta» y cambia el contrato a «Aprobado» o «Firmado».", "responsable": "Super usuario y Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-15", "nota": ""},
+    {"id": "j14", "fase": "f3", "titulo": "Definir la matriz de aprobación y firma de contratos", "paso": "1. Define por monto y tipo de contrato quién revisa, quién aprueba y quién firma.\n2. Verifica las facultades del representante legal para firmar.\n3. Deja copia firmada y versión final en la carpeta legal.\n4. Actualiza el estado del contrato en el CRM y guarda el enlace del documento final.", "responsable": "Super usuario y Carlos", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-16", "nota": ""},
+    {"id": "j15", "fase": "f3", "titulo": "Revisar acuerdos de confidencialidad del equipo y aliados", "paso": "1. Verifica que colaboradores, desarrolladores, diseñadores y aliados tengan acuerdo de confidencialidad y cesión de derechos sobre entregables.\n2. Revisa que los contratos incluyan confidencialidad durante y después de la relación.\n3. Identifica quién falta por firmar y envía el documento.\n4. Archiva los acuerdos firmados en la carpeta legal.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-20", "nota": ""},
+    {"id": "j16", "fase": "f4", "titulo": "Revisar la política de tratamiento de datos personales", "paso": "1. Identifica qué datos personales maneja Fundaserinco: clientes, prospectos, empleados, proveedores y usuarios del CRM.\n2. Revisa la política de tratamiento y el aviso de privacidad conforme a la Ley 1581 de 2012 y normas colombianas aplicables.\n3. Define finalidades, tiempo de conservación, responsable del tratamiento y canal para ejercer derechos.\n4. Publica la política en el sitio web y en los canales donde se recojan datos.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-22", "nota": ""},
+    {"id": "j17", "fase": "f4", "titulo": "Revisar avisos de privacidad en el sitio web y el CRM", "paso": "1. Verifica que el sitio web, formularios, WhatsApp y CRM informen cómo se tratan los datos.\n2. Revisa que exista autorización o base legal para el tratamiento y para el envío de comunicaciones comerciales.\n3. Ajusta textos y enlaces de privacidad que hagan falta.\n4. Documenta los cambios en la carpeta legal.", "responsable": "Carlos y Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-25", "nota": ""},
+    {"id": "j18", "fase": "f4", "titulo": "Revisar accesos, permisos y confidencialidad de la información", "paso": "1. Revisa quién tiene acceso al CRM, correo, archivos y herramientas internas.\n2. Confirma que cada persona tenga solo los permisos necesarios para su rol.\n3. Define qué información es confidencial y cómo se comparte con terceros.\n4. Desactiva accesos de personas que ya no colaboran con la empresa.", "responsable": "Super usuario", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-27", "nota": ""},
+    {"id": "j19", "fase": "f4", "titulo": "Verificar obligaciones laborales y de seguridad social", "paso": "1. Revisa contratos de trabajo, afiliaciones a EPS, pensión y ARL de los colaboradores.\n2. Confirma que existan reglamento interno y elementos de protección cuando aplique.\n3. Revisa el calendario de obligaciones laborales y parafiscales.\n4. Anota vencimientos o pendientes en este espacio.", "responsable": "Carlos", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-29", "nota": ""},
+    {"id": "j20", "fase": "f5", "titulo": "Verificar el registro de la marca Fundaserinco ante la SIC", "paso": "1. Consulta en la Superintendencia de Industria y Comercio si la marca Fundaserinco está registrada o en trámite.\n2. Identifica las clases de Niza que cubren los servicios y productos actuales.\n3. Si no está registrada, solicita cotización y prepara la solicitud de registro.\n4. Archiva el certificado o número de radicado en la carpeta legal.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-02-02", "nota": ""},
+    {"id": "j21", "fase": "f5", "titulo": "Revisar derechos de autor sobre software, diseños y contenidos", "paso": "1. Identifica el software, diseños, planos, fotografías, videos y contenidos que produce Fundaserinco.\n2. Verifica que los contratos con colaboradores y proveedores cedan o licencien claramente los derechos de uso.\n3. Registra o protege los activos más importantes cuando aplique.\n4. Archiva soportes de autoría y licencias.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-05", "nota": ""},
+    {"id": "j22", "fase": "f5", "titulo": "Revisar licencias de software y cuentas digitales", "paso": "1. Haz una lista de software y servicios que usa la empresa: CRM, IA, diseño, nube, correo, dominios y hosting.\n2. Verifica que las licencias sean legales y estén a nombre de Fundaserinco, no de una persona particular.\n3. Revisa métodos de pago, renovaciones y accesos de administrador.\n4. Documenta las licencias críticas en la carpeta legal.", "responsable": "Super usuario", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-06", "nota": ""},
+    {"id": "j23", "fase": "f6", "titulo": "Definir revisión legal trimestral e informe de riesgos", "paso": "1. Agenda una reunión trimestral entre super usuario, Carlos y la abogada.\n2. Revisa el resumen de este espacio: asuntos activos, contratos, observaciones abiertas, pólizas por vencer y checklist.\n3. Anota riesgos legales, decisiones y acciones en la nota del equipo.\n4. Actualiza el checklist y las fechas cuando sea necesario.", "responsable": "Super usuario y Carlos", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-10", "nota": ""},
+    {"id": "j24", "fase": "f6", "titulo": "Archivar conceptos, actas y soportes legales", "paso": "1. Guarda en la carpeta legal los conceptos de la abogada, actas, acuerdos y comunicaciones relevantes.\n2. Nombra los archivos con fecha y tema para encontrarlos fácilmente.\n3. Registra en este espacio los asuntos cerrados y las conclusiones importantes.\n4. Conserva los documentos según los plazos legales aplicables.", "responsable": "Abogada", "estado": "pendiente", "prioridad": "baja", "fechaLimite": "2027-02-12", "nota": ""}
+  ],
+  "nota": "Canal de coordinación legal: Carlos y la abogada registran aquí cada asunto, contrato, observación o póliza. El super usuario controla los permisos y las aprobaciones finales. Revisión semanal los viernes."
+};
   var JUR = { tab: 'resumen', asuntoEstado: 'todos', contratoEstado: 'todos', polizaEstado: 'todas', resp: 'todos', tareaEstado: 'todos' };
   var JUR_RESPONSABLES = ['Super usuario', 'Carlos', 'Abogada', 'Carlos y Abogada', 'Super usuario y Abogada', 'Super usuario y Carlos'];
+  var JUR_DOC_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'txt', 'csv', 'tsv', 'md', 'json', 'xml', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'tif', 'tiff', 'zip'];
+  var JUR_DOC_ACCEPT = '.' + JUR_DOC_EXTENSIONS.join(',');
+  var JUR_DOC_MAX_BYTES = 12 * 1024 * 1024;
+  var JUR_DOC_TIPOS = {
+    asunto: { label: 'Asunto legal', icon: 'gavel' },
+    contrato: { label: 'Contrato', icon: 'description' },
+    poliza: { label: 'Póliza o seguro', icon: 'health_and_safety' },
+    tarea: { label: 'Tarea del checklist', icon: 'checklist' }
+  };
 
   var JUR_TIPOS_ASUNTO = [
     { key: 'contrato', label: 'Contrato', icon: 'description' },
@@ -22769,6 +22860,40 @@ window.CITY_TOWERS_MODEL = null;
     for (var i = 0; i < arr.length; i++) { if (String(arr[i].id) === String(id)) return arr[i]; }
     return null;
   }
+  function jurDocs() { return Array.isArray(window.__JUR_DOCS) ? window.__JUR_DOCS : []; }
+  function jurRef(tipo, id) { return 'legal:' + tipo + ':' + id; }
+  function jurDocsDe(tipo, id) {
+    var ref = jurRef(tipo, id);
+    return jurDocs().filter(function (d) { return d && String(d.refId || '') === ref; });
+  }
+  function jurDocExt(d) { return String((d && d.ext) || '').toLowerCase(); }
+  function jurDocPrevisualizable(d) {
+    return ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'md', 'csv'].indexOf(jurDocExt(d)) >= 0;
+  }
+  function jurDocIcono(d) {
+    var ext = jurDocExt(d);
+    if (ext === 'pdf') return 'picture_as_pdf';
+    if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'tif', 'tiff'].indexOf(ext) >= 0) return 'image';
+    if (['xls', 'xlsx', 'ods', 'csv', 'tsv'].indexOf(ext) >= 0) return 'table_chart';
+    if (['ppt', 'pptx', 'odp'].indexOf(ext) >= 0) return 'slideshow';
+    if (ext === 'zip') return 'folder_zip';
+    if (['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'json', 'xml'].indexOf(ext) >= 0) return 'description';
+    return 'attach_file';
+  }
+  function jurTamano(bytes) {
+    var n = Number(bytes) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+  function jurLeerArchivo(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(new Error('No se pudo leer el archivo')); };
+      reader.readAsDataURL(file);
+    });
+  }
   function jurTipoAsunto(key) { return jurFind(JUR_TIPOS_ASUNTO, key) || JUR_TIPOS_ASUNTO[JUR_TIPOS_ASUNTO.length - 1]; }
   function jurTarea(ws, id) { return jurFind(ws.checklist, id); }
   function jurContrato(ws, id) { return jurFind(ws.contratos, id); }
@@ -22845,6 +22970,7 @@ window.CITY_TOWERS_MODEL = null;
     stats.tareasTotal = ws.checklist.length;
     stats.tareasHechas = ws.checklist.filter(function (t) { return t.estado === 'hecha'; }).length;
     stats.pct = ws.checklist.length ? Math.round(stats.tareasHechas * 100 / ws.checklist.length) : 0;
+    stats.documentos = jurDocs().length;
     stats.porResp = {};
     (ws.equipo || []).forEach(function (m) {
       var first = String(m.nombre || '').split(/\s+/)[0];
@@ -22930,7 +23056,8 @@ window.CITY_TOWERS_MODEL = null;
       ['Registra los asuntos', 'En «Asuntos legales» guarda consultas, reclamaciones, temas societarios, laborales, tributarios o de propiedad intelectual.'],
       ['Controla contratos y observaciones', 'Crea cada contrato y agrega observaciones con severidad; márcalas como resueltas cuando se cierren.'],
       ['Vigila pólizas y seguros', 'Registra coberturas, primas y vigencias. El resumen te avisa cuando una póliza está por vencer.'],
-      ['Sigue el checklist legal', 'Marca las tareas a medida que avanzas y asigna responsables entre Carlos, la abogada y el super usuario.']
+      ['Sigue el checklist legal', 'Marca las tareas a medida que avanzas y asigna responsables entre Carlos, la abogada y el super usuario.'],
+      ['Adjunta los soportes', 'En cada asunto, contrato, póliza o tarea usa el botón de documentos para subir y conservar los archivos de soporte.']
     ].map(function (g, i) {
       return '<div class="jur-guide-item"><span class="jur-guide-num">' + (i + 1) + '</span><div><b>' + g[0] + '</b><span>' + g[1] + '</span></div></div>';
     }).join('');
@@ -22941,6 +23068,7 @@ window.CITY_TOWERS_MODEL = null;
         jurKpi('description', 'Contratos en revisión', stats.contratosRevision, stats.obsAbiertas + ' observaciones abiertas') +
         jurKpi('health_and_safety', 'Pólizas activas', stats.polizasVigentes, stats.polizasAlerta ? stats.polizasAlerta + ' por vencer' : (stats.polizasVencidas ? stats.polizasVencidas + ' vencidas' : 'sin alertas de vigencia')) +
         jurKpi('checklist', 'Avance checklist legal', stats.pct + '%', stats.tareasHechas + ' de ' + stats.tareasTotal + ' tareas completadas') +
+        jurKpi('attach_file', 'Documentos de soporte', stats.documentos, stats.documentos === 1 ? 'archivo guardado en el área jurídica' : 'archivos guardados en el área jurídica') +
       '</div>' +
       '<div class="jur-section-title"><h3>Equipo legal</h3><p>Personas con acceso y responsabilidades dentro de la sección Jurídico</p></div>' +
       '<div class="jur-grid-3">' + teamHtml + '</div>' +
@@ -22969,6 +23097,7 @@ window.CITY_TOWERS_MODEL = null;
     var cards = list.map(function (a) {
       var tipo = jurTipoAsunto(a.categoria);
       var venc = jurVencida(a.fechaLimite) && a.estado !== 'cerrado';
+      var ndocs = jurDocsDe('asunto', a.id).length;
       return '<div class="jur-item"><div class="jur-item-head"><div class="jur-item-title-wrap"><span class="jur-item-ico">' + App.icon(tipo.icon) + '</span><div>' +
           '<div class="jur-item-title">' + App.esc(a.titulo || 'Asunto legal') + '</div>' +
           '<div class="xs muted">' + App.esc(tipo.label) + (a.contraparte ? ' · ' + App.esc(a.contraparte) : '') + '</div></div></div>' +
@@ -22978,8 +23107,10 @@ window.CITY_TOWERS_MODEL = null;
           '<span>' + App.icon('person') + App.esc(a.responsable || 'Sin asignar') + '</span>' +
           (a.fechaLimite ? '<span>' + App.icon('event') + (venc ? 'Venció: ' : 'Límite: ') + App.esc(jurFecha(a.fechaLimite)) + '</span>' : '') +
           (a.proximaAccion ? '<span>' + App.icon('flag') + App.esc(a.proximaAccion) + '</span>' : '') +
+          '<span>' + App.icon('attach_file') + ndocs + (ndocs === 1 ? ' documento' : ' documentos') + '</span>' +
         '</div>' +
         '<div class="jur-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="jur-edit-asunto" data-id="' + App.esc(a.id) + '">' + App.icon('edit') + 'Abrir ficha</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="jur-doc-open" data-tipo="asunto" data-id="' + App.esc(a.id) + '">' + App.icon('attach_file') + 'Documentos' + (ndocs ? ' (' + ndocs + ')' : '') + '</button>' +
           '<button type="button" class="btn btn-ghost btn-sm danger" data-act="jur-del-asunto" data-id="' + App.esc(a.id) + '">' + App.icon('delete') + 'Eliminar</button></div></div>';
     }).join('');
     return '<div class="jur-section-head"><div><h2>Asuntos legales</h2><p>Registra consultas, reclamaciones, temas societarios, laborales, tributarios, de propiedad intelectual o cualquier asunto jurídico de la empresa.</p></div>' +
@@ -23000,6 +23131,7 @@ window.CITY_TOWERS_MODEL = null;
     var cards = list.map(function (c) {
       var obs = c.observaciones || [];
       var open = obs.filter(function (o) { return o.estado === 'abierta'; }).length;
+      var ndocs = jurDocsDe('contrato', c.id).length;
       return '<div class="jur-item"><div class="jur-item-head"><div class="jur-item-title-wrap"><span class="jur-item-ico">' + App.icon('description') + '</span><div>' +
           '<div class="jur-item-title">' + App.esc(c.titulo || 'Contrato') + '</div>' +
           '<div class="xs muted">' + App.esc(c.contraparte || 'Sin contraparte') + (c.tipo ? ' · ' + App.esc(c.tipo) : '') + (c.version ? ' · ' + App.esc(c.version) : '') + '</div></div></div>' +
@@ -23011,8 +23143,10 @@ window.CITY_TOWERS_MODEL = null;
           (c.vigenciaHasta ? '<span>' + App.icon('schedule') + 'Vigencia hasta ' + App.esc(jurFecha(c.vigenciaHasta)) + '</span>' : '') +
           (c.valor ? '<span>' + App.icon('payments') + App.esc(c.valor) + '</span>' : '') +
           (obs.length ? '<span>' + App.icon('feedback') + obs.length + ' observaciones</span>' : '<span>' + App.icon('feedback') + 'Sin observaciones</span>') +
+          '<span>' + App.icon('attach_file') + ndocs + (ndocs === 1 ? ' documento' : ' documentos') + '</span>' +
         '</div>' +
         '<div class="jur-actions"><button type="button" class="btn btn-primary btn-sm" data-act="jur-open-contrato" data-id="' + App.esc(c.id) + '">' + App.icon('visibility') + 'Ver ficha y observaciones</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="jur-doc-open" data-tipo="contrato" data-id="' + App.esc(c.id) + '">' + App.icon('attach_file') + 'Documentos' + (ndocs ? ' (' + ndocs + ')' : '') + '</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-act="jur-edit-contrato" data-id="' + App.esc(c.id) + '">' + App.icon('edit') + 'Editar</button>' +
           '<button type="button" class="btn btn-ghost btn-sm danger" data-act="jur-del-contrato" data-id="' + App.esc(c.id) + '">' + App.icon('delete') + 'Eliminar</button></div></div>';
     }).join('');
@@ -23034,6 +23168,7 @@ window.CITY_TOWERS_MODEL = null;
     var cards = list.map(function (p) {
       var st = jurEstadoPoliza(p);
       var dias = p.vigenciaHasta ? jurDiasHasta(p.vigenciaHasta) : null;
+      var ndocs = jurDocsDe('poliza', p.id).length;
       return '<div class="jur-item"><div class="jur-item-head"><div class="jur-item-title-wrap"><span class="jur-item-ico">' + App.icon('health_and_safety') + '</span><div>' +
           '<div class="jur-item-title">' + App.esc(p.nombre || 'Póliza / seguro') + '</div>' +
           '<div class="xs muted">' + App.esc(p.tipo || 'Seguro') + (p.aseguradora ? ' · ' + App.esc(p.aseguradora) : '') + '</div></div></div>' +
@@ -23045,10 +23180,12 @@ window.CITY_TOWERS_MODEL = null;
           (p.valorAsegurado ? '<span>' + App.icon('shield') + 'Valor asegurado: ' + App.esc(p.valorAsegurado) + '</span>' : '') +
           (p.prima ? '<span>' + App.icon('payments') + 'Prima: ' + App.esc(p.prima) + '</span>' : '') +
           (p.vigenciaDesde || p.vigenciaHasta ? '<span>' + App.icon('event') + App.esc(jurFecha(p.vigenciaDesde)) + ' → ' + App.esc(jurFecha(p.vigenciaHasta)) + (dias !== null && p.estado === 'activa' ? (dias < 0 ? ' · vencida hace ' + Math.abs(dias) + ' días' : ' · ' + dias + ' días restantes') : '') + '</span>' : '') +
+          '<span>' + App.icon('attach_file') + ndocs + (ndocs === 1 ? ' documento' : ' documentos') + '</span>' +
         '</div>' +
         (p.nota ? '<div class="jur-item-desc">' + App.esc(p.nota) + '</div>' : '') +
         '<div class="jur-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="jur-edit-poliza" data-id="' + App.esc(p.id) + '">' + App.icon('edit') + 'Abrir ficha</button>' +
-          (p.enlace ? '<a class="btn btn-ghost btn-sm" href="' + App.esc(p.enlace) + '" target="_blank" rel="noopener">' + App.icon('open_in_new') + 'Documento</a>' : '') +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="jur-doc-open" data-tipo="poliza" data-id="' + App.esc(p.id) + '">' + App.icon('attach_file') + 'Documentos' + (ndocs ? ' (' + ndocs + ')' : '') + '</button>' +
+          (p.enlace ? '<a class="btn btn-ghost btn-sm" href="' + App.esc(p.enlace) + '" target="_blank" rel="noopener">' + App.icon('open_in_new') + 'Enlace externo</a>' : '') +
           '<button type="button" class="btn btn-ghost btn-sm danger" data-act="jur-del-poliza" data-id="' + App.esc(p.id) + '">' + App.icon('delete') + 'Eliminar</button></div></div>';
     }).join('');
     return '<div class="jur-section-head"><div><h2>Pólizas y seguros</h2><p>Controla las pólizas de la empresa: aseguradora, número, cobertura, valor asegurado, prima, vigencias y renovaciones. Las pólizas próximas a vencer se destacan automáticamente.</p></div>' +
@@ -23085,6 +23222,7 @@ window.CITY_TOWERS_MODEL = null;
         var hecha = t.estado === 'hecha';
         var venc = !hecha && jurVencida(t.fechaLimite);
         var pr = JUR_PRIORIDADES[t.prioridad] || JUR_PRIORIDADES.media;
+        var ndocs = jurDocsDe('tarea', t.id).length;
         return '<div class="jur-task' + (hecha ? ' done' : '') + (venc ? ' overdue' : '') + '">' +
           '<button type="button" class="jur-check" data-act="jur-toggle-tarea" data-id="' + App.esc(t.id) + '" aria-label="Marcar tarea">' + App.icon(hecha ? 'task_alt' : 'radio_button_unchecked') + '</button>' +
           '<button type="button" class="jur-task-main" data-act="jur-edit-tarea" data-id="' + App.esc(t.id) + '">' +
@@ -23093,7 +23231,9 @@ window.CITY_TOWERS_MODEL = null;
               (t.fechaLimite ? App.badge((venc ? 'Vencida · ' : '') + jurFecha(t.fechaLimite), venc ? 'danger' : 'neutral', 'event') : '') +
               (t.estado === 'en_progreso' ? App.badge('En proceso', 'warn', 'pending') : '') +
             '</span>' +
-          '</button><span class="jur-task-arrow">' + App.icon('chevron_right') + '</span></div>';
+          '</button>' +
+          '<button type="button" class="jur-task-doc' + (ndocs ? ' has-docs' : '') + '" data-act="jur-doc-open" data-tipo="tarea" data-id="' + App.esc(t.id) + '" title="Documentos de soporte' + (ndocs ? ' (' + ndocs + ')' : '') + '" aria-label="Documentos de soporte">' + App.icon('attach_file') + (ndocs ? '<span class="jur-task-doc-count">' + ndocs + '</span>' : '') + '</button>' +
+          '<span class="jur-task-arrow">' + App.icon('chevron_right') + '</span></div>';
       }).join('');
       return '<section class="jur-phase" style="--jur-phase:' + App.esc(f.color || '#4EA8DE') + '">' +
         '<div class="jur-phase-head"><div><div class="jur-kicker">' + App.esc(f.semanas || '') + '</div><h3>' + App.esc(f.nombre) + '</h3><p>' + App.esc(f.resumen || '') + '</p></div>' +
@@ -23126,6 +23266,125 @@ window.CITY_TOWERS_MODEL = null;
     return '<div class="jur-wrap">' + jurTabsHtml(ws, stats) + content + '</div>';
   }
 
+  function jurDocItemHtml(tipo, itemId, d) {
+    var preview = jurDocPrevisualizable(d);
+    var ext = jurDocExt(d);
+    var by = d.uploadedBy ? ' · Subido por ' + App.esc(d.uploadedBy) : '';
+    var inlineUrl = d.inlineUrl || ('/api/files/' + encodeURIComponent(d.id) + '?inline=1');
+    var downloadUrl = d.downloadUrl || ('/api/files/' + encodeURIComponent(d.id) + '?download=1');
+    return '<div class="jur-doc-item"><span class="jur-doc-ico">' + App.icon(jurDocIcono(d)) + '</span>' +
+      '<div class="jur-doc-main"><div class="jur-doc-name">' + App.esc(d.nombre || 'documento') + '</div>' +
+        '<div class="jur-doc-meta">' + App.esc(String(ext || 'archivo').toUpperCase()) + ' · ' + App.esc(jurTamano(d.bytes)) + ' · ' + App.esc(jurFechaHora(d.created_at)) + by + '</div></div>' +
+      '<div class="jur-doc-actions">' +
+        (preview ? '<a class="btn btn-ghost btn-sm" href="' + App.esc(inlineUrl) + '" target="_blank" rel="noopener">' + App.icon('visibility') + 'Ver</a>' : '') +
+        '<a class="btn btn-ghost btn-sm" href="' + App.esc(downloadUrl) + '" download>' + App.icon('download') + 'Descargar</a>' +
+        '<button type="button" class="btn btn-ghost btn-icon danger" data-act="jur-doc-del" data-tipo="' + App.esc(tipo) + '" data-item="' + App.esc(itemId) + '" data-id="' + App.esc(d.id) + '" title="Eliminar documento">' + App.icon('delete') + '</button>' +
+      '</div></div>';
+  }
+
+  function jurDocsPanelHtml(tipo, itemId) {
+    var docs = jurDocsDe(tipo, itemId);
+    var list = docs.length ? docs.map(function (d) { return jurDocItemHtml(tipo, itemId, d); }).join('') :
+      '<div class="jur-empty">Aún no hay documentos adjuntos. Sube el primer soporte para esta ficha.</div>';
+    return '<div class="jur-doc-zone"><span class="jur-doc-zone-ico">' + App.icon('upload_file') + '</span>' +
+        '<div class="jur-doc-zone-main"><b>Subir documentos de soporte</b><span>PDF, Word, Excel, PowerPoint, OpenDocument, RTF, imágenes, texto o ZIP. Máximo 12 MB por archivo. Puedes seleccionar varios.</span></div></div>' +
+      '<div class="jur-doc-section-title"><h4>Soportes guardados</h4><span>' + docs.length + (docs.length === 1 ? ' documento' : ' documentos') + '</span></div>' +
+      '<div class="jur-doc-list">' + list + '</div>';
+  }
+
+  function jurTituloItemLegal(ws, tipo, itemId) {
+    var item = tipo === 'asunto' ? jurAsunto(ws, itemId) : tipo === 'contrato' ? jurContrato(ws, itemId) : tipo === 'poliza' ? jurPoliza(ws, itemId) : jurTarea(ws, itemId);
+    if (!item) return '';
+    return item.titulo || item.nombre || '';
+  }
+
+  function jurAbrirDocs(tipo, itemId) {
+    if (!JUR_DOC_TIPOS[tipo]) { App.toast('Tipo de documento no válido', 'err'); return; }
+    var titulo = jurTituloItemLegal(jurCargar(), tipo, itemId);
+    if (!titulo) { App.toast('No se encontró el registro legal', 'err'); return; }
+    var info = JUR_DOC_TIPOS[tipo];
+    App.modal({
+      title: 'Documentos · ' + titulo,
+      size: 'lg',
+      body: '<div class="jur-docs-modal"><div id="jur-doc-status" class="jur-doc-status" hidden></div><div id="jur-docs-panel">' + jurDocsPanelHtml(tipo, itemId) + '</div></div>',
+      footer: '<button type="button" class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+        '<button type="button" class="btn btn-primary" data-act="jur-doc-upload" data-tipo="' + App.esc(tipo) + '" data-item="' + App.esc(itemId) + '">' + App.icon('upload_file') + 'Subir documentos</button>'
+    });
+  }
+
+  function jurRefrescarDocs(tipo, itemId) {
+    var panel = document.getElementById('jur-docs-panel');
+    if (panel) panel.innerHTML = jurDocsPanelHtml(tipo, itemId);
+    if (App.state && App.state.route === 'legal' && document.getElementById('view')) App.render();
+  }
+
+  function jurBorrarDocsDe(tipo, itemId) {
+    var docs = jurDocsDe(tipo, itemId);
+    if (!docs.length) return Promise.resolve();
+    return Promise.all(docs.map(function (d) {
+      return App.api('deleteLegalDoc', { id: d.id }).catch(function () { return null; });
+    })).then(function () {
+      var ids = docs.map(function (d) { return String(d.id); });
+      window.__JUR_DOCS = jurDocs().filter(function (d) { return ids.indexOf(String(d.id)) === -1; });
+    });
+  }
+
+  function jurSubirDocs(tipo, itemId, files) {
+    var lista = Array.prototype.slice.call(files || []);
+    if (!lista.length) return;
+    var botones = Array.prototype.slice.call(document.querySelectorAll('#modal-root [data-act="jur-doc-upload"]'));
+    botones.forEach(function (b) { b.disabled = true; });
+    var status = document.getElementById('jur-doc-status');
+    var ok = 0;
+    var errores = [];
+    function mostrarEstado(msg, tipoEstado) {
+      var st = document.getElementById('jur-doc-status');
+      if (!st) return;
+      st.hidden = false;
+      st.className = 'jur-doc-status' + (tipoEstado ? ' ' + tipoEstado : '');
+      st.innerHTML = App.icon(tipoEstado === 'err' ? 'error' : tipoEstado === 'ok' ? 'check_circle' : 'upload_file') + '<span>' + App.esc(msg) + '</span>';
+    }
+    function finalizar() {
+      botones.forEach(function (b) { b.disabled = false; });
+      jurRefrescarDocs(tipo, itemId);
+      var partes = [];
+      if (ok) partes.push(ok === 1 ? '1 documento guardado' : ok + ' documentos guardados');
+      if (errores.length) partes.push(errores.length === 1 ? errores[0] : errores.length + ' archivos con error. ' + errores[0]);
+      mostrarEstado(partes.join(' · '), errores.length ? 'err' : 'ok');
+      if (ok) App.toast(ok === 1 ? 'Documento subido y guardado' : 'Se guardaron ' + ok + ' documentos', 'ok');
+      if (errores.length) App.toast(errores[0], 'err');
+    }
+    function procesar(i) {
+      if (i >= lista.length) { finalizar(); return Promise.resolve(); }
+      var file = lista[i];
+      var nombre = file && file.name ? String(file.name) : 'documento';
+      var ext = (nombre.toLowerCase().match(/\.([a-z0-9]{1,8})$/) || [])[1] || '';
+      if (JUR_DOC_EXTENSIONS.indexOf(ext) === -1) {
+        errores.push(nombre + ': formato no permitido');
+        return procesar(i + 1);
+      }
+      if (!file.size) { errores.push(nombre + ': el archivo está vacío'); return procesar(i + 1); }
+      if (file.size > JUR_DOC_MAX_BYTES) { errores.push(nombre + ': supera el límite de 12 MB'); return procesar(i + 1); }
+      mostrarEstado('Subiendo ' + (i + 1) + ' de ' + lista.length + ' · ' + nombre, '');
+      return jurLeerArchivo(file).then(function (dataUrl) {
+        return App.api('uploadLegalDoc', { refId: jurRef(tipo, itemId), nombre: nombre, mime: file.type || '', data: dataUrl });
+      }).then(function (res) {
+        var att = res && res.attachment ? res.attachment : res;
+        if (att && att.id) {
+          if (!Array.isArray(window.__JUR_DOCS)) window.__JUR_DOCS = [];
+          if (!jurDocs().some(function (d) { return String(d.id) === String(att.id); })) window.__JUR_DOCS.unshift(att);
+          ok += 1;
+        }
+        jurRefrescarDocs(tipo, itemId);
+        return procesar(i + 1);
+      }).catch(function (err) {
+        errores.push(nombre + ': ' + ((err && err.message) ? err.message : 'no se pudo subir'));
+        return procesar(i + 1);
+      });
+    }
+    procesar(0);
+  }
+
   function jurFormAsunto(a) {
     a = a || {};
     return '<form id="jur-asunto-form" class="jur-form-grid">' +
@@ -23149,7 +23408,8 @@ window.CITY_TOWERS_MODEL = null;
       title: a ? 'Asunto legal · ' + (a.titulo || '') : 'Nuevo asunto legal',
       size: 'lg',
       body: jurFormAsunto(a),
-      footer: (a ? '<button type="button" class="btn btn-ghost danger" data-act="jur-del-asunto" data-id="' + App.esc(a.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
+      footer: (a ? '<button type="button" class="btn btn-ghost danger" data-act="jur-del-asunto" data-id="' + App.esc(a.id) + '">' + App.icon('delete') + 'Eliminar</button>' +
+          '<button type="button" class="btn btn-ghost" data-act="jur-doc-open" data-tipo="asunto" data-id="' + App.esc(a.id) + '">' + App.icon('attach_file') + 'Documentos (' + jurDocsDe('asunto', a.id).length + ')</button>' : '') +
         '<button type="button" class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
         '<button type="button" class="btn btn-primary" data-act="jur-save-asunto" data-id="' + App.esc(a ? a.id : '') + '">' + App.icon('save') + 'Guardar asunto</button>'
     });
@@ -23181,7 +23441,8 @@ window.CITY_TOWERS_MODEL = null;
       title: c ? 'Editar contrato · ' + (c.titulo || '') : 'Nuevo contrato',
       size: 'lg',
       body: jurFormContrato(c),
-      footer: (c ? '<button type="button" class="btn btn-ghost danger" data-act="jur-del-contrato" data-id="' + App.esc(c.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
+      footer: (c ? '<button type="button" class="btn btn-ghost danger" data-act="jur-del-contrato" data-id="' + App.esc(c.id) + '">' + App.icon('delete') + 'Eliminar</button>' +
+          '<button type="button" class="btn btn-ghost" data-act="jur-doc-open" data-tipo="contrato" data-id="' + App.esc(c.id) + '">' + App.icon('attach_file') + 'Documentos (' + jurDocsDe('contrato', c.id).length + ')</button>' : '') +
         '<button type="button" class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
         '<button type="button" class="btn btn-primary" data-act="jur-save-contrato" data-id="' + App.esc(c ? c.id : '') + '">' + App.icon('save') + 'Guardar contrato</button>'
     });
@@ -23206,6 +23467,7 @@ window.CITY_TOWERS_MODEL = null;
     if (!c) { App.toast('Contrato no encontrado', 'err'); return; }
     var obs = c.observaciones || [];
     var abiertas = obs.filter(function (o) { return o.estado !== 'resuelta'; }).length;
+    var ndocs = jurDocsDe('contrato', c.id).length;
     var obsHtml = obs.length ? obs.map(function (o) { return jurObsHtml(c.id, o); }).join('') : '<div class="jur-empty">Sin observaciones registradas. Agrega la primera observación legal en el formulario de abajo.</div>';
     var body = '<div class="jur-detail">' +
       '<div class="jur-badges">' + jurBadgeContrato(c.estado) + App.badge((c.tipo || 'Contrato'), 'neutral', 'description') +
@@ -23219,6 +23481,9 @@ window.CITY_TOWERS_MODEL = null;
         '<div class="jur-detail-row"><span>Valor o monto</span><b>' + App.esc(c.valor || '—') + '</b></div>' +
         '<div class="jur-detail-row"><span>Documento</span><b>' + (c.enlace ? '<a href="' + App.esc(c.enlace) + '" target="_blank" rel="noopener">Abrir documento</a>' : '—') + '</b></div>' +
       '</div>' +
+      '<div class="jur-doc-strip"><div class="jur-doc-strip-main">' + App.icon('attach_file') +
+        '<div><div class="strong">Documentos de soporte</div><div class="xs muted">' + ndocs + (ndocs === 1 ? ' archivo guardado' : ' archivos guardados') + ' para este contrato</div></div></div>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="jur-doc-open" data-tipo="contrato" data-id="' + App.esc(c.id) + '">' + App.icon('folder_open') + 'Gestionar documentos' + (ndocs ? ' (' + ndocs + ')' : '') + '</button></div>' +
       (c.nota ? '<div class="jur-step-box"><div class="jur-kicker">Nota general</div><div class="jur-steps-text">' + App.esc(c.nota) + '</div></div>' : '') +
       '<div class="jur-obs-head"><div><h3>Observaciones al contrato</h3><p>' + obs.length + ' en total · ' + abiertas + ' abiertas</p></div></div>' +
       '<div class="jur-obs-list">' + obsHtml + '</div>' +
@@ -23266,7 +23531,8 @@ window.CITY_TOWERS_MODEL = null;
       title: p ? 'Póliza / seguro · ' + (p.nombre || '') : 'Nueva póliza o seguro',
       size: 'lg',
       body: jurFormPoliza(p),
-      footer: (p ? '<button type="button" class="btn btn-ghost danger" data-act="jur-del-poliza" data-id="' + App.esc(p.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
+      footer: (p ? '<button type="button" class="btn btn-ghost danger" data-act="jur-del-poliza" data-id="' + App.esc(p.id) + '">' + App.icon('delete') + 'Eliminar</button>' +
+          '<button type="button" class="btn btn-ghost" data-act="jur-doc-open" data-tipo="poliza" data-id="' + App.esc(p.id) + '">' + App.icon('attach_file') + 'Documentos (' + jurDocsDe('poliza', p.id).length + ')</button>' : '') +
         '<button type="button" class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
         '<button type="button" class="btn btn-primary" data-act="jur-save-poliza" data-id="' + App.esc(p ? p.id : '') + '">' + App.icon('save') + 'Guardar póliza</button>'
     });
@@ -23294,14 +23560,21 @@ window.CITY_TOWERS_MODEL = null;
       title: t ? 'Tarea legal' : 'Nueva tarea legal',
       size: 'lg',
       body: jurFormTarea(t),
-      footer: (t ? '<button type="button" class="btn btn-ghost danger" data-act="jur-del-tarea" data-id="' + App.esc(t.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
+      footer: (t ? '<button type="button" class="btn btn-ghost danger" data-act="jur-del-tarea" data-id="' + App.esc(t.id) + '">' + App.icon('delete') + 'Eliminar</button>' +
+          '<button type="button" class="btn btn-ghost" data-act="jur-doc-open" data-tipo="tarea" data-id="' + App.esc(t.id) + '">' + App.icon('attach_file') + 'Documentos (' + jurDocsDe('tarea', t.id).length + ')</button>' : '') +
         '<button type="button" class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
         '<button type="button" class="btn btn-primary" data-act="jur-save-tarea" data-id="' + App.esc(t ? t.id : '') + '">' + App.icon('save') + 'Guardar tarea</button>'
     });
   }
 
   Views.legal = function () {
-    return Promise.resolve(jurHtml(jurCargar()));
+    return App.api('legalDocsData').then(function (res) {
+      window.__JUR_DOCS = Array.isArray(res) ? res : ((res && res.docs) || []);
+      return jurHtml(jurCargar());
+    }).catch(function () {
+      if (!Array.isArray(window.__JUR_DOCS)) window.__JUR_DOCS = [];
+      return jurHtml(jurCargar());
+    });
   };
 
   App.on('jur-tab', function (el) { JUR.tab = el.getAttribute('data-tab') || 'resumen'; App.render(); return undefined; });
@@ -23312,12 +23585,60 @@ window.CITY_TOWERS_MODEL = null;
   App.on('jur-filter-tarea', function (el) { JUR.tareaEstado = el.getAttribute('data-estado') || 'todos'; App.render(); return undefined; });
 
   App.on('jur-refresh', function () {
-    return App.api('statesData').then(function (res) {
-      var sections = (res && res.sections) || {};
+    return Promise.all([App.api('statesData'), App.api('legalDocsData')]).then(function (res) {
+      var sections = (res[0] && res[0].sections) || {};
       if (sections.legalWorkspace) window.__JUR_REMOTE = sections.legalWorkspace;
+      window.__JUR_DOCS = Array.isArray(res[1]) ? res[1] : ((res[1] && res[1].docs) || []);
       App.toast('Espacio jurídico actualizado', 'ok');
       App.render();
     }).catch(function (err) { App.toast('No se pudo actualizar: ' + ((err && err.message) || err), 'err'); });
+  });
+
+  App.on('jur-doc-open', function (el) {
+    jurAbrirDocs(el.getAttribute('data-tipo') || '', el.getAttribute('data-id') || '');
+    return undefined;
+  });
+
+  App.on('jur-doc-upload', function (el) {
+    var tipo = el.getAttribute('data-tipo') || '';
+    var itemId = el.getAttribute('data-item') || '';
+    if (!JUR_DOC_TIPOS[tipo] || !itemId) { App.toast('No se pudo identificar el registro legal', 'err'); return undefined; }
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.accept = JUR_DOC_ACCEPT;
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    document.body.appendChild(input);
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      input.remove();
+      if (files.length) jurSubirDocs(tipo, itemId, files);
+    });
+    input.click();
+    return undefined;
+  });
+
+  App.on('jur-doc-del', function (el) {
+    var tipo = el.getAttribute('data-tipo') || '';
+    var itemId = el.getAttribute('data-item') || '';
+    var id = el.getAttribute('data-id') || '';
+    var doc = null;
+    var docs = jurDocs();
+    for (var i = 0; i < docs.length; i++) { if (String(docs[i].id) === String(id)) { doc = docs[i]; break; } }
+    if (!doc) { App.toast('Documento no encontrado', 'err'); return undefined; }
+    App.confirm('Eliminar documento', 'Se eliminará permanentemente «' + (doc.nombre || 'el documento') + '» del soporte documental. Esta acción no se puede deshacer.', 'Eliminar', function () {
+      return App.api('deleteLegalDoc', { id: doc.id }).then(function () {
+        window.__JUR_DOCS = jurDocs().filter(function (d) { return String(d.id) !== String(doc.id); });
+        App.toast('Documento eliminado', 'ok');
+        jurAbrirDocs(tipo, itemId);
+        if (typeof App.render === 'function') App.render();
+      }).catch(function (err) {
+        App.toast((err && err.message) ? err.message : 'No se pudo eliminar el documento', 'err');
+        jurAbrirDocs(tipo, itemId);
+      });
+    }, true);
+    return undefined;
   });
 
   App.on('jur-edit-nota', function () {
@@ -23381,9 +23702,10 @@ window.CITY_TOWERS_MODEL = null;
     var ws = jurCargar();
     var a = jurAsunto(ws, el.getAttribute('data-id'));
     if (!a) return undefined;
-    App.confirm('Eliminar asunto legal', 'Se eliminará «' + (a.titulo || 'el asunto') + '» de la sección Jurídico. Esta acción no se puede deshacer.', 'Eliminar', function () {
+    var ndocs = jurDocsDe('asunto', a.id).length;
+    App.confirm('Eliminar asunto legal', 'Se eliminará «' + (a.titulo || 'el asunto') + '» de la sección Jurídico' + (ndocs ? ' junto con sus ' + ndocs + ' documentos adjuntos' : '') + '. Esta acción no se puede deshacer.', 'Eliminar', function () {
       ws.asuntos = ws.asuntos.filter(function (x) { return String(x.id) !== String(a.id); });
-      return jurGuardar(ws, 'Asunto eliminado').then(function () { App.closeModal(); App.render(); });
+      return jurGuardar(ws, 'Asunto eliminado').then(function () { return jurBorrarDocsDe('asunto', a.id); }).then(function () { App.closeModal(); App.render(); });
     }, true);
     return undefined;
   });
@@ -23422,9 +23744,10 @@ window.CITY_TOWERS_MODEL = null;
     var ws = jurCargar();
     var c = jurContrato(ws, el.getAttribute('data-id'));
     if (!c) return undefined;
-    App.confirm('Eliminar contrato', 'Se eliminará «' + (c.titulo || 'el contrato') + '» junto con sus ' + ((c.observaciones || []).length) + ' observaciones. Esta acción no se puede deshacer.', 'Eliminar', function () {
+    var ndocs = jurDocsDe('contrato', c.id).length;
+    App.confirm('Eliminar contrato', 'Se eliminará «' + (c.titulo || 'el contrato') + '» junto con sus ' + ((c.observaciones || []).length) + ' observaciones' + (ndocs ? ' y ' + ndocs + ' documentos adjuntos' : '') + '. Esta acción no se puede deshacer.', 'Eliminar', function () {
       ws.contratos = ws.contratos.filter(function (x) { return String(x.id) !== String(c.id); });
-      return jurGuardar(ws, 'Contrato eliminado').then(function () { App.closeModal(); App.render(); });
+      return jurGuardar(ws, 'Contrato eliminado').then(function () { return jurBorrarDocsDe('contrato', c.id); }).then(function () { App.closeModal(); App.render(); });
     }, true);
     return undefined;
   });
@@ -23508,9 +23831,10 @@ window.CITY_TOWERS_MODEL = null;
     var ws = jurCargar();
     var p = jurPoliza(ws, el.getAttribute('data-id'));
     if (!p) return undefined;
-    App.confirm('Eliminar póliza o seguro', 'Se eliminará «' + (p.nombre || 'la póliza') + '» del registro legal. Esta acción no se puede deshacer.', 'Eliminar', function () {
+    var ndocs = jurDocsDe('poliza', p.id).length;
+    App.confirm('Eliminar póliza o seguro', 'Se eliminará «' + (p.nombre || 'la póliza') + '» del registro legal' + (ndocs ? ' junto con sus ' + ndocs + ' documentos adjuntos' : '') + '. Esta acción no se puede deshacer.', 'Eliminar', function () {
       ws.polizas = ws.polizas.filter(function (x) { return String(x.id) !== String(p.id); });
-      return jurGuardar(ws, 'Póliza eliminada').then(function () { App.closeModal(); App.render(); });
+      return jurGuardar(ws, 'Póliza eliminada').then(function () { return jurBorrarDocsDe('poliza', p.id); }).then(function () { App.closeModal(); App.render(); });
     }, true);
     return undefined;
   });
@@ -23555,14 +23879,16 @@ window.CITY_TOWERS_MODEL = null;
     var ws = jurCargar();
     var t = jurTarea(ws, el.getAttribute('data-id'));
     if (!t) return undefined;
-    App.confirm('Eliminar tarea legal', 'Se eliminará «' + (t.titulo || 'la tarea') + '» del checklist legal. Esta acción no se puede deshacer.', 'Eliminar', function () {
+    var ndocs = jurDocsDe('tarea', t.id).length;
+    App.confirm('Eliminar tarea legal', 'Se eliminará «' + (t.titulo || 'la tarea') + '» del checklist legal' + (ndocs ? ' junto con sus ' + ndocs + ' documentos adjuntos' : '') + '. Esta acción no se puede deshacer.', 'Eliminar', function () {
       ws.checklist = ws.checklist.filter(function (x) { return String(x.id) !== String(t.id); });
-      return jurGuardar(ws, 'Tarea eliminada').then(function () { App.closeModal(); App.render(); });
+      return jurGuardar(ws, 'Tarea eliminada').then(function () { return jurBorrarDocsDe('tarea', t.id); }).then(function () { App.closeModal(); App.render(); });
     }, true);
     return undefined;
   });
 
 })();
 </script>
+
 
 </body></html>

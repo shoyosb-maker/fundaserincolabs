@@ -975,7 +975,11 @@ const METHOD_RULES = {
   chatDeleteMessage: ['chats', 'delete'],
   metaTestConnection: { any: ['integrations', 'settings'] },
   waEmbeddedSignup: { any: ['integrations', 'settings'] },
-  deliverChatMessage: ['chats', 'edit']
+  deliverChatMessage: ['chats', 'edit'],
+
+  legalDocsData: ['legal'],
+  uploadLegalDoc: ['legal'],
+  deleteLegalDoc: ['legal']
 };
 
 /* Solo el super usuario; se valida aparte en server.js. */

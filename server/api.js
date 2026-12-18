@@ -208,6 +208,7 @@ function attachmentView(row) {
     url,
     inlineUrl: url + '?inline=1',
     downloadUrl: url + '?download=1',
+    uploadedBy: row.uploaded_by || '',
     created_at: row.created_at
   };
 }
@@ -273,14 +274,102 @@ function createAttachment(payload) {
 function deleteAttachment(payload) {
   const row = attachmentRow(payload && (payload.id || payload.attachmentId));
   if (!row) throw new Error('Adjunto no encontrado');
+  if (row.scope === 'legal') throw new Error('No permitido: este documento debe eliminarse desde el área Jurídico');
   unlinkQuiet(path.join(FILES_DIR, row.id + '.' + row.ext));
   db.prepare('DELETE FROM attachments WHERE id = ?').run(row.id);
   return { ok: true, eliminado: row.id };
 }
 
 function attachmentsFor(refId) {
-  return db.prepare('SELECT * FROM attachments WHERE ref_id = ? ORDER BY created_at').all(String(refId || ''))
+  return db.prepare("SELECT * FROM attachments WHERE ref_id = ? AND scope <> 'legal' ORDER BY created_at").all(String(refId || ''))
     .map(attachmentView);
+}
+
+/* ------------------------------------------------------------------ */
+/* Documentos de soporte del área Jurídico                             */
+/* ------------------------------------------------------------------ */
+
+const LEGAL_ATTACH_MIME = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  rtf: 'application/rtf',
+  txt: 'text/plain', csv: 'text/csv', tsv: 'text/tab-separated-values', md: 'text/markdown',
+  json: 'application/json', xml: 'application/xml',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff',
+  zip: 'application/zip'
+};
+
+function validLegalRef(value) {
+  const match = /^legal:(asunto|contrato|poliza|tarea):([A-Za-z0-9_-]{1,64})$/.exec(String(value || ''));
+  return match ? match[0] : '';
+}
+
+function parseLegalFileData(value) {
+  const s = String(value || '');
+  const comma = s.indexOf(',');
+  if (comma < 0) throw new Error('El archivo no llegó completo');
+  const header = s.slice(0, comma);
+  const payload = s.slice(comma + 1);
+  let buffer;
+  try {
+    buffer = /;base64/i.test(header) ? Buffer.from(payload, 'base64') : Buffer.from(decodeURIComponent(payload), 'utf8');
+  } catch (err) {
+    throw new Error('El archivo no llegó completo');
+  }
+  if (!buffer.length) throw new Error('El archivo está vacío');
+  if (buffer.length > MAX_FILE_BYTES) throw new Error('El archivo supera el límite de 12 MB');
+  return buffer;
+}
+
+function uploadLegalDoc(payload, session) {
+  const p = payload || {};
+  const refId = validLegalRef(p.refId);
+  if (!refId) throw new Error('Referencia legal no válida');
+  const nombre = cleanFileName(p.nombre || p.name || 'documento');
+  const ext = extensionOf(nombre);
+  const mime = LEGAL_ATTACH_MIME[ext];
+  if (!mime) throw new Error('Formato no permitido. Usa PDF, Word, Excel, PowerPoint, OpenDocument, RTF, imágenes, texto o ZIP.');
+  const buffer = parseLegalFileData(p.data || p.dataUrl || p.archivo);
+  const id = 'ATT-' + crypto.randomBytes(8).toString('hex');
+  fs.writeFileSync(path.join(FILES_DIR, id + '.' + ext), buffer, { mode: 0o640, flag: 'wx' });
+  const actor = (session && session.user) || {};
+  const row = {
+    id,
+    scope: 'legal',
+    ref_id: refId,
+    nombre,
+    mime,
+    ext,
+    bytes: buffer.length,
+    kind: attachmentKind(mime),
+    extracted: '',
+    created_at: nowIso(),
+    uploaded_by: String(actor.nombre || actor.usuario || '').trim()
+  };
+  db.prepare(`INSERT INTO attachments (id, scope, ref_id, nombre, mime, ext, bytes, kind, extracted, created_at, uploaded_by)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(row.id, row.scope, row.ref_id, row.nombre, row.mime, row.ext, row.bytes, row.kind, row.extracted, row.created_at, row.uploaded_by);
+  return { ok: true, attachment: attachmentView(row) };
+}
+
+function legalDocsData() {
+  return db.prepare("SELECT * FROM attachments WHERE scope = 'legal' ORDER BY created_at DESC").all().map(attachmentView);
+}
+
+function deleteLegalDoc(payload) {
+  const row = attachmentRow(payload && (payload.id || payload.attachmentId));
+  if (!row || row.scope !== 'legal') throw new Error('Documento legal no encontrado');
+  unlinkQuiet(path.join(FILES_DIR, row.id + '.' + row.ext));
+  db.prepare('DELETE FROM attachments WHERE id = ?').run(row.id);
+  return { ok: true, eliminado: row.id };
 }
 
 /** Ajustes de voz (Qwen ASR/TTS). */
@@ -9191,6 +9280,9 @@ module.exports = {
   createAttachment,
   deleteAttachment,
   attachmentsFor,
+  legalDocsData,
+  uploadLegalDoc,
+  deleteLegalDoc,
   webhookVerify,
   webhookReceive,
   webhookInfo,

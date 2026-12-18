@@ -28,7 +28,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 136] = [
+pub const IMPLEMENTED: [&str; 139] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -121,6 +121,9 @@ pub const IMPLEMENTED: [&str; 136] = [
     "createAttachment",
     "deleteAttachment",
     "attachmentsFor",
+    "legalDocsData",
+    "uploadLegalDoc",
+    "deleteLegalDoc",
     "chatsWebhookInfo",
     "chatArchive",
     "chatDelete",
@@ -234,6 +237,7 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "auditData" => can_access_any(user, &["settings", "reports"]),
         "statesData" | "saveState" => true,
         "createAttachment" | "deleteAttachment" | "attachmentsFor" => true,
+        "legalDocsData" | "uploadLegalDoc" | "deleteLegalDoc" => has_perm(user, "legal"),
         "chatsWebhookInfo" => has_perm(user, "chats"),
         "notificacionesData" => can_access_any(user, &["chats", "dashboard", "sala"]),
         "chatArchive" => can_access_all(user, &["chats", "edit"]),
@@ -426,6 +430,12 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "createAttachment" => attachments::create_attachment(conn, &state.config.files_dir, payload),
             "deleteAttachment" => attachments::delete_attachment(conn, &state.config.files_dir, payload),
             "attachmentsFor" => attachments::attachments_for(conn, payload),
+            "legalDocsData" => attachments::legal_documents(conn),
+            "uploadLegalDoc" => {
+                let uploader = if user.nombre.trim().is_empty() { user.usuario.as_str() } else { user.nombre.as_str() };
+                attachments::create_legal_document(conn, &state.config.files_dir, payload, uploader)
+            }
+            "deleteLegalDoc" => attachments::delete_legal_document(conn, &state.config.files_dir, payload),
             "chatsWebhookInfo" => chats::chats_webhook_info(conn),
             "chatArchive" => chats::chat_archive(conn, payload),
             "chatDelete" => chats::chat_delete(conn, payload),

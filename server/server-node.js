@@ -114,7 +114,7 @@ function asciiName(name) {
   return String(name || 'archivo').replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
 }
 
-function serveFile(req, res, url) {
+function serveFile(req, res, url, session) {
   const match = url.pathname.match(/^\/api\/files\/([A-Za-z0-9-]+)$/);
   if (!match) {
     console.error('files: pathname sin match: ' + url.pathname);
@@ -125,6 +125,9 @@ function serveFile(req, res, url) {
     console.error('files: metadatos no encontrados para ' + match[1]);
     return json(res, 404, { error: 'Archivo no encontrado' });
   }
+  if (meta.view.scope === 'legal' && !users.canAccess(session && session.user, ['legal'])) {
+    return json(res, 403, { error: 'No tienes permiso para este documento' });
+  }
 
   let size;
   try {
@@ -134,8 +137,10 @@ function serveFile(req, res, url) {
     return json(res, 404, { error: 'Archivo no encontrado' });
   }
 
+  const legalPreview = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'md', 'csv'].includes(meta.view.ext);
   const download = url.searchParams.get('download') === '1' ||
-    (url.searchParams.get('inline') !== '1' && meta.view.kind === 'vector');
+    (url.searchParams.get('inline') !== '1' && meta.view.kind === 'vector') ||
+    (meta.view.scope === 'legal' && !legalPreview);
   const headers = {
     'Content-Type': meta.view.mime,
     'Content-Length': size,
@@ -385,7 +390,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/api/files/') && req.method === 'GET') {
-      return serveFile(req, res, url);
+      return serveFile(req, res, url, session);
     }
 
     if (!pathname.startsWith('/api/rpc/')) {

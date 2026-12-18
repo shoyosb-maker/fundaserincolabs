@@ -58,7 +58,7 @@ use crate::auth::{COOKIE_NAME, session_cookie};
 use crate::config::Config;
 use crate::db::Db;
 use crate::state::AppState;
-use crate::users::{AuthOutcome, PublicUser, UserRecord, acceso_vencido, authenticate, find_by_id, to_public, touch_last_access};
+use crate::users::{AuthOutcome, PublicUser, UserRecord, acceso_vencido, authenticate, find_by_id, has_perm, to_public, touch_last_access};
 
 pub(crate) fn json_response(status: StatusCode, body: Value) -> Response {
     let bytes = serde_json::to_vec(&body).unwrap_or_else(|_| b"{\"error\":\"Error interno\"}".to_vec());
@@ -507,7 +507,7 @@ fn ascii_name(name: &str) -> String {
 }
 
 async fn files_handler(State(state): State<AppState>, method: Method, uri: Uri, headers: HeaderMap) -> Response {
-    let Some(_user) = session_from(&state, &headers) else {
+    let Some(user) = session_from(&state, &headers) else {
         return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
     };
     if method != Method::GET {
@@ -526,12 +526,17 @@ async fn files_handler(State(state): State<AppState>, method: Method, uri: Uri, 
         Ok(None) => return json_response(StatusCode::NOT_FOUND, json!({ "error": "Archivo no encontrado" })),
         Err(err) => return json_response(err.status, json!({ "error": err.message })),
     };
+    if meta.scope == "legal" && !has_perm(&user, "legal") {
+        return json_response(StatusCode::FORBIDDEN, json!({ "error": "No tienes permiso para este documento" }));
+    }
     let bytes = match tokio::fs::read(&meta.path).await {
         Ok(bytes) => bytes,
         Err(_) => return json_response(StatusCode::NOT_FOUND, json!({ "error": "Archivo no encontrado" })),
     };
+    let legal_previsualizable = matches!(meta.ext.as_str(), "pdf" | "png" | "jpg" | "jpeg" | "webp" | "gif" | "txt" | "md" | "csv");
     let download = query_value(&uri, "download").as_deref() == Some("1")
-        || (query_value(&uri, "inline").as_deref() != Some("1") && meta.kind == "vector");
+        || (query_value(&uri, "inline").as_deref() != Some("1") && meta.kind == "vector")
+        || (meta.scope == "legal" && !legal_previsualizable);
     let size = bytes.len();
     let mut res = Response::new(Body::from(bytes));
     *res.status_mut() = StatusCode::OK;
@@ -646,6 +651,7 @@ async fn main() {
     let _ = std::fs::create_dir_all(&config.files_dir);
     let db = Arc::new(Db::open(&config.db_path).expect("no se pudo abrir la base de datos"));
     let _ = db.with_conn(login_log::ensure_schema);
+    let _ = db.with_conn(attachments::ensure_schema);
     let auth = Arc::new(auth::Auth::new(&config.auth_secret, config.auth_ttl_hours));
     let state = AppState { config: config.clone(), db, auth, demos: Arc::new(demos::DemosState::new()) };
 

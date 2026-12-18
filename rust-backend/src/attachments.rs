@@ -18,6 +18,81 @@ const MAX_IMAGE_BYTES: usize = 3 * 1024 * 1024;
 const MAX_FILE_BYTES: usize = 12 * 1024 * 1024;
 const ATTACH_TEXT_MAX: usize = 400_000;
 
+const ATTACHMENTS_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS attachments (
+  id          TEXT PRIMARY KEY,
+  scope       TEXT NOT NULL DEFAULT 'ai',
+  ref_id      TEXT DEFAULT '',
+  nombre      TEXT NOT NULL,
+  mime        TEXT NOT NULL,
+  ext         TEXT NOT NULL,
+  bytes       INTEGER NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'documento',
+  extracted   TEXT DEFAULT '',
+  created_at  TEXT NOT NULL,
+  uploaded_by TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_attach_ref ON attachments(ref_id);
+";
+
+pub fn ensure_schema(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(ATTACHMENTS_SCHEMA)?;
+    let mut stmt = conn.prepare("PRAGMA table_info(attachments)")?;
+    let mut rows = stmt.query([])?;
+    let mut has_uploaded_by = false;
+    while let Some(row) = rows.next()? {
+        let name: String = row.get(1)?;
+        if name == "uploaded_by" {
+            has_uploaded_by = true;
+            break;
+        }
+    }
+    drop(rows);
+    drop(stmt);
+    if !has_uploaded_by {
+        conn.execute("ALTER TABLE attachments ADD COLUMN uploaded_by TEXT NOT NULL DEFAULT ''", [])?;
+    }
+    Ok(())
+}
+
+fn legal_mime(ext: &str) -> Option<&'static str> {
+    match ext {
+        "pdf" => Some("application/pdf"),
+        "doc" => Some("application/msword"),
+        "docx" => Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "xls" => Some("application/vnd.ms-excel"),
+        "xlsx" => Some("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        "ppt" => Some("application/vnd.ms-powerpoint"),
+        "pptx" => Some("application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+        "odt" => Some("application/vnd.oasis.opendocument.text"),
+        "ods" => Some("application/vnd.oasis.opendocument.spreadsheet"),
+        "odp" => Some("application/vnd.oasis.opendocument.presentation"),
+        "rtf" => Some("application/rtf"),
+        "txt" => Some("text/plain"),
+        "csv" => Some("text/csv"),
+        "tsv" => Some("text/tab-separated-values"),
+        "md" => Some("text/markdown"),
+        "json" => Some("application/json"),
+        "xml" => Some("application/xml"),
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        "gif" => Some("image/gif"),
+        "tif" | "tiff" => Some("image/tiff"),
+        "zip" => Some("application/zip"),
+        _ => None,
+    }
+}
+
+fn valid_legal_ref(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix("legal:") else { return false };
+    let Some((tipo, id)) = rest.split_once(':') else { return false };
+    if !matches!(tipo, "asunto" | "contrato" | "poliza" | "tarea") || id.is_empty() || id.len() > 64 {
+        return false;
+    }
+    id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
 fn attachment_mime(ext: &str) -> Option<&'static str> {
     match ext {
         "txt" => Some("text/plain"), "md" => Some("text/markdown"), "csv" => Some("text/csv"),
@@ -232,6 +307,7 @@ fn attachment_view(row: &RowMap) -> Value {
         "url": url,
         "inlineUrl": format!("{url}?inline=1"),
         "downloadUrl": format!("{url}?download=1"),
+        "uploadedBy": map_str(row, "uploaded_by"),
         "created_at": map_str(row, "created_at")
     })
 }
@@ -248,6 +324,7 @@ pub struct FileMeta {
     pub ext: String,
     pub nombre: String,
     pub kind: String,
+    pub scope: String,
 }
 
 pub fn file_meta(conn: &Connection, files_dir: &Path, id: &str) -> AppResult<Option<FileMeta>> {
@@ -265,6 +342,7 @@ pub fn file_meta(conn: &Connection, files_dir: &Path, id: &str) -> AppResult<Opt
         ext,
         nombre: map_str(&row, "nombre"),
         kind,
+        scope: map_str(&row, "scope"),
     }))
 }
 
@@ -337,6 +415,108 @@ pub fn create_attachment(conn: &Connection, files_dir: &Path, payload: &Value) -
     Ok(json!({ "ok": true, "attachment": attachment_view(&row) }))
 }
 
+fn parse_legal_file_data(value: Option<&Value>) -> AppResult<Vec<u8>> {
+    let s = value_or_empty(value);
+    let Some(comma) = s.find(',') else {
+        return Err(AppError::bad("El archivo no llegó completo"));
+    };
+    let header = &s[..comma];
+    let payload = &s[comma + 1..];
+    let buffer = if header.to_lowercase().contains(";base64") {
+        decode_base64_lenient(payload)
+    } else {
+        match decode_uri_component_strict(payload) {
+            Some(decoded) => decoded.into_bytes(),
+            None => return Err(AppError::bad("El archivo no llegó completo")),
+        }
+    };
+    if buffer.is_empty() {
+        return Err(AppError::bad("El archivo está vacío"));
+    }
+    if buffer.len() > MAX_FILE_BYTES {
+        return Err(AppError::bad("El archivo supera el límite de 12 MB"));
+    }
+    Ok(buffer)
+}
+
+fn remove_stored_file(files_dir: &Path, row: &RowMap) {
+    let row_id = map_str(row, "id");
+    let ext = map_str(row, "ext");
+    let path = files_dir.join(format!("{row_id}.{ext}"));
+    if let Err(err) = std::fs::remove_file(&path) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("No se pudo borrar {}: {err}", path.display());
+        }
+    }
+}
+
+pub fn create_legal_document(conn: &Connection, files_dir: &Path, payload: &Value, uploaded_by: &str) -> AppResult<Value> {
+    let p = payload.as_object();
+    let ref_id = p
+        .and_then(|m| m.get("refId"))
+        .filter(|v| js_truthy(Some(v)))
+        .map(|v| js_full_string(Some(v)))
+        .unwrap_or_default();
+    if !valid_legal_ref(&ref_id) {
+        return Err(AppError::bad("Referencia legal no válida"));
+    }
+    let nombre = clean_file_name(first_truthy(p, &["nombre", "name"]));
+    let ext = extension_of(&nombre);
+    let Some(mime) = legal_mime(&ext) else {
+        return Err(AppError::bad("Formato no permitido. Usa PDF, Word, Excel, PowerPoint, OpenDocument, RTF, imágenes, texto o ZIP."));
+    };
+    let buffer = parse_legal_file_data(first_truthy(p, &["data", "dataUrl", "archivo"]))?;
+
+    let mut random = [0u8; 8];
+    rand::thread_rng().fill_bytes(&mut random);
+    let hex: String = random.iter().map(|b| format!("{b:02x}")).collect();
+    let id = format!("ATT-{hex}");
+    let path = files_dir.join(format!("{id}.{ext}"));
+    let _ = std::fs::create_dir_all(files_dir);
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o640);
+    }
+    let mut file = options.open(&path).map_err(|e| AppError::internal(e.to_string()))?;
+    file.write_all(&buffer).map_err(|e| AppError::internal(e.to_string()))?;
+    drop(file);
+
+    let kind = attachment_kind(mime);
+    let created_at = now_iso();
+    let uploader = uploaded_by.trim();
+    conn.execute(
+        "INSERT INTO attachments (id, scope, ref_id, nombre, mime, ext, bytes, kind, extracted, created_at, uploaded_by)
+         VALUES (?, 'legal', ?, ?, ?, ?, ?, ?, '', ?, ?)",
+        rusqlite::params![id, ref_id, nombre, mime, ext, buffer.len() as i64, kind, created_at, uploader],
+    )?;
+    let row = attachment_row(conn, &id)?.ok_or_else(|| AppError::internal("Documento no encontrado"))?;
+    Ok(json!({ "ok": true, "attachment": attachment_view(&row) }))
+}
+
+pub fn legal_documents(conn: &Connection) -> AppResult<Value> {
+    let mut stmt = conn.prepare("SELECT * FROM attachments WHERE scope = 'legal' ORDER BY created_at DESC")?;
+    let rows: Vec<RowMap> = stmt.query_map([], row_to_map)?.filter_map(Result::ok).collect();
+    Ok(Value::Array(rows.iter().map(attachment_view).collect()))
+}
+
+pub fn delete_legal_document(conn: &Connection, files_dir: &Path, payload: &Value) -> AppResult<Value> {
+    let p = payload.as_object();
+    let id = first_truthy(p, &["id", "attachmentId"]).map(|v| js_full_string(Some(v))).unwrap_or_default();
+    let Some(row) = attachment_row(conn, &id)? else {
+        return Err(AppError::bad("Documento legal no encontrado"));
+    };
+    if map_str(&row, "scope") != "legal" {
+        return Err(AppError::bad("Documento legal no encontrado"));
+    }
+    remove_stored_file(files_dir, &row);
+    let row_id = map_str(&row, "id");
+    conn.execute("DELETE FROM attachments WHERE id = ?", [&row_id])?;
+    Ok(json!({ "ok": true, "eliminado": row_id }))
+}
+
 pub fn delete_attachment(conn: &Connection, files_dir: &Path, payload: &Value) -> AppResult<Value> {
     let p = payload.as_object();
     let id_raw = first_truthy(p, &["id", "attachmentId"]);
@@ -344,21 +524,18 @@ pub fn delete_attachment(conn: &Connection, files_dir: &Path, payload: &Value) -
     let Some(row) = attachment_row(conn, &id)? else {
         return Err(AppError::bad("Adjunto no encontrado"));
     };
-    let row_id = map_str(&row, "id");
-    let ext = map_str(&row, "ext");
-    let path = files_dir.join(format!("{row_id}.{ext}"));
-    if let Err(err) = std::fs::remove_file(&path) {
-        if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("No se pudo borrar {}: {err}", path.display());
-        }
+    if map_str(&row, "scope") == "legal" {
+        return Err(AppError::bad("No permitido: este documento debe eliminarse desde el área Jurídico"));
     }
+    remove_stored_file(files_dir, &row);
+    let row_id = map_str(&row, "id");
     conn.execute("DELETE FROM attachments WHERE id = ?", [&row_id])?;
     Ok(json!({ "ok": true, "eliminado": row_id }))
 }
 
 pub fn attachments_for(conn: &Connection, raw_ref: &Value) -> AppResult<Value> {
     let ref_id = if js_truthy(Some(raw_ref)) { js_full_string(Some(raw_ref)) } else { String::new() };
-    let mut stmt = conn.prepare("SELECT * FROM attachments WHERE ref_id = ? ORDER BY created_at")?;
+    let mut stmt = conn.prepare("SELECT * FROM attachments WHERE ref_id = ? AND scope <> 'legal' ORDER BY created_at")?;
     let rows: Vec<RowMap> = stmt.query_map([&ref_id], row_to_map)?.filter_map(Result::ok).collect();
     Ok(Value::Array(rows.iter().map(attachment_view).collect()))
 }
@@ -404,5 +581,56 @@ mod tests {
         let err = parse_file_data(Some(&json!(uri))).unwrap_err();
         assert_eq!(err.status, StatusCode::BAD_REQUEST);
         assert_eq!(err.message, "El archivo supera el límite de 3 MB");
+    }
+
+    #[test]
+    fn valida_formatos_y_referencias_legales() {
+        assert_eq!(legal_mime("pdf"), Some("application/pdf"));
+        assert_eq!(legal_mime("docx"), Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+        assert!(legal_mime("exe").is_none());
+        assert!(legal_mime("html").is_none());
+        assert!(valid_legal_ref("legal:contrato:c-abc_123"));
+        assert!(valid_legal_ref("legal:tarea:j1"));
+        assert!(!valid_legal_ref("legal:otro:abc"));
+        assert!(!valid_legal_ref("legal:contrato:../privado"));
+        assert!(!valid_legal_ref("chat:legal:contrato:abc"));
+    }
+
+    #[test]
+    fn guarda_lista_y_elimina_documentos_legales_con_su_archivo() {
+        let conn = Connection::open_in_memory().unwrap();
+        ensure_schema(&conn).unwrap();
+        let dir = std::env::temp_dir().join(format!("fundaserinco-attach-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let data = format!("data:application/pdf;base64,{}", STANDARD.encode(b"%PDF-1.4 prueba"));
+        let res = create_legal_document(&conn, &dir, &json!({
+            "refId": "legal:contrato:c1", "nombre": "Contrato firmado.pdf", "data": data
+        }), "Carlos Rueda").unwrap();
+        let att = &res["attachment"];
+        assert_eq!(att["scope"], "legal");
+        assert_eq!(att["uploadedBy"], "Carlos Rueda");
+        assert_eq!(att["mime"], "application/pdf");
+        assert_eq!(att["kind"], "documento");
+        let id = att["id"].as_str().unwrap().to_string();
+        assert!(dir.join(format!("{id}.pdf")).exists());
+
+        let list = legal_documents(&conn).unwrap();
+        assert_eq!(list.as_array().unwrap().len(), 1);
+        assert_eq!(list[0]["id"], id.as_str());
+
+        let generic = attachments_for(&conn, &json!("legal:contrato:c1")).unwrap();
+        assert_eq!(generic.as_array().unwrap().len(), 0);
+        assert!(delete_attachment(&conn, &dir, &json!({ "id": id })).is_err());
+        assert!(dir.join(format!("{id}.pdf")).exists());
+
+        delete_legal_document(&conn, &dir, &json!({ "id": id })).unwrap();
+        assert!(!dir.join(format!("{id}.pdf")).exists());
+        assert_eq!(legal_documents(&conn).unwrap().as_array().unwrap().len(), 0);
+
+        let bad = create_legal_document(&conn, &dir, &json!({
+            "refId": "legal:contrato:c1", "nombre": "script.exe", "data": "data:text/plain;base64,QQ=="
+        }), "Carlos").unwrap_err();
+        assert_eq!(bad.message, "Formato no permitido. Usa PDF, Word, Excel, PowerPoint, OpenDocument, RTF, imágenes, texto o ZIP.");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
