@@ -505,24 +505,23 @@ pub fn csv_commit(conn: &Connection, payload: &Value, actor: Option<&PublicUser>
     }))
 }
 
-fn collation_units(value: &str) -> Vec<(char, u8, u8)> {
-    let mut out = Vec::new();
+fn collation_key(value: &str) -> (Vec<char>, Vec<u8>, Vec<u8>) {
+    let mut primary = Vec::new(); let mut accent = Vec::new(); let mut case = Vec::new();
     for original in value.chars() {
         let case_rank = if original.is_uppercase() { 1 } else { 0 };
         for lower in original.to_lowercase() {
             let stripped = strip_accents(&lower.to_string());
             let base = stripped.chars().next().unwrap_or(lower);
-            let accent_rank = if base == lower { 0 } else { 1 };
-            out.push((base, accent_rank, case_rank));
+            primary.push(base); accent.push(if base == lower { 0 } else { 1 }); case.push(case_rank);
         }
     }
-    out
+    (primary, accent, case)
 }
 
 pub(crate) fn locale_compare(left: &str, right: &str) -> Ordering {
-    let a = collation_units(left);
-    let b = collation_units(right);
-    a.cmp(&b).then_with(|| left.cmp(right))
+    let a = collation_key(left);
+    let b = collation_key(right);
+    a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)).then_with(|| a.2.cmp(&b.2)).then_with(|| left.cmp(right))
 }
 
 fn sorted_groups(map: BTreeMap<String, i64>, limit: usize) -> Vec<Value> {
