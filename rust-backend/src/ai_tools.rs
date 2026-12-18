@@ -29,6 +29,10 @@ fn rule(name: &str) -> Option<&'static [&'static str]> {
         "eliminar_cotizacion" => Some(&["quotes", "delete"]),
         "actualizar_conversacion" | "responder_conversacion" => Some(&["chats", "edit"]),
         "eliminar_conversacion" => Some(&["chats", "delete"]),
+        "leer_conversacion" => Some(&["chats"]),
+        "enviar_whatsapp" => Some(&["chats", "edit"]),
+        "estado_cotizacion" => Some(&["quotes"]),
+        "crear_borrador_correo" | "actualizar_borrador" | "descartar_borrador" => Some(&["email"]),
         "listar_bandeja" => Some(&["email"]),
         _ => None,
     }
@@ -43,7 +47,7 @@ fn allowed(actor: Option<&PublicUser>, name: &str) -> bool {
     }
 }
 
-const IMPLEMENTED: [&str; 22] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion"];
+const IMPLEMENTED: [&str; 28] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador"];
 const AUTOMATION_OPS: [&str; 2] = ["activar_automatizacion", "eliminar_automatizacion"];
 
 fn definition(name: &str, description: &str, properties: Value) -> Value {
@@ -76,6 +80,12 @@ pub fn offered(actor: Option<&PublicUser>) -> Vec<Value> {
         definition("responder_conversacion", "Envía una respuesta de texto por el canal de una conversación.", json!({"id": {"type": "string"}, "texto": {"type": "string"}})),
         definition("actualizar_conversacion", "Actualiza estado o asignación de una conversación.", json!({"id": {"type": "string"}, "estado": {"type": "string"}, "asignado": {"type": "string"}, "cuenta": {"type": "string"}})),
         definition("eliminar_conversacion", "Elimina una conversación por id.", json!({"id": {"type": "string"}})),
+        definition("leer_conversacion", "Lee los mensajes de una conversación.", json!({"id": {"type": "string"}})),
+        definition("enviar_whatsapp", "Envía un mensaje de WhatsApp a un teléfono.", json!({"telefono": {"type": "string"}, "mensaje": {"type": "string"}})),
+        definition("estado_cotizacion", "Consulta el detalle y estado de una cotización.", json!({"id": {"type": "string"}})),
+        definition("crear_borrador_correo", "Crea un borrador de correo sin enviarlo.", json!({"para": {"type": "string"}, "asunto": {"type": "string"}, "cuerpo": {"type": "string"}, "contacto": {"type": "string"}, "cuenta": {"type": "string"}, "accountId": {"type": "string"}})),
+        definition("actualizar_borrador", "Actualiza un borrador de correo existente.", json!({"id": {"type": "string"}, "para": {"type": "string"}, "asunto": {"type": "string"}, "cuerpo": {"type": "string"}})),
+        definition("descartar_borrador", "Descarta un borrador de correo.", json!({"id": {"type": "string"}})),
     ];
     all.into_iter().filter(|t| allowed(actor, t["function"]["name"].as_str().unwrap_or(""))).collect()
 }
@@ -319,6 +329,46 @@ pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&Publi
             }
             "actualizar_conversacion" => conversation_update(conn, args),
             "eliminar_conversacion" => crate::chats::chat_delete(conn, args),
+            "leer_conversacion" => {
+                let id = arg_text(args, "id"); let slots = state_value(conn, "chatThreads"); let Some(slot) = slots.get(&id) else { return Ok(json!({"ok": false, "error": "Conversación no encontrada"})); };
+                Ok(json!({"ok": true, "id": id, "conversacion": slot.get("thread").cloned().unwrap_or(Value::Null), "mensajes": slot.get("messages").cloned().unwrap_or(json!([]))}))
+            }
+            "enviar_whatsapp" => {
+                let p = json!({"canal": "whatsapp", "destino": js_or_empty(args.get("telefono")), "texto": js_full_string(args.get("mensaje"))});
+                Ok(tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(crate::meta_ops::deliver_chat_message(conn, &p)))?)
+            }
+            "estado_cotizacion" => {
+                if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la cotización"})); }
+                crate::quotes::quote_detail(conn, args, actor, if demo_only { 0 } else { 1 })
+            }
+            "crear_borrador_correo" => {
+                let para_raw = if js_or_empty(args.get("para")).is_empty() { js_or_empty(args.get("email")) } else { js_or_empty(args.get("para")) };
+                let para: Vec<String> = para_raw.split(|c| c == ',' || c == ';').map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).collect();
+                if para.is_empty() { return Ok(json!({"ok": false, "error": "Falta el correo del destinatario."})); }
+                if para.iter().any(|e| !e.contains('@') || e.starts_with('@') || e.ends_with('@')) { return Ok(json!({"ok": false, "error": "El destinatario no es un correo válido."})); }
+                let para = para.join(", "); let asunto = { let a = arg_text(args, "asunto"); if a.is_empty() { "(sin asunto)".to_string() } else { a } }; let cuerpo = js_full_string(args.get("cuerpo")).chars().take(6000).collect::<String>();
+                let contacto = { let c = arg_text(args, "contacto"); if c.is_empty() { para.clone() } else { c } };
+                let stamp = crate::settings::now_iso(); let seq = conn.query_row("SELECT COALESCE(MAX(CAST(SUBSTR(id,5) AS INTEGER)),0)+1 FROM emails WHERE id LIKE 'EMA-%'", [], |r| r.get::<_, i64>(0)).unwrap_or(1);
+                let id = format!("EMA-{}", crate::util::base36((chrono::Utc::now().timestamp_millis() as u128) * 100 + seq as u128).to_uppercase());
+                conn.execute("INSERT INTO emails (id, para, cc, contacto, cuenta, account_id, asunto, cuerpo, estado, origen, secuencia, paso, adjuntos, error, message_id, creado, enviado_at) VALUES (?, ?, '', ?, ?, ?, ?, ?, 'borrador', 'ia', 'Agente IA', '', '[]', '', '', ?, '')", rusqlite::params![id, para, contacto, arg_text(args, "cuenta"), js_or_empty(args.get("accountId").or_else(|| args.get("account_id"))), asunto, cuerpo, stamp])?;
+                Ok(json!({"ok": true, "borrador": id, "para": para, "asunto": asunto, "aviso": "Es un borrador de la Bandeja IA: no se ha enviado. Revísalo y envíalo con enviar_borrador."}))
+            }
+            "actualizar_borrador" => {
+                let id = arg_text(args, "id"); let existing: Option<String> = conn.query_row("SELECT estado FROM emails WHERE id = ?", [&id], |r| r.get(0)).ok();
+                let Some(estado) = existing else { return Ok(json!({"ok": false, "error": "Correo no encontrado en la Bandeja IA"})); };
+                if !["borrador", "aprobado", "error"].contains(&estado.as_str()) { return Ok(json!({"ok": false, "error": "Solo se pueden editar correos que aún no se han enviado"})); }
+                let para = { let p = if js_or_empty(args.get("para")).is_empty() { js_or_empty(args.get("email")) } else { js_or_empty(args.get("para")) }; if p.is_empty() { String::new() } else { p.split(|c| c == ',' || c == ';').map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ") } };
+                if !para.is_empty() && para.split(", ").any(|e| !e.contains('@') || e.starts_with('@') || e.ends_with('@')) { return Ok(json!({"ok": false, "error": "El destinatario no es un correo válido."})); }
+                let asunto = arg_text(args, "asunto"); let cuerpo = js_full_string(args.get("cuerpo")).chars().take(6000).collect::<String>();
+                conn.execute("UPDATE emails SET para = CASE WHEN ?='' THEN para ELSE ? END, asunto = CASE WHEN ?='' THEN asunto ELSE ? END, cuerpo = CASE WHEN ?='' THEN cuerpo ELSE ? END, contacto = CASE WHEN ?='' THEN contacto ELSE ? END, estado='borrador', error='' WHERE id = ?", rusqlite::params![para, para, asunto, asunto, cuerpo, cuerpo, arg_text(args,"contacto"), arg_text(args,"contacto"), id])?;
+                let asunto_out: String = conn.query_row("SELECT asunto FROM emails WHERE id = ?", [&id], |r| r.get(0)).unwrap_or_default();
+                Ok(json!({"ok": true, "correo": {"id": id, "para": if para.is_empty() { conn.query_row("SELECT para FROM emails WHERE id = ?", [&arg_text(args,"id")], |r| r.get(0)).unwrap_or_default() } else { para }, "asunto": asunto_out, "estado": "borrador"}}))
+            }
+            "descartar_borrador" => {
+                let id = arg_text(args, "id"); let changed = conn.execute("DELETE FROM emails WHERE id = ?", [&id])?;
+                if changed == 0 { return Ok(json!({"ok": false, "error": "Correo no encontrado en la Bandeja IA"})); }
+                Ok(json!({"ok": true, "descartado": id}))
+            }
             _ => Ok(json!({"ok": false, "error": "Herramienta no disponible"})),
         }
     })();
@@ -416,5 +466,20 @@ mod tests {
         assert_eq!(removed["eliminada"], "AUT-4001");
         let (_, list) = automations(&conn);
         assert!(list.is_empty());
+    }
+
+    #[test]
+    fn email_draft_tools_create_update_and_discard_without_sending() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE emails (id TEXT PRIMARY KEY, para TEXT, cc TEXT, contacto TEXT, cuenta TEXT, account_id TEXT, asunto TEXT, cuerpo TEXT, estado TEXT, origen TEXT, secuencia TEXT, paso TEXT, adjuntos TEXT, error TEXT, message_id TEXT, creado TEXT, enviado_at TEXT); CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);").unwrap();
+        let u = user(json!({"email": true})); let root = std::path::Path::new(".");
+        let created = execute(&conn, "crear_borrador_correo", &json!({"para": "ANA@EXAMPLE.COM", "asunto": "Hola", "cuerpo": "Texto"}), Some(&u), root);
+        assert_eq!(created["ok"], true); let id = created["borrador"].as_str().unwrap().to_string();
+        let updated = execute(&conn, "actualizar_borrador", &json!({"id": id, "asunto": "Propuesta"}), Some(&u), root);
+        assert_eq!(updated["correo"]["asunto"], "Propuesta");
+        let estado: String = conn.query_row("SELECT estado FROM emails WHERE id = ?", [&id], |r| r.get(0)).unwrap(); assert_eq!(estado, "borrador");
+        let discarded = execute(&conn, "descartar_borrador", &json!({"id": id}), Some(&u), root);
+        assert_eq!(discarded["descartado"], id.as_str());
+        let left: i64 = conn.query_row("SELECT COUNT(*) FROM emails", [], |r| r.get(0)).unwrap(); assert_eq!(left, 0);
     }
 }
