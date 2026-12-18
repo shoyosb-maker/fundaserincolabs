@@ -73,8 +73,8 @@ pub struct PublicUser {
 
 pub enum AuthOutcome {
     Success(UserRecord),
-    Invalid,
-    Expired(String),
+    Invalid { motivo: &'static str, user: Option<UserRecord> },
+    Expired { message: String, user: Option<UserRecord> },
 }
 
 fn column_index(row: &Row<'_>, name: &str) -> Option<usize> {
@@ -431,18 +431,19 @@ fn dummy_hash() -> &'static str {
 pub fn authenticate(conn: &Connection, usuario: &str, password: &str) -> rusqlite::Result<AuthOutcome> {
     let Some(row) = find_by_username(conn, usuario)? else {
         let _ = verify_password(dummy_hash(), password);
-        return Ok(AuthOutcome::Invalid);
+        return Ok(AuthOutcome::Invalid { motivo: "usuario_no_existe", user: None });
     };
     if !verify_password(&row.password_hash, password) {
-        return Ok(AuthOutcome::Invalid);
+        return Ok(AuthOutcome::Invalid { motivo: "clave_incorrecta", user: Some(row) });
     }
     if !row.activo {
-        return Ok(AuthOutcome::Invalid);
+        return Ok(AuthOutcome::Invalid { motivo: "inactivo", user: Some(row) });
     }
     if row.rol == "invitado" && acceso_vencido(&row) {
-        return Ok(AuthOutcome::Expired(
-            "Tu acceso a la sala terminó. Pide al anfitrión que te invite de nuevo.".to_string(),
-        ));
+        return Ok(AuthOutcome::Expired {
+            message: "Tu acceso a la sala terminó. Pide al anfitrión que te invite de nuevo.".to_string(),
+            user: Some(row),
+        });
     }
     Ok(AuthOutcome::Success(row))
 }

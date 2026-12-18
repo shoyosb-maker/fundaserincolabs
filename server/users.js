@@ -493,21 +493,35 @@ function getAvatar(userId) {
 /* Hash de relleno para que un usuario inexistente tarde lo mismo que uno real. */
 const DUMMY_HASH = hashPassword('fundaserinco-timing');
 
-function authenticate(usuario, password) {
+function authenticateDetailed(usuario, password) {
   const row = rowByUsername(usuario);
   if (!row) {
     verifyPassword(DUMMY_HASH, password);
-    return null;
+    return { ok: false, motivo: 'usuario_no_existe', row: null };
   }
-  if (!verifyPassword(row.password_hash, password)) return null;
-  if (!row.activo) return null;
+  if (!verifyPassword(row.password_hash, password)) {
+    return { ok: false, motivo: 'clave_incorrecta', row };
+  }
+  if (!row.activo) return { ok: false, motivo: 'inactivo', row };
   if (String(row.rol) === 'invitado' && accesoVencido(row)) {
-    const err = new Error('Tu acceso a la sala terminó. Pide al anfitrión que te invite de nuevo.');
+    return {
+      ok: false, motivo: 'vencido', vencido: true, row,
+      message: 'Tu acceso a la sala terminó. Pide al anfitrión que te invite de nuevo.'
+    };
+  }
+  return { ok: true, row };
+}
+
+function authenticate(usuario, password) {
+  const res = authenticateDetailed(usuario, password);
+  if (res.ok) return res.row;
+  if (res.vencido) {
+    const err = new Error(res.message);
     err.status = 401;
     err.vencido = true;
     throw err;
   }
-  return row;
+  return null;
 }
 
 function touchLastAccess(id) {
@@ -958,7 +972,7 @@ const METHOD_RULES = {
 
 /* Solo el super usuario; se valida aparte en server.js. */
 const SUPER_METHODS = new Set([
-  'usersData', 'createUser', 'updateUser', 'deleteUser', 'resetUserPassword', 'saveRole', 'resetRole',
+  'usersData', 'loginLogData', 'createUser', 'updateUser', 'deleteUser', 'resetUserPassword', 'saveRole', 'resetRole',
   'provisionalPassword'
 ]);
 
@@ -1229,6 +1243,7 @@ module.exports = {
   findById,
   findByUsername,
   authenticate,
+  authenticateDetailed,
   touchLastAccess,
   usingDefaultPassword,
   createUser,

@@ -21,6 +21,7 @@ mod demos;
 mod email;
 mod error;
 mod legal;
+mod login_log;
 mod meta_ads;
 mod meta_ops;
 mod password_reset;
@@ -45,7 +46,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, SET_COOKIE, USER_AGENT, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::Response;
 use axum::routing::{any, get, post};
@@ -57,7 +58,7 @@ use crate::auth::{COOKIE_NAME, session_cookie};
 use crate::config::Config;
 use crate::db::Db;
 use crate::state::AppState;
-use crate::users::{AuthOutcome, PublicUser, acceso_vencido, authenticate, find_by_id, to_public, touch_last_access};
+use crate::users::{AuthOutcome, PublicUser, UserRecord, acceso_vencido, authenticate, find_by_id, to_public, touch_last_access};
 
 pub(crate) fn json_response(status: StatusCode, body: Value) -> Response {
     let bytes = serde_json::to_vec(&body).unwrap_or_else(|_| b"{\"error\":\"Error interno\"}".to_vec());
@@ -127,6 +128,17 @@ async fn session_handler(State(state): State<AppState>, headers: HeaderMap) -> R
     }
 }
 
+fn record_login_attempt(state: &AppState, user: Option<&UserRecord>, usuario: &str, ok: bool, motivo: &str, ip: &str, user_agent: &str) {
+    let (user_id, nombre, rol, cuenta) = match user {
+        Some(row) => (row.id.as_str(), row.nombre.as_str(), row.rol.as_str(), row.usuario.as_str()),
+        None => ("", "", "", usuario),
+    };
+    let attempt = login_log::Attempt { user_id, usuario: cuenta, nombre, rol, ok, motivo, ip, user_agent };
+    if let Err(err) = state.db.with_conn(|conn| login_log::record(conn, &attempt)) {
+        eprintln!("login_log: no se pudo registrar el intento: {err}");
+    }
+}
+
 async fn login_handler(
     State(state): State<AppState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -134,7 +146,9 @@ async fn login_handler(
     body: Bytes,
 ) -> Response {
     let ip = client_ip(&headers, &addr);
+    let user_agent = headers.get(USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     if state.auth.rate_limited(&ip) {
+        record_login_attempt(&state, None, "", false, "bloqueado", &ip, &user_agent);
         return json_response(StatusCode::TOO_MANY_REQUESTS, json!({ "error": "Demasiados intentos. Espera 5 minutos." }));
     }
     if body.len() > 8192 {
@@ -164,15 +178,18 @@ async fn login_handler(
         Err(err) => return json_response(StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": err.to_string() })),
     };
     match outcome {
-        AuthOutcome::Expired(message) => {
+        AuthOutcome::Expired { message, user } => {
+            record_login_attempt(&state, user.as_ref(), &usuario, false, "vencido", &ip, &user_agent);
             json_response(StatusCode::UNAUTHORIZED, json!({ "error": message, "vencido": true }))
         }
-        AuthOutcome::Invalid => {
+        AuthOutcome::Invalid { motivo, user } => {
+            record_login_attempt(&state, user.as_ref(), &usuario, false, motivo, &ip, &user_agent);
             json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Usuario o contraseña incorrectos" }))
         }
         AuthOutcome::Success(row) => {
             state.auth.reset_attempts(&ip);
             let _ = state.db.with_conn(|conn| touch_last_access(conn, &row.id));
+            record_login_attempt(&state, Some(&row), &usuario, true, "", &ip, &user_agent);
             let token = state.auth.issue_token(&row.id);
             let max_age = state.auth.ttl_hours * 3600;
             let cookie = session_cookie(is_https(&headers), &token, max_age);
@@ -628,6 +645,7 @@ async fn main() {
     let config = Arc::new(Config::from_env());
     let _ = std::fs::create_dir_all(&config.files_dir);
     let db = Arc::new(Db::open(&config.db_path).expect("no se pudo abrir la base de datos"));
+    let _ = db.with_conn(login_log::ensure_schema);
     let auth = Arc::new(auth::Auth::new(&config.auth_secret, config.auth_ttl_hours));
     let state = AppState { config: config.clone(), db, auth, demos: Arc::new(demos::DemosState::new()) };
 

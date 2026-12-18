@@ -15,6 +15,7 @@ use crate::content;
 use crate::demos;
 use crate::email;
 use crate::error::{AppError, AppResult};
+use crate::login_log;
 use crate::meta_ops;
 use crate::pipeline;
 use crate::portfolio;
@@ -27,7 +28,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 135] = [
+pub const IMPLEMENTED: [&str; 136] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -96,6 +97,7 @@ pub const IMPLEMENTED: [&str; 135] = [
     "deleteLibraryItem",
     "demosData",
     "usersData",
+    "loginLogData",
     "createUser",
     "updateUser",
     "deleteUser",
@@ -172,7 +174,7 @@ pub fn is_implemented(method: &str) -> bool {
 pub fn is_super_method(method: &str) -> bool {
     matches!(
         method,
-        "usersData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
+        "usersData" | "loginLogData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
             | "provisionalPassword"
     )
 }
@@ -221,7 +223,7 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "libraryData" | "deleteLibraryItem" => has_perm(user, "library"),
         "saveLibraryItem" => can_access_all(user, &["library", "edit"]),
         "demosData" => has_perm(user, "demos"),
-        "usersData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
+        "usersData" | "loginLogData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
         | "provisionalPassword" => user.is_super,
         "changePassword" | "saveUserAvatar" | "userTheme" | "saveUserTheme" => true,
         "settingsData" => can_access_any(user, &["settings", "integrations"]),
@@ -400,6 +402,7 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "deleteLibraryItem" => content::delete_library_item(conn, payload, actor, flag),
             "demosData" => demos::catalog_data(conn, actor),
             "usersData" => user_admin::users_data(conn, user),
+            "loginLogData" => login_log::login_log_data(conn, payload),
             "createUser" => user_admin::create_user(conn, &state.config.db_path, payload),
             "updateUser" => user_admin::update_user(conn, payload, user),
             "deleteUser" => user_admin::delete_user(conn, payload, user),

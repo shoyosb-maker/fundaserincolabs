@@ -3799,7 +3799,7 @@ var SERVER_METHODS = {
   aiConfig: 1, aiAgent: 1, aiTest: 1, aiSaveConfig: 1,
   emailData: 1, emailConfig: 1, emailSaveConfig: 1, emailTest: 1, emailSend: 1, emailDraft: 1,
   inboxData: 1, saveDraft: 1, sendDraft: 1, discardDraft: 1, approveAllDrafts: 1, processEmailQueue: 1,
-  usersData: 1, createUser: 1, updateUser: 1, deleteUser: 1, resetUserPassword: 1, changePassword: 1,
+  usersData: 1, loginLogData: 1, createUser: 1, updateUser: 1, deleteUser: 1, resetUserPassword: 1, changePassword: 1,
   provisionalPassword: 1,
   saveRole: 1, resetRole: 1,
   userTheme: 1, saveUserTheme: 1, saveUserAvatar: 1
@@ -6384,6 +6384,13 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           ['Enviar correos', 'Enviar correos a clientes desde la Bandeja IA o las fichas.'],
           ['Eliminar registros', 'Borrar cotizaciones, archivos y clientes.'],
           ['Exportar y limpiar', 'Exportar datos, vaciar el contenido y cambiar el modo de operación.']
+        ] },
+        { type: 'steps', title: 'Consultar el registro de inicios de sesión', items: [
+          'Entra a <b>Usuarios → Registro de inicios de sesión</b> (la segunda pestaña).',
+          'Verás cada intento con fecha y hora, usuario, resultado, dispositivo e IP. Los fallidos muestran el motivo: clave incorrecta, cuenta inactiva o usuario no registrado.',
+          'Usa los filtros por texto, resultado o rango de fechas, o pulsa <b>Ver intentos</b> en el resumen por usuario.',
+          'Pulsa <b>Exportar CSV</b> para descargar el historial filtrado y revisarlo en Excel.',
+          'Este registro solo lo puede ver el super usuario; ningún otro rol ni colaborador tiene acceso.'
         ] },
         { type: 'note', text: 'El super usuario conserva acceso total y no se puede eliminar. El CRM siempre exige que quede al menos un super usuario activo.' },
         { type: 'tip', text: 'Para quitar el acceso a alguien sin borrar su historial, desactiva la cuenta: se cierra su sesión y ya no puede entrar.' }
@@ -17106,6 +17113,17 @@ window.CITY_TOWERS_MODEL = null;
   /* ---------------------------------------------------------------- */
   var USERS_MODEL = { roles: [], sections: [], actions: [], users: [], me: '' };
   var avatarEditor = { userId: '', name: '', original: '', draft: null };
+  var USERS_TAB = 'users';
+  var LOGIN_FILTERS = { q: '', resultado: '', desde: '', hasta: '', usuario: '' };
+  var LOGIN_CACHE = null;
+  var LOGIN_MOTIVOS = {
+    usuario_no_existe: 'Usuario no registrado',
+    clave_incorrecta: 'Contraseña incorrecta',
+    inactivo: 'Cuenta inactiva',
+    vencido: 'Acceso de invitado vencido',
+    bloqueado: 'Bloqueado por demasiados intentos',
+    credenciales: 'Usuario o contraseña incorrectos'
+  };
 
   function userRole(key) {
     for (var i = 0; i < USERS_MODEL.roles.length; i++) {
@@ -17119,6 +17137,180 @@ window.CITY_TOWERS_MODEL = null;
       if (USERS_MODEL.users[i].id === id) return USERS_MODEL.users[i];
     }
     return null;
+  }
+
+  function loginMotivo(code) {
+    return LOGIN_MOTIVOS[code] || code || '';
+  }
+
+  function loginFecha(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) + ' · ' +
+      d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function loginRolLabel(rol) {
+    var r = userRole(rol);
+    return r ? r.label : (rol || '');
+  }
+
+  function loginLogCargar(extra) {
+    var payload = {
+      q: LOGIN_FILTERS.q || '',
+      resultado: LOGIN_FILTERS.resultado || '',
+      usuario: LOGIN_FILTERS.usuario || '',
+      desde: LOGIN_FILTERS.desde || '',
+      hasta: LOGIN_FILTERS.hasta || '',
+      limit: (extra && extra.limit) || 300
+    };
+    return App.api('loginLogData', payload);
+  }
+
+  function loginCsvCell(v) {
+    var s = String(v === undefined || v === null ? '' : v);
+    return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function loginDescargar(nombre, contenido) {
+    var blob = new Blob(['\ufeff' + contenido], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 300);
+  }
+
+  function usersTabsHtml(active) {
+    return '<div class="mk-tabs" style="margin-bottom:16px">' +
+      '<button type="button" class="mk-tab' + (active === 'users' ? ' on' : '') + '" data-act="users-tab" data-tab="users">' +
+        App.icon('manage_accounts') + 'Usuarios y permisos</button>' +
+      '<button type="button" class="mk-tab' + (active === 'login' ? ' on' : '') + '" data-act="users-tab" data-tab="login">' +
+        App.icon('history') + 'Registro de inicios de sesión</button>' +
+    '</div>';
+  }
+
+  function loginLogHtml(data) {
+    data = data || {};
+    var items = data.items || [];
+    var resumen = data.resumen || {};
+    var porUsuario = data.porUsuario || [];
+    var filtrosActivos = Boolean(LOGIN_FILTERS.q || LOGIN_FILTERS.resultado || LOGIN_FILTERS.desde || LOGIN_FILTERS.hasta || LOGIN_FILTERS.usuario);
+
+    var rows = items.map(function (it) {
+      var ok = it.ok === true || it.ok === 1;
+      var nombre = it.nombre || '';
+      var usuario = it.usuario || '';
+      var quien = nombre || (usuario ? '@' + usuario : 'Sin usuario');
+      var sub = nombre && usuario ? '@' + usuario : (usuario ? 'Usuario no registrado' : 'Sin usuario');
+      var motivo = loginMotivo(it.motivo);
+      return '<tr>' +
+        '<td><div class="small strong">' + App.esc(loginFecha(it.ts)) + '</div></td>' +
+        '<td><div class="user-cell">' + App.avatar(nombre || usuario || 'Sin usuario', 'sm') + '<div>' +
+          '<div class="small strong">' + App.esc(quien) + '</div>' +
+          '<div class="xs muted mono">' + App.esc(sub) + '</div>' +
+          (it.rol ? '<div class="xs muted">' + App.esc(loginRolLabel(it.rol)) + '</div>' : '') +
+        '</div></div></td>' +
+        '<td>' + (ok ? App.badge('Sesión iniciada', 'success', 'check_circle') : App.badge('Falló', 'danger', 'error')) +
+          (ok ? '' : (motivo ? '<div class="xs muted login-reason">' + App.esc(motivo) + '</div>' : '')) + '</td>' +
+        '<td><div class="small">' + App.esc(it.dispositivo || 'Desconocido') + '</div>' +
+          (it.userAgent ? '<div class="xs muted login-ua" title="' + App.esc(it.userAgent) + '">' + App.esc(it.userAgent) + '</div>' : '') + '</td>' +
+        '<td><span class="mono small">' + App.esc(it.ip || '—') + '</span></td>' +
+      '</tr>';
+    }).join('');
+
+    var resumenRows = porUsuario.map(function (u) {
+      var nombre = u.nombre || '';
+      var usuario = u.usuario || '';
+      var etiqueta = nombre || (usuario ? '@' + usuario : 'Sin usuario');
+      var sub = nombre && usuario ? '@' + usuario : (usuario ? 'No registrado' : '');
+      return '<tr>' +
+        '<td><div class="user-cell">' + App.avatar(nombre || usuario || 'Sin usuario', 'sm') + '<div>' +
+          '<div class="small strong">' + App.esc(etiqueta) + '</div>' +
+          (sub ? '<div class="xs muted mono">' + App.esc(sub) + '</div>' : '') +
+        '</div></div></td>' +
+        '<td>' + (u.rol ? '<span class="badge neutral">' + App.esc(loginRolLabel(u.rol)) + '</span>' : '<span class="xs muted">—</span>') + '</td>' +
+        '<td class="small strong">' + App.esc(String(u.exitosos || 0)) + '</td>' +
+        '<td class="small">' + App.esc(String(u.fallidos || 0)) + '</td>' +
+        '<td class="xs muted">' + (u.ultimoExitoso ? App.esc(loginFecha(u.ultimoExitoso)) : 'Sin ingresos') + '</td>' +
+        '<td><button type="button" class="btn btn-ghost btn-sm" data-act="login-log-user" data-usuario="' + App.esc(usuario) + '">' +
+          App.icon('filter_alt') + 'Ver intentos</button></td>' +
+      '</tr>';
+    }).join('');
+
+    var opt = function (value, label) {
+      return '<option value="' + value + '"' + (LOGIN_FILTERS.resultado === value ? ' selected' : '') + '>' + label + '</option>';
+    };
+
+    return '' +
+      '<div class="page-head">' +
+        '<div><h2>Usuarios y permisos</h2>' +
+          '<p>Registro de accesos y control de los colaboradores. Solo el super usuario ve esta pantalla.</p></div>' +
+        '<div class="spacer"></div>' +
+        '<div class="page-actions">' +
+          '<button type="button" class="btn btn-ghost" data-act="login-log-refresh">' + App.icon('refresh') + 'Actualizar</button>' +
+          '<button type="button" class="btn btn-primary" data-act="login-log-export">' + App.icon('download') + 'Exportar CSV</button>' +
+        '</div>' +
+      '</div>' +
+      usersTabsHtml('login') +
+      '<div class="grid grid-4" style="margin-bottom:16px">' +
+        userStat('login', 'Intentos registrados', String(resumen.total || 0), resumen.ultimo ? 'Último: ' + loginFecha(resumen.ultimo) : 'Aún sin registros') +
+        userStat('check_circle', 'Ingresos exitosos', String(resumen.exitosos || 0), 'sesiones que sí iniciaron') +
+        userStat('error', 'Intentos fallidos', String(resumen.fallidos || 0), 'claves erradas, inactivos o bloqueos') +
+        userStat('group', 'Usuarios registrados', String(resumen.usuarios || 0), 'con al menos un intento') +
+      '</div>' +
+      '<div class="card login-filter-card">' +
+        '<div class="login-filter-bar" id="login-filter-form">' +
+          '<label class="field login-q"><span>Buscar</span><input name="q" value="' + App.esc(LOGIN_FILTERS.q) + '" placeholder="Usuario, nombre, IP o motivo" autocomplete="off"></label>' +
+          '<label class="field"><span>Resultado</span><select name="resultado">' +
+            opt('', 'Todos') + opt('ok', 'Exitosos') + opt('fallido', 'Fallidos') +
+          '</select></label>' +
+          '<label class="field"><span>Desde</span><input type="date" name="desde" value="' + App.esc(LOGIN_FILTERS.desde) + '"></label>' +
+          '<label class="field"><span>Hasta</span><input type="date" name="hasta" value="' + App.esc(LOGIN_FILTERS.hasta) + '"></label>' +
+          (LOGIN_FILTERS.usuario ? '<input type="hidden" name="usuario" value="' + App.esc(LOGIN_FILTERS.usuario) + '">' : '') +
+          '<div class="login-filter-actions">' +
+            '<button type="button" class="btn btn-primary btn-sm" data-act="login-log-filter">' + App.icon('filter_alt') + 'Filtrar</button>' +
+            (filtrosActivos ? '<button type="button" class="btn btn-ghost btn-sm" data-act="login-log-clear">' + App.icon('restart_alt') + 'Limpiar</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      (LOGIN_FILTERS.usuario
+        ? '<div class="banner info" style="margin-bottom:14px;align-items:center">' + App.icon('manage_accounts') +
+          '<div class="xs grow">Mostrando solo los intentos de <b>@' + App.esc(LOGIN_FILTERS.usuario) + '</b>.</div>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="login-log-clear">Ver todos</button></div>'
+        : '') +
+      '<div class="card">' +
+        '<div class="card-head" style="margin-bottom:8px"><div><h3 class="card-title">Intentos de inicio de sesión</h3>' +
+          '<p class="card-sub">' +
+            (data.total
+              ? 'Mostrando ' + items.length + ' de ' + data.total + ' registros' + (data.total > items.length ? ' (los más recientes)' : '')
+              : 'Sin registros para estos filtros') +
+          '</p></div></div>' +
+        '<div class="table-wrap"><table class="data"><thead><tr>' +
+          '<th>Fecha y hora</th><th>Usuario</th><th>Resultado</th><th>Dispositivo</th><th>IP</th>' +
+        '</tr></thead><tbody>' +
+          (rows || '<tr><td colspan="5" class="muted">No hay intentos de inicio de sesión con los filtros seleccionados.</td></tr>') +
+        '</tbody></table></div>' +
+      '</div>' +
+      '<div class="card" style="margin-top:16px">' +
+        '<div class="card-head" style="margin-bottom:8px"><div><h3 class="card-title">Resumen por usuario</h3>' +
+          '<p class="card-sub">Ingresos exitosos, intentos fallidos y último ingreso registrado de cada usuario</p></div></div>' +
+        '<div class="table-wrap"><table class="data"><thead><tr>' +
+          '<th>Usuario</th><th>Rol</th><th>Ingresos</th><th>Fallidos</th><th>Último ingreso</th><th class="right">Acciones</th>' +
+        '</tr></thead><tbody>' +
+          (resumenRows || '<tr><td colspan="6" class="muted">Aún no hay usuarios con intentos registrados.</td></tr>') +
+        '</tbody></table></div>' +
+      '</div>' +
+      '<div class="banner info" style="margin-top:16px">' + App.icon('shield') +
+        '<div class="xs">Este registro es solo de consulta y lo ve únicamente el super usuario. Guarda cada intento de ingreso (exitoso o fallido) con fecha, hora, IP y dispositivo. ' +
+        'El historial empieza a llenarse desde que se activó este registro; el último acceso anterior de cada persona se conserva en la columna <b>Último acceso</b> de la pestaña Usuarios. ' +
+        'La contraseña nunca se guarda aquí.</div></div>';
   }
 
   function openAvatarEditor(user) {
@@ -17357,6 +17549,12 @@ window.CITY_TOWERS_MODEL = null;
   }
 
   Views.users = function () {
+    if (USERS_TAB === 'login') {
+      return loginLogCargar().then(function (data) {
+        LOGIN_CACHE = data || {};
+        return loginLogHtml(LOGIN_CACHE);
+      });
+    }
     return App.api('usersData').then(function (data) {
       USERS_MODEL = data || USERS_MODEL;
       var list = data.users || [];
@@ -17448,6 +17646,7 @@ window.CITY_TOWERS_MODEL = null;
             '<button class="btn btn-primary" data-act="user-new">' + App.icon('person_add') + 'Nuevo usuario</button>' +
           '</div>' +
         '</div>' +
+        usersTabsHtml('users') +
         '<div class="grid grid-3" style="margin-bottom:16px">' +
           userStat('group', 'Usuarios', list.length, 'en el CRM') +
           userStat('check_circle', 'Activos', activos, 'pueden iniciar sesión') +
@@ -17470,6 +17669,61 @@ window.CITY_TOWERS_MODEL = null;
           'Los cambios de permisos se aplican al instante en el servidor; el colaborador verá el menú actualizado al recargar la página.</div></div>';
     });
   };
+
+  App.on('users-tab', function (el) {
+    var tab = el.getAttribute('data-tab');
+    if (tab !== 'login' && tab !== 'users') return;
+    USERS_TAB = tab;
+    App.render();
+  });
+
+  App.on('login-log-filter', function () {
+    var form = document.getElementById('login-filter-form');
+    if (!form) return;
+    var v = App.formValues(form);
+    LOGIN_FILTERS.q = String(v.q || '').trim();
+    LOGIN_FILTERS.resultado = String(v.resultado || '');
+    LOGIN_FILTERS.desde = String(v.desde || '');
+    LOGIN_FILTERS.hasta = String(v.hasta || '');
+    LOGIN_FILTERS.usuario = String(v.usuario || '').trim();
+    App.render();
+  });
+
+  App.on('login-log-clear', function () {
+    LOGIN_FILTERS = { q: '', resultado: '', desde: '', hasta: '', usuario: '' };
+    App.render();
+  });
+
+  App.on('login-log-user', function (el) {
+    LOGIN_FILTERS = { q: '', resultado: '', desde: '', hasta: '', usuario: el.getAttribute('data-usuario') || '' };
+    USERS_TAB = 'login';
+    App.render();
+  });
+
+  App.on('login-log-refresh', function () {
+    App.render();
+  });
+
+  App.on('login-log-export', function (el) {
+    el.disabled = true;
+    return loginLogCargar({ limit: 5000 }).then(function (data) {
+      el.disabled = false;
+      var items = (data && data.items) || [];
+      if (!items.length) { App.toast('No hay registros para exportar', 'warn'); return; }
+      var headers = ['Fecha y hora', 'Usuario', 'Nombre', 'Rol', 'Resultado', 'Motivo', 'Dispositivo', 'IP', 'Navegador'];
+      var rows = items.map(function (it) {
+        return [it.ts, it.usuario, it.nombre, loginRolLabel(it.rol), it.ok ? 'Exitoso' : 'Fallido',
+          it.ok ? '' : loginMotivo(it.motivo), it.dispositivo, it.ip, it.userAgent];
+      });
+      var csv = [headers].concat(rows).map(function (r) { return r.map(loginCsvCell).join(','); }).join('\r\n');
+      var stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      loginDescargar('inicios-sesion-fundaserinco-' + stamp + '.csv', csv);
+      App.toast('Registro exportado', 'ok');
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo exportar el registro', 'err');
+    });
+  });
 
   App.on('profile-photo', function () {
     var sidebar = document.getElementById('sidebar');
@@ -21219,6 +21473,18 @@ window.CITY_TOWERS_MODEL = null;
     .mk-form-grid { grid-template-columns: 1fr; }
     .mk-phase-head { flex-direction: column; }
     .mk-phase-progress { text-align: left; width: 100%; }
+  }
+  .login-filter-card { padding: 14px 16px; margin-bottom: 14px; }
+  .login-filter-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .login-filter-bar .field { flex: 1 1 150px; min-width: 140px; }
+  .login-filter-bar .field.login-q { flex: 2 1 240px; }
+  .login-filter-actions { display: flex; gap: 8px; align-items: center; padding-bottom: 2px; }
+  .login-ua { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .login-reason { margin-top: 4px; }
+  @media (max-width: 900px) {
+    .login-filter-bar .field, .login-filter-bar .field.login-q { flex: 1 1 100%; }
+    .login-filter-actions { width: 100%; flex-wrap: wrap; }
+    .login-ua { max-width: 180px; }
   }
 </style>
 <script>

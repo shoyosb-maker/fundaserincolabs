@@ -11,6 +11,7 @@ const crypto = require('node:crypto');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { db, DB_PATH } = require('./db');
 const users = require('./users');
+const loginlog = require('./loginlog');
 const ai = require('./ai');
 const emailer = require('./email');
 const voice = require('./voice');
@@ -8558,6 +8559,15 @@ async function aiTest(payload) {
 /* Usuarios (solo super usuario)                                       */
 /* ------------------------------------------------------------------ */
 
+function loginLogData(payload, session) {
+  if (!session || !session.user || !session.user.super) {
+    const err = new Error('Solo el super usuario puede ver el registro de inicios de sesión');
+    err.status = 403;
+    throw err;
+  }
+  return loginlog.loginLogData(payload || {});
+}
+
 function usersData(payload, session) {
   const list = users.listUsers();
   return {
@@ -9195,6 +9205,7 @@ module.exports = {
   waEmbeddedSignup,
   deliverChatMessage,
   usersData,
+  loginLogData,
   createUser,
   updateUser,
   deleteUser,

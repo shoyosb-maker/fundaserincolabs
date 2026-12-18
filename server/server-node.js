@@ -11,6 +11,7 @@ const path = require('node:path');
 const api = require('./api');
 const auth = require('./auth');
 const users = require('./users');
+const loginlog = require('./loginlog');
 const legal = require('./legal');
 const demos = require('./demos');
 
@@ -264,7 +265,9 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/login' && req.method === 'POST') {
       const ip = clientIp(req);
+      const userAgent = String(req.headers['user-agent'] || '');
       if (auth.rateLimited(ip)) {
+        loginlog.record({ usuario: '', ok: false, motivo: 'bloqueado', ip, userAgent });
         return json(res, 429, { error: 'Demasiados intentos. Espera 5 minutos.' });
       }
       const raw = await readBody(req);
@@ -277,22 +280,30 @@ const server = http.createServer(async (req, res) => {
       }
       const usuario = String((payload && (payload.usuario || payload.user)) || '').trim();
       const password = String((payload && payload.password) || '');
-      let row;
-      try {
-        row = users.authenticate(usuario, password);
-      } catch (err) {
-        if (err && err.vencido) {
+      const intento = users.authenticateDetailed(usuario, password);
+      if (!intento.ok) {
+        const row = intento.row || null;
+        loginlog.record({
+          userId: row ? row.id : '',
+          usuario: row ? row.usuario : usuario,
+          nombre: row ? row.nombre : '',
+          rol: row ? row.rol : '',
+          ok: false, motivo: intento.motivo, ip, userAgent
+        });
+        if (intento.vencido) {
           console.warn(`Login de invitado vencido desde ${ip} (${usuario || 'sin usuario'})`);
-          return json(res, 401, { error: err.message, vencido: true });
+          return json(res, 401, { error: intento.message, vencido: true });
         }
-        throw err;
-      }
-      if (!row) {
         console.warn(`Login fallido desde ${ip} (${usuario || 'sin usuario'})`);
         return json(res, 401, { error: 'Usuario o contraseña incorrectos' });
       }
+      const row = intento.row;
       auth.resetAttempts(ip);
       users.touchLastAccess(row.id);
+      loginlog.record({
+        userId: row.id, usuario: row.usuario, nombre: row.nombre || '', rol: row.rol || '',
+        ok: true, motivo: '', ip, userAgent
+      });
       const token = auth.issueToken(row);
       return json(res, 200, { ok: true, user: users.toPublic(row) }, {
         'Set-Cookie': sessionCookie(req, token, Math.round(auth.TTL_HOURS * 3600))

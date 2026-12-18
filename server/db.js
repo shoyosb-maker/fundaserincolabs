@@ -231,6 +231,22 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit_log(ts);
 CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entidad);
 
+-- Registro de intentos de inicio de sesión (solo lo consulta el super usuario).
+CREATE TABLE IF NOT EXISTS login_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT NOT NULL DEFAULT '',
+  usuario    TEXT NOT NULL DEFAULT '',
+  nombre     TEXT NOT NULL DEFAULT '',
+  rol        TEXT NOT NULL DEFAULT '',
+  ok         INTEGER NOT NULL DEFAULT 1,
+  motivo     TEXT NOT NULL DEFAULT '',
+  ip         TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  ts         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_login_log_ts ON login_log(ts);
+CREATE INDEX IF NOT EXISTS idx_login_log_user ON login_log(usuario);
+
 -- Plantillas bilingües de correo transaccional.
 CREATE TABLE IF NOT EXISTS email_templates (
   key        TEXT PRIMARY KEY,
