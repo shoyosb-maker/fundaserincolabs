@@ -6389,6 +6389,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           'Entra a <b>Usuarios → Registro de inicios de sesión</b> (la segunda pestaña).',
           'Verás cada intento con fecha y hora, usuario, resultado, dispositivo e IP. Los fallidos muestran el motivo: clave incorrecta, cuenta inactiva o usuario no registrado.',
           'Haz clic en <b>Buscar usuario, IP o motivo</b>: se despliega la lista de todos los usuarios del CRM para elegir uno. También puedes escribir una IP, un motivo o un dispositivo y pulsar <b>Filtrar</b> (o Enter) para buscar en todos los registros.',
+          'Para las fechas, pulsa <b>Desde</b> o <b>Hasta</b>: se abre un calendario en tarjeta; elige un día y pulsa <b>Aplicar fecha</b>, o usa un rango rápido (Hoy, Ayer, Últimos 7 días, Este mes, etc.).',
           'Pulsa <b>Exportar CSV</b> para descargar el historial filtrado y revisarlo en Excel.',
           'Este registro solo lo puede ver el super usuario; ningún otro rol ni colaborador tiene acceso.'
         ] },
@@ -17117,6 +17118,8 @@ window.CITY_TOWERS_MODEL = null;
   var LOGIN_FILTERS = { q: '', resultado: '', desde: '', hasta: '', usuario: '' };
   var LOGIN_CACHE = null;
   var loginComboBound = false;
+  var loginCal = { field: 'desde', year: 2026, month: 0, selected: '' };
+  var LOGIN_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var LOGIN_MOTIVOS = {
     usuario_no_existe: 'Usuario no registrado',
     clave_incorrecta: 'Contraseña incorrecta',
@@ -17155,6 +17158,120 @@ window.CITY_TOWERS_MODEL = null;
   function loginRolLabel(rol) {
     var r = userRole(rol);
     return r ? r.label : (rol || '');
+  }
+
+  function loginDosDigitos(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function loginYmd(fecha) {
+    var d = fecha || new Date();
+    return d.getFullYear() + '-' + loginDosDigitos(d.getMonth() + 1) + '-' + loginDosDigitos(d.getDate());
+  }
+
+  function loginParseYmd(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+    if (!m) return null;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+    if (isNaN(d.getTime())) return null;
+    if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return null;
+    return d;
+  }
+
+  function loginFechaDia(ymd, larga) {
+    var d = loginParseYmd(ymd);
+    if (!d) return '';
+    return d.toLocaleDateString('es-MX', larga
+      ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+      : { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function loginCalRangoPreset(key) {
+    var hoy = new Date();
+    hoy.setHours(12, 0, 0, 0);
+    var y = hoy.getFullYear();
+    var m = hoy.getMonth();
+    var d = hoy.getDate();
+    if (key === 'todo') return ['', ''];
+    if (key === 'hoy') { var h = loginYmd(hoy); return [h, h]; }
+    if (key === 'ayer') { var a = loginYmd(new Date(y, m, d - 1, 12)); return [a, a]; }
+    if (key === '7') return [loginYmd(new Date(y, m, d - 6, 12)), loginYmd(hoy)];
+    if (key === '30') return [loginYmd(new Date(y, m, d - 29, 12)), loginYmd(hoy)];
+    if (key === 'mes') return [loginYmd(new Date(y, m, 1, 12)), loginYmd(hoy)];
+    if (key === 'mes_anterior') return [loginYmd(new Date(y, m - 1, 1, 12)), loginYmd(new Date(y, m, 0, 12))];
+    return [null, null];
+  }
+
+  function loginCalHtml() {
+    var field = loginCal.field === 'hasta' ? 'hasta' : 'desde';
+    var etiquetaCampo = field === 'desde' ? 'Desde' : 'Hasta';
+    var selected = loginCal.selected || '';
+    var hoy = loginYmd(new Date());
+    var primero = new Date(loginCal.year, loginCal.month, 1, 12);
+    var offset = (primero.getDay() + 6) % 7;
+    var diasMes = new Date(loginCal.year, loginCal.month + 1, 0).getDate();
+    var diasPrev = new Date(loginCal.year, loginCal.month, 0).getDate();
+    var celdas = [];
+    for (var i = offset; i > 0; i--) {
+      var dPrev = diasPrev - i + 1;
+      celdas.push({ ymd: loginYmd(new Date(loginCal.year, loginCal.month - 1, dPrev, 12)), dia: dPrev, fuera: true });
+    }
+    for (var d = 1; d <= diasMes; d++) {
+      celdas.push({ ymd: loginYmd(new Date(loginCal.year, loginCal.month, d, 12)), dia: d, fuera: false });
+    }
+    var resto = (7 - (celdas.length % 7)) % 7;
+    for (var n = 1; n <= resto; n++) {
+      celdas.push({ ymd: loginYmd(new Date(loginCal.year, loginCal.month + 1, n, 12)), dia: n, fuera: true });
+    }
+    var desde = LOGIN_FILTERS.desde || '';
+    var hasta = LOGIN_FILTERS.hasta || '';
+    var dias = celdas.map(function (c) {
+      var enRango = Boolean(desde && hasta && c.ymd > desde && c.ymd < hasta);
+      var cls = 'login-cal-day' + (c.fuera ? ' fuera' : '') + (c.ymd === hoy ? ' hoy' : '') + (c.ymd === selected ? ' sel' : '') + (enRango ? ' rango' : '');
+      return '<button type="button" class="' + cls + '" data-act="login-cal-day" data-ymd="' + c.ymd + '" title="' + App.esc(loginFechaDia(c.ymd, true)) + '" aria-label="' + App.esc(loginFechaDia(c.ymd, true)) + '" aria-pressed="' + (c.ymd === selected ? 'true' : 'false') + '">' + c.dia + '</button>';
+    }).join('');
+    var semana = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (x) { return '<span>' + x + '</span>'; }).join('');
+    var presets = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['mes', 'Este mes'], ['mes_anterior', 'Mes anterior'], ['todo', 'Sin filtro de fecha']].map(function (p) {
+      var r = loginCalRangoPreset(p[0]);
+      var activo = r[0] === desde && r[1] === hasta;
+      return '<button type="button" class="login-cal-preset' + (activo ? ' on' : '') + '" data-act="login-cal-preset" data-preset="' + p[0] + '">' + p[1] + '</button>';
+    }).join('');
+    return '<div class="login-cal">' +
+      '<div class="login-cal-top">' +
+        '<div><div class="login-cal-kicker">Fecha ' + etiquetaCampo.toLowerCase() + '</div>' +
+        '<div class="login-cal-selected">' + App.esc(selected ? loginFechaDia(selected, true) : 'Elige un día del calendario') + '</div></div>' +
+        '<span class="login-cal-field">' + etiquetaCampo + '</span>' +
+      '</div>' +
+      '<div class="login-cal-nav">' +
+        '<button type="button" class="login-cal-navbtn" data-act="login-cal-move" data-delta="-1" aria-label="Mes anterior" title="Mes anterior">' + App.icon('chevron_left') + '</button>' +
+        '<div class="login-cal-month">' + App.esc(LOGIN_MESES[loginCal.month]) + ' <span>' + loginCal.year + '</span></div>' +
+        '<button type="button" class="login-cal-navbtn" data-act="login-cal-move" data-delta="1" aria-label="Mes siguiente" title="Mes siguiente">' + App.icon('chevron_right') + '</button>' +
+      '</div>' +
+      '<div class="login-cal-week">' + semana + '</div>' +
+      '<div class="login-cal-grid">' + dias + '</div>' +
+      '<div><div class="login-cal-presets-title">Rangos rápidos</div><div class="login-cal-presets">' + presets + '</div></div>' +
+      '<div class="login-cal-hint">' + App.icon('info') + '<span>Elige un día y pulsa <b>Aplicar fecha</b>. Los rangos rápidos completan Desde y Hasta de una vez.</span></div>' +
+    '</div>';
+  }
+
+  function loginCalRepaint() {
+    var body = document.getElementById('modal-body');
+    if (body) body.innerHTML = loginCalHtml();
+  }
+
+  function loginAbrirCalendario(field) {
+    var f = field === 'hasta' ? 'hasta' : 'desde';
+    var actual = LOGIN_FILTERS[f] || '';
+    var base = loginParseYmd(actual) || new Date();
+    loginCal = { field: f, year: base.getFullYear(), month: base.getMonth(), selected: actual };
+    App.modal({
+      title: 'Elegir fecha',
+      size: 'sm',
+      body: loginCalHtml(),
+      footer: '<button type="button" class="btn btn-ghost" data-act="login-cal-clear">' + App.icon('event_busy') + 'Quitar fecha</button>' +
+        '<button type="button" class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+        '<button type="button" class="btn btn-primary" data-act="login-cal-apply">' + App.icon('event_available') + 'Aplicar fecha</button>'
+    });
   }
 
   function loginNorm(value) {
@@ -17462,6 +17579,12 @@ window.CITY_TOWERS_MODEL = null;
         '</div>' +
       '</div>' +
       usersTabsHtml('login') +
+      (!data.total && !filtrosActivos
+        ? '<div class="banner info" style="margin-bottom:16px;align-items:flex-start">' + App.icon('info') +
+          '<div class="xs grow"><b>Aún no hay intentos registrados.</b> La bitácora se activó el 18 de diciembre de 2026; los inicios de sesión anteriores no quedaron guardados. ' +
+          'El próximo ingreso aparecerá aquí automáticamente (también puedes cerrar sesión y volver a entrar para ver tu primer registro). ' +
+          'El último acceso conocido de cada persona sigue disponible en la pestaña <b>Usuarios</b>.</div></div>'
+        : '') +
       '<div class="grid grid-4" style="margin-bottom:16px">' +
         userStat('login', 'Intentos registrados', String(resumen.total || 0), resumen.ultimo ? 'Último: ' + loginFecha(resumen.ultimo) : 'Aún sin registros') +
         userStat('check_circle', 'Ingresos exitosos', String(resumen.exitosos || 0), 'sesiones que sí iniciaron') +
@@ -17482,8 +17605,18 @@ window.CITY_TOWERS_MODEL = null;
           '<label class="field"><span>Resultado</span><select name="resultado">' +
             opt('', 'Todos') + opt('ok', 'Exitosos') + opt('fallido', 'Fallidos') +
           '</select></label>' +
-          '<label class="field"><span>Desde</span><input type="date" name="desde" value="' + App.esc(LOGIN_FILTERS.desde) + '"></label>' +
-          '<label class="field"><span>Hasta</span><input type="date" name="hasta" value="' + App.esc(LOGIN_FILTERS.hasta) + '"></label>' +
+          '<div class="field login-date-field"><span>Desde</span>' +
+            '<button type="button" class="login-date-btn' + (LOGIN_FILTERS.desde ? ' has-value' : '') + '" data-act="login-date-open" data-field="desde">' +
+              App.icon('calendar_month') + '<span class="login-date-value">' + App.esc(LOGIN_FILTERS.desde ? loginFechaDia(LOGIN_FILTERS.desde, false) : 'Cualquier fecha') + '</span>' + App.icon('expand_more') +
+            '</button>' +
+            '<input type="hidden" name="desde" value="' + App.esc(LOGIN_FILTERS.desde) + '">' +
+          '</div>' +
+          '<div class="field login-date-field"><span>Hasta</span>' +
+            '<button type="button" class="login-date-btn' + (LOGIN_FILTERS.hasta ? ' has-value' : '') + '" data-act="login-date-open" data-field="hasta">' +
+              App.icon('calendar_month') + '<span class="login-date-value">' + App.esc(LOGIN_FILTERS.hasta ? loginFechaDia(LOGIN_FILTERS.hasta, false) : 'Cualquier fecha') + '</span>' + App.icon('expand_more') +
+            '</button>' +
+            '<input type="hidden" name="hasta" value="' + App.esc(LOGIN_FILTERS.hasta) + '">' +
+          '</div>' +
           (LOGIN_FILTERS.usuario ? '<input type="hidden" name="usuario" value="' + App.esc(LOGIN_FILTERS.usuario) + '">' : '') +
           '<div class="login-filter-actions">' +
             '<button type="button" class="btn btn-primary btn-sm" data-act="login-log-filter">' + App.icon('filter_alt') + 'Filtrar</button>' +
@@ -17506,7 +17639,7 @@ window.CITY_TOWERS_MODEL = null;
         '<div class="table-wrap"><table class="data"><thead><tr>' +
           '<th>Fecha y hora</th><th>Usuario</th><th>Resultado</th><th>Dispositivo</th><th>IP</th>' +
         '</tr></thead><tbody>' +
-          (rows || '<tr><td colspan="5" class="muted">No hay intentos de inicio de sesión con los filtros seleccionados.</td></tr>') +
+          (rows || '<tr><td colspan="5" class="muted">' + (filtrosActivos ? 'No hay intentos de inicio de sesión con los filtros seleccionados.' : 'Todavía no hay intentos registrados. El próximo inicio de sesión aparecerá aquí.') + '</td></tr>') +
         '</tbody></table></div>' +
       '</div>' +
       '<div class="card" style="margin-top:16px">' +
@@ -17515,7 +17648,7 @@ window.CITY_TOWERS_MODEL = null;
         '<div class="table-wrap"><table class="data"><thead><tr>' +
           '<th>Usuario</th><th>Rol</th><th>Ingresos</th><th>Fallidos</th><th>Último ingreso</th><th class="right">Acciones</th>' +
         '</tr></thead><tbody>' +
-          (resumenRows || '<tr><td colspan="6" class="muted">Aún no hay usuarios con intentos registrados.</td></tr>') +
+          (resumenRows || '<tr><td colspan="6" class="muted">Aún no hay usuarios con intentos registrados en esta bitácora.</td></tr>') +
         '</tbody></table></div>' +
       '</div>' +
       '<div class="banner info" style="margin-top:16px">' + App.icon('shield') +
@@ -17906,6 +18039,58 @@ window.CITY_TOWERS_MODEL = null;
     var q = input ? String(input.value || '').trim() : '';
     LOGIN_FILTERS.q = q;
     LOGIN_FILTERS.usuario = '';
+    App.render();
+  });
+
+  App.on('login-date-open', function (el) {
+    loginAbrirCalendario(el.getAttribute('data-field'));
+  });
+
+  App.on('login-cal-move', function (el) {
+    var delta = Number(el.getAttribute('data-delta')) || 0;
+    var d = new Date(loginCal.year, loginCal.month + delta, 1, 12);
+    loginCal.year = d.getFullYear();
+    loginCal.month = d.getMonth();
+    loginCalRepaint();
+  });
+
+  App.on('login-cal-day', function (el) {
+    var ymd = el.getAttribute('data-ymd') || '';
+    var d = loginParseYmd(ymd);
+    if (!d) return;
+    loginCal.selected = ymd;
+    loginCal.year = d.getFullYear();
+    loginCal.month = d.getMonth();
+    loginCalRepaint();
+  });
+
+  App.on('login-cal-clear', function () {
+    LOGIN_FILTERS[loginCal.field] = '';
+    App.closeModal();
+    App.render();
+  });
+
+  App.on('login-cal-apply', function () {
+    var ymd = loginCal.selected || '';
+    if (!loginParseYmd(ymd)) {
+      App.toast('Selecciona un día del calendario', 'warn');
+      return;
+    }
+    LOGIN_FILTERS[loginCal.field] = ymd;
+    if (LOGIN_FILTERS.desde && LOGIN_FILTERS.hasta && LOGIN_FILTERS.desde > LOGIN_FILTERS.hasta) {
+      if (loginCal.field === 'desde') LOGIN_FILTERS.hasta = '';
+      else LOGIN_FILTERS.desde = '';
+    }
+    App.closeModal();
+    App.render();
+  });
+
+  App.on('login-cal-preset', function (el) {
+    var r = loginCalRangoPreset(el.getAttribute('data-preset') || '');
+    if (r[0] === null) return;
+    LOGIN_FILTERS.desde = r[0];
+    LOGIN_FILTERS.hasta = r[1];
+    App.closeModal();
     App.render();
   });
 
@@ -21714,6 +21899,40 @@ window.CITY_TOWERS_MODEL = null;
   .login-filter-actions { display: flex; gap: 8px; align-items: center; padding-bottom: 2px; }
   .login-ua { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .login-reason { margin-top: 4px; }
+  .login-date-field { flex: 1 1 165px; }
+  .login-date-btn { width: 100%; display: flex; align-items: center; gap: 8px; background: var(--lowest); border: 1px solid var(--outline-variant); border-radius: var(--radius); padding: 9px 11px; color: var(--on-surface); font-family: var(--font-body); font-size: 13px; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+  .login-date-btn:hover { border-color: var(--primary); background: rgba(var(--primary-rgb), .08); }
+  .login-date-btn > .ms:first-child { font-size: 18px; color: var(--primary); flex: 0 0 auto; }
+  .login-date-btn > .ms:last-child { font-size: 18px; color: var(--on-variant); margin-left: auto; flex: 0 0 auto; }
+  .login-date-btn .login-date-value { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .login-date-btn:not(.has-value) .login-date-value { color: var(--on-variant); font-weight: 400; }
+  .login-cal { display: flex; flex-direction: column; gap: 14px; }
+  .login-cal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 15px; border-radius: 18px; border: 1px solid rgba(var(--primary-rgb), .28); background: linear-gradient(135deg, rgba(var(--primary-rgb), .2), rgba(var(--secondary-rgb), .09) 62%, rgba(var(--primary-rgb), .08)); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+  .login-cal-kicker { font-size: 10px; text-transform: uppercase; letter-spacing: 1.1px; font-weight: 800; color: var(--on-variant); margin-bottom: 3px; }
+  .login-cal-selected { font-family: var(--font-display); font-size: 16px; font-weight: 600; line-height: 1.25; color: #F7F2E9; }
+  .login-cal-selected::first-letter { text-transform: uppercase; }
+  .login-cal-field { font-size: 10.5px; text-transform: uppercase; letter-spacing: .8px; font-weight: 800; color: #082234; background: var(--primary-container, var(--primary)); border-radius: 999px; padding: 4px 10px; flex: 0 0 auto; }
+  .login-cal-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .login-cal-navbtn { width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--outline-variant); background: var(--container); color: var(--on-surface); display: grid; place-items: center; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+  .login-cal-navbtn:hover { border-color: var(--primary); color: var(--primary); background: rgba(var(--primary-rgb), .1); }
+  .login-cal-navbtn .ms { font-size: 21px; }
+  .login-cal-month { flex: 1; text-align: center; font-family: var(--font-display); font-weight: 600; font-size: 16px; text-transform: capitalize; }
+  .login-cal-month span { font-family: var(--font-mono); font-size: 12px; color: var(--on-variant); margin-left: 4px; }
+  .login-cal-week, .login-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .login-cal-week span { text-align: center; font-size: 10.5px; font-weight: 800; color: var(--on-variant); text-transform: uppercase; letter-spacing: .5px; padding-bottom: 2px; }
+  .login-cal-day { height: 38px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--on-surface); font-family: var(--font-body); font-size: 12.5px; font-weight: 600; cursor: pointer; display: grid; place-items: center; transition: background .12s, border-color .12s, color .12s; }
+  .login-cal-day:hover { background: var(--container); border-color: var(--outline-variant); }
+  .login-cal-day.fuera { color: var(--on-variant); opacity: .42; font-weight: 500; }
+  .login-cal-day.rango { background: rgba(var(--primary-rgb), .14); border-radius: 10px; }
+  .login-cal-day.hoy { border-color: rgba(var(--primary-rgb), .55); color: var(--primary); }
+  .login-cal-day.sel { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: #082234; border-color: transparent; box-shadow: 0 8px 18px -10px rgba(var(--primary-rgb), .95); opacity: 1; }
+  .login-cal-presets-title { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800; color: var(--on-variant); margin-bottom: 7px; }
+  .login-cal-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .login-cal-preset { border: 1px solid var(--outline-variant); background: var(--container); color: var(--on-surface); border-radius: 999px; padding: 6px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit; transition: border-color .15s, background .15s, color .15s; }
+  .login-cal-preset:hover { border-color: var(--primary); color: var(--primary); }
+  .login-cal-preset.on { background: var(--primary-container, rgba(var(--primary-rgb), .2)); color: #082234; border-color: transparent; }
+  .login-cal-hint { display: flex; align-items: flex-start; gap: 7px; font-size: 11px; color: var(--on-variant); line-height: 1.45; padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--outline-variant); }
+  .login-cal-hint .ms { font-size: 16px; color: var(--primary); margin-top: -1px; }
   .login-combo { position: relative; }
   .login-combo-control { display: flex; align-items: center; gap: 6px; background: var(--lowest); border: 1px solid var(--outline-variant); border-radius: var(--radius); padding: 0 6px 0 11px; transition: border-color .15s; }
   .login-combo-control:focus-within, .login-combo.open .login-combo-control { border-color: var(--primary); }
