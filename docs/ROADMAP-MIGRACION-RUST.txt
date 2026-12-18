@@ -1142,14 +1142,22 @@ Validacion:
 - Archivos y procesos temporales eliminados.
 
 --------------------------------------------------------------------
-FASE 8 (PARCIAL) - PENDIENTE: 14 METODOS DE IA
+FASE 8 (PARCIAL) - IA: 12 DE 14 METODOS PORTADOS
 --------------------------------------------------------------------
-- aiConfig, aiSaveConfig, aiAgent, aiTest, transcribeBuffer.
-- aiPriorityPanel, aiSaveScoring, aiClientSummary, aiDailyBrief,
-  aiExtractDocument, aiUsageData, aiSaveLimit, aiMarketStudyData,
-  aiMarketStudyRun.
-- Incluye proveedores/modelos/rutas, herramientas del agente, auditoria
-  IA, limites de tokens, estudios de mercado y transcripcion.
+- Implementados en ai_ops.rs (commit a51e3d8): aiPriorityPanel,
+  aiSaveScoring, aiUsageData, aiSaveLimit, aiMarketStudyData.
+- Implementados en ai_core.rs: aiConfig, aiSaveConfig, aiTest,
+  aiClientSummary, aiDailyBrief, aiExtractDocument, aiMarketStudyRun.
+- aiConfig/aiSaveConfig replican proveedores, rutas por tarea, modelos
+  personalizados, voz Qwen, mascaras de claves y lista de herramientas.
+  Paridad verificada contra Node; solo difieren fechas de actualizacion.
+- ai_ops y ai_core cuentan con pruebas unitarias; cargo test: 63 OK.
+- Los metodos de proveedor real usan las claves de settings y auditoria
+  ai_audit. Aun no se probaron llamadas reales a los proveedores externos.
+- aiMarketStudyRun usa un contexto agregado reducido; falta portar
+  buildMarketContext/deterministicMarketStudy completos de Node.
+- PENDIENTES: aiAgent (bucle de herramientas AI_TOOLS/executeAiTool) y
+  transcripcion Qwen ASR/Whisper (transcribeBuffer).
 - Quedan tambien los 8 RPC de Meta/WhatsApp fuera de este alcance.
 
 --------------------------------------------------------------------

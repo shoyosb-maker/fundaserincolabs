@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::accounts;
 use crate::admin_ops;
+use crate::ai_core;
 use crate::ai_ops;
 use crate::analytics;
 use crate::agenda;
@@ -24,7 +25,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 118] = [
+pub const IMPLEMENTED: [&str; 125] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -143,6 +144,13 @@ pub const IMPLEMENTED: [&str; 118] = [
     "aiUsageData",
     "aiSaveLimit",
     "aiMarketStudyData",
+    "aiTest",
+    "aiClientSummary",
+    "aiDailyBrief",
+    "aiExtractDocument",
+    "aiMarketStudyRun",
+    "aiConfig",
+    "aiSaveConfig",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -231,6 +239,9 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "aiUsageData" => can_access_any(user, &["ia", "settings", "analytics"]),
         "aiSaveLimit" => can_access_any(user, &["ia", "settings", "edit"]),
         "aiMarketStudyData" => can_access_any(user, &["ia", "analytics"]),
+        "aiTest" | "aiExtractDocument" | "aiMarketStudyRun" | "aiConfig" | "aiSaveConfig" => has_perm(user, "ia"),
+        "aiClientSummary" => can_access_any(user, &["ia", "account", "analytics"]),
+        "aiDailyBrief" => can_access_any(user, &["ia", "analytics", "dashboard"]),
         _ => false,
     }
 }
@@ -267,6 +278,23 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             };
         }
         "probarSala" => return agenda::probar_sala(state).await,
+        "aiTest" | "aiClientSummary" | "aiDailyBrief" | "aiExtractDocument" | "aiMarketStudyRun" => {
+            let flag = state.db.with_conn_app(|conn| Ok(flag_of(conn)))?;
+            let method_name = method.to_string();
+            return state.db.with_conn_app(|conn| {
+                tokio::task::block_in_place(|| {
+                    let handle = tokio::runtime::Handle::current();
+                    match method_name.as_str() {
+                        "aiTest" => handle.block_on(ai_core::ai_test(conn, payload)),
+                        "aiClientSummary" => handle.block_on(ai_core::client_summary(conn, payload, Some(user))),
+                        "aiDailyBrief" => handle.block_on(ai_core::daily_brief(conn, Some(user))),
+                        "aiExtractDocument" => handle.block_on(ai_core::extract_with_audit(conn, payload, Some(user))),
+                        "aiMarketStudyRun" => handle.block_on(ai_core::market_study_run(conn, Some(user), flag == 1)),
+                        _ => unreachable!(),
+                    }
+                })
+            });
+        }
         _ => {}
     }
     state.db.with_conn_app(|conn| {
@@ -380,6 +408,8 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "aiUsageData" => ai_ops::usage_data(conn),
             "aiSaveLimit" => ai_ops::save_limit(conn, payload, actor),
             "aiMarketStudyData" => ai_ops::market_study_data(conn),
+            "aiConfig" => Ok(ai_core::config_view(conn)),
+            "aiSaveConfig" => ai_core::save_config(conn, payload),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })
