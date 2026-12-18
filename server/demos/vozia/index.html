@@ -744,6 +744,39 @@
     .analysis-status.ok { background: #ddf4eb !important; border-color: #9bd5bf !important; color: #0f6b53 !important; }
     .analysis-status.error { background: #ffe7e9 !important; border-color: #ecb6bd !important; color: #982e3c !important; }
     .analysis-status.busy { background: #fff3dc !important; border-color: #e8cd97 !important; color: #7d5517 !important; }
+
+    /* Historial de análisis: tabla clara, cabecera suave y estado vacío ilustrado. */
+    .history-head { border-top-color: #d8e8e7; margin-top: 26px; padding-top: 22px; }
+    .history-head h3 { color: #1d444b; font-size: 16px; letter-spacing: -0.015em; }
+    .history-actions { gap: 10px; }
+    .history-actions .btn { background: #f5faf9; border-color: #cfe2e0; color: #2d6468; font-weight: 700; padding: 9px 15px; }
+    .history-actions .btn:hover:not(:disabled) { background: #e7f4f1; border-color: #91c8c2; color: #155e5a; }
+    .history-actions .btn:disabled { opacity: 1; background: #f5f8f8; border-color: #e0ebea; color: #769398; box-shadow: none; cursor: not-allowed; }
+    .table-wrap {
+      background: #fff; border: 1px solid #d5e6e4; border-radius: 20px;
+      box-shadow: 0 18px 38px -34px rgba(24, 77, 81, 0.48), inset 0 1px 0 #fff;
+      overflow: hidden auto;
+    }
+    .table-wrap table { border-collapse: separate; border-spacing: 0; min-width: 760px; }
+    .table-wrap thead th {
+      padding: 14px 18px; background: #eef7f5;
+      color: #3f6d72; font-family: var(--font-body); font-size: 13px; font-weight: 700;
+      letter-spacing: 0.055em; border-bottom: 1px solid #d8e8e7;
+    }
+    .transcript-empty b { color: #315e64 !important; }
+    .transcript-empty span { color: #66868b !important; }
+    .analysis-empty { background: linear-gradient(180deg, #fff, #f7fbfa); border-color: #cfe2e0; color: #55787d; }
+    .analysis-empty b { color: #214950 !important; font-weight: 700; }
+    .analysis-empty .ae-icon { background: linear-gradient(145deg, #def3ee, #fff0e9); color: #1d8b83; }
+    .table-wrap tbody td { padding: 15px 18px; color: #284f56; border-bottom: 1px solid #e7f0ef; background: transparent; }
+    .table-wrap tbody tr:hover td { background: #f3faf8; }
+    .table-wrap tbody tr:last-child td { border-bottom: 0; }
+    .table-wrap .empty-row td { padding: 0; background: linear-gradient(180deg, #ffffff, #f7fbfa); }
+    .history-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 34px 24px 38px; text-align: center; }
+    .history-empty-icon { width: 52px; height: 52px; display: grid; place-items: center; margin-bottom: 4px; border-radius: 18px; color: #1d8b83; background: linear-gradient(145deg, #def3ee, #fff0e9); box-shadow: inset 0 1px 0 #fff, 0 12px 24px -18px rgba(23, 112, 106, .65); }
+    .history-empty-icon svg { width: 26px; height: 26px; }
+    .history-empty strong { color: #214950; font-size: 14.5px; font-weight: 700; }
+    .history-empty span:last-child { color: #66868b; font-size: 12.5px; line-height: 1.5; max-width: 430px; }
     .call-metric, .stat, .metric { background: #f2f8f7; border-radius: 18px; }
     a { color: #147c76; }
     a:hover { color: #0f625e; }
@@ -3032,7 +3065,7 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
       tbody.innerHTML = '';
       const history = state.analysis.history;
       if (!history.length) {
-        tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Todavía no hay análisis guardados en tu usuario del CRM.</td></tr>';
+        tbody.innerHTML = '<tr class="empty-row"><td colspan="6"><div class="history-empty"><span class="history-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9m5 10V5m5 14v-7m5 7V3"/><path d="M3 21h18"/></svg></span><strong>Todavía no hay análisis guardados</strong><span>Cuando analices una llamada o uses un ejemplo, aquí verás el resumen, el sentimiento y el interés de cada contacto.</span></div></td></tr>';
         syncMarketUi(); syncCallUi();
         return;
       }
