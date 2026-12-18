@@ -9371,15 +9371,20 @@ window.CITY_TOWERS_MODEL = null;
   'use strict';
 
   Views.dashboard = function () {
-    var dashCall = (window.LG_MODE && window.LG_MODE.isReal())
+    var isReal = window.LG_MODE && window.LG_MODE.isReal();
+    var dashCall = isReal
       ? App.api('realDashboardData').catch(function () { return App.api('dashboardData'); })
       : App.api('dashboardData');
-    return Promise.all([
-      dashCall,
-      App.api('clientsRepo').catch(function () { return { clientes: [], equipo: [], stats: {} }; })
-    ]).then(function (res) {
+    // En modo real el resumen de cartera viaja dentro de realDashboardData; clientsRepo pesa demasiado.
+    var repoCall = isReal
+      ? Promise.resolve(null)
+      : App.api('clientsRepo').catch(function () { return { clientes: [], equipo: [], stats: {} }; });
+    return Promise.all([dashCall, repoCall]).then(function (res) {
       var d = res[0];
       var repo = res[1] || { clientes: [], equipo: [], stats: {} };
+      if (isReal && d && d.cartera) {
+        repo = { clientes: d.cartera.sinAsignarMuestra || [], equipo: [], stats: d.cartera.stats || {} };
+      }
       var portfolio = repo.stats || {};
       var k = d.kpis;
       var health = d.health;

@@ -3597,6 +3597,45 @@ function probabilityOf(deal) {
   return Math.max(0, Math.min(100, num(value)));
 }
 
+function dashboardCartera(accounts) {
+  const byAccount = new Map();
+  for (const row of db.prepare("SELECT account_id, user_id, user_nombre FROM account_assignments WHERE removed_at = '' ORDER BY created_at, id").all()) {
+    const key = String(row.account_id);
+    if (!byAccount.has(key)) byAccount.set(key, []);
+    byAccount.get(key).push({ id: String(row.user_id), nombre: row.user_nombre || '' });
+  }
+  const porComercial = new Map();
+  let asignados = 0;
+  let trabajados = 0;
+  const sinAsignarMuestra = [];
+  for (const a of accounts) {
+    let owners = byAccount.get(String(a.id)) || [];
+    if (!owners.length && a.owner_id) owners = [{ id: String(a.owner_id), nombre: a.owner || '' }];
+    if (owners.length) asignados += 1;
+    else if (sinAsignarMuestra.length < 6) {
+      sinAsignarMuestra.push({ id: a.id, nombre: a.nombre || '', ciudad: a.ciudad || '', estado: a.estado || '', sinAsignar: true });
+    }
+    if (a.gestion === 'trabajado') trabajados += 1;
+    for (const o of owners) {
+      const key = String(o.id || o.nombre || '');
+      if (!key) continue;
+      if (!porComercial.has(key)) porComercial.set(key, { id: String(o.id || ''), nombre: o.nombre || '', clientes: 0 });
+      porComercial.get(key).clientes += 1;
+    }
+  }
+  return {
+    stats: {
+      total: accounts.length,
+      asignados,
+      sinAsignar: accounts.length - asignados,
+      trabajados,
+      frios: accounts.length - trabajados,
+      porComercial: Array.from(porComercial.values()).sort((a, b) => b.clientes - a.clientes)
+    },
+    sinAsignarMuestra
+  };
+}
+
 function realDashboardData(payload, session) {
   const analytics = buildAnalytics(session).analytics;
   const accounts = visibleAccountRows(session);
@@ -3731,7 +3770,8 @@ function realDashboardData(payload, session) {
       total: healthTotal
     },
     priority,
-    risk
+    risk,
+    cartera: dashboardCartera(accounts)
   };
 }
 

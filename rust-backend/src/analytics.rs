@@ -5,10 +5,10 @@ use chrono::{Datelike, Local, TimeZone, Utc};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Map, Value, json};
 
-use crate::accounts::{RowMap, map_num, map_str, visible_accounts};
+use crate::accounts::{RowMap, map_num, map_str, row_to_map, visible_accounts};
 use crate::chats::{format_number, js_full_string, js_or_empty, json_number, num};
 use crate::error::{AppError, AppResult};
-use crate::portfolio::{portfolio_scope, PortfolioScope};
+use crate::portfolio::{assigned_account_ids, only_own_portfolio, portfolio_scope, PortfolioScope};
 use crate::settings::{now_iso, raw_settings};
 use crate::users::{PublicUser, find_by_id, find_by_username, js_truthy, list_users};
 use crate::util::{norm_key, round2, text};
@@ -624,9 +624,111 @@ fn real_team_data(conn: &Connection, actor: Option<&PublicUser>, flag: i64, root
 
 fn month_key(year: i32, month: u32) -> String { format!("{year}-{}", month - 1) }
 
+fn dashboard_accounts(conn: &Connection, actor: Option<&PublicUser>, flag: i64) -> AppResult<Vec<RowMap>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, nombre, contacto, ciudad, estado, gestion, salud, arr, owner, owner_id, created_at
+         FROM accounts WHERE is_demo = ? ORDER BY nombre COLLATE NOCASE",
+    )?;
+    let mapped = stmt.query_map([flag], row_to_map)?;
+    let mut rows: Vec<RowMap> = mapped.filter_map(Result::ok).collect();
+    if let Some(user) = actor {
+        if only_own_portfolio(user) {
+            let mine: HashSet<String> = assigned_account_ids(conn, &user.id)?.into_iter().collect();
+            rows.retain(|row| mine.contains(&map_str(row, "id")));
+        }
+    }
+    Ok(rows)
+}
+
+fn dashboard_cartera(conn: &Connection, accounts: &[RowMap]) -> AppResult<Value> {
+    let mut by_account: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    let mut stmt = conn.prepare(
+        "SELECT account_id, user_id, user_nombre FROM account_assignments WHERE removed_at = '' ORDER BY created_at, id",
+    )?;
+    let mapped = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0).unwrap_or_default(),
+            row.get::<_, String>(1).unwrap_or_default(),
+            row.get::<_, String>(2).unwrap_or_default(),
+        ))
+    })?;
+    for (account_id, user_id, user_nombre) in mapped.filter_map(Result::ok) {
+        by_account.entry(account_id).or_default().push((user_id, user_nombre));
+    }
+    let mut asignados = 0i64;
+    let mut trabajados = 0i64;
+    let mut sin_asignar_muestra: Vec<Value> = Vec::new();
+    let mut order: Vec<String> = Vec::new();
+    let mut counts: HashMap<String, (String, String, i64)> = HashMap::new();
+    for a in accounts {
+        let id = map_str(a, "id");
+        let mut owners = by_account.get(&id).cloned().unwrap_or_default();
+        if owners.is_empty() && !map_str(a, "owner_id").is_empty() {
+            owners.push((map_str(a, "owner_id"), map_str(a, "owner")));
+        }
+        if owners.is_empty() {
+            if sin_asignar_muestra.len() < 6 {
+                sin_asignar_muestra.push(json!({
+                    "id": id,
+                    "nombre": map_str(a, "nombre"),
+                    "ciudad": map_str(a, "ciudad"),
+                    "estado": map_str(a, "estado"),
+                    "sinAsignar": true
+                }));
+            }
+        } else {
+            asignados += 1;
+        }
+        if map_str(a, "gestion") == "trabajado" {
+            trabajados += 1;
+        }
+        for (oid, onombre) in owners {
+            let key = if !oid.is_empty() { oid.clone() } else { onombre.clone() };
+            if key.is_empty() {
+                continue;
+            }
+            if let Some(entry) = counts.get_mut(&key) {
+                entry.2 += 1;
+            } else {
+                order.push(key.clone());
+                counts.insert(key, (oid, onombre, 1));
+            }
+        }
+    }
+    let mut por_comercial: Vec<Value> = order
+        .iter()
+        .filter_map(|key| counts.get(key).map(|(id, nombre, clientes)| json!({"id": id, "nombre": nombre, "clientes": clientes})))
+        .collect();
+    por_comercial.sort_by(|a, b| {
+        let ca = a.get("clientes").and_then(Value::as_i64).unwrap_or(0);
+        let cb = b.get("clientes").and_then(Value::as_i64).unwrap_or(0);
+        cb.cmp(&ca)
+    });
+    let total = accounts.len() as i64;
+    let stats = json!({
+        "total": total,
+        "asignados": asignados,
+        "sinAsignar": total - asignados,
+        "trabajados": trabajados,
+        "frios": total - trabajados,
+        "porComercial": por_comercial
+    });
+    Ok(json!({"stats": stats, "sinAsignarMuestra": sin_asignar_muestra}))
+}
+
 pub fn real_dashboard_data(conn: &Connection, actor: Option<&PublicUser>, flag: i64, root: &Path) -> AppResult<Value> {
-    let (analytics, _) = analytics_build(conn, actor, flag, root)?;
-    let accounts = visible_accounts(conn, actor, flag)?;
+    let _ = root;
+    let scope = portfolio_scope(conn, actor, flag)?;
+    let mut roster = seller_roster(conn, flag)?;
+    if scope.is_some() {
+        if let Some(user) = actor {
+            let yo = if !user.nombre.is_empty() { user.nombre.clone() } else { user.usuario.clone() };
+            roster.retain(|r| r.id == user.id || (!yo.is_empty() && norm_key(&r.nombre) == norm_key(&yo)));
+        }
+    }
+    let meta = round2(roster.iter().filter(|r| r.user).map(|r| r.meta).sum::<f64>());
+    let accounts = dashboard_accounts(conn, actor, flag)?;
+    let cartera = dashboard_cartera(conn, &accounts)?;
     let all_deals = pipeline_deals(conn, actor, flag)?;
     let open: Vec<&Value> = all_deals.iter().filter(|d| !d.get("won").and_then(Value::as_bool).unwrap_or(false) && !d.get("lost").and_then(Value::as_bool).unwrap_or(false)).collect();
     let closed: Vec<&Value> = all_deals.iter().filter(|d| d.get("won").and_then(Value::as_bool).unwrap_or(false) || d.get("lost").and_then(Value::as_bool).unwrap_or(false)).collect();
@@ -634,8 +736,7 @@ pub fn real_dashboard_data(conn: &Connection, actor: Option<&PublicUser>, flag: 
     let weighted = round2(open.iter().map(|d| num(d.get("valor")) * probability_of(d) / 100.0).sum());
     let conversion = if closed.is_empty() { 0.0 } else { round2(won.len() as f64 / closed.len() as f64 * 100.0) };
     let dias: Vec<f64> = won.iter().map(|d| num(d.get("dias"))).filter(|d| *d > 0.0).collect();
-    let velocity = analytics.get("kpis").and_then(|k| k.get("velocity")).map(|v| num(Some(v))).unwrap_or(0.0);
-    let cycle = if dias.is_empty() { velocity } else { (dias.iter().sum::<f64>() / dias.len() as f64).round().max(1.0) };
+    let cycle = if dias.is_empty() { 0.0 } else { (dias.iter().sum::<f64>() / dias.len() as f64).round().max(1.0) };
     let now = Local::now();
     let year = now.year();
     let month0 = now.month0() as i32;
@@ -654,7 +755,6 @@ pub fn real_dashboard_data(conn: &Connection, actor: Option<&PublicUser>, flag: 
         let fecha = [js_or_empty(d.get("cierre_estimado")), js_or_empty(d.get("actualizado")), js_or_empty(d.get("creado"))].into_iter().find(|s| !s.is_empty()).unwrap_or_default();
         match parse_ms(&fecha) { Some(t) if t >= qstart && t < qend => num(d.get("valor")), _ => 0.0 }
     }).sum());
-    let meta = num(analytics.get("kpis").and_then(|k| k.get("meta")));
     let closed_meta_pct = if meta > 0.0 { round2(closed_q4 / meta * 100.0) } else { 0.0 };
     let risk_accounts: Vec<&RowMap> = accounts.iter().filter(|a| { let s = map_num(a, "salud"); s > 0.0 && s < 50.0 }).collect();
     let risk_value = round2(risk_accounts.iter().map(|a| map_num(a, "arr")).sum());
@@ -704,7 +804,7 @@ pub fn real_dashboard_data(conn: &Connection, actor: Option<&PublicUser>, flag: 
         "actual": months.iter().map(|m| if m.2 > current_index { Value::Null } else { json_number(round2(*shipment_by_month.get(&month_key(m.0,m.1)).unwrap_or(&0.0))) }).collect::<Vec<_>>(),
         "forecast": months.iter().map(|m| if m.2 < current_index { Value::Null } else { json_number(round2(*open_by_month.get(&month_key(m.0,m.1)).unwrap_or(&0.0))) }).collect::<Vec<_>>(),
     });
-    Ok(json!({"ok": true, "source": "cartera+pipeline", "kpis": {"closedQ4": closed_q4, "closedMetaPct": closed_meta_pct, "pipelineWeighted": weighted, "pipelineCount": open.len(), "conversion": conversion, "cycleDays": cycle, "riskAccounts": risk_accounts.len(), "riskValue": risk_value}, "forecast": forecast, "health": {"score": health_score, "high": high, "mid": mid, "low": low, "total": health_total}, "priority": priority, "risk": risk}))
+    Ok(json!({"ok": true, "source": "cartera+pipeline", "kpis": {"closedQ4": closed_q4, "closedMetaPct": closed_meta_pct, "pipelineWeighted": weighted, "pipelineCount": open.len(), "conversion": conversion, "cycleDays": cycle, "riskAccounts": risk_accounts.len(), "riskValue": risk_value}, "forecast": forecast, "health": {"score": health_score, "high": high, "mid": mid, "low": low, "total": health_total}, "priority": priority, "risk": risk, "cartera": cartera}))
 }
 
 pub fn real_team(conn: &Connection, actor: Option<&PublicUser>, flag: i64, root: &Path) -> AppResult<Value> { real_team_data(conn, actor, flag, root) }

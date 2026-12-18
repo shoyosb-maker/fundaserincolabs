@@ -50,6 +50,7 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::Response;
 use axum::routing::{any, get, post};
 use serde_json::{Value, json};
+use tower_http::compression::CompressionLayer;
 
 use crate::api::{VERSION, health};
 use crate::auth::{COOKIE_NAME, session_cookie};
@@ -654,6 +655,7 @@ async fn main() {
         .route("/api/media/{*rest}", any(media_handler))
         .fallback(fallback)
         .layer(DefaultBodyLimit::max(20 * 1024 * 1024))
+        .layer(CompressionLayer::new())
         .with_state(state);
 
     let addr = format!("{}:{}", config.host, config.port);
