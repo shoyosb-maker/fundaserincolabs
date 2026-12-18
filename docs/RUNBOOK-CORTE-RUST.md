@@ -91,3 +91,18 @@ curl -fsS http://127.0.0.1:8787/api/health
 
 ## 9. Ensayo ya realizado
 En staging aislado se validaron copia consistente `.backup`, login, lecturas, escritura controlada, pantalla dashboard/clientes y tiempos locales. El respaldo e integridad de ensayo se ejecutan con la base de staging, nunca con la real.
+
+## 10. Corte real ejecutado y reversa sin root
+El 2026-12-18 03:24 UTC se hizo el corte con el usuario `fundaserinco`, que no tenía sudo general:
+- Binario Linux estático instalado en `/opt/fundaserinco/rust-bin/fundaserinco-rust`, SHA-256 `59c15f48de5b30313237a01f32031714ac1cbc3de53b169d6b57797d2931e1f5`.
+- `server/server.js` es un lanzador reversible: si existe el binario arranca Rust; si falta, ejecuta el Node original preservado en `server/server-node.js`. El proceso Node lanzador no abre la base ni atiende HTTP.
+- Respaldo final: `/opt/fundaserinco/rust-staging/backups/precutover-final.db`, `integrity_check=ok`, SHA-256 `e39413fae62103640e76088abf9c5935d507ee642ab1205081987b324bc27fd8`.
+- El timer de auto-deploy sigue activo; un cambio en `main` reinicia el servicio y el lanzador vuelve a iniciar Rust si el binario está presente.
+
+Reversa inmediata comprobable:
+```bash
+mv /opt/fundaserinco/rust-bin/fundaserinco-rust /opt/fundaserinco/rust-bin/fundaserinco-rust.retenido
+sudo /usr/bin/systemctl restart fundaserinco
+curl -fsS http://127.0.0.1:8787/api/health
+```
+El lanzador detecta la ausencia del binario y ejecuta `server-node.js` (motor Node original). No requiere editar systemd ni detener el timer. Para volver a Rust, restaurar el nombre del binario y reiniciar el servicio.
