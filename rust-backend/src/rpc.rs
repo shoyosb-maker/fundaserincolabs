@@ -14,6 +14,7 @@ use crate::error::{AppError, AppResult};
 use crate::pipeline;
 use crate::portfolio;
 use crate::quotes;
+use crate::reports;
 use crate::settings::{env_flag, raw_settings};
 use crate::state::AppState;
 use crate::states;
@@ -21,7 +22,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 99] = [
+pub const IMPLEMENTED: [&str; 105] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -121,6 +122,12 @@ pub const IMPLEMENTED: [&str; 99] = [
     "webhookInfo",
     "webhookSelfTest",
     "clearWebhookEvents",
+    "reportsData",
+    "csvTemplate",
+    "csvPreview",
+    "csvCommit",
+    "convertProspect",
+    "loseProspect",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -195,6 +202,10 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "chatArchive" => can_access_all(user, &["chats", "edit"]),
         "chatDelete" | "chatDeleteMessage" => can_access_all(user, &["chats", "delete"]),
         "webhookInfo" | "webhookSelfTest" | "clearWebhookEvents" => can_access_any(user, &["integrations", "settings"]),
+        "reportsData" => can_access_any(user, &["reports", "analytics"]),
+        "csvTemplate" | "csvPreview" => has_perm(user, "imports"),
+        "csvCommit" => can_access_all(user, &["imports", "edit"]),
+        "convertProspect" | "loseProspect" => can_access_all(user, &["pipeline", "edit"]),
         _ => false,
     }
 }
@@ -322,6 +333,12 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "webhookInfo" => webhooks::webhook_info(conn),
             "webhookSelfTest" => webhooks::webhook_self_test(conn),
             "clearWebhookEvents" => webhooks::clear_webhook_events(conn),
+            "reportsData" => reports::reports_data(conn, payload, actor, flag),
+            "csvTemplate" => reports::csv_template(payload),
+            "csvPreview" => reports::csv_preview(conn, payload, flag),
+            "csvCommit" => reports::csv_commit(conn, payload, actor, flag, &state.config.root_dir),
+            "convertProspect" => pipeline::convert_prospect(conn, payload, actor, &state.config.root_dir),
+            "loseProspect" => pipeline::lose_prospect(conn, payload, actor, &state.config.root_dir),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

@@ -20,6 +20,7 @@ mod password_reset;
 mod pipeline;
 mod portfolio;
 mod quotes;
+mod reports;
 mod rpc;
 mod settings;
 mod smtp;

@@ -1,17 +1,19 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use rand::Rng;
 use rusqlite::{Connection, OptionalExtension};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::accounts::{RowMap, env_account, map_num, map_str, row_to_map, visible_accounts};
 use crate::audit::log_audit;
 use crate::error::{AppError, AppResult};
 use crate::portfolio::{assigned_account_ids, only_own_portfolio, portfolio_scope};
 use crate::settings::{brand_seed, now_iso};
-use crate::users::PublicUser;
-use crate::util::{norm_key, now_plus_days_iso, num_value, p_has, p_str, round2, text, value_string};
+use crate::users::{PublicUser, js_truthy};
+use crate::util::{base36, norm_key, now_plus_days_iso, num_value, p_has, p_str, round2, text, value_string};
 
 fn read_state(conn: &Connection, key: &str) -> AppResult<Option<Value>> {
     let raw: Option<String> = conn.query_row("SELECT value FROM app_state WHERE key = ?", [key], |r| r.get(0)).optional()?;
@@ -39,7 +41,7 @@ fn stage_name_fallback(id: &str) -> &str {
     }
 }
 
-fn pipeline_state(conn: &Connection, root: &Path) -> AppResult<Vec<Value>> {
+pub(crate) fn pipeline_state(conn: &Connection, root: &Path) -> AppResult<Vec<Value>> {
     let saved = read_state(conn, "pipelineData")?;
     if let Some(stages) = saved.as_ref().and_then(|v| v.get("stages")).and_then(Value::as_array) {
         if !stages.is_empty() {
@@ -70,7 +72,7 @@ fn pipeline_state(conn: &Connection, root: &Path) -> AppResult<Vec<Value>> {
     Ok(out)
 }
 
-fn stage_find_index(stages: &[Value], value: &str) -> Option<usize> {
+pub(crate) fn stage_find_index(stages: &[Value], value: &str) -> Option<usize> {
     let key = norm_key(value);
     if key.is_empty() {
         return None;
@@ -81,7 +83,7 @@ fn stage_find_index(stages: &[Value], value: &str) -> Option<usize> {
         .or_else(|| stages.iter().position(|s| norm_key(s.get("name").and_then(Value::as_str).unwrap_or("")) == key))
 }
 
-fn pipeline_persist(conn: &Connection, stages: &[Value]) -> AppResult<Value> {
+pub(crate) fn pipeline_persist(conn: &Connection, stages: &[Value]) -> AppResult<Value> {
     let mut total = 0.0;
     let mut weighted = 0.0;
     let mut count = 0i64;
@@ -106,7 +108,7 @@ fn pipeline_persist(conn: &Connection, stages: &[Value]) -> AppResult<Value> {
     Ok(data)
 }
 
-fn next_deal_id(stages: &[Value]) -> String {
+pub(crate) fn next_deal_id(stages: &[Value]) -> String {
     let mut max = 2000i64;
     for stage in stages {
         if let Some(deals) = stage.get("deals").and_then(Value::as_array) {
@@ -561,4 +563,162 @@ pub fn client_pipeline_move(conn: &Connection, payload: &Value, actor: Option<&P
         "actualizado": now,
         "actualizadoPor": quien
     }))
+}
+
+fn locate_deal(stages: &[Value], id: &str) -> Option<(usize, usize)> {
+    let key = id.trim().to_uppercase();
+    for (stage_index, stage) in stages.iter().enumerate() {
+        if let Some(deals) = stage.get("deals").and_then(Value::as_array) {
+            for (deal_index, deal) in deals.iter().enumerate() {
+                if crate::chats::js_or_empty(deal.get("id")).to_uppercase() == key {
+                    return Some((stage_index, deal_index));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn account_contact_empty(contacto: Option<&str>) -> bool {
+    contacto.map(|s| s.is_empty()).unwrap_or(true)
+}
+
+pub fn convert_prospect(conn: &Connection, payload: &Value, actor: Option<&PublicUser>, root: &Path) -> AppResult<Value> {
+    let flag = crate::settings::env_flag(&crate::settings::raw_settings(conn));
+    let mut stages = pipeline_state(conn, root)?;
+    let requested = crate::chats::js_or_empty(payload.get("id"));
+    let Some((stage_index, deal_index)) = locate_deal(&stages, &requested) else {
+        return Err(AppError::bad("Oportunidad no encontrada"));
+    };
+    let deal = stages[stage_index].get("deals").and_then(Value::as_array).and_then(|d| d.get(deal_index)).cloned().unwrap_or(Value::Null);
+    if let Some(account_value) = deal.get("accountId").filter(|v| js_truthy(Some(v))) {
+        let account_id = crate::chats::js_full_string(Some(account_value));
+        let existing: Option<String> = conn.query_row("SELECT id FROM accounts WHERE id = ?", [&account_id], |r| r.get(0)).optional()?;
+        if let Some(existing_id) = existing {
+            return Ok(json!({ "ok": true, "accountId": existing_id, "yaCliente": true }));
+        }
+    }
+    let nombre = text(&value_string(deal.get("cuenta")), 200);
+    if nombre.is_empty() {
+        return Err(AppError::internal("La oportunidad no tiene nombre de cliente"));
+    }
+    let account: Option<(String, Option<String>)> = conn
+        .query_row(
+            "SELECT id, contacto FROM accounts WHERE lower(nombre) = lower(?) AND is_demo = ?",
+            rusqlite::params![&nombre, flag],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)),
+        )
+        .optional()?;
+    let contacto = text(&value_string(deal.get("contacto")), 160);
+    let owner = text(&value_string(deal.get("owner")), 160);
+    let account_id = if let Some((id, contact)) = account {
+        if js_truthy(deal.get("contacto")) && account_contact_empty(contact.as_deref()) {
+            conn.execute("UPDATE accounts SET contacto = ? WHERE id = ?", rusqlite::params![contacto, id])?;
+        }
+        id
+    } else {
+        let millis = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let suffix: u32 = rand::thread_rng().gen_range(0..90) + 10;
+        let id = format!("CTE-{}{suffix}", base36(millis).to_uppercase());
+        let notas = format!("Convertido desde oportunidad {}", crate::chats::js_or_empty(deal.get("id")));
+        conn.execute(
+            "INSERT INTO accounts (id, nombre, industria, tamano, direccion, ciudad, estado, zip, contacto,
+             telefono, salud, arr, riesgo, owner, owner_id, created_at, is_demo, tax_id, email, tipo, tags, notas)
+             VALUES (?, ?, '', '', '', '', '', '', ?, '', 60, 0, 'Medio', ?, '', ?, ?, '', '', 'empresa', '', ?)",
+            rusqlite::params![id, nombre, contacto, owner, now_iso(), flag, notas],
+        )?;
+        id
+    };
+
+    let convertido = now_iso();
+    let updated = {
+        let deal_value = stages[stage_index].get_mut("deals").and_then(Value::as_array_mut).and_then(|d| d.get_mut(deal_index)).ok_or_else(|| AppError::internal("Oportunidad no encontrada"))?;
+        let obj = deal_value.as_object_mut().ok_or_else(|| AppError::internal("Oportunidad inválida"))?;
+        obj.insert("accountId".to_string(), Value::String(account_id.clone()));
+        obj.insert("estado".to_string(), json!("ganado"));
+        obj.insert("convertido_at".to_string(), Value::String(convertido));
+        deal_value.clone()
+    };
+    let mut moved = updated.clone();
+    if let Some(target_index) = stage_find_index(&stages, "ganado") {
+        let same_id = stages[target_index].get("id") == stages[stage_index].get("id");
+        if !same_id {
+            if let Some(deals) = stages[stage_index].get_mut("deals").and_then(Value::as_array_mut) {
+                if deal_index < deals.len() {
+                    deals.remove(deal_index);
+                }
+            }
+            let target_id = stages[target_index].get("id").cloned().unwrap_or(Value::Null);
+            if let Some(obj) = moved.as_object_mut() {
+                obj.insert("etapa".to_string(), target_id);
+            }
+            let target = stages[target_index].as_object_mut().ok_or_else(|| AppError::internal("Etapa inválida"))?;
+            let mut deals = target.get("deals").and_then(Value::as_array).cloned().unwrap_or_default();
+            deals.push(moved.clone());
+            target.insert("deals".to_string(), Value::Array(deals));
+        }
+    }
+    pipeline_persist(conn, &stages)?;
+    let deal_id_text = crate::chats::js_or_empty(moved.get("id"));
+    log_audit(conn, actor, "convertir", "oportunidad", &deal_id_text, &format!("{nombre} → cliente {account_id}"));
+    let mut out = Map::new();
+    out.insert("ok".to_string(), json!(true));
+    out.insert("accountId".to_string(), Value::String(account_id));
+    if let Some(id) = moved.get("id") {
+        out.insert("dealId".to_string(), id.clone());
+    }
+    if let Some(etapa) = moved.get("etapa") {
+        out.insert("etapa".to_string(), etapa.clone());
+    }
+    Ok(Value::Object(out))
+}
+
+pub fn lose_prospect(conn: &Connection, payload: &Value, actor: Option<&PublicUser>, root: &Path) -> AppResult<Value> {
+    let motivo = text(&value_string(payload.get("motivo")), 300);
+    if motivo.is_empty() {
+        return Err(AppError::bad("Escribe el motivo de la pérdida"));
+    }
+    let mut stages = pipeline_state(conn, root)?;
+    let requested = crate::chats::js_or_empty(payload.get("id"));
+    let Some((stage_index, deal_index)) = locate_deal(&stages, &requested) else {
+        return Err(AppError::bad("Oportunidad no encontrada"));
+    };
+    let perdido = now_iso();
+    let updated = {
+        let deal_value = stages[stage_index].get_mut("deals").and_then(Value::as_array_mut).and_then(|d| d.get_mut(deal_index)).ok_or_else(|| AppError::internal("Oportunidad no encontrada"))?;
+        let obj = deal_value.as_object_mut().ok_or_else(|| AppError::internal("Oportunidad inválida"))?;
+        obj.insert("estado".to_string(), json!("perdido"));
+        obj.insert("motivo_perdida".to_string(), Value::String(motivo.clone()));
+        obj.insert("perdido_at".to_string(), Value::String(perdido));
+        deal_value.clone()
+    };
+    let mut moved = updated.clone();
+    if let Some(target_index) = stage_find_index(&stages, "perdido") {
+        let same_id = stages[target_index].get("id") == stages[stage_index].get("id");
+        if !same_id {
+            if let Some(deals) = stages[stage_index].get_mut("deals").and_then(Value::as_array_mut) {
+                if deal_index < deals.len() {
+                    deals.remove(deal_index);
+                }
+            }
+            let target_id = stages[target_index].get("id").cloned().unwrap_or(Value::Null);
+            if let Some(obj) = moved.as_object_mut() {
+                obj.insert("etapa".to_string(), target_id);
+            }
+            let target = stages[target_index].as_object_mut().ok_or_else(|| AppError::internal("Etapa inválida"))?;
+            let mut deals = target.get("deals").and_then(Value::as_array).cloned().unwrap_or_default();
+            deals.push(moved.clone());
+            target.insert("deals".to_string(), Value::Array(deals));
+        }
+    }
+    pipeline_persist(conn, &stages)?;
+    let deal_id_text = crate::chats::js_or_empty(moved.get("id"));
+    log_audit(conn, actor, "perder", "oportunidad", &deal_id_text, &motivo);
+    let mut out = Map::new();
+    out.insert("ok".to_string(), json!(true));
+    if let Some(id) = moved.get("id") {
+        out.insert("dealId".to_string(), id.clone());
+    }
+    out.insert("motivo".to_string(), Value::String(motivo));
+    Ok(Value::Object(out))
 }

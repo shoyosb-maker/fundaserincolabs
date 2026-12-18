@@ -332,7 +332,7 @@ pub fn set_accounts_demo(conn: &Connection, payload: &Value) -> AppResult<Value>
 /* Auditoria                                                           */
 /* ------------------------------------------------------------------ */
 
-fn date_only(value: Option<&Value>) -> String {
+pub(crate) fn date_only(value: Option<&Value>) -> String {
     let raw = value_or_empty(value);
     let s = raw.trim();
     if s.is_empty() {

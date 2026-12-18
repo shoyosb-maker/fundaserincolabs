@@ -36,7 +36,7 @@ fn number_to_string(n: &Number) -> String {
     format_number(f)
 }
 
-fn format_number(n: f64) -> String {
+pub(crate) fn format_number(n: f64) -> String {
     if n == 0.0 {
         return "0".to_string();
     }
