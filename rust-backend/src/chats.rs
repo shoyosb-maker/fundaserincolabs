@@ -86,7 +86,7 @@ fn parse_js_number(value: &str) -> f64 {
     t.parse::<f64>().unwrap_or(f64::NAN)
 }
 
-fn js_number(value: Option<&Value>) -> f64 {
+pub(crate) fn js_number(value: Option<&Value>) -> f64 {
     match value {
         None => f64::NAN,
         Some(Value::Null) => 0.0,
@@ -106,7 +106,7 @@ fn js_number(value: Option<&Value>) -> f64 {
     }
 }
 
-fn num(value: Option<&Value>) -> f64 {
+pub(crate) fn num(value: Option<&Value>) -> f64 {
     let n = js_number(value);
     if !n.is_finite() || n == 0.0 {
         0.0
@@ -115,7 +115,7 @@ fn num(value: Option<&Value>) -> f64 {
     }
 }
 
-fn json_number(value: f64) -> Value {
+pub(crate) fn json_number(value: f64) -> Value {
     if !value.is_finite() {
         return Value::Null;
     }
@@ -142,7 +142,7 @@ pub(crate) fn slice_utf16(value: &str, max: usize) -> String {
     out
 }
 
-fn encode_uri_component(value: &str) -> String {
+pub(crate) fn encode_uri_component(value: &str) -> String {
     let mut out = String::new();
     for b in value.as_bytes() {
         match b {

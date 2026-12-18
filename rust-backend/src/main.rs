@@ -15,6 +15,7 @@ mod demos;
 mod email;
 mod error;
 mod legal;
+mod meta_ads;
 mod password_reset;
 mod pipeline;
 mod portfolio;
@@ -321,7 +322,17 @@ async fn webhook_meta_handler(
         let signature = headers.get("x-hub-signature-256").and_then(|v| v.to_str().ok());
         let ip = client_ip(&headers, &addr);
         return match state.db.with_conn_app(|conn| webhooks::webhook_receive(conn, &raw, signature, &ip)) {
-            Ok(result) => json_response(result.status, result.body),
+            Ok(result) => {
+                if !result.pending_leads.is_empty() {
+                    let task_state = state.clone();
+                    let pending = result.pending_leads;
+                    tokio::spawn(async move {
+                        meta_ads::enrich_async(task_state, pending).await;
+                    });
+                    return json_response(result.status, result.body);
+                }
+                json_response(result.status, result.body)
+            }
             Err(err) => json_response(err.status, json!({ "error": err.message })),
         };
     }

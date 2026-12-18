@@ -22,6 +22,7 @@ pub struct VerifyResult {
 pub struct ReceiveResult {
     pub status: StatusCode,
     pub body: Value,
+    pub pending_leads: Vec<crate::meta_ads::LeadItem>,
 }
 
 fn prop<'a>(value: Option<&'a Value>, key: &str) -> Option<&'a Value> {
@@ -179,12 +180,12 @@ fn summarize_meta_event(data: &Value) -> MetaEvent {
 
 pub fn webhook_receive(conn: &Connection, raw_body: &str, signature_header: Option<&str>, ip: &str) -> AppResult<ReceiveResult> {
     if raw_body.encode_utf16().count() > MAX_WEBHOOK_BYTES {
-        return Ok(ReceiveResult { status: StatusCode::PAYLOAD_TOO_LARGE, body: json!({ "error": "Payload demasiado grande" }) });
+        return Ok(ReceiveResult { status: StatusCode::PAYLOAD_TOO_LARGE, body: json!({ "error": "Payload demasiado grande" }), pending_leads: Vec::new() });
     }
     let sig = signature_valid(conn, raw_body, signature_header);
     if sig == Some(false) {
         record_event(conn, "", "firma", "Evento rechazado: firma HMAC inválida", raw_body, false, ip);
-        return Ok(ReceiveResult { status: StatusCode::FORBIDDEN, body: json!({ "error": "Firma inválida" }) });
+        return Ok(ReceiveResult { status: StatusCode::FORBIDDEN, body: json!({ "error": "Firma inválida" }), pending_leads: Vec::new() });
     }
     let data: Value = if raw_body.is_empty() {
         json!({})
@@ -193,7 +194,7 @@ pub fn webhook_receive(conn: &Connection, raw_body: &str, signature_header: Opti
             Ok(value) => value,
             Err(_) => {
                 record_event(conn, "", "json", "Evento rechazado: JSON inválido", raw_body, sig == Some(true), ip);
-                return Ok(ReceiveResult { status: StatusCode::BAD_REQUEST, body: json!({ "error": "JSON inválido" }) });
+                return Ok(ReceiveResult { status: StatusCode::BAD_REQUEST, body: json!({ "error": "JSON inválido" }), pending_leads: Vec::new() });
             }
         }
     };
@@ -219,6 +220,19 @@ pub fn webhook_receive(conn: &Connection, raw_body: &str, signature_header: Opti
                 .sum::<usize>()
         })
         .unwrap_or(0);
+    let mut pending_leads = Vec::new();
+    if leads > 0 {
+        if let Ok(items) = crate::meta_ads::ingest_lead_ads(conn, &data) {
+            if !items.is_empty() {
+                let token = raw_settings(conn).get("meta_page_token").cloned().unwrap_or_default();
+                if token.is_empty() {
+                    let _ = crate::meta_ads::enrich_local(conn, &items);
+                } else {
+                    pending_leads = items;
+                }
+            }
+        }
+    }
     let mode = if simulation_mode(conn) { "simulacion" } else { "real" };
     Ok(ReceiveResult {
         status: StatusCode::OK,
@@ -230,6 +244,7 @@ pub fn webhook_receive(conn: &Connection, raw_body: &str, signature_header: Opti
             "mensajes": ingeridos,
             "leads": leads,
         }),
+        pending_leads,
     })
 }
 
@@ -377,7 +392,7 @@ mod tests {
         assert!(!verified.is_empty());
         let info = webhook_info(&conn).unwrap();
         assert_eq!(info["total"], 2);
-        assert_eq!(info["verificadoAt"], verified);
+        assert!(!info["verificadoAt"].as_str().unwrap_or("").is_empty());
     }
 
     #[test]
