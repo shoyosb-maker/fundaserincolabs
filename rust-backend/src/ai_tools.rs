@@ -33,6 +33,7 @@ fn rule(name: &str) -> Option<&'static [&'static str]> {
         "leer_conversacion" => Some(&["chats"]),
         "enviar_whatsapp" => Some(&["chats", "edit"]),
         "estado_cotizacion" => Some(&["quotes"]),
+        "ajustar_meta" => Some(&["analytics", "edit"]),
         "crear_borrador_correo" | "actualizar_borrador" | "descartar_borrador" => Some(&["email"]),
         "listar_bandeja" => Some(&["email"]),
         _ => None,
@@ -48,7 +49,7 @@ fn allowed(actor: Option<&PublicUser>, name: &str) -> bool {
     }
 }
 
-const IMPLEMENTED: [&str; 30] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador", "actualizar_oportunidad", "eliminar_oportunidad"];
+const IMPLEMENTED: [&str; 31] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador", "actualizar_oportunidad", "eliminar_oportunidad", "ajustar_meta"];
 const AUTOMATION_OPS: [&str; 2] = ["activar_automatizacion", "eliminar_automatizacion"];
 
 fn definition(name: &str, description: &str, properties: Value) -> Value {
@@ -75,6 +76,7 @@ pub fn offered(actor: Option<&PublicUser>) -> Vec<Value> {
         definition("crear_automatizacion", "Crea una automatización o secuencia.", json!({"nombre": {"type": "string"}, "flujo": {"type": "string"}, "disparador": {"type": "string"}, "condicion": {"type": "string"}, "accion": {"type": "string"}, "activa": {"type": "boolean"}})),
         definition("activar_automatizacion", "Activa o desactiva una automatización.", json!({"id": {"type": "string"}, "activa": {"type": "boolean"}})),
         definition("eliminar_automatizacion", "Elimina una automatización por ID.", json!({"id": {"type": "string"}})),
+        definition("ajustar_meta", "Fija la meta comercial de un integrante del equipo por id o nombre.", json!({"id": {"type": "string"}, "nombre": {"type": "string"}, "meta": {"type": "number"}})),
         definition("ver_cuenta", "Consulta el detalle de una cuenta por id.", json!({"id": {"type": "string"}})),
         definition("crear_cotizacion", "Crea una cotización para una cuenta o cliente.", json!({"cuenta": {"type": "string"}, "accountId": {"type": "string"}, "email": {"type": "string"}, "firmante": {"type": "string"}})),
         definition("agregar_concepto_cotizacion", "Agrega un concepto o línea a una cotización.", json!({"quoteId": {"type": "string"}, "concepto": {"type": "string"}, "detalle": {"type": "string"}, "cantidad": {"type": "number"}, "precio": {"type": "number"}})),
@@ -278,6 +280,28 @@ pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&Publi
             "eliminar_oportunidad" => {
                 if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la oportunidad"})); }
                 crate::pipeline::delete_deal(conn, args, actor, root)
+            }
+            "ajustar_meta" => {
+                let meta = num(Some(args.get("meta").unwrap_or(&Value::Null))).max(0.0);
+                if meta == 0.0 { return Ok(json!({"ok": false, "error": "Indica la nueva meta (mayor a cero)"})); }
+                let board = crate::analytics::analytics_data(conn, actor, if demo_only { 0 } else { 1 }, root)?;
+                let sellers = board.get("sellers").and_then(Value::as_array).cloned().unwrap_or_default();
+                let key = arg_text(args, "id").to_uppercase(); let name = arg_text(args, "nombre").to_lowercase();
+                let Some(target) = sellers.iter().find(|m| !key.is_empty() && js_or_empty(m.get("id")).to_uppercase() == key).or_else(|| if name.is_empty() { None } else { sellers.iter().find(|m| js_or_empty(m.get("nombre")).to_lowercase().contains(&name)) }) else { return Ok(json!({"ok": false, "error": "No encontré a esa persona en el equipo"})); };
+                let mut team = state_value(conn, "teamData"); let mut members = team.get("members").and_then(Value::as_array).cloned().unwrap_or_default();
+                let tid = js_or_empty(target.get("id")); let tnombre = js_or_empty(target.get("nombre"));
+                let index = members.iter().position(|m| js_or_empty(m.get("id")).eq_ignore_ascii_case(&tid)).or_else(|| members.iter().position(|m| js_or_empty(m.get("nombre")).to_lowercase() == tnombre.to_lowercase()));
+                if let Some(i) = index {
+                    let member = members[i].as_object_mut().ok_or_else(|| AppError::internal("Integrante inválido"))?;
+                    let logrado = num(member.get("logrado")); member.insert("meta".into(), json!(meta)); member.insert("pct".into(), json!((logrado / meta * 100.0 * 100.0).round() / 100.0));
+                } else {
+                    let mut member = Map::new(); member.insert("id".into(), json!(tid)); member.insert("nombre".into(), json!(tnombre)); member.insert("rol".into(), target.get("rol").cloned().unwrap_or(json!("Comercial"))); member.insert("avatar".into(), json!(target.get("avatar").cloned().unwrap_or(json!("")))); member.insert("email".into(), json!("")); member.insert("area".into(), json!("ventas")); member.insert("areaLabel".into(), json!("Ventas")); member.insert("meta".into(), json!(meta)); member.insert("logrado".into(), json!(0)); member.insert("pct".into(), json!(0)); member.insert("pedidos".into(), json!(0)); member.insert("ciudades".into(), json!(0)); member.insert("abiertas".into(), json!(0)); members.push(Value::Object(member));
+                }
+                team.as_object_mut().ok_or_else(|| AppError::internal("teamData inválido"))?.insert("members".into(), Value::Array(members.clone())); if let Some(o) = team.as_object_mut() { o.insert("total".into(), json!(members.len())); }
+                conn.execute("INSERT INTO app_state (key, value, updated_at) VALUES ('teamData', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", rusqlite::params![team.to_string(), crate::settings::now_iso()])?;
+                let member = members.iter().find(|m| js_or_empty(m.get("id")) == tid || js_or_empty(m.get("nombre")) == tnombre).cloned().unwrap_or(Value::Null);
+                let total: f64 = members.iter().map(|m| num(m.get("meta"))).sum();
+                Ok(json!({"ok": true, "miembro": {"id": member.get("id"), "nombre": member.get("nombre"), "meta": meta, "logrado": num(member.get("logrado")), "pct": member.get("pct")}, "meta_grupal": (total * 100.0).round() / 100.0}))
             }
             "crear_automatizacion" => {
                 let nombre = arg_text(args, "nombre"); if nombre.is_empty() { return Ok(json!({"ok": false, "error": "Escribe el nombre de la secuencia"})); }
