@@ -877,13 +877,16 @@ pub async fn handle(state: &AppState, user: &PublicUser, method: &Method, uri: &
     }
     let call_prefix = "/api/demos/vozia/agents/calls/";
     if let Some(raw_id) = path.strip_prefix(call_prefix) {
-        if method != Method::GET {
+        if method != Method::GET && method != Method::DELETE {
             return error_response(StatusCode::METHOD_NOT_ALLOWED, "Método no permitido");
         }
         let conversation_id = match percent_decode_strict(raw_id) {
             Ok(id) => id,
             Err(_) => return error_response(StatusCode::BAD_REQUEST, "Identificador de llamada inválido"),
         };
+        if method == Method::DELETE {
+            return agent_call_delete(state, user, &conversation_id).await;
+        }
         return agent_call_detail(state, &conversation_id).await;
     }
     if path.starts_with("/api/demos/vozia/elevenlabs/") {
@@ -1452,6 +1455,42 @@ async fn agent_call_detail(state: &AppState, conversation_id: &str) -> Response 
     }
 }
 
+async fn agent_call_delete(state: &AppState, user: &PublicUser, conversation_id: &str) -> Response {
+    if !can_configure(user) {
+        return error_response(StatusCode::FORBIDDEN, "No tienes permiso para eliminar llamadas desde el demo");
+    }
+    if !conversation_id_valid(conversation_id) {
+        return error_response(StatusCode::BAD_REQUEST, "Identificador de llamada inválido");
+    }
+    let raw = load_raw(state);
+    let cfg = agent_state(&raw);
+    if !cfg.has_key {
+        return error_response(StatusCode::BAD_REQUEST, "Falta configurar el modelo de voz IA en el servidor del CRM.");
+    }
+    if !cfg.has_agent {
+        return error_response(StatusCode::BAD_REQUEST, "Falta configurar el agente de llamadas reales en el servidor del CRM.");
+    }
+    let api_path = format!("/v1/convai/conversations/{}", encode_uri_component(conversation_id));
+    match eleven_json(state, "GET", &api_path, None, 60000).await {
+        Ok(data) => {
+            if truthy(data.get("agent_id")) && !cfg.agent_id.is_empty() {
+                let same = matches!(data.get("agent_id"), Some(Value::String(s)) if s == &cfg.agent_id);
+                if !same {
+                    return error_response(StatusCode::NOT_FOUND, "La llamada no pertenece al agente configurado en el CRM");
+                }
+            }
+        }
+        Err(err) => return agent_error_response(err, "No se pudo verificar la llamada antes de eliminarla."),
+    }
+    match eleven_json(state, "DELETE", &api_path, None, 60000).await {
+        Ok(_) => json_status(
+            StatusCode::OK,
+            json!({ "ok": true, "eliminada": conversation_id, "deletedId": conversation_id }),
+        ),
+        Err(err) => agent_error_response(err, "No se pudo eliminar la llamada."),
+    }
+}
+
 fn normalize_dial_number(value: Option<&Value>) -> String {
     if !truthy(value) {
         return String::new();
@@ -1745,6 +1784,194 @@ mod tests {
         assert_eq!(conversation_channel("otra", "+571", ""), "phone");
         assert_eq!(conversation_channel("otra", "", "+572"), "phone");
         assert_eq!(conversation_channel("otra", "", ""), "web");
+    }
+
+    struct TempDbGuard(std::path::PathBuf);
+
+    impl Drop for TempDbGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+            let _ = std::fs::remove_file(format!("{}-wal", self.0.display()));
+            let _ = std::fs::remove_file(format!("{}-shm", self.0.display()));
+        }
+    }
+
+    fn isolated_state() -> (TempDbGuard, AppState) {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let db_path = std::env::temp_dir().join(format!("fundaserinco-vozia-delete-{}-{nanos}.db", std::process::id()));
+        let guard = TempDbGuard(db_path.clone());
+        let db = std::sync::Arc::new(crate::db::Db::open(&db_path).expect("base de datos de prueba"));
+        db.with_conn(|conn| {
+            conn.execute_batch(
+                "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);\
+                 INSERT INTO settings(key, value) VALUES ('vozia_elevenlabs_key', 'sk-test-delete-key-12345');\
+                 INSERT INTO settings(key, value) VALUES ('vozia_agents_agent_id', 'agent_demo123');",
+            )
+        })
+        .expect("ajustes de prueba");
+        let root = db_path.parent().map(std::path::Path::to_path_buf).unwrap_or_else(std::env::temp_dir);
+        let config = crate::config::Config {
+            host: "127.0.0.1".to_string(),
+            port: 0,
+            db_path,
+            files_dir: root.join("files"),
+            root_dir: root,
+            auth_secret: "test-secret".to_string(),
+            auth_ttl_hours: 12,
+            serve_static: false,
+        };
+        let state = AppState {
+            config: std::sync::Arc::new(config),
+            db,
+            auth: std::sync::Arc::new(crate::auth::Auth::new("test-secret", 12)),
+            demos: std::sync::Arc::new(DemosState::new()),
+        };
+        (guard, state)
+    }
+
+    fn public_user(edit: bool) -> PublicUser {
+        let mut permisos = Map::new();
+        permisos.insert("demos".to_string(), Value::Bool(true));
+        if edit {
+            permisos.insert("edit".to_string(), Value::Bool(true));
+        }
+        PublicUser {
+            id: "user-test".to_string(),
+            usuario: "tester".to_string(),
+            nombre: "Tester".to_string(),
+            email: "tester@example.com".to_string(),
+            rol: "admin".to_string(),
+            rol_label: "Administrador".to_string(),
+            is_super: false,
+            invitado: false,
+            reunion_id: String::new(),
+            acceso_hasta: String::new(),
+            acceso_vencido: false,
+            activo: true,
+            permisos,
+            debe_cambiar: false,
+            temporal: false,
+            tema: json!({}),
+            creado: String::new(),
+            actualizado: String::new(),
+            ultimo_acceso: String::new(),
+            avatar: String::new(),
+        }
+    }
+
+    struct MockEleven {
+        base: String,
+        handle: Option<std::thread::JoinHandle<Vec<(String, String)>>>,
+    }
+
+    impl MockEleven {
+        fn start(responses: Vec<(u16, &'static str)>) -> Self {
+            use std::io::{Read, Write};
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("mock upstream");
+            listener.set_nonblocking(true).expect("listener no bloqueante");
+            let port = listener.local_addr().expect("dirección mock").port();
+            let handle = std::thread::spawn(move || {
+                let deadline = std::time::Instant::now() + Duration::from_secs(5);
+                let mut seen = Vec::new();
+                let mut index = 0;
+                while index < responses.len() && std::time::Instant::now() < deadline {
+                    match listener.accept() {
+                        Ok((mut stream, _)) => {
+                            let _ = stream.set_nonblocking(false);
+                            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+                            let mut raw = Vec::new();
+                            let mut buf = [0u8; 2048];
+                            loop {
+                                match stream.read(&mut buf) {
+                                    Ok(0) => break,
+                                    Ok(n) => {
+                                        raw.extend_from_slice(&buf[..n]);
+                                        if raw.windows(4).any(|w| w == b"\r\n\r\n") {
+                                            break;
+                                        }
+                                    }
+                                    Err(_) => break,
+                                }
+                            }
+                            let text = String::from_utf8_lossy(&raw);
+                            let first = text.lines().next().unwrap_or("");
+                            let mut parts = first.split_whitespace();
+                            let method = parts.next().unwrap_or("").to_string();
+                            let path = parts.next().unwrap_or("").to_string();
+                            seen.push((method, path));
+                            let (status, body) = responses[index];
+                            index += 1;
+                            let bytes = body.as_bytes();
+                            let _ = write!(
+                                stream,
+                                "HTTP/1.1 {status} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                bytes.len()
+                            );
+                            let _ = stream.write_all(bytes);
+                            let _ = stream.flush();
+                        }
+                        Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                        Err(_) => break,
+                    }
+                }
+                seen
+            });
+            Self { base: format!("http://127.0.0.1:{port}"), handle: Some(handle) }
+        }
+
+        fn finish(mut self) -> Vec<(String, String)> {
+            self.handle.take().map(|handle| handle.join().unwrap_or_default()).unwrap_or_default()
+        }
+    }
+
+    async fn delete_call(state: &AppState, user: &PublicUser, id: &str) -> (StatusCode, Value) {
+        let uri: Uri = format!("/api/demos/vozia/agents/calls/{id}").parse().expect("uri de prueba");
+        let response = handle(state, user, &Method::DELETE, &uri, &HeaderMap::new(), Body::empty()).await;
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024).await.expect("cuerpo de respuesta");
+        let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, body)
+    }
+
+    #[tokio::test]
+    async fn eliminar_llamada_verifica_agente_y_usa_delete_en_elevenlabs() {
+        let (_guard, state) = isolated_state();
+        let admin = public_user(true);
+        let detail = r#"{"conversation_id":"conv_abc123","agent_id":"agent_demo123"}"#;
+
+        let mock = MockEleven::start(vec![(200, detail), (200, "{}")]);
+        unsafe { std::env::set_var("VOZIA_ELEVENLABS_BASE", &mock.base); }
+        let (status, body) = delete_call(&state, &admin, "conv_abc123").await;
+        assert_eq!(status, StatusCode::OK, "respuesta inesperada: {body}");
+        assert_eq!(body["ok"], true);
+        assert_eq!(body["eliminada"], "conv_abc123");
+        let expected = vec![
+            ("GET".to_string(), "/v1/convai/conversations/conv_abc123".to_string()),
+            ("DELETE".to_string(), "/v1/convai/conversations/conv_abc123".to_string()),
+        ];
+        assert_eq!(mock.finish(), expected);
+
+        let mock = MockEleven::start(vec![(200, r#"{"conversation_id":"conv_ajeno123","agent_id":"agent_otro999"}"#)]);
+        unsafe { std::env::set_var("VOZIA_ELEVENLABS_BASE", &mock.base); }
+        let (status, _) = delete_call(&state, &admin, "conv_ajeno123").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(mock.finish(), vec![("GET".to_string(), "/v1/convai/conversations/conv_ajeno123".to_string())]);
+
+        let mock = MockEleven::start(vec![(200, detail), (403, r#"{"detail":"missing permission"}"#)]);
+        unsafe { std::env::set_var("VOZIA_ELEVENLABS_BASE", &mock.base); }
+        let (status, body) = delete_call(&state, &admin, "conv_abc123").await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert_eq!(body["error"], "missing permission");
+        assert_eq!(mock.finish().len(), 2);
+
+        let viewer = public_user(false);
+        let (status, _) = delete_call(&state, &viewer, "conv_abc123").await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        let (status, _) = delete_call(&state, &admin, "bad").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        unsafe { std::env::remove_var("VOZIA_ELEVENLABS_BASE"); }
     }
 
     #[test]

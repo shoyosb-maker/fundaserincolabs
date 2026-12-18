@@ -1007,6 +1007,22 @@
     .real-call-side { gap: 6px; }
     .real-call-side .badge { font-size: 10.5px; padding: 4px 9px; }
     .real-call-side .muted { color: #45696e !important; font-size: 11.5px; font-weight: 600; }
+    .real-call-entry { position: relative; display: flex; }
+    .real-call-entry .real-call-item { flex: 1; min-width: 0; }
+    .real-call-entry.has-delete .real-call-item { padding-right: 54px !important; }
+    .real-call-delete {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 1;
+      width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 11px; border: 1px solid #f0d2cf; background: #fff8f7; color: #b4555f;
+      cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+    .real-call-delete:hover:not(:disabled) { background: #fdecea; border-color: #e2a39e; color: #9d3440; transform: translateY(-50%) scale(1.05); }
+    .real-call-delete:focus-visible { outline: 3px solid rgba(41, 149, 139, 0.32); outline-offset: 2px; }
+    .real-call-delete:disabled { cursor: wait; opacity: 0.72; }
+    .real-call-delete-spin {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid #efc9c6; border-top-color: #a83f4b; animation: spin 0.7s linear infinite;
+    }
 
     .real-transcript-panel { min-height: 100%; }
     .real-transcript-panel > .real-panel-title + .real-transcript-launch,
@@ -1551,7 +1567,7 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
         recognizing: false, speechSupported: false
       },
       analysis: { busy: false, current: null, history: [] },
-      real: { config: null, items: [], loaded: false, loading: false, selectedId: '', selected: null, detailLoading: false, dialing: false, error: '', requestSeq: 0, timer: null }
+      real: { config: null, items: [], loaded: false, loading: false, selectedId: '', selected: null, detailLoading: false, dialing: false, deletingId: '', deletedIds: [], error: '', requestSeq: 0, timer: null }
     };
 
     /* ------------------------------------------------------------ toasts */
@@ -2972,26 +2988,41 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
         syncRealCallUi();
         return;
       }
+      const canDelete = state.cfg.canConfigure !== false;
+      const deletingAny = Boolean(state.real.deletingId);
       list.innerHTML = state.real.items.map((item) => {
         const st = realStatusMeta(item.status);
         const phone = item.userPhoneNumber ? prettyPhone(item.userPhoneNumber) : '';
         const who = phone ? 'Cliente ' + phone : (item.channel === 'web' ? 'Prueba web' : 'Llamada entrante');
         const active = item.id === state.real.selectedId ? ' active' : '';
         const title = item.title || who;
-        return `<button type="button" class="real-call-item${active}" data-real-call="${esc(item.id)}" aria-pressed="${active ? 'true' : 'false'}">
-          <span class="real-call-main">
-            <span class="real-call-who">${esc(title)}</span>
-            <span class="real-call-meta"><span>${esc(item.createdAt ? fmtDate(item.createdAt) : '—')}</span><span>·</span><span>${fmtTime(item.duration || 0)}</span><span>·</span><span>${Number(item.turns) || 0} mensajes</span></span>
-            <span class="real-call-meta">${esc(who)}</span>
-          </span>
-          <span class="real-call-side">
-            <span class="badge ${st.cls}">${esc(st.label)}</span>
-            <span class="muted" style="font-size:11px">${item.direction === 'outbound' ? 'Saliente' : 'Entrante'}</span>
-          </span>
-        </button>`;
+        const deleting = state.real.deletingId === item.id;
+        const deleteButton = canDelete ? `<button type="button" class="real-call-delete" data-delete-call="${esc(item.id)}" title="${deleting ? 'Eliminando llamada…' : 'Eliminar llamada'}" aria-label="${deleting ? 'Eliminando llamada' : 'Eliminar llamada'} ${esc(title)}"${deletingAny ? ' disabled' : ''}>${deleting
+          ? '<span class="real-call-delete-spin" aria-hidden="true"></span>'
+          : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4.8A.8.8 0 0 1 9.8 4h4.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.8 12.2a1.8 1.8 0 0 0 1.8 1.8h5.8a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11v5.5M14 11v5.5"/></svg>'}</button>` : '';
+        return `<div class="real-call-entry${active}${canDelete ? ' has-delete' : ''}">
+          <button type="button" class="real-call-item${active}" data-real-call="${esc(item.id)}" aria-pressed="${active ? 'true' : 'false'}">
+            <span class="real-call-main">
+              <span class="real-call-who">${esc(title)}</span>
+              <span class="real-call-meta"><span>${esc(item.createdAt ? fmtDate(item.createdAt) : '—')}</span><span>·</span><span>${fmtTime(item.duration || 0)}</span><span>·</span><span>${Number(item.turns) || 0} mensajes</span></span>
+              <span class="real-call-meta">${esc(who)}</span>
+            </span>
+            <span class="real-call-side">
+              <span class="badge ${st.cls}">${esc(st.label)}</span>
+              <span class="muted" style="font-size:11px">${item.direction === 'outbound' ? 'Saliente' : 'Entrante'}</span>
+            </span>
+          </button>
+          ${deleteButton}
+        </div>`;
       }).join('');
       list.querySelectorAll('[data-real-call]').forEach((btn) => {
         btn.addEventListener('click', () => selectRealCall(btn.getAttribute('data-real-call')));
+      });
+      list.querySelectorAll('[data-delete-call]').forEach((btn) => {
+        btn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          deleteRealCall(btn.getAttribute('data-delete-call'));
+        });
       });
       syncRealCallUi();
     }
@@ -3107,7 +3138,8 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
       try {
         const data = await serverJson('/agents/calls?limit=30', { timeoutMs: 45000 });
         if (seq !== state.real.requestSeq) return;
-        state.real.items = Array.isArray(data.items) ? data.items : [];
+        const deletedIds = new Set(state.real.deletedIds || []);
+        state.real.items = (Array.isArray(data.items) ? data.items : []).filter((item) => !deletedIds.has(item.id));
         state.real.loaded = true;
         state.real.error = '';
         if (data.telephony && typeof data.telephony === 'object') {
@@ -3165,6 +3197,43 @@ Usa únicamente la información de la transcripción. Si un dato no se menciona,
           renderRealTranscript();
           syncRealCallUi();
         }
+      }
+    }
+
+    async function deleteRealCall(id) {
+      if (!id || state.real.deletingId) return;
+      if (state.cfg.canConfigure === false) {
+        toast('No tienes permiso para eliminar llamadas desde el demo.', 'error', 5500);
+        return;
+      }
+      const item = state.real.items.find((call) => call.id === id);
+      const phone = item && item.userPhoneNumber ? prettyPhone(item.userPhoneNumber) : '';
+      const label = item && item.title ? item.title : (phone ? 'Cliente ' + phone : 'esta llamada');
+      if (!window.confirm(`¿Eliminar la llamada "${label}"?\n\nSe borrará del historial del proveedor de voz y no se podrá recuperar.`)) return;
+      state.real.deletingId = id;
+      renderRealCalls();
+      syncRealCallUi();
+      try {
+        await serverJson('/agents/calls/' + encodeURIComponent(id), { method: 'DELETE', timeoutMs: 60000 });
+        state.real.deletedIds = Array.from(new Set([...(state.real.deletedIds || []), id]));
+        state.real.requestSeq = (state.real.requestSeq || 0) + 1;
+        state.real.loading = false;
+        state.real.items = state.real.items.filter((call) => call.id !== id);
+        if (state.real.selectedId === id) {
+          state.real.detailSeq = (state.real.detailSeq || 0) + 1;
+          state.real.detailLoading = false;
+          state.real.selectedId = '';
+          state.real.selected = null;
+          closeTranscriptModal();
+        }
+        toast('Llamada eliminada correctamente.', 'success');
+      } catch (e) {
+        toast('No se pudo eliminar la llamada: ' + ((e && e.message) || 'error de conexión'), 'error', 6500);
+      } finally {
+        state.real.deletingId = '';
+        renderRealCalls();
+        renderRealTranscript();
+        syncRealCallUi();
       }
     }
 

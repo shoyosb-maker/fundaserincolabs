@@ -654,6 +654,38 @@ async function agentCallDetail(req, res, conversationId, session, helpers) {
   }
 }
 
+async function agentCallDelete(req, res, conversationId, session, helpers) {
+  const { json } = helpers;
+  if (!canConfigure(session)) {
+    return json(res, 403, { error: 'No tienes permiso para eliminar llamadas desde el demo' });
+  }
+  if (!CONVERSATION_ID_RE.test(conversationId)) {
+    return json(res, 400, { error: 'Identificador de llamada inválido' });
+  }
+  const cfg = agentState();
+  if (!cfg.hasKey) {
+    return json(res, 400, { error: 'Falta configurar el modelo de voz IA en el servidor del CRM.' });
+  }
+  if (!cfg.hasAgent) {
+    return json(res, 400, { error: 'Falta configurar el agente de llamadas reales en el servidor del CRM.' });
+  }
+  const apiPath = '/v1/convai/conversations/' + encodeURIComponent(conversationId);
+  try {
+    const data = await elevenJson('GET', apiPath);
+    if (data.agent_id && cfg.agentId && data.agent_id !== cfg.agentId) {
+      return json(res, 404, { error: 'La llamada no pertenece al agente configurado en el CRM' });
+    }
+  } catch (err) {
+    return agentError(res, json, err, 'No se pudo verificar la llamada antes de eliminarla.');
+  }
+  try {
+    await elevenJson('DELETE', apiPath);
+    return json(res, 200, { ok: true, eliminada: conversationId, deletedId: conversationId });
+  } catch (err) {
+    return agentError(res, json, err, 'No se pudo eliminar la llamada.');
+  }
+}
+
 function normalizeDialNumber(value) {
   let s = String(value || '').trim().replace(/[\s().-]/g, '');
   if (!s || /[^\d+]/.test(s)) return '';
@@ -850,13 +882,14 @@ async function handle(req, res, url, session, helpers) {
 
   const callPrefix = '/api/demos/vozia/agents/calls/';
   if (pathname.startsWith(callPrefix)) {
-    if (req.method !== 'GET') return json(res, 405, { error: 'Método no permitido' });
+    if (req.method !== 'GET' && req.method !== 'DELETE') return json(res, 405, { error: 'Método no permitido' });
     let conversationId;
     try {
       conversationId = decodeURIComponent(pathname.slice(callPrefix.length));
     } catch (err) {
       return json(res, 400, { error: 'Identificador de llamada inválido' });
     }
+    if (req.method === 'DELETE') return agentCallDelete(req, res, conversationId, session, helpers);
     return agentCallDetail(req, res, conversationId, session, helpers);
   }
 
