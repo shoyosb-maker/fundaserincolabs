@@ -3,6 +3,7 @@
 mod accounts;
 mod admin_ops;
 mod agenda;
+mod ai_async;
 mod ai_core;
 mod ai_extra;
 mod ai_ops;
@@ -329,6 +330,14 @@ async fn webhook_meta_handler(
         let ip = client_ip(&headers, &addr);
         return match state.db.with_conn_app(|conn| webhooks::webhook_receive(conn, &raw, signature, &ip)) {
             Ok(result) => {
+                if result.status == StatusCode::OK {
+                    if let Ok(data) = serde_json::from_str::<Value>(&raw) {
+                        let task_state = state.clone();
+                        tokio::spawn(async move {
+                            ai_async::process_webhook(task_state, data).await;
+                        });
+                    }
+                }
                 if !result.pending_leads.is_empty() {
                     let task_state = state.clone();
                     let pending = result.pending_leads;

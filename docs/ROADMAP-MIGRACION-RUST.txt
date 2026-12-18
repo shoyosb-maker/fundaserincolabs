@@ -1164,8 +1164,11 @@ FASE 8 (PARCIAL) - IA: 12 DE 14 METODOS PORTADOS
   metaTestConnection, waEmbeddedSignup y deliverChatMessage.
 - Rust registra 135 RPC y cargo test: 63 OK. Los nuevos metodos faltan
   por validar con paridad contra Node y con credenciales reales de Meta.
-- Procesos asincronicos de webhook (transcribir audios entrantes,
-  refrescar perfiles y responder ordenes por IA) siguen pendientes.
+- ai_async.rs procesa en segundo plano tras el 200 del webhook: descarga
+  y transcribe audios de WhatsApp, refresca perfiles Messenger/Instagram
+  via Graph y ejecuta ordenes de numeros autorizados con el agente IA,
+  limite de 30/hora y respuesta saliente (o simulada). Pendiente validar
+  estos flujos con webhooks y credenciales reales.
 
 --------------------------------------------------------------------
 FASE 9 - PENDIENTE: CIERRE Y CORTE A PRODUCCION RUST
