@@ -7,8 +7,8 @@ use serde_json::{Map, Value, json};
 
 use crate::auth::{hash_password, verify_password};
 
-pub const ALL_KEYS: [&str; 26] = [
-    "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "marketing", "library", "demos",
+pub const ALL_KEYS: [&str; 27] = [
+    "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "marketing", "legal", "library", "demos",
     "quotes", "inbox", "chats", "automations", "analytics", "reports", "imports", "ia", "integrations",
     "settings", "edit", "assign", "ai", "email", "delete", "data",
 ];
@@ -154,6 +154,7 @@ pub fn role_label(key: &str) -> &'static str {
         "gerente" => "Gerente comercial",
         "ventas" => "Ventas",
         "marketing" => "Marketing y Diseño",
+        "legal" => "Jurídico",
         "operaciones" => "Operaciones",
         "lectura" => "Solo lectura",
         "invitado" => "Invitado de una reunión",
