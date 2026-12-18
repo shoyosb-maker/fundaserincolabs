@@ -3800,7 +3800,7 @@ var SERVER_METHODS = {
   aiConfig: 1, aiAgent: 1, aiTest: 1, aiSaveConfig: 1,
   emailData: 1, emailConfig: 1, emailSaveConfig: 1, emailTest: 1, emailSend: 1, emailDraft: 1,
   inboxData: 1, saveDraft: 1, sendDraft: 1, discardDraft: 1, approveAllDrafts: 1, processEmailQueue: 1,
-  usersData: 1, loginLogData: 1, createUser: 1, updateUser: 1, deleteUser: 1, resetUserPassword: 1, changePassword: 1,
+  usersData: 1, loginLogData: 1, activityLogData: 1, activityTrack: 1, createUser: 1, updateUser: 1, deleteUser: 1, resetUserPassword: 1, changePassword: 1,
   provisionalPassword: 1,
   saveRole: 1, resetRole: 1,
   userTheme: 1, saveUserTheme: 1, saveUserAvatar: 1
@@ -4573,6 +4573,14 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     else location.hash = hash;
   };
 
+  /** Deja constancia de la sección visitada para la trazabilidad del super usuario. */
+  App.trackActivity = function (tipo, ruta, detalle) {
+    try {
+      if (!state.boot || !state.boot.user) return Promise.resolve();
+      return App.api('activityTrack', { tipo: tipo || 'nav', ruta: ruta || '', detalle: detalle || '' }).catch(function () {});
+    } catch (e) { return Promise.resolve(); }
+  };
+
   App.render = function () {
     var route = parseHash();
     state.route = route.name;
@@ -4609,6 +4617,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
 
     var view = document.getElementById('view');
     if (state.boot && !App.canRoute(route.name)) {
+      App.trackActivity('denied', route.name, 'Ruta no permitida');
       var fallbackRoute = defaultRouteName();
       if (fallbackRoute && fallbackRoute !== route.name && App.canRoute(fallbackRoute)) {
         var fallbackHash = '#/' + fallbackRoute;
@@ -4619,6 +4628,13 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         '<div class="small muted">Tu usuario no tiene permiso para abrir esta pantalla. Pídeselo al super usuario.</div>' +
         '<button class="btn btn-ghost btn-sm" style="margin-top:14px" data-act="go-dashboard">' + icon('arrow_back') + 'Volver al centro de mando</button></div>';
       return;
+    }
+    if (state.boot && state.boot.user) {
+      var actividadKey = String(state.boot.user.id || state.boot.user.usuario || '') + '|' + route.name + '|' + (route.params.id || '');
+      if (App._activityKey !== actividadKey) {
+        App._activityKey = actividadKey;
+        App.trackActivity('nav', route.name, route.params.id || '');
+      }
     }
     view.innerHTML = skeleton();
 
@@ -17187,6 +17203,161 @@ window.CITY_TOWERS_MODEL = null;
     return r ? r.label : (rol || '');
   }
 
+  var LOGIN_RIESGO = {
+    bajo: { label: 'Riesgo bajo', tone: 'neutral', icon: 'verified_user' },
+    medio: { label: 'Riesgo medio', tone: 'warn', icon: 'warning' },
+    alto: { label: 'Riesgo alto', tone: 'danger', icon: 'gpp_bad' },
+    critico: { label: 'Riesgo crítico', tone: 'danger', icon: 'report' }
+  };
+  var LOGIN_ROUTE_ICONS = {
+    dashboard: 'space_dashboard', pipeline: 'view_kanban', clients: 'groups', account: 'domain',
+    agenda: 'calendar_month', sala: 'videocam', projects: 'workspaces', marketing: 'campaign',
+    legal: 'gavel', library: 'library_books', demos: 'smart_display', inbox: 'mark_email_unread',
+    chats: 'forum', automations: 'bolt', analytics: 'leaderboard', quotes: 'receipt_long',
+    reports: 'summarize', imports: 'upload_file', ia: 'auto_awesome', integrations: 'hub',
+    users: 'manage_accounts', settings: 'settings'
+  };
+
+  function loginHora(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function loginRiesgoBadge(it) {
+    var nivel = (it && it.riesgo) || 'bajo';
+    var info = LOGIN_RIESGO[nivel];
+    if (!info || nivel === 'bajo') return '';
+    return App.badge(info.label, info.tone, info.icon);
+  }
+
+  function loginAlertasTexto(it) {
+    var alertas = (it && Array.isArray(it.alertas)) ? it.alertas : [];
+    return alertas.join(' · ');
+  }
+
+  function loginOrigenTexto(it) {
+    if (!it) return '';
+    if (it.origen === 'conocido') return 'IP conocida';
+    if (it.origen === 'nuevo') return 'Origen nuevo';
+    return 'Sin IP';
+  }
+
+  function loginRangoDiaLocal(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return null;
+    var start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+    var end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0);
+    return [start.toISOString(), end.toISOString(), loginYmd(d)];
+  }
+
+  function loginDuracion(ms) {
+    if (!(ms > 0)) return '';
+    var s = Math.round(ms / 1000);
+    if (s < 60) return s + ' s';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '');
+    return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  }
+
+  function loginRmIcon(ev) {
+    var tipo = ev.tipo || '';
+    if (tipo === 'nav') return LOGIN_ROUTE_ICONS[ev.ruta] || 'web_asset';
+    if (tipo === 'login') return 'login';
+    if (tipo === 'login_fail') return 'gpp_bad';
+    if (tipo === 'denied') return 'block';
+    if (tipo === 'logout') return 'logout';
+    return 'history';
+  }
+
+  function loginRmTone(ev) {
+    if (ev.tipo === 'login_fail' || ev.tipo === 'denied') return 'danger';
+    if (ev.tipo === 'logout') return 'muted';
+    if (ev.tipo === 'login') return 'ok';
+    return 'nav';
+  }
+
+  function loginRmEventHtml(ev, idx, items) {
+    var tipo = ev.tipo || '';
+    var next = items[idx + 1];
+    var dur = '';
+    if (tipo === 'nav' && next && (next.tipo === 'nav' || next.tipo === 'logout')) {
+      var ms = new Date(next.ts).getTime() - new Date(ev.ts).getTime();
+      if (ms > 0 && ms < 21600000) dur = loginDuracion(ms);
+    }
+    var titulo = ev.titulo || (tipo === 'nav' ? ev.ruta : 'Actividad');
+    var sub = '';
+    if (tipo === 'nav') {
+      if (ev.detalle) sub = '<div class="xs muted">Referencia: ' + App.esc(ev.detalle) + '</div>';
+    } else {
+      var extras = [];
+      if (ev.dispositivo) extras.push(ev.dispositivo);
+      if (ev.ip) extras.push(ev.ip);
+      if (extras.length) sub += '<div class="xs muted">' + App.esc(extras.join(' · ')) + '</div>';
+      if (tipo === 'login_fail') {
+        var motivo = loginMotivo(ev.motivo || ev.detalle || '');
+        if (motivo) sub += '<div class="xs muted">Motivo: ' + App.esc(motivo) + '</div>';
+      } else if (tipo === 'denied') {
+        sub += '<div class="xs muted">' + App.esc(ev.detalle || (ev.ruta ? 'Método: ' + ev.ruta : '')) + '</div>';
+      }
+    }
+    var badges = '<div class="login-rm-badges">';
+    if (tipo === 'nav') badges += App.badge(dur ? '≈ ' + dur : 'Último registro', dur ? 'neutral' : 'success', dur ? 'timer' : 'flag');
+    else if (tipo === 'login') badges += App.badge('Ingreso exitoso', 'success', 'login');
+    else if (tipo === 'login_fail') badges += App.badge('Acceso fallido', 'danger', 'error');
+    else if (tipo === 'denied') badges += App.badge('Bloqueado', 'danger', 'block');
+    else if (tipo === 'logout') badges += App.badge('Sesión cerrada', 'neutral', 'logout');
+    badges += '</div>';
+    return '<div class="login-rm-item ' + loginRmTone(ev) + '">' +
+      '<div class="login-rm-time">' + App.esc(loginHora(ev.ts)) + '</div>' +
+      '<div class="login-rm-rail"><span class="login-rm-dot">' + App.icon(loginRmIcon(ev)) + '</span></div>' +
+      '<div class="login-rm-card"><div class="login-rm-main"><div class="small strong">' + App.esc(titulo) + '</div>' + sub + '</div>' + badges + '</div>' +
+    '</div>';
+  }
+
+  function loginRoadmapHtml(data, ctx) {
+    data = data || {};
+    ctx = ctx || {};
+    var items = data.items || [];
+    var navs = items.filter(function (v) { return v.tipo === 'nav'; });
+    var bloqueos = items.filter(function (v) { return v.tipo === 'denied' || v.tipo === 'login_fail'; }).length;
+    var secciones = [];
+    var vistas = {};
+    navs.forEach(function (v) {
+      if (v.titulo && !vistas[v.ruta]) { vistas[v.ruta] = true; secciones.push(v.titulo); }
+    });
+    var fechaTexto = ctx.ymd ? loginFechaDia(ctx.ymd, true) : '';
+    var head = '<div class="login-rm-head">' + App.avatar(ctx.nombre || ctx.usuario || 'Sin usuario') +
+      '<div class="grow" style="min-width:0">' +
+        '<div class="strong" style="font-size:15px">' + App.esc(ctx.nombre || ctx.usuario || 'Sin usuario') + '</div>' +
+        '<div class="xs muted mono">' + App.esc(ctx.usuario ? '@' + ctx.usuario : 'Sin usuario registrado') + (ctx.rol ? ' · ' + App.esc(loginRolLabel(ctx.rol)) : '') + '</div>' +
+        '<div class="xs muted" style="margin-top:4px">' + App.icon('event') + ' ' + App.esc(fechaTexto) + '</div>' +
+      '</div>' +
+      '<div class="login-rm-summary">' +
+        '<span class="login-rm-chip">' + App.icon('history') + items.length + ' eventos</span>' +
+        '<span class="login-rm-chip">' + App.icon('explore') + secciones.length + (secciones.length === 1 ? ' sección' : ' secciones') + '</span>' +
+        (bloqueos ? '<span class="login-rm-chip danger">' + App.icon('shield') + bloqueos + ' bloqueos</span>' : '') +
+      '</div></div>';
+    var chips = secciones.length
+      ? '<div class="login-rm-secs">' + secciones.map(function (s) {
+          return '<span class="login-rm-sec">' + App.icon('arrow_forward') + App.esc(s) + '</span>';
+        }).join('') + '</div>'
+      : '';
+    var timeline = items.length
+      ? '<div class="login-rm-timeline">' + items.map(function (ev, i) { return loginRmEventHtml(ev, i, items); }).join('') + '</div>'
+      : '<div class="login-rm-empty">' + App.icon('history') + '<h4>Sin actividad registrada</h4>' +
+        '<p>No hay navegación ni eventos para este usuario en la fecha seleccionada. La trazabilidad de secciones empieza a registrarse a partir de la activación de esta función.</p></div>';
+    return '<div class="login-roadmap">' + head + chips + timeline +
+      '<div class="login-rm-note">' + App.icon('info') + '<span>Eventos en hora local. La duración es aproximada y se calcula entre una sección y el siguiente evento. Solo el super usuario puede ver este recorrido.</span></div>' +
+    '</div>';
+  }
+
+  function loginRowAttrs(it) {
+    return 'data-act="login-log-detail" data-usuario="' + App.esc(it.usuario || '') + '" data-ts="' + App.esc(it.ts || '') +
+      '" data-nombre="' + App.esc(it.nombre || '') + '" data-rol="' + App.esc(it.rol || '') + '" data-ip="' + App.esc(it.ip || '') + '"';
+  }
+
   function loginDosDigitos(n) {
     return (n < 10 ? '0' : '') + n;
   }
@@ -17557,18 +17728,24 @@ window.CITY_TOWERS_MODEL = null;
       var quien = nombre || (usuario ? '@' + usuario : 'Sin usuario');
       var sub = nombre && usuario ? '@' + usuario : (usuario ? 'Usuario no registrado' : 'Sin usuario');
       var motivo = loginMotivo(it.motivo);
-      return '<tr>' +
+      var nivel = it.riesgo || 'bajo';
+      var alertas = loginAlertasTexto(it);
+      var attrs = loginRowAttrs(it);
+      return '<tr class="login-row-click risk-' + App.esc(nivel) + '" ' + attrs + ' title="Clic para ver el recorrido de actividad de este usuario">' +
         '<td><div class="small strong">' + App.esc(loginFecha(it.ts)) + '</div></td>' +
         '<td><div class="user-cell">' + App.avatar(nombre || usuario || 'Sin usuario', 'sm') + '<div>' +
           '<div class="small strong">' + App.esc(quien) + '</div>' +
           '<div class="xs muted mono">' + App.esc(sub) + '</div>' +
           (it.rol ? '<div class="xs muted">' + App.esc(loginRolLabel(it.rol)) + '</div>' : '') +
         '</div></div></td>' +
-        '<td>' + (ok ? App.badge('Sesión iniciada', 'success', 'check_circle') : App.badge('Falló', 'danger', 'error')) +
-          (ok ? '' : (motivo ? '<div class="xs muted login-reason">' + App.esc(motivo) + '</div>' : '')) + '</td>' +
+        '<td><div class="login-result-line">' + (ok ? App.badge('Sesión iniciada', 'success', 'check_circle') : App.badge('Falló', 'danger', 'error')) + loginRiesgoBadge(it) + '</div>' +
+          (ok ? '' : (motivo ? '<div class="xs muted login-reason">' + App.esc(motivo) + '</div>' : '')) +
+          (alertas ? '<div class="xs muted login-alertas">' + App.esc(alertas) + '</div>' : '') + '</td>' +
         '<td><div class="small">' + App.esc(it.dispositivo || 'Desconocido') + '</div>' +
           (it.userAgent ? '<div class="xs muted login-ua" title="' + App.esc(it.userAgent) + '">' + App.esc(it.userAgent) + '</div>' : '') + '</td>' +
-        '<td><span class="mono small">' + App.esc(it.ip || '—') + '</span></td>' +
+        '<td><span class="mono small">' + App.esc(it.ip || '—') + '</span>' +
+          '<div class="xs muted">' + App.esc(loginOrigenTexto(it)) + '</div></td>' +
+        '<td><button type="button" class="btn btn-ghost btn-sm login-row-btn" ' + attrs + '>' + App.icon('timeline') + 'Ver recorrido' + App.icon('chevron_right') + '</button></td>' +
       '</tr>';
     }).join('');
 
@@ -17615,9 +17792,16 @@ window.CITY_TOWERS_MODEL = null;
       '<div class="grid grid-4" style="margin-bottom:16px">' +
         userStat('login', 'Intentos registrados', String(resumen.total || 0), resumen.ultimo ? 'Último: ' + loginFecha(resumen.ultimo) : 'Aún sin registros') +
         userStat('check_circle', 'Ingresos exitosos', String(resumen.exitosos || 0), 'sesiones que sí iniciaron') +
-        userStat('error', 'Intentos fallidos', String(resumen.fallidos || 0), 'claves erradas, inactivos o bloqueos') +
-        userStat('group', 'Usuarios registrados', String(resumen.usuarios || 0), 'con al menos un intento') +
+        userStat('error', 'Intentos fallidos', String(resumen.fallidos || 0), Number(resumen.alertas || 0) ? resumen.alertas + ' alertas de riesgo alto o crítico' : 'claves erradas, inactivos o bloqueos') +
+        userStat('group', 'Usuarios registrados', String(resumen.usuarios || 0), Number(resumen.origenesNuevos || 0) ? resumen.origenesNuevos + ' eventos desde orígenes nuevos' : 'con al menos un intento') +
       '</div>' +
+      (Number(resumen.alertas || 0)
+        ? '<div class="login-alert-banner">' + App.icon('security') + '<div class="grow"><div class="small strong">' + App.esc(String(resumen.alertas)) + ' evento' + (Number(resumen.alertas) === 1 ? '' : 's') + ' de riesgo alto o crítico detectado' + (Number(resumen.alertas) === 1 ? '' : 's') + ' en los registros mostrados.</div>' +
+          '<div class="xs">Revisa las filas marcadas en rojo. Haz clic en cualquiera para ver el recorrido del usuario, la IP y los intentos fallidos relacionados.</div></div></div>'
+        : (Number(resumen.origenesNuevos || 0)
+          ? '<div class="login-alert-banner warn">' + App.icon('warning') + '<div class="grow"><div class="small strong">' + App.esc(String(resumen.origenesNuevos)) + ' evento' + (Number(resumen.origenesNuevos) === 1 ? '' : 's') + ' desde IP no vista antes para ese usuario.</div>' +
+            '<div class="xs">Puede ser un ingreso legítimo desde otra red o dispositivo. Haz clic en la fila para revisar su recorrido y confirmar.</div></div></div>'
+          : '')) +
       '<div class="card login-filter-card">' +
         '<div class="login-filter-bar" id="login-filter-form">' +
           '<div class="field login-q"><span>Buscar usuario, IP o motivo</span>' +
@@ -17660,13 +17844,13 @@ window.CITY_TOWERS_MODEL = null;
         '<div class="card-head" style="margin-bottom:8px"><div><h3 class="card-title">Intentos de inicio de sesión</h3>' +
           '<p class="card-sub">' +
             (data.total
-              ? 'Mostrando ' + items.length + ' de ' + data.total + ' registros' + (data.total > items.length ? ' (los más recientes)' : '')
+              ? 'Mostrando ' + items.length + ' de ' + data.total + ' registros' + (data.total > items.length ? ' (los más recientes)' : '') + ' · Haz clic en una fila para ver el recorrido de actividad'
               : 'Sin registros para estos filtros') +
           '</p></div></div>' +
-        '<div class="table-wrap"><table class="data"><thead><tr>' +
-          '<th>Fecha y hora</th><th>Usuario</th><th>Resultado</th><th>Dispositivo</th><th>IP</th>' +
+        '<div class="table-wrap"><table class="data login-log-table"><thead><tr>' +
+          '<th>Fecha y hora</th><th>Usuario</th><th>Resultado y riesgo</th><th>Dispositivo</th><th>IP / origen</th><th>Trazabilidad</th>' +
         '</tr></thead><tbody>' +
-          (rows || '<tr><td colspan="5" class="muted">' + (filtrosActivos ? 'No hay intentos de inicio de sesión con los filtros seleccionados.' : 'Todavía no hay intentos registrados. El próximo inicio de sesión aparecerá aquí.') + '</td></tr>') +
+          (rows || '<tr><td colspan="6" class="muted">' + (filtrosActivos ? 'No hay intentos de inicio de sesión con los filtros seleccionados.' : 'Todavía no hay intentos registrados. El próximo inicio de sesión aparecerá aquí.') + '</td></tr>') +
         '</tbody></table></div>' +
       '</div>' +
       '<div class="card" style="margin-top:16px">' +
@@ -17679,9 +17863,9 @@ window.CITY_TOWERS_MODEL = null;
         '</tbody></table></div>' +
       '</div>' +
       '<div class="banner info" style="margin-top:16px">' + App.icon('shield') +
-        '<div class="xs">Este registro es solo de consulta y lo ve únicamente el super usuario. Guarda cada intento de ingreso (exitoso o fallido) con fecha, hora, IP y dispositivo. ' +
-        'El historial empieza a llenarse desde que se activó este registro; el último acceso anterior de cada persona se conserva en la columna <b>Último acceso</b> de la pestaña Usuarios. ' +
-        'La contraseña nunca se guarda aquí.</div></div>';
+        '<div class="xs">Este registro es solo de consulta y lo ve únicamente el super usuario. Guarda cada intento de ingreso (exitoso o fallido) con fecha, hora, IP y dispositivo, y la trazabilidad de secciones navegadas y accesos bloqueados. ' +
+        'Haz clic en una fila para desplegar el recorrido del día. Las alertas de riesgo alto o crítico señalan intentos fallidos desde orígenes desconocidos, usuarios inexistentes, fuerza bruta, accesos bloqueados o inicios desde IP/dispositivo nuevos. ' +
+        'El historial empieza a llenarse desde que se activó este registro; la contraseña nunca se guarda aquí.</div></div>';
   }
 
   function openAvatarEditor(user) {
@@ -18149,16 +18333,41 @@ window.CITY_TOWERS_MODEL = null;
     App.render();
   });
 
+  App.on('login-log-detail', function (el) {
+    var usuario = el.getAttribute('data-usuario') || '';
+    var ts = el.getAttribute('data-ts') || '';
+    var nombre = el.getAttribute('data-nombre') || '';
+    var rol = el.getAttribute('data-rol') || '';
+    var ip = el.getAttribute('data-ip') || '';
+    var rango = loginRangoDiaLocal(ts);
+    if (!rango) { App.toast('No se pudo determinar la fecha del registro', 'err'); return undefined; }
+    var ctx = { usuario: usuario, nombre: nombre, rol: rol, ymd: rango[2] };
+    App.modal({
+      title: 'Recorrido de actividad' + (nombre || usuario ? ' · ' + (nombre || '@' + usuario) : ''),
+      size: 'lg',
+      body: '<div class="login-rm-loading">' + App.icon('hourglass_top') + 'Cargando recorrido del día...</div>',
+      footer: '<button type="button" class="btn btn-ghost" data-act="close-modal">Cerrar</button>'
+    });
+    return App.api('activityLogData', { usuario: usuario, desde: rango[0], hasta: rango[1], ip: ip }).then(function (data) {
+      var body = document.getElementById('modal-body');
+      if (body) body.innerHTML = loginRoadmapHtml(data, ctx);
+    }).catch(function (err) {
+      var body = document.getElementById('modal-body');
+      if (body) body.innerHTML = '<div class="login-rm-empty">' + App.icon('error') + '<h4>No se pudo cargar el recorrido</h4><p>' + App.esc((err && err.message) ? err.message : 'Error de conexión') + '</p></div>';
+    });
+  });
+
   App.on('login-log-export', function (el) {
     el.disabled = true;
     return loginLogCargar({ limit: 5000 }).then(function (data) {
       el.disabled = false;
       var items = (data && data.items) || [];
       if (!items.length) { App.toast('No hay registros para exportar', 'warn'); return; }
-      var headers = ['Fecha y hora', 'Usuario', 'Nombre', 'Rol', 'Resultado', 'Motivo', 'Dispositivo', 'IP', 'Navegador'];
+      var headers = ['Fecha y hora', 'Usuario', 'Nombre', 'Rol', 'Resultado', 'Motivo', 'Riesgo', 'Origen', 'Alertas', 'Dispositivo', 'IP', 'Navegador'];
       var rows = items.map(function (it) {
         return [it.ts, it.usuario, it.nombre, loginRolLabel(it.rol), it.ok ? 'Exitoso' : 'Fallido',
-          it.ok ? '' : loginMotivo(it.motivo), it.dispositivo, it.ip, it.userAgent];
+          it.ok ? '' : loginMotivo(it.motivo), LOGIN_RIESGO[it.riesgo] ? LOGIN_RIESGO[it.riesgo].label : (it.riesgo || ''),
+          loginOrigenTexto(it), loginAlertasTexto(it), it.dispositivo, it.ip, it.userAgent];
       });
       var csv = [headers].concat(rows).map(function (r) { return r.map(loginCsvCell).join(','); }).join('\r\n');
       var stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -21926,6 +22135,53 @@ window.CITY_TOWERS_MODEL = null;
   .login-filter-actions { display: flex; gap: 8px; align-items: center; padding-bottom: 2px; }
   .login-ua { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .login-reason { margin-top: 4px; }
+  .login-row-click { cursor: pointer; transition: background .15s; }
+  .login-row-click:hover { background: rgba(var(--primary-rgb), .07); }
+  .login-row-click.risk-medio > td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+  .login-row-click.risk-alto > td:first-child, .login-row-click.risk-critico > td:first-child { box-shadow: inset 3px 0 0 var(--error, #ff8a80); }
+  .login-row-click.risk-alto, .login-row-click.risk-critico { background: rgba(255, 138, 128, .045); }
+  .login-row-btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .login-row-btn .ms:last-child { font-size: 17px; }
+  .login-result-line { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .login-alertas { margin-top: 4px; max-width: 270px; line-height: 1.4; }
+  .login-alert-banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255, 138, 128, .45); background: rgba(255, 138, 128, .10); margin-bottom: 14px; }
+  .login-alert-banner > .ms { color: var(--error, #ff8a80); font-size: 22px; flex: 0 0 auto; margin-top: -1px; }
+  .login-alert-banner.warn { border-color: rgba(var(--primary-rgb), .4); background: rgba(var(--primary-rgb), .08); }
+  .login-alert-banner.warn > .ms { color: var(--primary); }
+  .login-rm-loading { display: flex; align-items: center; gap: 10px; padding: 30px 10px; color: var(--on-variant); font-size: 13px; }
+  .login-rm-loading .ms { color: var(--primary); font-size: 22px; }
+  .login-roadmap { display: flex; flex-direction: column; gap: 14px; }
+  .login-rm-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--outline-variant); border-radius: 16px; background: linear-gradient(135deg, rgba(var(--primary-rgb), .14), rgba(var(--secondary-rgb), .06)); }
+  .login-rm-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+  .login-rm-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 999px; background: var(--container); border: 1px solid var(--outline-variant); color: var(--on-variant); white-space: nowrap; }
+  .login-rm-chip .ms { font-size: 15px; color: var(--primary); }
+  .login-rm-chip.danger { color: var(--error, #ff8a80); border-color: rgba(255, 138, 128, .35); }
+  .login-rm-chip.danger .ms { color: var(--error, #ff8a80); }
+  .login-rm-secs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .login-rm-sec { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 4px 9px; border-radius: 999px; background: rgba(var(--primary-rgb), .10); color: var(--on-surface); border: 1px solid rgba(var(--primary-rgb), .22); }
+  .login-rm-sec .ms { font-size: 14px; color: var(--primary); }
+  .login-rm-timeline { display: flex; flex-direction: column; }
+  .login-rm-item { display: grid; grid-template-columns: 74px 30px minmax(0, 1fr); gap: 8px; align-items: stretch; min-height: 54px; }
+  .login-rm-time { font-family: var(--font-mono); font-size: 10.5px; color: var(--on-variant); text-align: right; padding-top: 10px; white-space: nowrap; }
+  .login-rm-rail { position: relative; display: flex; justify-content: center; }
+  .login-rm-rail::before { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--outline-variant); opacity: .7; }
+  .login-rm-item:first-child .login-rm-rail::before { top: 12px; }
+  .login-rm-item:last-child .login-rm-rail::before { bottom: calc(100% - 26px); }
+  .login-rm-dot { position: relative; z-index: 1; width: 28px; height: 28px; margin-top: 4px; border-radius: 50%; display: grid; place-items: center; background: var(--container); border: 1px solid var(--outline-variant); color: var(--primary); }
+  .login-rm-dot .ms { font-size: 16px; }
+  .login-rm-item.ok .login-rm-dot { color: #4ade80; border-color: rgba(74, 222, 128, .4); background: rgba(74, 222, 128, .10); }
+  .login-rm-item.danger .login-rm-dot { color: var(--error, #ff8a80); border-color: rgba(255, 138, 128, .45); background: rgba(255, 138, 128, .10); }
+  .login-rm-item.muted .login-rm-dot { color: var(--on-variant); }
+  .login-rm-card { display: flex; align-items: center; gap: 8px; justify-content: space-between; border: 1px solid var(--outline-variant); border-radius: 12px; padding: 9px 11px; margin-bottom: 7px; background: var(--container); min-width: 0; }
+  .login-rm-item.danger .login-rm-card { border-color: rgba(255, 138, 128, .35); background: rgba(255, 138, 128, .06); }
+  .login-rm-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .login-rm-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; flex: 0 0 auto; }
+  .login-rm-empty { padding: 30px 20px; text-align: center; border: 1px dashed var(--outline-variant); border-radius: 14px; color: var(--on-variant); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .login-rm-empty > .ms { font-size: 34px; color: var(--primary); }
+  .login-rm-empty h4 { margin: 0; color: var(--on-surface); font-family: var(--font-display); font-size: 15px; }
+  .login-rm-empty p { margin: 0; font-size: 12px; line-height: 1.55; max-width: 520px; }
+  .login-rm-note { display: flex; align-items: flex-start; gap: 7px; font-size: 11px; color: var(--on-variant); line-height: 1.45; padding: 9px 11px; border-radius: 12px; background: rgba(255, 255, 255, .03); border: 1px solid var(--outline-variant); }
+  .login-rm-note .ms { font-size: 16px; color: var(--primary); margin-top: -1px; }
   .login-date-field { flex: 1 1 165px; }
   .login-date-btn { width: 100%; display: flex; align-items: center; gap: 8px; background: var(--lowest); border: 1px solid var(--outline-variant); border-radius: var(--radius); padding: 9px 11px; color: var(--on-surface); font-family: var(--font-body); font-size: 13px; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
   .login-date-btn:hover { border-color: var(--primary); background: rgba(var(--primary-rgb), .08); }
@@ -21988,6 +22244,11 @@ window.CITY_TOWERS_MODEL = null;
     .login-filter-actions { width: 100%; flex-wrap: wrap; }
     .login-ua { max-width: 180px; }
     .login-user-menu { min-width: 0; }
+    .login-rm-item { grid-template-columns: 62px 26px minmax(0, 1fr); gap: 6px; }
+    .login-rm-time { font-size: 9.5px; }
+    .login-rm-card { flex-direction: column; align-items: flex-start; }
+    .login-rm-badges { justify-content: flex-start; }
+    .login-rm-summary { margin-left: 0; }
   }
 </style>
 <script>

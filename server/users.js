@@ -979,12 +979,14 @@ const METHOD_RULES = {
 
   legalDocsData: ['legal'],
   uploadLegalDoc: ['legal'],
-  deleteLegalDoc: ['legal']
+  deleteLegalDoc: ['legal'],
+
+  activityTrack: null
 };
 
 /* Solo el super usuario; se valida aparte en server.js. */
 const SUPER_METHODS = new Set([
-  'usersData', 'loginLogData', 'createUser', 'updateUser', 'deleteUser', 'resetUserPassword', 'saveRole', 'resetRole',
+  'usersData', 'loginLogData', 'activityLogData', 'createUser', 'updateUser', 'deleteUser', 'resetUserPassword', 'saveRole', 'resetRole',
   'provisionalPassword'
 ]);
 

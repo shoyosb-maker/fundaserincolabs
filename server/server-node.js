@@ -12,6 +12,7 @@ const api = require('./api');
 const auth = require('./auth');
 const users = require('./users');
 const loginlog = require('./loginlog');
+const activitylog = require('./activitylog');
 const legal = require('./legal');
 const demos = require('./demos');
 
@@ -316,6 +317,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/logout' && req.method === 'POST') {
+      const current = sessionFrom(req);
+      if (current && current.user) {
+        activitylog.recordLogout(current.user, clientIp(req), String(req.headers['user-agent'] || ''));
+      }
       return json(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
     }
 
@@ -409,10 +414,14 @@ const server = http.createServer(async (req, res) => {
 
     // Permisos: el super usuario pasa siempre; los colaboradores se limitan a
     // las secciones y acciones que les haya habilitado el administrador.
+    const reqIp = clientIp(req);
+    const reqUa = String(req.headers['user-agent'] || '');
     if (users.SUPER_METHODS.has(method) && !session.user.super) {
+      activitylog.recordDenied(session.user, method, 'Solo super usuario', reqIp, reqUa);
       return json(res, 403, { error: 'Solo el super usuario puede administrar usuarios' });
     }
     if (!users.canAccess(session.user, users.METHOD_RULES[method])) {
+      activitylog.recordDenied(session.user, method, 'Sin permiso para esta acción', reqIp, reqUa);
       return json(res, 403, { error: 'No tienes permiso para esta acción' });
     }
 
@@ -426,7 +435,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    const result = await fn(payload, session);
+    const result = await fn(payload, session, { ip: reqIp, userAgent: reqUa });
     console.log(`${method} ok ${Date.now() - started}ms`);
     return json(res, 200, { result });
   } catch (err) {

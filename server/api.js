@@ -12,6 +12,7 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 const { db, DB_PATH } = require('./db');
 const users = require('./users');
 const loginlog = require('./loginlog');
+const activitylog = require('./activitylog');
 const ai = require('./ai');
 const emailer = require('./email');
 const voice = require('./voice');
@@ -8657,6 +8658,19 @@ function loginLogData(payload, session) {
   return loginlog.loginLogData(payload || {});
 }
 
+function activityLogData(payload, session) {
+  if (!session || !session.user || !session.user.super) {
+    const err = new Error('Solo el super usuario puede ver el recorrido de actividad');
+    err.status = 403;
+    throw err;
+  }
+  return activitylog.activityLogData(payload || {});
+}
+
+function activityTrack(payload, session, meta) {
+  return activitylog.track(payload || {}, session && session.user, meta || {});
+}
+
 function usersData(payload, session) {
   const list = users.listUsers();
   return {
@@ -9298,6 +9312,8 @@ module.exports = {
   deliverChatMessage,
   usersData,
   loginLogData,
+  activityLogData,
+  activityTrack,
   createUser,
   updateUser,
   deleteUser,

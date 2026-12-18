@@ -128,6 +128,61 @@ fn limit_of(value: Option<&Value>) -> i64 {
     base.min(5000.0).max(1.0) as i64
 }
 
+fn riesgo_alertas(ok: bool, motivo: &str, ip: &str, ip_conocida: bool, equipo_conocido: bool, fallas_ip: i64, fallas_usuario: i64, historial: bool) -> Vec<String> {
+    let mut alertas: Vec<String> = Vec::new();
+    if ok {
+        if !historial {
+            return alertas;
+        }
+        if !ip.is_empty() && !ip_conocida {
+            alertas.push("IP nueva para este usuario".to_string());
+        }
+        if !equipo_conocido {
+            alertas.push("Dispositivo nuevo".to_string());
+        }
+        return alertas;
+    }
+    let max_fallas = fallas_ip.max(fallas_usuario);
+    if motivo == "bloqueado" {
+        alertas.push("Origen bloqueado por demasiados intentos".to_string());
+    } else if max_fallas >= 5 {
+        alertas.push(format!("{max_fallas} intentos fallidos en 15 minutos"));
+    } else if max_fallas >= 3 {
+        alertas.push(format!("{max_fallas} intentos fallidos en 15 minutos"));
+    }
+    if motivo == "usuario_no_existe" {
+        alertas.push("Usuario no registrado".to_string());
+    }
+    if !ip.is_empty() && !ip_conocida {
+        alertas.push("Origen desconocido".to_string());
+    }
+    if ip.is_empty() {
+        alertas.push("Sin IP registrada".to_string());
+    }
+    if alertas.is_empty() {
+        alertas.push("Intento fallido".to_string());
+    }
+    alertas
+}
+
+fn riesgo_nivel(ok: bool, motivo: &str, ip: &str, ip_conocida: bool, equipo_conocido: bool, fallas_ip: i64, fallas_usuario: i64, historial: bool) -> &'static str {
+    if ok {
+        if !historial {
+            return "bajo";
+        }
+        let nuevas = usize::from(!ip.is_empty() && !ip_conocida) + usize::from(!equipo_conocido);
+        return if nuevas >= 2 { "alto" } else if nuevas == 1 { "medio" } else { "bajo" };
+    }
+    let max_fallas = fallas_ip.max(fallas_usuario);
+    if motivo == "bloqueado" || max_fallas >= 5 {
+        "critico"
+    } else if max_fallas >= 3 || motivo == "usuario_no_existe" || (!ip.is_empty() && !ip_conocida) {
+        "alto"
+    } else {
+        "medio"
+    }
+}
+
 pub fn login_log_data(conn: &Connection, payload: &Value) -> AppResult<Value> {
     ensure_schema(conn)?;
     let p = payload.as_object();
@@ -142,40 +197,61 @@ pub fn login_log_data(conn: &Connection, payload: &Value) -> AppResult<Value> {
         _ => {}
     }
     if js_truthy(get("usuario")) {
-        where_parts.push("usuario = ? COLLATE NOCASE");
+        where_parts.push("l.usuario = ? COLLATE NOCASE");
         args.push(js_to_string(get("usuario")).trim().to_string());
     }
     if js_truthy(get("q")) {
         let pattern = format!("%{}%", js_to_string(get("q")).trim());
-        where_parts.push("(usuario LIKE ? OR nombre LIKE ? OR rol LIKE ? OR ip LIKE ? OR motivo LIKE ? OR user_agent LIKE ?)");
+        where_parts.push("(l.usuario LIKE ? OR l.nombre LIKE ? OR l.rol LIKE ? OR l.ip LIKE ? OR l.motivo LIKE ? OR l.user_agent LIKE ?)");
         for _ in 0..6 {
             args.push(pattern.clone());
         }
     }
     let desde = date_only(get("desde"));
     if !desde.is_empty() {
-        where_parts.push("substr(ts,1,10) >= ?");
+        where_parts.push("substr(l.ts,1,10) >= ?");
         args.push(desde);
     }
     let hasta = date_only(get("hasta"));
     if !hasta.is_empty() {
-        where_parts.push("substr(ts,1,10) <= ?");
+        where_parts.push("substr(l.ts,1,10) <= ?");
         args.push(hasta);
     }
     let where_sql = if where_parts.is_empty() { String::new() } else { format!(" WHERE {}", where_parts.join(" AND ")) };
     let limit = limit_of(get("limit"));
 
     let total: i64 = conn
-        .query_row(&format!("SELECT COUNT(*) FROM login_log{where_sql}"), rusqlite::params_from_iter(args.iter()), |row| row.get(0))
+        .query_row(&format!("SELECT COUNT(*) FROM login_log l{where_sql}"), rusqlite::params_from_iter(args.iter()), |row| row.get(0))
         .unwrap_or(0);
 
     let sql = format!(
-        "SELECT id, user_id, usuario, nombre, rol, ok, motivo, ip, user_agent, ts FROM login_log{where_sql} ORDER BY ts DESC, id DESC LIMIT {limit}"
+        "SELECT l.id, l.user_id, l.usuario, l.nombre, l.rol, l.ok, l.motivo, l.ip, l.user_agent, l.ts,
+                CASE WHEN l.ip <> '' AND EXISTS (
+                    SELECT 1 FROM login_log k WHERE k.ok = 1 AND k.ip = l.ip AND k.usuario = l.usuario COLLATE NOCASE AND k.id < l.id
+                ) THEN 1 ELSE 0 END AS ip_conocida,
+                CASE WHEN l.user_agent <> '' AND EXISTS (
+                    SELECT 1 FROM login_log k WHERE k.ok = 1 AND k.user_agent = l.user_agent AND k.usuario = l.usuario COLLATE NOCASE AND k.id < l.id
+                ) THEN 1 ELSE 0 END AS equipo_conocido,
+                (SELECT COUNT(*) FROM login_log f WHERE f.ok = 0 AND f.ip <> '' AND f.ip = l.ip
+                    AND julianday(f.ts) >= julianday(l.ts) - (15.0 / 1440.0) AND julianday(f.ts) <= julianday(l.ts)) AS fallas_ip,
+                (SELECT COUNT(*) FROM login_log f WHERE f.ok = 0 AND f.usuario <> '' AND f.usuario = l.usuario COLLATE NOCASE
+                    AND julianday(f.ts) >= julianday(l.ts) - (15.0 / 1440.0) AND julianday(f.ts) <= julianday(l.ts)) AS fallas_usuario,
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM login_log k WHERE k.ok = 1 AND k.usuario = l.usuario COLLATE NOCASE AND k.id < l.id
+                ) THEN 1 ELSE 0 END AS usuario_con_historial
+         FROM login_log l{where_sql} ORDER BY l.ts DESC, l.id DESC LIMIT {limit}"
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(rusqlite::params_from_iter(args.iter()), |row| {
         let user_agent: String = row.get(8).unwrap_or_default();
         let ok_int: i64 = row.get(5).unwrap_or(0);
+        let motivo: String = row.get(6).unwrap_or_default();
+        let ip: String = row.get(7).unwrap_or_default();
+        let ip_conocida = row.get::<_, i64>(10).unwrap_or(0) != 0;
+        let equipo_conocido = row.get::<_, i64>(11).unwrap_or(0) != 0;
+        let fallas_ip = row.get::<_, i64>(12).unwrap_or(0);
+        let fallas_usuario = row.get::<_, i64>(13).unwrap_or(0);
+        let historial = row.get::<_, i64>(14).unwrap_or(0) != 0;
         Ok(json!({
             "id": row.get::<_, i64>(0).unwrap_or(0),
             "userId": row.get::<_, String>(1).unwrap_or_default(),
@@ -183,11 +259,18 @@ pub fn login_log_data(conn: &Connection, payload: &Value) -> AppResult<Value> {
             "nombre": row.get::<_, String>(3).unwrap_or_default(),
             "rol": row.get::<_, String>(4).unwrap_or_default(),
             "ok": ok_int != 0,
-            "motivo": row.get::<_, String>(6).unwrap_or_default(),
-            "ip": row.get::<_, String>(7).unwrap_or_default(),
+            "motivo": motivo,
+            "ip": ip,
             "dispositivo": device_label(&user_agent),
             "userAgent": user_agent,
-            "ts": row.get::<_, String>(9).unwrap_or_default()
+            "ts": row.get::<_, String>(9).unwrap_or_default(),
+            "ipConocida": ip_conocida,
+            "equipoConocido": equipo_conocido,
+            "fallasIp15m": fallas_ip,
+            "fallasUsuario15m": fallas_usuario,
+            "riesgo": riesgo_nivel(ok_int != 0, &motivo, &ip, ip_conocida, equipo_conocido, fallas_ip, fallas_usuario, historial),
+            "alertas": riesgo_alertas(ok_int != 0, &motivo, &ip, ip_conocida, equipo_conocido, fallas_ip, fallas_usuario, historial),
+            "origen": if ip.is_empty() { "sin_ip" } else if ip_conocida { "conocido" } else { "nuevo" }
         }))
     })?;
     let items: Vec<Value> = rows.filter_map(Result::ok).collect();
@@ -233,6 +316,9 @@ pub fn login_log_data(conn: &Connection, payload: &Value) -> AppResult<Value> {
         .filter_map(Result::ok)
         .collect();
 
+    let alertas = items.iter().filter(|v| matches!(v["riesgo"].as_str(), Some("alto" | "critico"))).count() as i64;
+    let origenes_nuevos = items.iter().filter(|v| v["origen"] == "nuevo").count() as i64;
+
     Ok(json!({
         "ok": true,
         "items": items,
@@ -245,7 +331,9 @@ pub fn login_log_data(conn: &Connection, payload: &Value) -> AppResult<Value> {
             "fallidos": resumen.2,
             "usuarios": resumen.3,
             "ultimo": ultimo,
-            "ultimoExitoso": ultimo_exitoso
+            "ultimoExitoso": ultimo_exitoso,
+            "alertas": alertas,
+            "origenesNuevos": origenes_nuevos
         },
         "porUsuario": por_usuario
     }))
@@ -288,6 +376,11 @@ mod tests {
         assert_eq!(todo["items"][1]["motivo"], "clave_incorrecta");
         assert_eq!(todo["items"][2]["usuario"], "ana");
         assert_eq!(todo["items"][2]["ok"], true);
+        assert_eq!(todo["items"][0]["riesgo"], "alto");
+        assert_eq!(todo["items"][0]["origen"], "nuevo");
+        assert_eq!(todo["items"][1]["riesgo"], "medio");
+        assert_eq!(todo["items"][2]["riesgo"], "bajo");
+        assert!(todo["resumen"]["alertas"].as_i64().unwrap_or(0) >= 1);
 
         let fallos = login_log_data(&conn, &json!({"resultado": "fallidos", "usuario": "ANA"})).unwrap();
         assert_eq!(fallos["total"], 1);

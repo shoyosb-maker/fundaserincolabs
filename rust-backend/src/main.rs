@@ -1,6 +1,7 @@
 #![recursion_limit = "512"]
 
 mod accounts;
+mod activity_log;
 mod admin_ops;
 mod agenda;
 mod ai_async;
@@ -199,27 +200,51 @@ async fn login_handler(
     }
 }
 
-async fn logout_handler(headers: HeaderMap) -> Response {
+async fn logout_handler(
+    State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let ip = client_ip(&headers, &addr);
+    let ua = headers.get(USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    if let Some(user) = session_from(&state, &headers) {
+        let _ = state.db.with_conn(|conn| -> rusqlite::Result<()> {
+            activity_log::record_logout(conn, &user, &ip, &ua);
+            Ok(())
+        });
+    }
     let cookie = session_cookie(is_https(&headers), "", 0);
     json_with_cookie(StatusCode::OK, json!({ "ok": true }), cookie)
+}
+
+fn record_activity_denied(state: &AppState, user: &PublicUser, method: &str, reason: &str, ip: &str, ua: &str) {
+    let _ = state.db.with_conn(|conn| -> rusqlite::Result<()> {
+        activity_log::record_denied(conn, user, method, reason, ip, ua);
+        Ok(())
+    });
 }
 
 async fn rpc_handler(
     State(state): State<AppState>,
     Path(method): Path<String>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
     let Some(user) = session_from(&state, &headers) else {
         return json_response(StatusCode::UNAUTHORIZED, json!({ "error": "Sesión expirada. Vuelve a iniciar sesión." }));
     };
+    let ip = client_ip(&headers, &addr);
+    let ua = headers.get(USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     if !rpc::is_implemented(&method) {
         return json_response(StatusCode::NOT_FOUND, json!({ "error": format!("Método no disponible: {method}") }));
     }
     if rpc::is_super_method(&method) && !user.is_super {
+        record_activity_denied(&state, &user, &method, "Solo super usuario", &ip, &ua);
         return json_response(StatusCode::FORBIDDEN, json!({ "error": "Solo el super usuario puede administrar usuarios" }));
     }
     if !rpc::allowed(&user, &method) {
+        record_activity_denied(&state, &user, &method, "Sin permiso para esta acción", &ip, &ua);
         return json_response(StatusCode::FORBIDDEN, json!({ "error": "No tienes permiso para esta acción" }));
     }
     let raw = String::from_utf8_lossy(&body);
@@ -232,7 +257,7 @@ async fn rpc_handler(
             Err(_) => return json_response(StatusCode::BAD_REQUEST, json!({ "error": "JSON inválido" })),
         }
     };
-    match rpc::dispatch(&state, &method, &payload, &user).await {
+    match rpc::dispatch(&state, &method, &payload, &user, &ip, &ua).await {
         Ok(result) => json_response(StatusCode::OK, json!({ "result": result })),
         Err(err) => json_response(err.status, json!({ "error": err.message })),
     }
@@ -651,6 +676,7 @@ async fn main() {
     let _ = std::fs::create_dir_all(&config.files_dir);
     let db = Arc::new(Db::open(&config.db_path).expect("no se pudo abrir la base de datos"));
     let _ = db.with_conn(login_log::ensure_schema);
+    let _ = db.with_conn(activity_log::ensure_schema);
     let _ = db.with_conn(attachments::ensure_schema);
     let auth = Arc::new(auth::Auth::new(&config.auth_secret, config.auth_ttl_hours));
     let state = AppState { config: config.clone(), db, auth, demos: Arc::new(demos::DemosState::new()) };

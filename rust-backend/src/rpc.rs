@@ -2,6 +2,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use crate::accounts;
+use crate::activity_log;
 use crate::admin_ops;
 use crate::ai_core;
 use crate::ai_extra;
@@ -28,7 +29,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 139] = [
+pub const IMPLEMENTED: [&str; 141] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -98,6 +99,8 @@ pub const IMPLEMENTED: [&str; 139] = [
     "demosData",
     "usersData",
     "loginLogData",
+    "activityLogData",
+    "activityTrack",
     "createUser",
     "updateUser",
     "deleteUser",
@@ -177,7 +180,7 @@ pub fn is_implemented(method: &str) -> bool {
 pub fn is_super_method(method: &str) -> bool {
     matches!(
         method,
-        "usersData" | "loginLogData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
+        "usersData" | "loginLogData" | "activityLogData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
             | "provisionalPassword"
     )
 }
@@ -226,8 +229,9 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "libraryData" | "deleteLibraryItem" => has_perm(user, "library"),
         "saveLibraryItem" => can_access_all(user, &["library", "edit"]),
         "demosData" => has_perm(user, "demos"),
-        "usersData" | "loginLogData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
+        "usersData" | "loginLogData" | "activityLogData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
         | "provisionalPassword" => user.is_super,
+        "activityTrack" => true,
         "changePassword" | "saveUserAvatar" | "userTheme" | "saveUserTheme" => true,
         "settingsData" => can_access_any(user, &["settings", "integrations"]),
         "saveSettings" => can_access_all(user, &["settings", "edit"]),
@@ -273,7 +277,7 @@ fn flag_of(conn: &Connection) -> i64 {
     env_flag(&raw_settings(conn))
 }
 
-pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &PublicUser) -> AppResult<Value> {
+pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &PublicUser, ip: &str, ua: &str) -> AppResult<Value> {
     if method == "bootstrap" {
         return Ok(api::bootstrap(state, user));
     }
@@ -407,6 +411,8 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "demosData" => demos::catalog_data(conn, actor),
             "usersData" => user_admin::users_data(conn, user),
             "loginLogData" => login_log::login_log_data(conn, payload),
+            "activityLogData" => activity_log::activity_log_data(conn, payload),
+            "activityTrack" => activity_log::track(conn, payload, user, ip, ua),
             "createUser" => user_admin::create_user(conn, &state.config.db_path, payload),
             "updateUser" => user_admin::update_user(conn, payload, user),
             "deleteUser" => user_admin::delete_user(conn, payload, user),

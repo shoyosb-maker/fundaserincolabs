@@ -97,6 +97,37 @@ function record(attempt) {
   }
 }
 
+function riskAlerts(ok, motivo, ip, ipKnown, deviceKnown, failsIp, failsUser, hasHistory) {
+  const alerts = [];
+  if (ok) {
+    if (!hasHistory) return alerts;
+    if (ip && !ipKnown) alerts.push('IP nueva para este usuario');
+    if (!deviceKnown) alerts.push('Dispositivo nuevo');
+    return alerts;
+  }
+  const maxFails = Math.max(failsIp, failsUser);
+  if (motivo === 'bloqueado') alerts.push('Origen bloqueado por demasiados intentos');
+  else if (maxFails >= 5) alerts.push(maxFails + ' intentos fallidos en 15 minutos');
+  else if (maxFails >= 3) alerts.push(maxFails + ' intentos fallidos en 15 minutos');
+  if (motivo === 'usuario_no_existe') alerts.push('Usuario no registrado');
+  if (ip && !ipKnown) alerts.push('Origen desconocido');
+  if (!ip) alerts.push('Sin IP registrada');
+  if (!alerts.length) alerts.push('Intento fallido');
+  return alerts;
+}
+
+function riskLevel(ok, motivo, ip, ipKnown, deviceKnown, failsIp, failsUser, hasHistory) {
+  if (ok) {
+    if (!hasHistory) return 'bajo';
+    const nuevas = (ip && !ipKnown ? 1 : 0) + (!deviceKnown ? 1 : 0);
+    return nuevas >= 2 ? 'alto' : nuevas === 1 ? 'medio' : 'bajo';
+  }
+  const maxFails = Math.max(failsIp, failsUser);
+  if (motivo === 'bloqueado' || maxFails >= 5) return 'critico';
+  if (maxFails >= 3 || motivo === 'usuario_no_existe' || (ip && !ipKnown)) return 'alto';
+  return 'medio';
+}
+
 function loginLogData(payload) {
   const p = payload && typeof payload === 'object' ? payload : {};
   const where = [];
@@ -122,22 +153,52 @@ function loginLogData(payload) {
 
   const total = Number(db.prepare('SELECT COUNT(*) AS n FROM login_log' + whereSql).get(...args).n) || 0;
   const rows = db.prepare(
-    'SELECT id, user_id, usuario, nombre, rol, ok, motivo, ip, user_agent, ts FROM login_log' + whereSql +
-    ' ORDER BY ts DESC, id DESC LIMIT ' + limit
+    `SELECT l.id, l.user_id, l.usuario, l.nombre, l.rol, l.ok, l.motivo, l.ip, l.user_agent, l.ts,
+       CASE WHEN l.ip <> '' AND EXISTS (
+         SELECT 1 FROM login_log k WHERE k.ok = 1 AND k.ip = l.ip AND k.usuario = l.usuario COLLATE NOCASE AND k.id < l.id
+       ) THEN 1 ELSE 0 END AS ip_conocida,
+       CASE WHEN l.user_agent <> '' AND EXISTS (
+         SELECT 1 FROM login_log k WHERE k.ok = 1 AND k.user_agent = l.user_agent AND k.usuario = l.usuario COLLATE NOCASE AND k.id < l.id
+       ) THEN 1 ELSE 0 END AS equipo_conocido,
+       (SELECT COUNT(*) FROM login_log f WHERE f.ok = 0 AND f.ip <> '' AND f.ip = l.ip
+          AND julianday(f.ts) >= julianday(l.ts) - (15.0 / 1440.0) AND julianday(f.ts) <= julianday(l.ts)) AS fallas_ip,
+       (SELECT COUNT(*) FROM login_log f WHERE f.ok = 0 AND f.usuario <> '' AND f.usuario = l.usuario COLLATE NOCASE
+          AND julianday(f.ts) >= julianday(l.ts) - (15.0 / 1440.0) AND julianday(f.ts) <= julianday(l.ts)) AS fallas_usuario,
+       CASE WHEN EXISTS (
+         SELECT 1 FROM login_log k WHERE k.ok = 1 AND k.usuario = l.usuario COLLATE NOCASE AND k.id < l.id
+       ) THEN 1 ELSE 0 END AS usuario_con_historial
+     FROM login_log l${whereSql} ORDER BY l.ts DESC, l.id DESC LIMIT ` + limit
   ).all(...args);
-  const items = rows.map((r) => ({
-    id: Number(r.id) || 0,
-    userId: r.user_id || '',
-    usuario: r.usuario || '',
-    nombre: r.nombre || '',
-    rol: r.rol || '',
-    ok: Number(r.ok) !== 0,
-    motivo: r.motivo || '',
-    ip: r.ip || '',
-    dispositivo: deviceLabel(r.user_agent || ''),
-    userAgent: r.user_agent || '',
-    ts: r.ts || ''
-  }));
+  const items = rows.map((r) => {
+    const ok = Number(r.ok) !== 0;
+    const motivo = r.motivo || '';
+    const ip = r.ip || '';
+    const ipKnown = Number(r.ip_conocida) !== 0;
+    const deviceKnown = Number(r.equipo_conocido) !== 0;
+    const failsIp = Number(r.fallas_ip) || 0;
+    const failsUser = Number(r.fallas_usuario) || 0;
+    const hasHistory = Number(r.usuario_con_historial) !== 0;
+    return {
+      id: Number(r.id) || 0,
+      userId: r.user_id || '',
+      usuario: r.usuario || '',
+      nombre: r.nombre || '',
+      rol: r.rol || '',
+      ok,
+      motivo,
+      ip,
+      dispositivo: deviceLabel(r.user_agent || ''),
+      userAgent: r.user_agent || '',
+      ts: r.ts || '',
+      ipConocida: ipKnown,
+      equipoConocido: deviceKnown,
+      fallasIp15m: failsIp,
+      fallasUsuario15m: failsUser,
+      riesgo: riskLevel(ok, motivo, ip, ipKnown, deviceKnown, failsIp, failsUser, hasHistory),
+      alertas: riskAlerts(ok, motivo, ip, ipKnown, deviceKnown, failsIp, failsUser, hasHistory),
+      origen: !ip ? 'sin_ip' : ipKnown ? 'conocido' : 'nuevo'
+    };
+  });
 
   const resumenRow = db.prepare(`SELECT COUNT(*) AS total,
       COALESCE(SUM(CASE WHEN ok = 1 THEN 1 ELSE 0 END), 0) AS exitosos,
@@ -176,7 +237,9 @@ function loginLogData(payload) {
       fallidos: Number(resumenRow.fallidos) || 0,
       usuarios: Number(resumenRow.usuarios) || 0,
       ultimo,
-      ultimoExitoso
+      ultimoExitoso,
+      alertas: items.filter((it) => it.riesgo === 'alto' || it.riesgo === 'critico').length,
+      origenesNuevos: items.filter((it) => it.origen === 'nuevo').length
     },
     porUsuario
   };
