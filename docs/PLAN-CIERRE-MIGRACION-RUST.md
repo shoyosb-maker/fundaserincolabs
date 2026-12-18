@@ -1,0 +1,47 @@
+# Plan de cierre de migración Node → Rust
+
+Objetivo: lograr paridad funcional y operativa de Rust, validar con copia de producción y solo entonces hacer un corte reversible.
+
+Estado de partida: Rust es backend paralelo con 135 RPC y 66 pruebas; producción sigue en Node. No hacer corte directo todavía.
+
+## Fase 1 — Completar implementación funcional
+- [ ] Herramientas IA restantes: enviar correo/borradores, enviar cotización, audio TTS y WhatsApp audio, ajustar metas y herramientas Anthropic.
+- [ ] Completar `aiMarketStudyRun` con el contexto y fallback determinista completos de Node.
+- [ ] Añadir pruebas enfocadas de cada capacidad nueva.
+- Criterio de salida: no quedan métodos funcionalmente reducidos conocidos y `cargo test` pasa.
+
+## Fase 2 — Paridad automatizada Node/Rust
+- [ ] Crear un arnés reutilizable que copie SQLite a directorios temporales, arranque ambos backends y compare status, JSON normalizado y estado SQLite.
+- [ ] Matriz: auth, permisos, CRUD, reportes, analítica, correo, agenda, chats, settings, Meta, IA y webhooks.
+- [ ] Probar `dry_run` y modo real simulado; excluir únicamente marcas de tiempo, tokens y hashes volátiles.
+- [ ] Corregir toda divergencia y conservar el script en el repositorio.
+- Criterio de salida: matriz documentada sin diferencias funcionales.
+
+## Fase 3 — Integraciones externas controladas
+- [ ] IA con claves reales del servidor sin imprimirlas ni exponerlas.
+- [ ] Meta/WhatsApp en ambiente controlado: webhook firmado, plantillas, Lead Ads, audio, perfiles y órdenes autorizadas.
+- [ ] Verificar auditoría, límites, cola de salida y manejo de errores.
+- Criterio de salida: evidencia de cada flujo y ningún secreto en logs/repositorio.
+
+## Fase 4 — Staging Rust con datos representativos
+- [ ] Compilar release y ejecutar pruebas unitarias.
+- [ ] Servicio systemd Rust en puerto alterno con copia de DB y directorio de archivos separado.
+- [ ] Smoke de frontend: login, bootstrap, clientes, pipeline, cotizaciones, chats, IA y demos.
+- [ ] Revisar logs, concurrencia básica y uso de memoria.
+- Criterio de salida: staging estable sin afectar producción Node.
+
+## Fase 5 — Preparación de corte y reversa
+- [ ] Runbook con respaldo, checksum, checkpoint WAL, ventana de mantenimiento y responsable.
+- [ ] Verificación previa y posterior: health, login, conteos de negocio y operaciones críticas.
+- [ ] Reversa inmediata: restaurar unidad Node y respaldo si falla cualquier verificación.
+- [ ] Monitoreo posterior y criterios de aceptación.
+- Criterio de salida: runbook ensayado en staging.
+
+## Fase 6 — Corte controlado
+- [ ] Solo tras completar Fases 1–5.
+- [ ] Respaldar, cambiar servicio, ejecutar smoke y monitorear.
+- [ ] Si falla un criterio, ejecutar reversa.
+- Criterio de salida: producción estable en Rust o reversa documentada.
+
+## Progreso
+- 2026-12-17: plan creado. Inicio de Fase 1 y línea base de compilación/pruebas en ejecución.
