@@ -914,8 +914,11 @@
       backdrop-filter: blur(7px);
       -webkit-backdrop-filter: blur(7px);
     }
-    .hero h1 { color: #102f34; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 18px rgba(255, 249, 233, 0.55); }
-    .hero h1 .grad { background: linear-gradient(120deg, #0b6f68, #258d83 48%, #8c5b20 92%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; text-shadow: none !important; }
+    .hero h1 { color: #111820; text-shadow: none !important; }
+    .hero h1 .grad {
+      background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important;
+      color: #111820 !important; -webkit-text-fill-color: #111820 !important; text-shadow: none !important;
+    }
     .hero p { color: #284f55; font-weight: 500; text-shadow: 0 1px 0 rgba(255, 250, 238, 0.55); }
     .eyebrow { color: #0e716a; }
     .hero-step {
