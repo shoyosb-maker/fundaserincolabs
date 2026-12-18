@@ -426,7 +426,7 @@ async function transcribeAudio(row) {
 const STATE_KEYS = new Set([
   'pipelineData', 'dashboardData', 'chatsData', 'inboxData', 'automationsData',
   'analyticsData', 'teamData', 'memberProfiles', 'audienceData', 'citySales',
-  'globalSearch', 'integrationsData', 'catalog', 'chatThreads'
+  'globalSearch', 'integrationsData', 'catalog', 'chatThreads', 'marketingWorkspace'
 ]);
 const MAX_STATE_BYTES = 2 * 1024 * 1024;
 

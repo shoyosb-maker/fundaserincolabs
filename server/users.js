@@ -76,6 +76,7 @@ const SECTIONS = [
   { key: 'agenda', label: 'Agenda', icon: 'calendar_month' },
   { key: 'sala', label: 'Sala de reuniones', icon: 'videocam' },
   { key: 'projects', label: 'Proyectos', icon: 'workspaces' },
+  { key: 'marketing', label: 'Marketing y Diseño', icon: 'campaign' },
   { key: 'library', label: 'Material de apoyo', icon: 'library_books' },
   { key: 'demos', label: 'Demos', icon: 'smart_display' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
@@ -139,9 +140,13 @@ const THEME_DEFAULT = {
 
 const FONDO_MODOS = ['video', 'imagen', 'ninguno'];
 
-const GERENTE_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
+const GERENTE_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'marketing', 'library', 'demos',
   'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
   'edit', 'assign', 'ai', 'email'];
+const VENTAS_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
+  'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
+  'edit', 'assign', 'ai', 'email'];
+const MARKETING_PERMISSIONS = ['marketing'];
 
 const ROLES = [
   {
@@ -166,7 +171,13 @@ const ROLES = [
     key: 'ventas',
     label: 'Ventas',
     description: 'Mismas funciones que el Gerente comercial: toda la base de clientes, reparto de cartera, informes, importación, automatizaciones y sala de reuniones.',
-    permissions: GERENTE_PERMISSIONS.slice()
+    permissions: VENTAS_PERMISSIONS.slice()
+  },
+  {
+    key: 'marketing',
+    label: 'Marketing y Diseño',
+    description: 'Diseño y redes sociales: plan de trabajo, entregables, checklist y métricas. Solo accede a esta sección.',
+    permissions: MARKETING_PERMISSIONS.slice()
   },
   {
     key: 'operaciones',
@@ -965,6 +976,8 @@ const STATE_RULES = {
   memberProfiles: ['analytics'],
   citySales: ['analytics'],
   integrationsData: ['integrations'],
+  ai_market_study: ['ai'],
+  marketingWorkspace: ['marketing'],
 };
 
 function canStateKey(actor, key) {
@@ -973,6 +986,7 @@ function canStateKey(actor, key) {
 
 /** Escribir una sección requiere el permiso de la sección y "Crear y editar". */
 function canEditStateKey(actor, key) {
+  if (key === 'marketingWorkspace') return canStateKey(actor, key);
   return canAccess(actor, STATE_RULES[key] || null) && canAccess(actor, ['edit']);
 }
 

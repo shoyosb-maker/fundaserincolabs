@@ -23,7 +23,7 @@ use crate::util::base36;
 
 const MAX_AVATAR_BYTES: usize = 350 * 1024;
 
-const SECTIONS: [(&str, &str, &str); 19] = [
+const SECTIONS: [(&str, &str, &str); 20] = [
     ("dashboard", "Centro de mando", "space_dashboard"),
     ("pipeline", "Pipeline", "view_kanban"),
     ("clients", "Clientes", "groups"),
@@ -31,6 +31,7 @@ const SECTIONS: [(&str, &str, &str); 19] = [
     ("agenda", "Agenda", "calendar_month"),
     ("sala", "Sala de reuniones", "videocam"),
     ("projects", "Proyectos", "workspaces"),
+    ("marketing", "Marketing y Diseño", "campaign"),
     ("library", "Material de apoyo", "library_books"),
     ("demos", "Demos", "smart_display"),
     ("quotes", "Cotizaciones", "receipt_long"),
@@ -54,10 +55,15 @@ const ACTIONS: [(&str, &str, &str); 6] = [
     ("data", "Exportar, limpiar datos y cambiar modo", "database"),
 ];
 
-const GERENTE_PERMISSIONS: [&str; 21] = [
+const GERENTE_PERMISSIONS: [&str; 22] = [
+    "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "marketing", "library", "demos",
+    "quotes", "chats", "inbox", "analytics", "reports", "imports", "automations", "ia", "edit", "assign", "ai", "email",
+];
+const VENTAS_PERMISSIONS: [&str; 21] = [
     "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "library", "demos",
     "quotes", "chats", "inbox", "analytics", "reports", "imports", "automations", "ia", "edit", "assign", "ai", "email",
 ];
+const MARKETING_PERMISSIONS: [&str; 1] = ["marketing"];
 const OPERACIONES_PERMISSIONS: [&str; 14] = [
     "dashboard", "clients", "agenda", "projects", "library", "demos", "quotes", "analytics",
     "reports", "imports", "automations", "ia", "edit", "delete",
@@ -74,11 +80,12 @@ struct RoleDef {
     asignable: bool,
 }
 
-const ROLES: [RoleDef; 7] = [
+const ROLES: [RoleDef; 8] = [
     RoleDef { key: "super", label: "Super usuario", description: "Acceso total, incluida la gestión de usuarios.", asignable: true },
     RoleDef { key: "admin", label: "Administrador", description: "Todo el CRM salvo la gestión de usuarios.", asignable: true },
     RoleDef { key: "gerente", label: "Gerente comercial", description: "Administra toda la base de clientes: reparte cartera, ve todos los clientes, informes, importación y la sala de reuniones.", asignable: true },
     RoleDef { key: "ventas", label: "Ventas", description: "Mismas funciones que el Gerente comercial: toda la base de clientes, reparto de cartera, informes, importación, automatizaciones y sala de reuniones.", asignable: true },
+    RoleDef { key: "marketing", label: "Marketing y Diseño", description: "Diseño y redes sociales: plan de trabajo, entregables, checklist y métricas. Solo accede a esta sección.", asignable: true },
     RoleDef { key: "operaciones", label: "Operaciones", description: "Clientes, agenda, proyectos, material, cotizaciones, importación e informes.", asignable: true },
     RoleDef { key: "lectura", label: "Solo lectura", description: "Consulta de las pantallas principales, proyectos y material, sin cambios ni envíos.", asignable: true },
     RoleDef { key: "invitado", label: "Invitado de una reunión", description: "Cuenta temporal para un externo: solo entra a la sala de la reunión y caduca al terminarla.", asignable: false },
@@ -91,7 +98,9 @@ fn role_def(key: &str) -> Option<&'static RoleDef> {
 fn default_role_keys(key: &str) -> Vec<&'static str> {
     match key {
         "super" | "admin" => ALL_KEYS.to_vec(),
-        "gerente" | "ventas" => GERENTE_PERMISSIONS.to_vec(),
+        "gerente" => GERENTE_PERMISSIONS.to_vec(),
+        "ventas" => VENTAS_PERMISSIONS.to_vec(),
+        "marketing" => MARKETING_PERMISSIONS.to_vec(),
         "operaciones" => OPERACIONES_PERMISSIONS.to_vec(),
         "lectura" => LECTURA_PERMISSIONS.to_vec(),
         "invitado" => INVITADO_PERMISSIONS.to_vec(),

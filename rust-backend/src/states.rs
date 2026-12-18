@@ -8,10 +8,10 @@ use crate::settings::now_iso;
 use crate::users::{PublicUser, has_perm};
 use crate::util::{norm_key, value_string};
 
-const STATE_KEYS: [&str; 14] = [
+const STATE_KEYS: [&str; 15] = [
     "pipelineData", "dashboardData", "chatsData", "inboxData", "automationsData",
     "analyticsData", "teamData", "memberProfiles", "audienceData", "citySales",
-    "globalSearch", "integrationsData", "catalog", "chatThreads",
+    "globalSearch", "integrationsData", "catalog", "chatThreads", "marketingWorkspace",
 ];
 const MAX_STATE_BYTES: usize = 2 * 1024 * 1024;
 
@@ -24,6 +24,8 @@ fn state_permission(key: &str) -> Option<&'static str> {
         "automationsData" => Some("automations"),
         "analyticsData" | "teamData" | "memberProfiles" | "citySales" => Some("analytics"),
         "integrationsData" => Some("integrations"),
+        "ai_market_study" => Some("ai"),
+        "marketingWorkspace" => Some("marketing"),
         _ => None,
     }
 }
@@ -36,6 +38,9 @@ fn can_state_key(user: &PublicUser, key: &str) -> bool {
 }
 
 fn can_edit_state_key(user: &PublicUser, key: &str) -> bool {
+    if key == "marketingWorkspace" {
+        return can_state_key(user, key);
+    }
     can_state_key(user, key) && has_perm(user, "edit")
 }
 

@@ -4507,6 +4507,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     agenda:      { title: 'Agenda', sub: 'Reuniones con clientes, calendario y videollamadas' },
     sala:        { title: 'Sala de reuniones', sub: 'Videoconferencia dentro del CRM' },
     projects:    { title: 'Proyectos', sub: 'Vigentes, por hacer y realizados' },
+    marketing:   { title: 'Marketing y Diseño', sub: 'Redes sociales, plan de trabajo, entregables y métricas' },
     library:     { title: 'Material de apoyo', sub: 'Guías y documentos para el equipo comercial' },
     demos:       { title: 'Demos', sub: 'Proyectos y demos de prueba dentro del CRM' },
     inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
@@ -4530,6 +4531,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     { id: 'agenda', label: 'Agenda', icon: 'calendar_month' },
     { id: 'sala', label: 'Sala de reuniones', icon: 'videocam' },
     { id: 'projects', label: 'Proyectos', icon: 'workspaces' },
+    { id: 'marketing', label: 'Marketing y Diseño', icon: 'campaign' },
     { id: 'library', label: 'Material de apoyo', icon: 'library_books' },
     { id: 'demos', label: 'Demos', icon: 'smart_display' },
     { id: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
@@ -4544,12 +4546,21 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     { id: 'users', label: 'Usuarios', icon: 'manage_accounts', superOnly: true }
   ];
 
+  function defaultRouteName() {
+    var invitado = Boolean(state.boot && state.boot.user && state.boot.user.invitado);
+    if (invitado) return 'sala';
+    for (var i = 0; i < NAV.length; i += 1) {
+      if (App.canRoute(NAV[i].id)) return NAV[i].id;
+    }
+    return 'dashboard';
+  }
+
   function parseHash() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
     var parts = raw.split('/').filter(Boolean);
-    var invitado = Boolean(state.boot && state.boot.user && state.boot.user.invitado);
-    var name = parts[0] || (invitado ? 'sala' : 'dashboard');
-    if (!ROUTES[name]) name = invitado ? 'sala' : 'dashboard';
+    var fallback = defaultRouteName();
+    var name = parts[0] || fallback;
+    if (!ROUTES[name]) name = fallback;
     return { name: name, params: { id: parts[1] ? decodeURIComponent(parts[1]) : '' } };
   }
 
@@ -4595,6 +4606,11 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
 
     var view = document.getElementById('view');
     if (state.boot && !App.canRoute(route.name)) {
+      var fallbackRoute = defaultRouteName();
+      if (fallbackRoute && fallbackRoute !== route.name && App.canRoute(fallbackRoute)) {
+        var fallbackHash = '#/' + fallbackRoute;
+        if (location.hash !== fallbackHash) { location.hash = fallbackHash; return; }
+      }
       view.innerHTML = '<div class="empty" style="padding-top:60px">' + icon('lock') +
         '<div style="font-family:var(--font-display);font-size:18px;margin-bottom:6px">Sin acceso a esta sección</div>' +
         '<div class="small muted">Tu usuario no tiene permiso para abrir esta pantalla. Pídeselo al super usuario.</div>' +
@@ -5298,6 +5314,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
   }
   App.notifStart = function () {
     if (notif.timer) return;
+    if (!App.can('chats') && !App.can('dashboard') && !App.can('sala')) return;
     notifCargarLeidas();
     notifFetch(false);
     notif.timer = setInterval(function () {
@@ -5448,6 +5465,10 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     return serverCall('statesData').then(function (res) {
       var sections = (res && res.sections) || {};
       Object.keys(sections).forEach(function (key) {
+        if (key === 'marketingWorkspace') {
+          window.__MK_REMOTE = sections[key] || null;
+          return;
+        }
         if (key === 'catalog' || key === 'chatThreads') {
           PAYLOAD[key] = mergeDeep(mergeDeep(DEFAULT_PAYLOAD[key], PAYLOAD[key]), sections[key]);
         } else {
@@ -21094,4 +21115,664 @@ window.CITY_TOWERS_MODEL = null;
   });
 })();
 </script>
+<style>
+  .mk-wrap { display: flex; flex-direction: column; gap: 16px; }
+  .mk-hero { padding: 22px 24px; border-radius: 20px; background: linear-gradient(135deg, rgba(0,134,200,.24), rgba(244,138,86,.16) 60%, rgba(78,168,222,.12)); border: 1px solid rgba(145,205,255,.22); }
+  .mk-hero h2 { margin: 0 0 6px; font-family: var(--font-display); font-size: 24px; }
+  .mk-hero p { margin: 0; max-width: 900px; color: var(--on-variant); line-height: 1.65; }
+  .mk-kicker { font-size: 10.5px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--on-variant); font-weight: 700; margin-bottom: 4px; }
+  .mk-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mk-tab { border: 1px solid var(--outline-variant); background: var(--container); color: var(--on-surface); border-radius: 999px; padding: 8px 14px; display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .mk-tab.on { background: var(--primary-container); color: #082234; border-color: transparent; }
+  .mk-tab .ms { font-size: 18px; }
+  .mk-tab-count { background: rgba(0,0,0,.18); border-radius: 999px; padding: 1px 7px; font-size: 11px; }
+  .mk-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .mk-kpi { padding: 16px 18px; border-radius: 16px; background: var(--card, var(--surface)); border: 1px solid var(--outline-variant); }
+  .mk-kpi .kpi-value { font-size: 28px; font-family: var(--font-display); margin: 4px 0 2px; }
+  .mk-kpi-foot { font-size: 11.5px; color: var(--on-variant); }
+  .mk-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .mk-team { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .mk-team-head { display: flex; align-items: center; gap: 10px; }
+  .mk-team-role { font-size: 11px; color: var(--primary); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+  .mk-team-desc { font-size: 12.5px; color: var(--on-variant); line-height: 1.5; }
+  .mk-team-progress { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--on-variant); }
+  .mk-team-progress .progress { flex: 1; }
+  .mk-guide { padding: 16px 18px; }
+  .mk-guide-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+  .mk-guide-item { display: flex; gap: 9px; align-items: flex-start; }
+  .mk-guide-num { width: 26px; height: 26px; border-radius: 99px; background: var(--primary-container); color: #082234; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; flex: 0 0 auto; }
+  .mk-guide-item b { display: block; font-size: 12.5px; margin-bottom: 2px; }
+  .mk-guide-item span { font-size: 11.5px; color: var(--on-variant); line-height: 1.45; }
+  .mk-next-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .mk-next { width: 100%; border: 1px solid var(--outline-variant); background: var(--container); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; text-align: left; color: inherit; cursor: pointer; }
+  .mk-next:hover { border-color: var(--primary); }
+  .mk-next .ms { color: var(--primary); }
+  .mk-next small { color: var(--on-variant); }
+  .mk-task-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .mk-filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mk-filter-label { font-size: 11.5px; color: var(--on-variant); font-weight: 600; }
+  .mk-chip { border: 1px solid var(--outline-variant); background: var(--container); color: var(--on-surface); border-radius: 999px; padding: 5px 11px; font-size: 11.5px; cursor: pointer; }
+  .mk-chip.on { background: var(--primary-container); color: #082234; border-color: transparent; font-weight: 700; }
+  .mk-phase { border: 1px solid var(--outline-variant); border-left: 4px solid var(--mk-phase, var(--primary)); border-radius: 16px; padding: 14px 14px 10px; background: var(--surface, var(--card)); }
+  .mk-phase-head { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; margin-bottom: 10px; }
+  .mk-phase-head h3 { margin: 0 0 3px; font-size: 15px; }
+  .mk-phase-head p { margin: 0; font-size: 12px; color: var(--on-variant); line-height: 1.5; }
+  .mk-phase-progress { min-width: 150px; text-align: right; font-size: 11.5px; color: var(--on-variant); }
+  .mk-phase-progress .progress { margin-top: 5px; }
+  .mk-task { display: flex; align-items: stretch; gap: 4px; border-top: 1px solid var(--outline-variant); padding: 4px 0; }
+  .mk-task:first-of-type { border-top: 0; }
+  .mk-task.done .mk-task-title { text-decoration: line-through; opacity: .65; }
+  .mk-check { border: 0; background: transparent; color: var(--primary); padding: 7px 2px; cursor: pointer; display: flex; align-items: center; }
+  .mk-check .ms { font-size: 23px; }
+  .mk-task.done .mk-check { color: var(--tertiary, #4ade80); }
+  .mk-task-main { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; text-align: left; padding: 7px 6px; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
+  .mk-task-title { font-size: 13px; font-weight: 600; line-height: 1.35; }
+  .mk-task-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .mk-task-arrow { display: flex; align-items: center; color: var(--on-variant); padding-right: 2px; }
+  .mk-task.overdue .mk-task-title { color: var(--error, #ff8a80); }
+  .mk-card-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .mk-deliverable { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--outline-variant); border-radius: 16px; background: var(--surface, var(--card)); }
+  .mk-deliverable h3 { margin: 0; font-size: 14.5px; line-height: 1.35; }
+  .mk-deliverable p { margin: 0; font-size: 12px; color: var(--on-variant); line-height: 1.55; }
+  .mk-deliv-items { display: flex; flex-direction: column; gap: 4px; }
+  .mk-deliv-item { display: flex; align-items: flex-start; gap: 6px; font-size: 11.5px; color: var(--on-variant); }
+  .mk-deliv-item .ms { font-size: 16px; color: var(--primary); margin-top: -1px; }
+  .mk-deliv-item.hecha .ms { color: var(--tertiary, #4ade80); }
+  .mk-metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .mk-metric { padding: 15px 17px; border: 1px solid var(--outline-variant); border-radius: 16px; background: var(--surface, var(--card)); display: flex; flex-direction: column; gap: 8px; }
+  .mk-metric-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .mk-metric-head h3 { margin: 0; font-size: 13.5px; }
+  .mk-metric-red { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--primary); }
+  .mk-metric-value { font-family: var(--font-display); font-size: 26px; line-height: 1; }
+  .mk-metric-value small { font-family: inherit; font-size: 12px; color: var(--on-variant); font-weight: 400; }
+  .mk-metric-note { font-size: 11.5px; color: var(--on-variant); line-height: 1.45; }
+  .mk-step-box { border: 1px solid var(--outline-variant); border-radius: 14px; padding: 12px 14px; background: var(--container); }
+  .mk-steps { display: flex; flex-direction: column; gap: 7px; margin-top: 6px; }
+  .mk-step { font-size: 12.5px; line-height: 1.55; padding-left: 10px; border-left: 2px solid var(--primary); }
+  .mk-modal-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mk-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mk-empty { padding: 28px; text-align: center; color: var(--on-variant); border: 1px dashed var(--outline-variant); border-radius: 14px; font-size: 12.5px; }
+  @media (max-width: 900px) {
+    .mk-kpi-grid, .mk-grid-2, .mk-card-list, .mk-metric-grid, .mk-guide-grid { grid-template-columns: 1fr; }
+    .mk-form-grid { grid-template-columns: 1fr; }
+    .mk-phase-head { flex-direction: column; }
+    .mk-phase-progress { text-align: left; width: 100%; }
+  }
+</style>
+<script>
+(function () {
+  'use strict';
+
+  var MK_DEFAULT = {"version": 1, "titulo": "Marketing y Diseño — Fundaserinco", "objetivo": "Posicionar a Fundaserinco en redes sociales como referente en soluciones integrales de ingeniería y tecnología, con una identidad visual consistente y contenido de valor para atraer clientes y aliados.", "inicio": "2026-12-19", "actualizado": "2026-12-18T18:00:00.000Z", "equipo": [{"id": "manuel", "nombre": "Manuel Suarez", "rol": "Director de Marketing y Diseño", "descripcion": "Dirige la estrategia, define el mensaje, aprueba las piezas y hace seguimiento a las métricas.", "icono": "strategy"}, {"id": "laura", "nombre": "Laura Hoyos", "rol": "Diseñadora", "descripcion": "Diseña y adapta las piezas gráficas, organiza los archivos de marca y apoya la publicación de contenidos.", "icono": "palette"}], "fases": [{"id": "f1", "orden": 1, "nombre": "Fase 1 · Bases y organización", "resumen": "Alinear el objetivo, el público, el mensaje y los recursos de marca antes de crear contenido.", "semanas": "Semana 1", "color": "#4EA8DE"}, {"id": "f2", "orden": 2, "nombre": "Fase 2 · Crear Instagram de Fundaserinco", "resumen": "Crear, configurar y lanzar la cuenta oficial de Instagram con identidad y primeras publicaciones.", "semanas": "Semanas 1 a 2", "color": "#F48A56"}, {"id": "f3", "orden": 3, "nombre": "Fase 3 · Ajustar LinkedIn empresa", "resumen": "Crear o recuperar la página de empresa de Fundaserinco en LinkedIn y optimizarla para generar confianza y contactos.", "semanas": "Semana 2", "color": "#0086C8"}, {"id": "f4", "orden": 4, "nombre": "Fase 4 · Piezas gráficas y material de marca", "resumen": "Diseñar y adaptar flyers, fondos de pantalla, portadas, plantillas y demás material de uso de marca.", "semanas": "Semanas 2 a 4", "color": "#8B5CF6"}, {"id": "f5", "orden": 5, "nombre": "Fase 5 · Lanzamiento y medición", "resumen": "Publicar el calendario de contenidos, medir resultados y ajustar el plan de posicionamiento.", "semanas": "Semanas 4 a 6", "color": "#10B981"}], "entregables": [{"id": "e1", "fase": "f1", "titulo": "Kit de marca y lineamientos de contenido", "descripcion": "Carpeta con logos, colores, tipografías, tono de voz y calendario editorial base.", "responsable": "Manuel y Laura", "fechaLimite": "2026-12-24", "items": ["t1", "t2", "t3", "t4", "t5", "t6"]}, {"id": "e2", "fase": "f2", "titulo": "Cuenta de Instagram oficial creada y optimizada", "descripcion": "Perfil @fundaserinco (o variante disponible) con cuenta profesional, biografía, destacadas, vinculación con Facebook y primeras 6 publicaciones.", "responsable": "Manuel y Laura", "fechaLimite": "2027-01-09", "items": ["t7", "t8", "t9", "t10", "t11", "t12"]}, {"id": "e3", "fase": "f3", "titulo": "Página de empresa en LinkedIn optimizada", "descripcion": "Página de Fundaserinco en LinkedIn con logo, portada, descripción, especialidades, datos de contacto y primera publicación.", "responsable": "Manuel y Laura", "fechaLimite": "2027-01-16", "items": ["t13", "t14", "t15", "t16", "t17", "t18"]}, {"id": "e4", "fase": "f4", "titulo": "Kit de plantillas para redes sociales", "descripcion": "Plantillas editables para publicaciones, historias y carruseles de Instagram y LinkedIn.", "responsable": "Laura", "fechaLimite": "2027-01-25", "items": ["t19", "t23"]}, {"id": "e5", "fase": "f4", "titulo": "Flyers, fondos de pantalla y material de marca", "descripcion": "Flyers digitales e impresos, fondos de pantalla para computador y celular, portadas, banners y firma de correo listos para usar.", "responsable": "Laura", "fechaLimite": "2027-01-30", "items": ["t20", "t21", "t22", "t24", "t25", "t26"]}, {"id": "e6", "fase": "f5", "titulo": "Calendario editorial de 30 días", "descripcion": "Plan de publicaciones con temas, formatos, fechas y responsables.", "responsable": "Manuel", "fechaLimite": "2027-01-30", "items": ["t27"]}, {"id": "e7", "fase": "f5", "titulo": "Lanzamiento y primeras publicaciones", "descripcion": "Publicación simultánea en Instagram y LinkedIn del contenido de presentación y las piezas de marca.", "responsable": "Manuel y Laura", "fechaLimite": "2027-02-06", "items": ["t28", "t29"]}, {"id": "e8", "fase": "f5", "titulo": "Informe de métricas y plan de mejora", "descripcion": "Medición de seguidores, alcance, interacción y contactos; conclusiones y próximos pasos.", "responsable": "Manuel", "fechaLimite": "2027-02-13", "items": ["t30", "t31", "t32"]}], "checklist": [{"id": "t1", "fase": "f1", "titulo": "Definir objetivo, público y mensaje clave", "paso": "1. Escribe en una frase qué queremos lograr en redes (ejemplo: conseguir clientes y aliados para Fundaserinco en 90 días).\n2. Define a quién le hablamos: empresas, constructoras, industrias, comercios y aliados de Pereira y la región.\n3. Anota 3 mensajes clave: qué hace Fundaserinco, qué problemas resuelve y por qué elegirla.\n4. Comparte el documento con Laura para que lo use como guía en las piezas.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-19", "entregable": "e1", "nota": ""}, {"id": "t2", "fase": "f1", "titulo": "Revisar y organizar los recursos de marca", "paso": "1. Reúne en una carpeta los logos oficiales (versión completa, símbolo y versiones blanca y oscura).\n2. Guarda los colores oficiales: azul #0086C8, azul claro #4EA8DE, coral #F48A56 y fondo claro #FAF8FF.\n3. Identifica las tipografías de la marca (Plus Jakarta Sans y las que indique el manual de identidad).\n4. Revisa si hay fotografías de proyectos, equipo o instalaciones que se puedan usar.", "responsable": "Laura", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-19", "entregable": "e1", "nota": ""}, {"id": "t3", "fase": "f1", "titulo": "Crear la carpeta compartida del plan de marketing", "paso": "1. Creen una carpeta en Google Drive llamada «Fundaserinco · Marketing y Diseño».\n2. Creen las subcarpetas: 01 Marca, 02 Instagram, 03 LinkedIn, 04 Flyers, 05 Fondos de pantalla, 06 Plantillas y 07 Métricas.\n3. Compartan la carpeta con Manuel y Laura con permiso de edición.\n4. Guarden el enlace de la carpeta en la nota de este espacio del CRM.", "responsable": "Manuel y Laura", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2026-12-20", "entregable": "e1", "nota": ""}, {"id": "t4", "fase": "f1", "titulo": "Definir el tono de voz y las reglas de comunicación", "paso": "1. Define cómo habla Fundaserinco: cercana, profesional, clara y orientada a soluciones.\n2. Escribe 3 reglas: no usar tecnicismos sin explicarlos, resaltar beneficios antes que características y cuidar ortografía y acentos.\n3. Prepara respuestas modelo para comentarios y mensajes frecuentes.\n4. Comparte las reglas con Laura.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2026-12-20", "entregable": "e1", "nota": ""}, {"id": "t5", "fase": "f1", "titulo": "Preparar el calendario editorial base", "paso": "1. Define los pilares de contenido: servicios, proyectos y casos, equipo y cultura, consejos técnicos y novedades.\n2. Asigna un tema por día: mínimo 3 publicaciones por semana entre Instagram y LinkedIn.\n3. Usa la plantilla de calendario: fecha, red, tema, formato, responsable y estado.\n4. Revisa el calendario con Laura y ajústenlo antes de empezar.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-22", "entregable": "e1", "nota": ""}, {"id": "t6", "fase": "f1", "titulo": "Definir métricas y línea base", "paso": "1. Revisa la pestaña «Métricas» de este espacio.\n2. Ajusta las metas del primer mes con Manuel y Laura (seguidores, publicaciones, alcance, interacciones y contactos).\n3. Anota la línea base: al inicio todo está en 0 porque las cuentas se van a crear.\n4. Define una revisión semanal de métricas todos los viernes.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2026-12-23", "entregable": "e1", "nota": ""}, {"id": "t7", "fase": "f2", "titulo": "Crear la cuenta de Instagram de Fundaserinco", "paso": "1. Abre Instagram (app o instagram.com) y selecciona «Crear cuenta nueva».\n2. Usa el correo corporativo de Fundaserinco (no el correo personal de una persona).\n3. Escribe el nombre de usuario @fundaserinco. Si está ocupado, prueba @fundaserinco.oficial o @fundaserinco_col.\n4. Configura la cuenta como profesional/empresa: Configuración → Cuenta → Cambiar a cuenta profesional → Empresa.\n5. Guarda la contraseña en un gestor seguro y compártela solo con Manuel y Laura.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-26", "entregable": "e2", "nota": ""}, {"id": "t8", "fase": "f2", "titulo": "Optimizar el perfil de Instagram", "paso": "1. Sube el logo oficial como foto de perfil (que se vea nítido y centrado).\n2. En el nombre escribe «Fundaserinco | Ingeniería y Tecnología».\n3. En la categoría elige «Empresa de ingeniería» o «Servicios de diseño y tecnología».\n4. Escribe la biografía: «Soluciones integrales de ingeniería y tecnología en Pereira, Colombia. Diseñamos, construimos y optimizamos tus proyectos. Escríbenos.»\n5. Agrega el enlace al sitio web o a WhatsApp Business.", "responsable": "Laura", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-27", "entregable": "e2", "nota": ""}, {"id": "t9", "fase": "f2", "titulo": "Diseñar las historias destacadas de Instagram", "paso": "1. Crea 4 portadas de historias destacadas con los colores de marca: Nosotros, Servicios, Proyectos y Contacto.\n2. Usa el mínimo de texto y el símbolo del logo; expórtalas en 1080 x 1920 px.\n3. Crea las historias destacadas en Instagram y sube cada portada como primera historia.\n4. Agrega 2 o 3 historias por sección con fotos y explicación breve.", "responsable": "Laura", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-28", "entregable": "e2", "nota": ""}, {"id": "t10", "fase": "f2", "titulo": "Diseñar las primeras 6 publicaciones de presentación", "paso": "1. Publicación 1: presentación de Fundaserinco con logo y mensaje «Soluciones integrales de ingeniería y tecnología».\n2. Publicación 2: qué hacemos (servicios principales).\n3. Publicación 3: proyectos o capacidades destacadas.\n4. Publicación 4: nuestro equipo y filosofía de trabajo.\n5. Publicación 5: consejo técnico útil para clientes.\n6. Publicación 6: invitación a contactar (CTA a WhatsApp o sitio web).\n7. Entrega las piezas en 1080 x 1350 px (o 1080 x 1080 px) y envía los textos a Manuel para aprobación.", "responsable": "Laura", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2026-12-31", "entregable": "e2", "nota": ""}, {"id": "t11", "fase": "f2", "titulo": "Conectar Instagram con la página de Facebook de Fundaserinco", "paso": "1. Entra a Meta Business Suite o a la página de Facebook de Fundaserinco.\n2. Abre Configuración → Cuentas → Cuentas de Instagram → Agregar.\n3. Inicia sesión con la cuenta @fundaserinco y autoriza la conexión.\n4. Verifica que la página de Facebook y la cuenta de Instagram aparezcan vinculadas.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-02", "entregable": "e2", "nota": ""}, {"id": "t12", "fase": "f2", "titulo": "Publicar el lanzamiento de Instagram", "paso": "1. Publica la primera publicación de presentación a las 12:00 m. o 6:00 p. m. (hora Colombia).\n2. Comparte la publicación en las historias y en el estado de WhatsApp de Fundaserinco.\n3. Envía el enlace del perfil a clientes y aliados cercanos para conseguir los primeros seguidores.\n4. Responde todos los comentarios y mensajes durante las primeras 48 horas.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-05", "entregable": "e2", "nota": ""}, {"id": "t13", "fase": "f3", "titulo": "Revisar si ya existe la página de empresa de Fundaserinco en LinkedIn", "paso": "1. Busca «Fundaserinco» en LinkedIn, en la sección de Empresas.\n2. Si existe, pulsa «Solicitar acceso» o reclama la página con el correo corporativo.\n3. Si no existe, prepárate para crearla en el paso siguiente.\n4. Anota el enlace de la página para compartirlo con Laura.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-08", "entregable": "e3", "nota": ""}, {"id": "t14", "fase": "f3", "titulo": "Crear o recuperar la página de empresa en LinkedIn", "paso": "1. En LinkedIn, abre «Para negocios» o la sección de páginas de empresa y elige «Crear una página de empresa».\n2. Tipo de página: Empresa. Nombre: Fundaserinco. Dominio: fundaserincolabs.com.\n3. Sector: Ingeniería / Servicios de diseño tecnológico. Tamaño: según el equipo real. Ciudad: Pereira, Colombia.\n4. Si la página ya existía, acepta la solicitud de administrador y verifica que Manuel sea administrador.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-09", "entregable": "e3", "nota": ""}, {"id": "t15", "fase": "f3", "titulo": "Ajustar logo, portada y datos básicos de LinkedIn", "paso": "1. Laura diseña la portada de LinkedIn en 1584 x 396 px con el logo, los colores de marca y una frase clara (ejemplo: «Ingeniería y tecnología que impulsan tus proyectos»).\n2. Manuel sube el logo cuadrado de 400 x 400 px y la portada.\n3. Completa el nombre de la página, el eslogan, la ubicación, el sitio web y el correo de contacto.\n4. Verifica que el botón de contacto y las opciones de mensaje estén activos.", "responsable": "Manuel y Laura", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-11", "entregable": "e3", "nota": ""}, {"id": "t16", "fase": "f3", "titulo": "Escribir la descripción y las especialidades de LinkedIn", "paso": "1. Escribe una descripción de 3 o 4 párrafos: quiénes somos, qué hacemos, a quién ayudamos y cómo contactarnos.\n2. Incluye palabras clave: ingeniería, tecnología, soluciones integrales, proyectos, Pereira, Colombia.\n3. Agrega las especialidades: ingeniería, tecnología, automatización, diseño y consultoría.\n4. Revisa ortografía y guarda los cambios.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-12", "entregable": "e3", "nota": ""}, {"id": "t17", "fase": "f3", "titulo": "Configurar contacto y publicar la primera entrada de LinkedIn", "paso": "1. Configura el enlace de contacto con WhatsApp o el sitio web de Fundaserinco.\n2. Publica una primera entrada presentando la página de empresa de Fundaserinco.\n3. Comparte la publicación desde el perfil personal de Manuel y de los socios o aliados.\n4. Invita a seguir la página a clientes, proveedores y contactos del equipo.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-13", "entregable": "e3", "nota": ""}, {"id": "t18", "fase": "f3", "titulo": "Invitar seguidores y completar el equipo de LinkedIn", "paso": "1. Envía invitaciones a seguir la página a contactos relevantes de LinkedIn.\n2. Agrega a Manuel como administrador y a Laura como administradora o editora de contenido.\n3. Revisa que clientes y aliados puedan ver la página.\n4. Anota en el calendario la primera publicación de LinkedIn.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-15", "entregable": "e3", "nota": ""}, {"id": "t19", "fase": "f4", "titulo": "Diseñar plantillas de publicaciones para redes", "paso": "1. Crea en Canva (o tu herramienta de diseño) un archivo maestro con los colores y tipografías de la marca.\n2. Diseña 6 plantillas: cita o frase, consejo técnico, presentación de servicio, caso de éxito, datos de contacto y promoción.\n3. Tamaños: Instagram 1080 x 1350 px (feed), 1080 x 1080 px e historias 1080 x 1920 px; LinkedIn 1200 x 627 px.\n4. Guarda el enlace editable en la carpeta «06 Plantillas» y compártelo con Manuel.", "responsable": "Laura", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-18", "entregable": "e4", "nota": ""}, {"id": "t20", "fase": "f4", "titulo": "Diseñar flyers digitales de Fundaserinco", "paso": "1. Diseña 3 flyers: institucional (quiénes somos), de servicios (qué hacemos) y de contacto o promoción.\n2. Usa formato cuadrado 1080 x 1080 px para redes y versión vertical A4/PDF para imprimir.\n3. Incluye logo, colores oficiales, título claro, beneficio principal y datos de contacto (WhatsApp, correo, sitio web).\n4. Evita saturar de texto: máximo 6 líneas por pieza.", "responsable": "Laura", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-20", "entregable": "e5", "nota": ""}, {"id": "t21", "fase": "f4", "titulo": "Diseñar fondos de pantalla de marca", "paso": "1. Crea 3 fondos de pantalla: para computador (1920 x 1080 px) y para celular (1080 x 1920 px).\n2. Usa los colores azul, coral y blanco, el símbolo del logo y frases cortas de marca.\n3. Deja una zona limpia para los iconos del escritorio o del celular.\n4. Exporta en PNG y guarda las versiones editables.", "responsable": "Laura", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-22", "entregable": "e5", "nota": ""}, {"id": "t22", "fase": "f4", "titulo": "Diseñar portadas y banners de marca", "paso": "1. Diseña la portada de Facebook (1640 x 856 px o 820 x 312 px según cómo se vea en celular y computador).\n2. Diseña la portada de LinkedIn (1584 x 396 px) y el banner para el perfil de LinkedIn si se necesita.\n3. Diseña 4 portadas de historias destacadas para Instagram (puedes reutilizar las de la tarea 9).\n4. Revisa que el texto se lea bien en celular y que el logo no quede tapado por la foto de perfil.", "responsable": "Laura", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-23", "entregable": "e5", "nota": ""}, {"id": "t23", "fase": "f4", "titulo": "Diseñar plantillas de historias y carruseles", "paso": "1. Crea 4 plantillas para historias: anuncio, consejo, pregunta o encuesta y contacto.\n2. Crea 2 plantillas de carrusel de 4 a 5 láminas: una educativa y otra de presentación de servicios.\n3. Usa la misma tipografía, colores y posición del logo en todas.\n4. Guarda las plantillas editables y una guía rápida de uso.", "responsable": "Laura", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-25", "entregable": "e4", "nota": ""}, {"id": "t24", "fase": "f4", "titulo": "Crear la firma de correo y piezas de uso de marca", "paso": "1. Diseña una firma de correo corporativa con nombre, cargo, teléfono, sitio web y logo de Fundaserinco.\n2. Diseña una plantilla para cotizaciones o propuestas con encabezado y pie de página de marca.\n3. Prepara una presentación corta de la empresa (portada y diapositiva de servicios) para enviar a clientes.\n4. Guarda todo en la carpeta «01 Marca» y compártelo con Manuel.", "responsable": "Laura", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-27", "entregable": "e5", "nota": ""}, {"id": "t25", "fase": "f4", "titulo": "Revisar y aprobar todas las piezas", "paso": "1. Revisa que cada pieza tenga el logo correcto, los colores oficiales y buena ortografía.\n2. Confirma que el mensaje y los datos de contacto sean correctos.\n3. Pide a Laura los ajustes necesarios y agenda una revisión final.\n4. Da el visto bueno por escrito (WhatsApp o correo) antes de publicar.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-28", "entregable": "e5", "nota": ""}, {"id": "t26", "fase": "f4", "titulo": "Exportar y organizar los archivos finales", "paso": "1. Exporta cada pieza en PNG/JPG para redes y PDF para imprimir.\n2. Nombra los archivos así: Fundaserinco_[tipo]_[tema]_[medida]_v1.\n3. Guarda una copia editable (Canva o archivo fuente) y otra final en la carpeta compartida.\n4. Anota en el calendario qué piezas ya están listas para publicar.", "responsable": "Laura", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-01-30", "entregable": "e5", "nota": ""}, {"id": "t27", "fase": "f5", "titulo": "Armar el calendario editorial de 30 días", "paso": "1. Usa la plantilla de calendario y programa 3 publicaciones por semana en Instagram y 2 por semana en LinkedIn.\n2. Mezcla los pilares: servicios, proyectos, consejos, equipo y novedades.\n3. Asigna a Laura las piezas gráficas que necesita cada publicación y a Manuel los textos y la aprobación.\n4. Deja el calendario en la carpeta compartida y revísalo con Laura.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-01-30", "entregable": "e6", "nota": ""}, {"id": "t28", "fase": "f5", "titulo": "Programar y publicar las primeras publicaciones", "paso": "1. Publica en Instagram las 6 publicaciones de presentación, una cada 2 días.\n2. Publica en LinkedIn 2 entradas por semana (presentación, servicio, proyecto o consejo).\n3. Usa horarios de mayor actividad: 12:00 m. o 6:00 p. m.\n4. Responde comentarios y mensajes en menos de 24 horas.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-02-03", "entregable": "e7", "nota": ""}, {"id": "t29", "fase": "f5", "titulo": "Publicar las piezas de marca y flyers", "paso": "1. Publica el flyer institucional y el de servicios en Instagram y LinkedIn.\n2. Comparte los fondos de pantalla como contenido descargable para clientes y seguidores.\n3. Envía el flyer de contacto a clientes actuales y aliados por WhatsApp o correo.\n4. Laura verifica que las piezas publicadas se vean nítidas y con los colores correctos.", "responsable": "Manuel y Laura", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-06", "entregable": "e7", "nota": ""}, {"id": "t30", "fase": "f5", "titulo": "Medir resultados semanales", "paso": "1. Cada viernes entra a Instagram (Estadísticas) y LinkedIn (Análisis de página).\n2. Anota en la pestaña «Métricas» de este CRM: seguidores, alcance, interacciones, publicaciones y contactos.\n3. Compara el resultado con la meta del mes y escribe una observación breve.\n4. Comparte los números con Laura en la reunión semanal.", "responsable": "Manuel", "estado": "pendiente", "prioridad": "alta", "fechaLimite": "2027-02-10", "entregable": "e8", "nota": ""}, {"id": "t31", "fase": "f5", "titulo": "Analizar métricas y ajustar el plan", "paso": "1. Revisen qué publicaciones tuvieron más alcance, likes, comentarios o mensajes.\n2. Identifiquen 3 contenidos que funcionaron y 2 que no; anoten por qué.\n3. Ajusten el calendario del próximo mes con más contenido de lo que sí funciona.\n4. Registren las decisiones en la nota de este espacio.", "responsable": "Manuel y Laura", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-12", "entregable": "e8", "nota": ""}, {"id": "t32", "fase": "f5", "titulo": "Entregar el informe mensual y los próximos pasos", "paso": "1. Prepara un resumen de 1 página con resultados, aprendizajes y próximos pasos.\n2. Incluye capturas de las métricas y las piezas más exitosas.\n3. Comparte el informe con la gerencia y con Laura.\n4. Definan las metas del segundo mes y actualícenlas en la pestaña «Métricas».", "responsable": "Manuel", "estado": "pendiente", "prioridad": "media", "fechaLimite": "2027-02-13", "entregable": "e8", "nota": ""}], "metricas": [{"id": "m1", "red": "Instagram", "indicador": "Seguidores", "unidad": "seguidores", "meta": 500, "actual": 0, "periodo": "Primer mes", "nota": "Personas que siguen la cuenta de Instagram."}, {"id": "m2", "red": "Instagram", "indicador": "Publicaciones publicadas", "unidad": "publicaciones", "meta": 12, "actual": 0, "periodo": "Primer mes", "nota": "Incluye publicaciones de feed, carruseles y reels."}, {"id": "m3", "red": "Instagram", "indicador": "Alcance mensual", "unidad": "cuentas alcanzadas", "meta": 5000, "actual": 0, "periodo": "Primer mes", "nota": "Cuentas únicas que vieron el contenido."}, {"id": "m4", "red": "Instagram", "indicador": "Interacciones", "unidad": "me gusta, comentarios y guardados", "meta": 300, "actual": 0, "periodo": "Primer mes", "nota": "Mide qué tanto conecta el contenido."}, {"id": "m5", "red": "LinkedIn", "indicador": "Seguidores", "unidad": "seguidores", "meta": 200, "actual": 0, "periodo": "Primer mes", "nota": "Contactos y empresas que siguen la página."}, {"id": "m6", "red": "LinkedIn", "indicador": "Impresiones", "unidad": "visualizaciones", "meta": 3000, "actual": 0, "periodo": "Primer mes", "nota": "Veces que se mostraron las publicaciones."}, {"id": "m7", "red": "LinkedIn", "indicador": "Visitas a la página", "unidad": "visitas", "meta": 150, "actual": 0, "periodo": "Primer mes", "nota": "Personas que entraron a ver la página."}, {"id": "m8", "red": "LinkedIn", "indicador": "Contactos o leads", "unidad": "contactos", "meta": 10, "actual": 0, "periodo": "Primer mes", "nota": "Mensajes, llamadas o solicitudes de información."}], "nota": "Plan de trabajo conjunto entre Manuel (dirección) y Laura (diseño). Revisión semanal todos los viernes."};
+  var MK = { tab: 'resumen', resp: 'todos', estado: 'todos', entregable: '' };
+  var MK_ESTADOS = {
+    pendiente: { label: 'Pendiente', tone: 'neutral', icon: 'radio_button_unchecked' },
+    en_progreso: { label: 'En proceso', tone: 'warn', icon: 'pending' },
+    hecha: { label: 'Hecha', tone: 'success', icon: 'check_circle' }
+  };
+  var MK_PRIORIDADES = {
+    alta: { label: 'Prioridad alta', tone: 'danger' },
+    media: { label: 'Prioridad media', tone: 'warn' },
+    baja: { label: 'Prioridad baja', tone: 'neutral' }
+  };
+  var MK_RESPONSABLES = ['Manuel', 'Laura', 'Manuel y Laura'];
+
+  function mkClone(value) { return JSON.parse(JSON.stringify(value)); }
+
+  function mkCargar() {
+    var ws = window.__MK_REMOTE;
+    if (!ws || typeof ws !== 'object' || !Array.isArray(ws.fases) || !Array.isArray(ws.checklist)) {
+      ws = mkClone(MK_DEFAULT);
+      window.__MK_REMOTE = ws;
+      if (App.isServerOnline && App.isServerOnline()) {
+        App.api('saveState', { key: 'marketingWorkspace', value: ws }).catch(function () {});
+      }
+    }
+    if (!Array.isArray(ws.entregables)) ws.entregables = [];
+    if (!Array.isArray(ws.metricas)) ws.metricas = [];
+    if (!Array.isArray(ws.equipo)) ws.equipo = mkClone(MK_DEFAULT.equipo);
+    if (typeof ws.nota !== 'string') ws.nota = MK_DEFAULT.nota || '';
+    return ws;
+  }
+
+  function mkGuardar(ws, okMsg) {
+    ws.actualizado = new Date().toISOString();
+    window.__MK_REMOTE = ws;
+    return App.api('saveState', { key: 'marketingWorkspace', value: ws }).then(function () {
+      if (okMsg) App.toast(okMsg, 'ok');
+      return ws;
+    }).catch(function (err) {
+      App.toast('No se pudo guardar el espacio de marketing: ' + (err && err.message ? err.message : err), 'err');
+      throw err;
+    });
+  }
+
+  function mkFase(ws, id) {
+    for (var i = 0; i < ws.fases.length; i += 1) if (ws.fases[i].id === id) return ws.fases[i];
+    return null;
+  }
+  function mkTarea(ws, id) {
+    for (var i = 0; i < ws.checklist.length; i += 1) if (ws.checklist[i].id === id) return ws.checklist[i];
+    return null;
+  }
+  function mkEntregable(ws, id) {
+    for (var i = 0; i < ws.entregables.length; i += 1) if (ws.entregables[i].id === id) return ws.entregables[i];
+    return null;
+  }
+  function mkMetrica(ws, id) {
+    for (var i = 0; i < ws.metricas.length; i += 1) if (ws.metricas[i].id === id) return ws.metricas[i];
+    return null;
+  }
+
+  function mkHoyISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function mkFechaCorta(iso) {
+    if (!iso) return 'Sin fecha';
+    var p = String(iso).split('-');
+    if (p.length < 3) return String(iso);
+    var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    var m = Number(p[1]);
+    return Number(p[2]) + ' ' + (meses[m - 1] || '') + (String(p[0]).length === 4 ? ' ' + String(p[0]).slice(2) : '');
+  }
+  function mkVencida(t) {
+    if (!t || !t.fechaLimite || t.estado === 'hecha') return false;
+    var due = new Date(String(t.fechaLimite) + 'T23:59:59');
+    return !isNaN(due.getTime()) && due.getTime() < Date.now();
+  }
+  function mkNum(n) { return Number(n).toLocaleString('es-CO'); }
+  function mkPct(part, total) { return total > 0 ? Math.round((part / total) * 100) : 0; }
+
+  function mkResumen(ws) {
+    var stats = { total: ws.checklist.length, hechas: 0, enProceso: 0, pendientes: 0, vencidas: 0, pct: 0, porResp: {} };
+    ws.checklist.forEach(function (t) {
+      if (t.estado === 'hecha') stats.hechas += 1;
+      else if (t.estado === 'en_progreso') stats.enProceso += 1;
+      else stats.pendientes += 1;
+      if (mkVencida(t)) stats.vencidas += 1;
+    });
+    stats.pct = mkPct(stats.hechas, stats.total);
+    ws.equipo.forEach(function (m) {
+      var first = String(m.nombre || '').split(/\s+/)[0];
+      var tasks = ws.checklist.filter(function (t) { return String(t.responsable || '').indexOf(first) !== -1; });
+      var hechas = tasks.filter(function (t) { return t.estado === 'hecha'; }).length;
+      stats.porResp[m.id] = { nombre: m.nombre, tareas: tasks.length, hechas: hechas, pct: mkPct(hechas, tasks.length) };
+    });
+    var deliv = ws.entregables.map(function (e) { return mkEstadoEntregable(ws, e); });
+    stats.entregablesListos = deliv.filter(function (x) { return x.estado === 'hecho'; }).length;
+    stats.entregablesTotal = ws.entregables.length;
+    stats.metricasCumplidas = ws.metricas.filter(function (m) { return Number(m.meta) > 0 && Number(m.actual) >= Number(m.meta); }).length;
+    return stats;
+  }
+
+  function mkEstadoEntregable(ws, e) {
+    var tasks = (e.items || []).map(function (id) { return mkTarea(ws, id); }).filter(Boolean);
+    var hechas = tasks.filter(function (t) { return t.estado === 'hecha'; }).length;
+    var activas = tasks.filter(function (t) { return t.estado && t.estado !== 'pendiente'; }).length;
+    var estado = tasks.length > 0 && hechas === tasks.length ? 'hecho' : (activas > 0 ? 'en_progreso' : 'pendiente');
+    return { tasks: tasks, total: tasks.length, hechas: hechas, pct: mkPct(hechas, tasks.length), estado: estado };
+  }
+
+  function mkBadgeEstado(estado) {
+    var e = MK_ESTADOS[estado] || MK_ESTADOS.pendiente;
+    return App.badge(e.label, e.tone, e.icon);
+  }
+  function mkBadgePrioridad(p) {
+    var e = MK_PRIORIDADES[p] || MK_PRIORIDADES.media;
+    return App.badge(e.label, e.tone, 'flag');
+  }
+  function mkBadgeResponsable(resp) {
+    var tone = resp === 'Manuel' ? 'secondary' : resp === 'Laura' ? 'success' : 'neutral';
+    return App.badge(resp || 'Sin asignar', tone, 'person');
+  }
+
+  function mkTabsHtml(ws, stats) {
+    var tabs = [
+      { id: 'resumen', label: 'Resumen', icon: 'dashboard' },
+      { id: 'plan', label: 'Plan de trabajo', icon: 'checklist', count: stats.total },
+      { id: 'entregables', label: 'Entregables', icon: 'inventory_2', count: ws.entregables.length },
+      { id: 'metricas', label: 'Métricas', icon: 'monitoring', count: ws.metricas.length }
+    ];
+    return '<div class="mk-tabs">' + tabs.map(function (t) {
+      return '<button type="button" class="mk-tab' + (MK.tab === t.id ? ' on' : '') + '" data-act="mk-tab" data-tab="' + t.id + '">' +
+        App.icon(t.icon) + t.label + (t.count !== undefined ? '<span class="mk-tab-count">' + t.count + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function mkResumenHtml(ws, stats) {
+    var equipoHtml = ws.equipo.map(function (m) {
+      var r = stats.porResp[m.id] || { tareas: 0, hechas: 0, pct: 0 };
+      return '<div class="mk-team">' +
+        '<div class="mk-team-head">' + App.avatar(m.nombre, 'sm') +
+          '<div style="min-width:0"><div class="strong">' + App.esc(m.nombre) + '</div>' +
+          '<div class="mk-team-role">' + App.esc(m.rol) + '</div></div></div>' +
+        '<div class="mk-team-desc">' + App.esc(m.descripcion || '') + '</div>' +
+        '<div class="mk-team-progress"><div class="progress' + (r.pct >= 100 ? ' good' : '') + '"><span style="width:' + r.pct + '%"></span></div>' +
+          '<span>' + r.hechas + '/' + r.tareas + ' tareas · ' + r.pct + '%</span></div>' +
+      '</div>';
+    }).join('');
+    var proximas = ws.checklist.filter(function (t) { return t.estado !== 'hecha'; })
+      .slice().sort(function (a, b) { return String(a.fechaLimite || '9999').localeCompare(String(b.fechaLimite || '9999')); }).slice(0, 5);
+    var nextHtml = proximas.length ? proximas.map(function (t) {
+      var pri = MK_PRIORIDADES[t.prioridad] || MK_PRIORIDADES.media;
+      return '<button type="button" class="mk-next" data-act="mk-open" data-id="' + App.esc(t.id) + '">' +
+        App.icon(mkVencida(t) ? 'warning' : 'task_alt') +
+        '<span style="flex:1;min-width:0"><span class="small strong" style="display:block">' + App.esc(t.titulo) + '</span>' +
+        '<small>' + App.esc(t.responsable) + ' · ' + App.esc(mkFechaCorta(t.fechaLimite)) + (mkVencida(t) ? ' · vencida' : '') + '</small></span>' +
+        App.badge(pri.label, pri.tone) + '</button>';
+    }).join('') : '<div class="mk-empty">Todas las tareas están completadas.</div>';
+    return '<div class="mk-hero"><div class="mk-kicker">Espacio de trabajo · Fundaserinco</div>' +
+        '<h2>' + App.esc(ws.titulo || 'Marketing y Diseño') + '</h2><p>' + App.esc(ws.objetivo || '') + '</p></div>' +
+      '<div class="mk-kpi-grid">' +
+        '<div class="mk-kpi"><div class="mk-kicker">Avance del plan</div><div class="kpi-value">' + stats.pct + '%</div>' +
+          '<div class="progress' + (stats.pct >= 100 ? ' good' : '') + '"><span style="width:' + stats.pct + '%"></span></div>' +
+          '<div class="mk-kpi-foot" style="margin-top:6px">' + stats.hechas + ' de ' + stats.total + ' tareas completadas</div></div>' +
+        '<div class="mk-kpi"><div class="mk-kicker">En proceso</div><div class="kpi-value">' + stats.enProceso + '</div>' +
+          '<div class="mk-kpi-foot">' + stats.pendientes + ' pendientes por iniciar</div></div>' +
+        '<div class="mk-kpi"><div class="mk-kicker">Entregables listos</div><div class="kpi-value">' + stats.entregablesListos + '/' + stats.entregablesTotal + '</div>' +
+          '<div class="mk-kpi-foot">' + (stats.vencidas ? stats.vencidas + ' tarea(s) vencida(s)' : 'Sin tareas vencidas') + '</div></div>' +
+        '<div class="mk-kpi"><div class="mk-kicker">Métricas cumplidas</div><div class="kpi-value">' + stats.metricasCumplidas + '</div>' +
+          '<div class="mk-kpi-foot">de ' + ws.metricas.length + ' indicadores del primer mes</div></div>' +
+      '</div>' +
+      '<div class="mk-grid-2">' + equipoHtml + '</div>' +
+      '<div class="card mk-guide"><div class="flex between wrap" style="gap:8px;align-items:center"><div><h3 class="card-title">Cómo usar este espacio</h3>' +
+          '<p class="card-sub">Guía rápida para Manuel y Laura</p></div>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="mk-refresh">' + App.icon('refresh') + 'Actualizar</button></div>' +
+        '<div class="mk-guide-grid">' +
+          '<div class="mk-guide-item"><span class="mk-guide-num">1</span><div><b>Revisa el plan</b><span>En «Plan de trabajo» está el checklist por fases, con el paso a paso de cada tarea.</span></div></div>' +
+          '<div class="mk-guide-item"><span class="mk-guide-num">2</span><div><b>Marca lo que avanza</b><span>Marca la casilla cuando termines una tarea o abre la tarea para cambiar su estado y responsable.</span></div></div>' +
+          '<div class="mk-guide-item"><span class="mk-guide-num">3</span><div><b>Cuida los entregables</b><span>En «Entregables» ves el avance de cada resultado del plan y qué tareas faltan.</span></div></div>' +
+          '<div class="mk-guide-item"><span class="mk-guide-num">4</span><div><b>Mide los resultados</b><span>Cada viernes actualiza en «Métricas» los seguidores, el alcance y los contactos.</span></div></div>' +
+        '</div></div>' +
+      '<div class="mk-grid-2">' +
+        '<div class="card"><div class="card-head"><div><h3 class="card-title">Próximas tareas</h3><p class="card-sub">Ordenadas por fecha límite</p></div>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="mk-tab" data-tab="plan">' + App.icon('open_in_new') + 'Ver todo el plan</button></div>' +
+          '<div class="mk-next-list">' + nextHtml + '</div></div>' +
+        '<div class="card"><div class="card-head"><div><h3 class="card-title">Nota del equipo</h3><p class="card-sub">Acuerdos y recordatorios del área</p></div>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="mk-edit-nota">' + App.icon('edit') + 'Editar nota</button></div>' +
+          '<p class="small" style="line-height:1.65;white-space:pre-wrap;margin:0">' + (ws.nota ? App.esc(ws.nota) : '<span class="muted">Sin notas todavía.</span>') + '</p></div>' +
+      '</div>';
+  }
+
+  function mkRespCoincide(resp, filtro) {
+    if (filtro === 'todos') return true;
+    if (filtro === 'Manuel y Laura') return resp === 'Manuel y Laura';
+    return resp === filtro || resp === 'Manuel y Laura';
+  }
+  function mkCoincide(t) {
+    if (!mkRespCoincide(t.responsable || '', MK.resp)) return false;
+    if (MK.estado !== 'todos' && (t.estado || 'pendiente') !== MK.estado) return false;
+    if (MK.entregable && t.entregable !== MK.entregable) return false;
+    return true;
+  }
+
+  function mkTaskHtml(ws, t) {
+    var est = MK_ESTADOS[t.estado] || MK_ESTADOS.pendiente;
+    var prior = MK_PRIORIDADES[t.prioridad] || MK_PRIORIDADES.media;
+    var vencida = mkVencida(t);
+    return '<div class="mk-task' + (t.estado === 'hecha' ? ' done' : '') + (vencida ? ' overdue' : '') + '">' +
+      '<button type="button" class="mk-check" data-act="mk-toggle" data-id="' + App.esc(t.id) + '" aria-label="Marcar tarea">' +
+        App.icon(t.estado === 'hecha' ? 'check_box' : 'check_box_outline_blank') + '</button>' +
+      '<button type="button" class="mk-task-main" data-act="mk-open" data-id="' + App.esc(t.id) + '">' +
+        '<span class="mk-task-title">' + App.esc(t.titulo) + '</span>' +
+        '<span class="mk-task-meta">' + mkBadgeResponsable(t.responsable) +
+          App.badge(mkFechaCorta(t.fechaLimite), vencida ? 'danger' : 'neutral', 'event') +
+          (t.prioridad === 'alta' ? mkBadgePrioridad('alta') : '') +
+          (t.estado === 'en_progreso' ? mkBadgeEstado('en_progreso') : '') + '</span>' +
+      '</button><span class="mk-task-arrow">' + App.icon('chevron_right') + '</span></div>';
+  }
+
+  function mkPlanHtml(ws, stats) {
+    var respChips = ['todos'].concat(MK_RESPONSABLES).map(function (r) {
+      return '<button type="button" class="mk-chip' + (MK.resp === r ? ' on' : '') + '" data-act="mk-filter-resp" data-resp="' + App.esc(r) + '">' +
+        (r === 'todos' ? 'Todos' : App.esc(r)) + '</button>';
+    }).join('');
+    var estadoChips = ['todos', 'pendiente', 'en_progreso', 'hecha'].map(function (s) {
+      var label = s === 'todos' ? 'Todos' : MK_ESTADOS[s].label;
+      return '<button type="button" class="mk-chip' + (MK.estado === s ? ' on' : '') + '" data-act="mk-filter-estado" data-estado="' + s + '">' + label + '</button>';
+    }).join('');
+    var ent = MK.entregable ? mkEntregable(ws, MK.entregable) : null;
+    var entBanner = ent ? '<div class="callout" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span class="small">' +
+      App.icon('filter_alt') + ' Mostrando tareas del entregable: <b>' + App.esc(ent.titulo) + '</b></span>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="mk-clear-entregable">' + App.icon('close') + 'Quitar filtro</button></div>' : '';
+    var phases = ws.fases.slice().sort(function (a, b) { return (Number(a.orden) || 0) - (Number(b.orden) || 0); });
+    var blocks = '';
+    var visibles = 0;
+    phases.forEach(function (f) {
+      var all = ws.checklist.filter(function (t) { return t.fase === f.id; });
+      var items = all.filter(mkCoincide);
+      if (!items.length) return;
+      visibles += items.length;
+      var hechas = all.filter(function (t) { return t.estado === 'hecha'; }).length;
+      var pct = mkPct(hechas, all.length);
+      blocks += '<section class="mk-phase" style="--mk-phase:' + App.esc(f.color || '#4EA8DE') + '">' +
+        '<div class="mk-phase-head"><div><div class="mk-kicker">' + App.esc(f.semanas || '') + '</div><h3>' + App.esc(f.nombre) + '</h3>' +
+          '<p>' + App.esc(f.resumen || '') + '</p></div>' +
+          '<div class="mk-phase-progress">' + hechas + '/' + all.length + ' tareas · ' + pct + '%' +
+            '<div class="progress' + (pct >= 100 ? ' good' : '') + '"><span style="width:' + pct + '%"></span></div></div></div>' +
+        items.map(function (t) { return mkTaskHtml(ws, t); }).join('') + '</section>';
+    });
+    if (!visibles) blocks = '<div class="mk-empty">No hay tareas con los filtros seleccionados.</div>';
+    return '<div class="card"><div class="flex between wrap" style="gap:10px;align-items:center">' +
+        '<div><h3 class="card-title">Plan de trabajo · Checklist</h3><p class="card-sub">' + stats.hechas + ' de ' + stats.total + ' tareas completadas · ' + stats.pct + '% de avance</p></div>' +
+        '<button type="button" class="btn btn-primary btn-sm" data-act="mk-new">' + App.icon('add') + 'Nueva tarea</button></div>' +
+      '<div class="mk-task-filters" style="margin-top:12px"><div class="mk-filter-group"><span class="mk-filter-label">Responsable:</span>' + respChips + '</div>' +
+        '<div class="mk-filter-group"><span class="mk-filter-label">Estado:</span>' + estadoChips + '</div></div></div>' +
+      entBanner + blocks;
+  }
+
+  function mkEntregablesHtml(ws) {
+    var cards = ws.entregables.map(function (e) {
+      var info = mkEstadoEntregable(ws, e);
+      var fase = mkFase(ws, e.fase);
+      var estadoTone = info.estado === 'hecho' ? 'success' : info.estado === 'en_progreso' ? 'warn' : 'neutral';
+      var estadoLabel = info.estado === 'hecho' ? 'Completado' : info.estado === 'en_progreso' ? 'En curso' : 'Pendiente';
+      var items = info.tasks.map(function (t) {
+        return '<div class="mk-deliv-item' + (t.estado === 'hecha' ? ' hecha' : '') + '">' +
+          App.icon(t.estado === 'hecha' ? 'check_circle' : 'radio_button_unchecked') +
+          '<span>' + App.esc(t.titulo) + '</span></div>';
+      }).join('') || '<div class="mk-deliv-item">Sin tareas asociadas</div>';
+      return '<div class="mk-deliverable">' +
+        '<div class="flex between wrap" style="gap:8px;align-items:flex-start"><div>' +
+          '<div class="mk-kicker">' + App.esc(fase ? fase.nombre : 'Entregable') + '</div>' +
+          '<h3>' + App.esc(e.titulo) + '</h3></div>' + App.badge(estadoLabel, estadoTone, info.estado === 'hecho' ? 'verified' : 'pending') + '</div>' +
+        '<p>' + App.esc(e.descripcion || '') + '</p>' +
+        '<div class="mk-task-meta">' + mkBadgeResponsable(e.responsable) + App.badge('Entrega: ' + mkFechaCorta(e.fechaLimite), mkVencida({ fechaLimite: e.fechaLimite, estado: info.estado === 'hecho' ? 'hecha' : 'pendiente' }) ? 'danger' : 'neutral', 'event') + '</div>' +
+        '<div class="progress' + (info.pct >= 100 ? ' good' : '') + '"><span style="width:' + info.pct + '%"></span></div>' +
+        '<div class="xs muted">' + info.hechas + ' de ' + info.total + ' tareas · ' + info.pct + '%</div>' +
+        '<div class="mk-deliv-items">' + items + '</div>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="mk-ver-entregable" data-id="' + App.esc(e.id) + '">' + App.icon('checklist') + 'Ver tareas en el plan</button>' +
+      '</div>';
+    }).join('');
+    return '<div class="card"><div><h3 class="card-title">Planificación de entregables</h3>' +
+        '<p class="card-sub">Cada entregable avanza automáticamente cuando marcas sus tareas en el checklist.</p></div></div>' +
+      '<div class="mk-card-list">' + (cards || '<div class="mk-empty">Aún no hay entregables definidos.</div>') + '</div>';
+  }
+
+  function mkMetricasHtml(ws) {
+    var redes = [];
+    ws.metricas.forEach(function (m) { if (redes.indexOf(m.red) === -1) redes.push(m.red); });
+    var summary = redes.map(function (red) {
+      var list = ws.metricas.filter(function (m) { return m.red === red; });
+      var pctSum = 0;
+      list.forEach(function (m) { pctSum += Number(m.meta) > 0 ? Math.min(100, (Number(m.actual) / Number(m.meta)) * 100) : 0; });
+      var prom = list.length ? Math.round(pctSum / list.length) : 0;
+      return '<div class="mk-kpi"><div class="mk-kicker">' + App.esc(red) + '</div><div class="kpi-value">' + prom + '%</div>' +
+        '<div class="progress' + (prom >= 100 ? ' good' : '') + '"><span style="width:' + prom + '%"></span></div>' +
+        '<div class="mk-kpi-foot" style="margin-top:6px">' + list.length + ' indicadores · cumplimiento promedio</div></div>';
+    }).join('');
+    var cards = ws.metricas.map(function (m) {
+      var meta = Number(m.meta) || 0;
+      var actual = Number(m.actual) || 0;
+      var pct = meta > 0 ? Math.min(100, Math.round((actual / meta) * 100)) : 0;
+      var logrado = meta > 0 && actual >= meta;
+      return '<div class="mk-metric"><div class="mk-metric-head"><div><div class="mk-metric-red">' + App.esc(m.red) + '</div>' +
+          '<h3>' + App.esc(m.indicador) + '</h3></div>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="mk-edit-metric" data-id="' + App.esc(m.id) + '">' + App.icon('edit') + 'Actualizar</button></div>' +
+        '<div class="mk-metric-value">' + mkNum(actual) + ' <small>/ ' + mkNum(meta) + ' ' + App.esc(m.unidad || '') + '</small></div>' +
+        '<div class="progress' + (logrado ? ' good' : '') + '"><span style="width:' + pct + '%"></span></div>' +
+        '<div class="flex between" style="gap:8px;align-items:center">' + App.badge(m.periodo || 'Primer mes', 'neutral', 'calendar_month') + App.badge(pct + '% de la meta', logrado ? 'success' : 'warn', logrado ? 'verified' : 'trending_up') + '</div>' +
+        (m.nota ? '<div class="mk-metric-note">' + App.esc(m.nota) + '</div>' : '') + '</div>';
+    }).join('');
+    return '<div class="card"><div class="flex between wrap" style="gap:10px;align-items:center">' +
+        '<div><h3 class="card-title">Métricas de redes sociales</h3><p class="card-sub">Actualicen los valores reales cada viernes y comparen contra la meta del mes.</p></div>' +
+        '<button type="button" class="btn btn-primary btn-sm" data-act="mk-new-metric">' + App.icon('add') + 'Nueva métrica</button></div></div>' +
+      (redes.length ? '<div class="mk-kpi-grid">' + summary + '</div>' : '') +
+      '<div class="mk-metric-grid">' + (cards || '<div class="mk-empty">Aún no hay métricas definidas.</div>') + '</div>';
+  }
+
+  function mkHtml(ws) {
+    var stats = mkResumen(ws);
+    var body = MK.tab === 'plan' ? mkPlanHtml(ws, stats) : MK.tab === 'entregables' ? mkEntregablesHtml(ws) : MK.tab === 'metricas' ? mkMetricasHtml(ws) : mkResumenHtml(ws, stats);
+    return '<div class="mk-wrap">' + mkTabsHtml(ws, stats) + body + '</div>';
+  }
+
+  function mkLineasPaso(texto) {
+    return String(texto || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean)
+      .map(function (l) { return '<div class="mk-step">' + App.esc(l) + '</div>'; }).join('') || '<div class="mk-step">Sin pasos detallados.</div>';
+  }
+
+  function mkOpciones(list, selected) {
+    return list.map(function (o) {
+      var value = typeof o === 'string' ? o : o.value;
+      var label = typeof o === 'string' ? o : o.label;
+      return '<option value="' + App.esc(value) + '"' + (String(value) === String(selected) ? ' selected' : '') + '>' + App.esc(label) + '</option>';
+    }).join('');
+  }
+
+  function mkAbrirTarea(id) {
+    var ws = mkCargar();
+    var t = mkTarea(ws, id);
+    if (!t) return;
+    var fase = mkFase(ws, t.fase);
+    var puedeBorrar = App.can('edit');
+    var entOptions = [{ value: '', label: 'Sin entregable' }].concat(ws.entregables.map(function (e) { return { value: e.id, label: e.titulo }; }));
+    var body = '<div id="mk-task-form" class="flex-col" style="gap:12px">' +
+      '<div class="mk-modal-meta">' + App.badge(fase ? fase.nombre : 'Plan', 'secondary', 'layers') + mkBadgeEstado(t.estado) + mkBadgePrioridad(t.prioridad) + '</div>' +
+      '<div class="mk-step-box"><div class="mk-kicker">Paso a paso</div><div class="mk-steps">' + mkLineasPaso(t.paso) + '</div></div>' +
+      '<div class="mk-form-grid">' +
+        '<label class="field"><span>Estado</span><select name="estado">' + mkOpciones(Object.keys(MK_ESTADOS).map(function (k) { return { value: k, label: MK_ESTADOS[k].label }; }), t.estado || 'pendiente') + '</select></label>' +
+        '<label class="field"><span>Responsable</span><select name="responsable">' + mkOpciones(MK_RESPONSABLES, t.responsable || 'Manuel') + '</select></label>' +
+        '<label class="field"><span>Prioridad</span><select name="prioridad">' + mkOpciones([{ value: 'alta', label: 'Alta' }, { value: 'media', label: 'Media' }, { value: 'baja', label: 'Baja' }], t.prioridad || 'media') + '</select></label>' +
+        '<label class="field"><span>Fecha límite</span><input type="date" name="fechaLimite" value="' + App.esc(t.fechaLimite || '') + '"></label>' +
+        '<label class="field" style="grid-column:1/-1"><span>Entregable al que pertenece</span><select name="entregable">' + mkOpciones(entOptions, t.entregable || '') + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>Nota o avance (opcional)</span><textarea name="nota" rows="3" placeholder="Ej.: Ya se creó la cuenta, falta subir la foto de perfil.">' + App.esc(t.nota || '') + '</textarea></label>' +
+    '</div>';
+    var footer = '<button type="button" class="btn btn-ghost" data-act="close-modal">Cerrar</button>' +
+      (puedeBorrar ? '<button type="button" class="btn btn-danger" data-act="mk-del-task" data-id="' + App.esc(t.id) + '">' + App.icon('delete') + 'Eliminar</button>' : '') +
+      '<button type="button" class="btn btn-primary" data-act="mk-save-task" data-id="' + App.esc(t.id) + '">' + App.icon('save') + 'Guardar cambios</button>';
+    App.modal({ title: t.titulo, size: 'md', body: body, footer: footer });
+  }
+
+  function mkNuevaTarea() {
+    var ws = mkCargar();
+    var fases = ws.fases.map(function (f) { return { value: f.id, label: f.nombre }; });
+    var ents = [{ value: '', label: 'Sin entregable' }].concat(ws.entregables.map(function (e) { return { value: e.id, label: e.titulo }; }));
+    var body = '<div id="mk-task-form" class="flex-col" style="gap:12px">' +
+      '<label class="field"><span>Título de la tarea</span><input name="titulo" maxlength="140" placeholder="Ej.: Diseñar portada de LinkedIn" required></label>' +
+      '<div class="mk-form-grid">' +
+        '<label class="field"><span>Fase</span><select name="fase">' + mkOpciones(fases, ws.fases[0] ? ws.fases[0].id : '') + '</select></label>' +
+        '<label class="field"><span>Responsable</span><select name="responsable">' + mkOpciones(MK_RESPONSABLES, 'Manuel') + '</select></label>' +
+        '<label class="field"><span>Prioridad</span><select name="prioridad">' + mkOpciones([{ value: 'alta', label: 'Alta' }, { value: 'media', label: 'Media' }, { value: 'baja', label: 'Baja' }], 'media') + '</select></label>' +
+        '<label class="field"><span>Fecha límite</span><input type="date" name="fechaLimite" value="' + mkHoyISO() + '"></label>' +
+        '<label class="field" style="grid-column:1/-1"><span>Entregable al que pertenece</span><select name="entregable">' + mkOpciones(ents, '') + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>Paso a paso</span><textarea name="paso" rows="5" placeholder="Escribe un paso por línea. Ej.:&#10;1. Abrir Canva&#10;2. Crear diseño 1080 x 1080"></textarea></label>' +
+    '</div>';
+    App.modal({ title: 'Nueva tarea del checklist', size: 'md', body: body, footer:
+      '<button type="button" class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+      '<button type="button" class="btn btn-primary" data-act="mk-create-task">' + App.icon('add') + 'Agregar tarea</button>' });
+  }
+
+  function mkEditarMetrica(id) {
+    var ws = mkCargar();
+    var m = id ? mkMetrica(ws, id) : null;
+    if (id && !m) return;
+    var esNueva = !m;
+    var data = m || { red: 'Instagram', indicador: '', unidad: '', meta: 0, actual: 0, periodo: 'Primer mes', nota: '' };
+    var body = '<div id="mk-metric-form" class="flex-col" style="gap:12px">' +
+      '<div class="mk-form-grid">' +
+        '<label class="field"><span>Red social</span><select name="red">' + mkOpciones(['Instagram', 'LinkedIn', 'Otra'], data.red || 'Instagram') + '</select></label>' +
+        '<label class="field"><span>Indicador</span><input name="indicador" maxlength="120" value="' + App.esc(data.indicador || '') + '" placeholder="Ej.: Seguidores" required></label>' +
+        '<label class="field"><span>Meta del periodo</span><input type="number" name="meta" min="0" step="1" value="' + (Number(data.meta) || 0) + '"></label>' +
+        '<label class="field"><span>Valor actual</span><input type="number" name="actual" min="0" step="1" value="' + (Number(data.actual) || 0) + '"></label>' +
+        '<label class="field"><span>Unidad</span><input name="unidad" maxlength="80" value="' + App.esc(data.unidad || '') + '" placeholder="seguidores, alcance, contactos…"></label>' +
+        '<label class="field"><span>Periodo</span><input name="periodo" maxlength="60" value="' + App.esc(data.periodo || 'Primer mes') + '"></label>' +
+      '</div>' +
+      '<label class="field"><span>Nota (opcional)</span><textarea name="nota" rows="3">' + App.esc(data.nota || '') + '</textarea></label>' +
+    '</div>';
+    App.modal({ title: esNueva ? 'Nueva métrica' : 'Actualizar métrica', size: 'md', body: body, footer:
+      '<button type="button" class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+      '<button type="button" class="btn btn-primary" data-act="mk-save-metric" data-id="' + App.esc(id || '') + '">' + App.icon('save') + 'Guardar</button>' });
+  }
+
+  Views.marketing = function () {
+    return Promise.resolve(mkHtml(mkCargar()));
+  };
+
+  App.on('mk-tab', function (el) {
+    MK.tab = el.getAttribute('data-tab') || 'resumen';
+    App.render();
+    return undefined;
+  });
+  App.on('mk-filter-resp', function (el) {
+    MK.resp = el.getAttribute('data-resp') || 'todos';
+    App.render();
+    return undefined;
+  });
+  App.on('mk-filter-estado', function (el) {
+    MK.estado = el.getAttribute('data-estado') || 'todos';
+    App.render();
+    return undefined;
+  });
+  App.on('mk-ver-entregable', function (el) {
+    MK.entregable = el.getAttribute('data-id') || '';
+    MK.tab = 'plan';
+    App.render();
+    return undefined;
+  });
+  App.on('mk-clear-entregable', function () {
+    MK.entregable = '';
+    App.render();
+    return undefined;
+  });
+  App.on('mk-refresh', function () {
+    return App.api('statesData').then(function (res) {
+      var sections = (res && res.sections) || {};
+      if (sections.marketingWorkspace) window.__MK_REMOTE = sections.marketingWorkspace;
+      App.toast('Espacio actualizado', 'ok');
+      App.render();
+    }).catch(function (err) { App.toast('No se pudo actualizar: ' + (err.message || err), 'err'); });
+  });
+
+  App.on('mk-toggle', function (el) {
+    var id = el.getAttribute('data-id');
+    var ws = mkCargar();
+    var t = mkTarea(ws, id);
+    if (!t) return undefined;
+    t.estado = t.estado === 'hecha' ? 'pendiente' : 'hecha';
+    el.disabled = true;
+    return mkGuardar(ws).then(function () { App.render(); });
+  });
+
+  App.on('mk-open', function (el) {
+    mkAbrirTarea(el.getAttribute('data-id'));
+    return undefined;
+  });
+
+  App.on('mk-save-task', function (el) {
+    var ws = mkCargar();
+    var t = mkTarea(ws, el.getAttribute('data-id'));
+    var form = document.getElementById('mk-task-form');
+    if (!t || !form) return undefined;
+    var v = App.formValues(form);
+    if (MK_ESTADOS[v.estado]) t.estado = v.estado;
+    if (v.responsable) t.responsable = v.responsable;
+    if (MK_PRIORIDADES[v.prioridad]) t.prioridad = v.prioridad;
+    t.fechaLimite = v.fechaLimite || '';
+    t.nota = v.nota || '';
+    var oldEnt = t.entregable || '';
+    var newEnt = v.entregable || '';
+    if (oldEnt !== newEnt) {
+      if (oldEnt) {
+        var old = mkEntregable(ws, oldEnt);
+        if (old && Array.isArray(old.items)) old.items = old.items.filter(function (x) { return x !== t.id; });
+      }
+      if (newEnt) {
+        var neo = mkEntregable(ws, newEnt);
+        if (neo && Array.isArray(neo.items) && neo.items.indexOf(t.id) === -1) neo.items.push(t.id);
+      }
+      t.entregable = newEnt;
+    }
+    el.disabled = true;
+    return mkGuardar(ws, 'Tarea actualizada').then(function () { App.closeModal(); App.render(); });
+  });
+
+  App.on('mk-del-task', function (el, event) {
+    if (event) event.stopPropagation();
+    var ws = mkCargar();
+    var t = mkTarea(ws, el.getAttribute('data-id'));
+    if (!t) return undefined;
+    App.confirm('Eliminar tarea', 'Se eliminará «' + t.titulo + '» del checklist. Esta acción no se puede deshacer.', 'Eliminar', function () {
+      ws.checklist = ws.checklist.filter(function (x) { return x.id !== t.id; });
+      ws.entregables.forEach(function (e) { if (Array.isArray(e.items)) e.items = e.items.filter(function (x) { return x !== t.id; }); });
+      return mkGuardar(ws, 'Tarea eliminada').then(function () { App.closeModal(); App.render(); });
+    }, true);
+    return undefined;
+  });
+
+  App.on('mk-new', function () { mkNuevaTarea(); return undefined; });
+
+  App.on('mk-create-task', function (el) {
+    var ws = mkCargar();
+    var form = document.getElementById('mk-task-form');
+    if (!form) return undefined;
+    var v = App.formValues(form);
+    var titulo = String(v.titulo || '').trim();
+    if (!titulo) { App.toast('Escribe un título para la tarea', 'warn'); return undefined; }
+    var id = 't' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10);
+    var task = {
+      id: id, fase: v.fase || (ws.fases[0] ? ws.fases[0].id : ''), titulo: titulo,
+      paso: String(v.paso || '').trim(), responsable: v.responsable || 'Manuel', estado: 'pendiente',
+      prioridad: v.prioridad || 'media', fechaLimite: v.fechaLimite || '', entregable: v.entregable || '', nota: ''
+    };
+    ws.checklist.push(task);
+    if (task.entregable) {
+      var e = mkEntregable(ws, task.entregable);
+      if (e) { if (!Array.isArray(e.items)) e.items = []; e.items.push(id); }
+    }
+    el.disabled = true;
+    return mkGuardar(ws, 'Tarea agregada al plan').then(function () { App.closeModal(); MK.tab = 'plan'; App.render(); });
+  });
+
+  App.on('mk-edit-metric', function (el) { mkEditarMetrica(el.getAttribute('data-id')); return undefined; });
+  App.on('mk-new-metric', function () { mkEditarMetrica(''); return undefined; });
+
+  App.on('mk-save-metric', function (el) {
+    var ws = mkCargar();
+    var form = document.getElementById('mk-metric-form');
+    if (!form) return undefined;
+    var v = App.formValues(form);
+    var indicador = String(v.indicador || '').trim();
+    if (!indicador) { App.toast('Escribe el nombre del indicador', 'warn'); return undefined; }
+    var id = el.getAttribute('data-id') || '';
+    var m = id ? mkMetrica(ws, id) : null;
+    if (!m) {
+      m = { id: 'm' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10) };
+      ws.metricas.push(m);
+    }
+    m.red = v.red || 'Instagram';
+    m.indicador = indicador;
+    m.meta = Math.max(0, Number(v.meta) || 0);
+    m.actual = Math.max(0, Number(v.actual) || 0);
+    m.unidad = String(v.unidad || '').trim();
+    m.periodo = String(v.periodo || '').trim() || 'Primer mes';
+    m.nota = String(v.nota || '').trim();
+    el.disabled = true;
+    return mkGuardar(ws, 'Métrica guardada').then(function () { App.closeModal(); MK.tab = 'metricas'; App.render(); });
+  });
+
+  App.on('mk-edit-nota', function () {
+    var ws = mkCargar();
+    var body = '<div id="mk-nota-form" class="flex-col" style="gap:12px">' +
+      '<label class="field"><span>Nota del equipo</span><textarea name="nota" rows="5" placeholder="Acuerdos, enlaces de carpetas o recordatorios del área">' + App.esc(ws.nota || '') + '</textarea></label></div>';
+    App.modal({ title: 'Nota del equipo', size: 'md', body: body, footer:
+      '<button type="button" class="btn btn-ghost" data-act="close-modal">Cancelar</button>' +
+      '<button type="button" class="btn btn-primary" data-act="mk-save-nota">' + App.icon('save') + 'Guardar nota</button>' });
+    return undefined;
+  });
+
+  App.on('mk-save-nota', function () {
+    var ws = mkCargar();
+    var form = document.getElementById('mk-nota-form');
+    if (!form) return undefined;
+    var v = App.formValues(form);
+    ws.nota = String(v.nota || '').trim();
+    return mkGuardar(ws, 'Nota guardada').then(function () { App.closeModal(); App.render(); });
+  });
+})();
+</script>
+
 </body></html>
