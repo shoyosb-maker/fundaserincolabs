@@ -171,7 +171,7 @@ fn seller_roster(conn: &Connection, flag: i64) -> AppResult<Vec<Roster>> {
             let avatar = if avatar_raw.is_empty() { initials_of(&nombre) } else { avatar_raw };
             let area_label_raw = js_or_empty(m.get("areaLabel"));
             let _ = if area_label_raw.is_empty() { area_label(&area).to_string() } else { area_label_raw };
-            out.push(Roster { id: if mid.is_empty() { format!("OWN-{}", norm_key(&nombre).replace(|c: char| !c.is_ascii_alphanumeric(), "-")) } else { mid }, nombre, rol, avatar, meta: num(m.get("meta")), vendedor: area == "ventas", area, user: false });
+            out.push(Roster { id: if mid.is_empty() { owner_slug(&norm_key(&nombre)) } else { mid }, nombre, rol, avatar, meta: num(m.get("meta")), vendedor: area == "ventas", area, user: false });
         }
     }
     Ok(out)
@@ -207,6 +207,21 @@ fn owner_of(conn: &Connection, account: &RowMap, roster: &[Roster]) -> (String, 
     (String::new(), owner)
 }
 
+fn owner_slug(key: &str) -> String {
+    let mut out = String::new();
+    let mut dash = false;
+    for c in key.chars() {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            out.push(c);
+            dash = false;
+        } else if !dash {
+            out.push('-');
+            dash = true;
+        }
+    }
+    format!("OWN-{out}")
+}
+
 fn city_seller_key(name: &str) -> String {
     let k = norm_key(name);
     if k.is_empty() { "sin asignar".to_string() } else { k }
@@ -232,12 +247,12 @@ fn analytics_build(conn: &Connection, actor: Option<&PublicUser>, flag: i64, roo
                 known = Some(found);
             }
         }
-        if let Some(index) = sellers.iter().position(|s| s.id == if known.is_some() { key.clone() } else { format!("OWN-{}", key.replace(|c: char| !c.is_ascii_alphanumeric(), "-")) }) {
+        if let Some(index) = sellers.iter().position(|s| s.id == if known.is_some() { key.clone() } else { owner_slug(&key) }) {
             return index;
         }
         let label = if nombre.is_empty() { "Sin asignar" } else { nombre };
         sellers.push(Seller {
-            id: known.map(|k| k.id.clone()).unwrap_or_else(|| format!("OWN-{}", key.replace(|c: char| !c.is_ascii_alphanumeric(), "-"))),
+            id: known.map(|k| k.id.clone()).unwrap_or_else(|| owner_slug(&key)),
             nombre: known.map(|k| k.nombre.clone()).unwrap_or_else(|| label.to_string()),
             rol: known.map(|k| k.rol.clone()).unwrap_or_default(),
             avatar: known.map(|k| k.avatar.clone()).unwrap_or_else(|| initials_of(label)),
@@ -586,7 +601,14 @@ fn real_team_data(conn: &Connection, actor: Option<&PublicUser>, flag: i64, root
         let nombre = js_or_empty(s.get("nombre"));
         let abiertas = *open_by_owner.get(&sid).or_else(|| open_by_owner.get(&norm_key(&nombre))).unwrap_or(&0);
         let logrado = if area == "direccion" { num(analytics.get("kpis").and_then(|k| k.get("closed"))) } else { num(s.get("logrado")) };
-        members.push(json!({"id": sid, "nombre": nombre, "rol": js_or_empty(s.get("rol")), "avatar": user.map(|u| u.avatar.clone()).unwrap_or_else(|| initials_of(&nombre)),
+        let rol = if !js_or_empty(s.get("rol")).is_empty() {
+            js_or_empty(s.get("rol"))
+        } else if let Some(u) = user {
+            u.rol_label.clone()
+        } else {
+            "Comercial".to_string()
+        };
+        members.push(json!({"id": sid, "nombre": nombre, "rol": rol, "avatar": user.map(|u| u.avatar.clone()).unwrap_or_else(|| initials_of(&nombre)),
             "email": "", "area": area, "areaLabel": label, "vendedor": s.get("esVendedor").and_then(Value::as_bool).unwrap_or(false),
             "meta": num(s.get("meta")), "logrado": logrado, "pct": num(s.get("pct")), "pedidos": num(s.get("pedidos")), "ciudades": num(s.get("ciudades")),
             "abiertas": abiertas, "unidades": 0, "despachos": 0, "envios": 0, "retrasos": 0, "oportunidades": abiertas, "conversion": 0,
@@ -619,7 +641,9 @@ pub fn real_dashboard_data(conn: &Connection, actor: Option<&PublicUser>, flag: 
     let month0 = now.month0() as i32;
     let qmonth = (month0 / 3) * 3;
     let qstart = Utc.with_ymd_and_hms(year, (qmonth + 1) as u32, 1, 0, 0, 0).single().map(|d| d.timestamp_millis()).unwrap_or(0) as f64;
-    let qend = Utc.with_ymd_and_hms(year, (qmonth + 4) as u32, 1, 0, 0, 0).single().map(|d| d.timestamp_millis()).unwrap_or(0) as f64;
+    let qend_year = year + (qmonth + 3) / 12;
+    let qend_month = ((qmonth + 3) % 12 + 1) as u32;
+    let qend = Utc.with_ymd_and_hms(qend_year, qend_month, 1, 0, 0, 0).single().map(|d| d.timestamp_millis()).unwrap_or(0) as f64;
     let parse_ms = |s: &str| -> Option<f64> {
         if s.is_empty() { return None; }
         if let Ok(d) = chrono::DateTime::parse_from_rfc3339(s) { return Some(d.timestamp_millis() as f64); }
@@ -659,7 +683,7 @@ pub fn real_dashboard_data(conn: &Connection, actor: Option<&PublicUser>, flag: 
         let total_m = year * 12 + month0 + offset;
         let y = total_m.div_euclid(12); let m0 = total_m.rem_euclid(12);
         let label = format!("{} {:02}", abbrev[m0 as usize], y.rem_euclid(100));
-        months.push((y, m0 as u32, total_m, label));
+        months.push((y, (m0 + 1) as u32, total_m, label));
     }
     let mut shipment_by_month: HashMap<String, f64> = HashMap::new();
     for d in &won {
