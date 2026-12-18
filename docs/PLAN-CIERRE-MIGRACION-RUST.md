@@ -58,4 +58,6 @@ Estado de partida: Rust es backend paralelo con 135 RPC y 66 pruebas; producció
   con Zig; copia consistente de producción (13.481 cuentas) en
   `/opt/fundaserinco/rust-staging/crm.db`; Rust aislado en 127.0.0.1:8790.
   Verificados health, login admin de prueba, accountsList, analyticsData y assets estáticos sin tocar Node de producción.
-- Smoke staging: 13 RPC de lectura OK; escritura controlada saveDeal persistió y pipelineData la confirmó. 40 lecturas pequeñas concurrentes (8 hilos): 0 errores, total 5.2s, p50 1.1s, máx 1.7s vía túnel SSH. RSS ~299 MB tras carga. Respuestas grandes (accountsList 6.2 MB, reportsData 4.7 MB) tardaron 4.4s/2.1s a través del túnel; medir en localhost del servidor antes de optimizar. Siguiente: prueba visual frontend y perfilado local de respuestas grandes.
+- Smoke staging: 13 RPC de lectura OK; saveDeal controlado persistió. 40 lecturas pequeñas concurrentes (8 hilos): 0 errores vía túnel. RSS ~299 MB tras carga.
+- Medición directa en localhost del servidor: accountsList 0.59s (6.3 MB), reportsData 0.34s (4.8 MB), projectsData 0.33s (1.25 MB), analyticsData 0.56s, pipelineData <1 ms. El túnel SSH explicaba la mayor parte de la latencia de respuestas grandes.
+- Prueba visual frontend en navegador contra Rust staging: login correcto, Centro de mando con datos reales (13.481 clientes), oportunidad de staging visible y pantalla Clientes con listado completo cargada. Sin errores visuales ni de conexión. Túnel y pestaña de prueba cerrados.
