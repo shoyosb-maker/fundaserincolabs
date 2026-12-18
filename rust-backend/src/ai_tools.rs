@@ -492,12 +492,12 @@ async fn post(client: &reqwest::Client, url: &str, key: &str, body: &Value) -> R
     Ok(data)
 }
 
-pub async fn run(conn: &Connection, system: &str, history: &Value, actor: Option<&PublicUser>, root: &Path) -> AppResult<Value> {
+pub async fn run(conn: &Connection, system: &str, history: &Value, actor: Option<&PublicUser>, root: &Path, tier: &str) -> AppResult<Value> {
     let raw = raw_settings(conn); let provider = raw.get("ai_provider").map(String::as_str).filter(|s| !s.is_empty()).unwrap_or("deepseek");
-    if provider == "anthropic" { return run_anthropic(conn, system, history, actor, root, &raw).await; }
+    if provider == "anthropic" { return run_anthropic(conn, system, history, actor, root, &raw, tier).await; }
     let key_name = format!("ai_key_{provider}"); let key = raw.get(&key_name).cloned().unwrap_or_default();
     let url = if provider == "qwen" { format!("{}/chat/completions", crate::ai_core::qwen_base_for(&key, raw.get("qwen_base_url").map(String::as_str).unwrap_or(""))) } else { crate::ai_core::provider_url(provider).to_string() };
-    let model = crate::ai_core::model_for_task(conn, provider, "smart");
+    let model = crate::ai_core::model_for_task(conn, provider, tier);
     let tools = offered(actor);
     let mut messages: Vec<Value> = vec![json!({"role": "system", "content": system})];
     for m in history.as_array().cloned().unwrap_or_default() {
@@ -533,8 +533,8 @@ pub async fn run(conn: &Connection, system: &str, history: &Value, actor: Option
     Err(AppError::bad("La IA superó el máximo de pasos permitido."))
 }
 
-async fn run_anthropic(conn: &Connection, system: &str, history: &Value, actor: Option<&PublicUser>, root: &Path, raw: &std::collections::HashMap<String, String>) -> AppResult<Value> {
-    let key = raw.get("ai_key_anthropic").cloned().unwrap_or_default(); let model = crate::ai_core::model_for_task(conn, "anthropic", "smart");
+async fn run_anthropic(conn: &Connection, system: &str, history: &Value, actor: Option<&PublicUser>, root: &Path, raw: &std::collections::HashMap<String, String>, tier: &str) -> AppResult<Value> {
+    let key = raw.get("ai_key_anthropic").cloned().unwrap_or_default(); let model = crate::ai_core::model_for_task(conn, "anthropic", tier);
     let anthropic_tools: Vec<Value> = offered(actor).into_iter().filter_map(|t| { let f = t.get("function")?; Some(json!({"name": f.get("name")?, "description": f.get("description")?, "input_schema": f.get("parameters")?})) }).collect();
     let mut messages: Vec<Value> = history.as_array().cloned().unwrap_or_default().into_iter().filter_map(|m| { let role = js_or_empty(m.get("role")); let content = js_full_string(m.get("content")).chars().take(4000).collect::<String>(); if (role == "user" || role == "assistant") && !content.is_empty() { Some(json!({"role": role, "content": content})) } else { None } }).collect();
     if messages.is_empty() { return Err(AppError::bad("Escribe un mensaje para la IA")); }

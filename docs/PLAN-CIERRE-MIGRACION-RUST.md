@@ -51,4 +51,7 @@ Estado de partida: Rust es backend paralelo con 135 RPC y 66 pruebas; producció
   Corregida colación española de reportes (primario→acento→mayúsculas).
 - Matriz ampliada: write 6/0 (config Meta, plantilla, oportunidad y pipeline),
   permissions 24/0 (comercial, gerente, admin y 8 RPC por rol) y webhook
-  firmado 2/0 (POST + webhookInfo). Siguiente: IA/proveedor controlado y staging.
+  firmado 2/0 (POST + webhookInfo).
+- Suite IA con proveedor HTTP local: 4/0. Detectadas y corregidas selección
+  de modelo fast/smart y forma de usage del agente. Siguiente: staging Rust
+  con copia de producción (Fase 4).

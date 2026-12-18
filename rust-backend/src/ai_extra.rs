@@ -44,10 +44,11 @@ pub async fn agent(conn: &Connection, payload: &Value, actor: Option<&PublicUser
     let note = if entorno.is_empty() { " [Entorno de datos sin definir: pregunta al usuario si quiere trabajar con datos reales o de simulación.]" } else { "" };
     if !ask_env {
         let sys = format!("{SYSTEM}{note} Entorno activo: {}. Usa las herramientas disponibles cuando necesites datos reales del CRM.", if entorno == "real" { "DATOS REALES" } else { "DATOS DE SIMULACIÓN" });
-        let result = crate::ai_tools::run(conn, &sys, payload.get("history").unwrap_or(&json!([])), actor, root).await?;
+        let result = crate::ai_tools::run(conn, &sys, payload.get("history").unwrap_or(&json!([])), actor, root, tier).await?;
         let steps = result.get("steps").cloned().unwrap_or(json!([]));
-        let usage = json!({"inputTokens": result.get("inputTokens"), "outputTokens": result.get("outputTokens"), "totalTokens": result.get("inputTokens").and_then(Value::as_i64).unwrap_or(0) + result.get("outputTokens").and_then(Value::as_i64).unwrap_or(0)});
-        return Ok(json!({"ok": true, "reply": result.get("reply").cloned().unwrap_or(json!("")), "adjuntos": [], "provider": provider, "providerLabel": label, "model": ai_core::model_for_task(conn, &provider, "smart"), "tier": tier, "tarea": if ask_env { "fast" } else { tier }, "entorno": entorno, "askEnv": false, "steps": steps, "changed": result.get("changed").cloned().unwrap_or(json!(false)), "usage": usage}));
+        let input = result.get("inputTokens").and_then(Value::as_i64).unwrap_or(0); let output = result.get("outputTokens").and_then(Value::as_i64).unwrap_or(0);
+        let usage = json!({"prompt": input, "completion": output});
+        return Ok(json!({"ok": true, "reply": result.get("reply").cloned().unwrap_or(json!("")), "adjuntos": [], "provider": provider, "providerLabel": label, "model": ai_core::model_for_task(conn, &provider, tier), "tier": tier, "tarea": if ask_env { "fast" } else { tier }, "entorno": entorno, "askEnv": false, "steps": steps, "changed": result.get("changed").cloned().unwrap_or(json!(false)), "usage": usage}));
     }
     let res = ai_core::call_text(conn, "agente", &format!("{SYSTEM}{note}"), &prompt, actor).await;
     if !res.get("ok").and_then(Value::as_bool).unwrap_or(false) { return Err(AppError::bad(js_or_empty(res.get("error")))); }

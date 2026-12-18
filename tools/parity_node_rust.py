@@ -3,7 +3,8 @@
 Uso: python tools/parity_node_rust.py [--suite core] [--rust-bin ruta]
 Nunca usa la base real para escritura ni imprime secretos.
 """
-import argparse, base64, hashlib, json, os, shutil, socket, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import argparse, base64, hashlib, json, os, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IGNORED_KEYS = {"actualizado", "updated", "creado", "creado_at", "created_at", "ultima_fecha", "cuando", "generado", "fecha", "ts", "updated_at", "ultimo_acceso", "expira", "timestamp", "keysUpdated", "voiceKeyUpdated", "updated_at", "ahora"}
@@ -71,10 +72,22 @@ def main():
             shutil.copy2(os.path.join(base, "crm.db"), os.path.join(dst, "crm.db"))
             for suffix in ("-wal", "-shm"):
                 if os.path.exists(os.path.join(base, "crm.db" + suffix)): shutil.copy2(os.path.join(base, "crm.db" + suffix), os.path.join(dst, "crm.db" + suffix))
+        ai_port = free_port(); ai_server = None
+        if args.suite == "ai":
+            class StubAI(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    length = int(self.headers.get("Content-Length", "0")); self.rfile.read(length)
+                    body = {"id": "chatcmpl-parity", "object": "chat.completion", "model": "qwen4-max", "choices": [{"index": 0, "message": {"role": "assistant", "content": "Conexión verificada con éxito."}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 12, "completion_tokens": 6, "total_tokens": 18}}
+                    raw = json.dumps(body).encode(); self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+                def log_message(self, *a): pass
+            ai_server = ThreadingHTTPServer(("127.0.0.1", ai_port), StubAI); threading.Thread(target=ai_server.serve_forever, daemon=True).start()
         for dst in (nd, rd):
             c = sqlite3.connect(os.path.join(dst, "crm.db"))
             for k, v in (("meta_app_secret", "parity-webhook-secret"), ("meta_verify_token", "verify-parity"), ("dry_run", "true")):
                 c.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (k, v))
+            if args.suite == "ai":
+                for k, v in (("ai_provider", "qwen"), ("ai_key_qwen", "sk-parity-test-key"), ("qwen_base_url", f"http://127.0.0.1:{ai_port}/v1")):
+                    c.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (k, v))
             c.commit(); c.close()
         pn, pr = free_port(), free_port()
         env_n = {**env, "DB_PATH": os.path.join(nd, "crm.db"), "PORT": str(pn)}
@@ -108,7 +121,10 @@ def main():
             ("metaData", {}),
         ]
         passed = 0; failures = []
-        if args.suite == "webhook":
+        if args.suite == "ai":
+            checks = [("aiTest", {"provider": "qwen", "prompt": "Prueba de conexión"}), ("aiAgent", {"history": [{"role": "user", "content": "Hola"}], "entorno": "real", "attachments": []}),
+                      ("aiClientSummary", {"id": "NO-EXISTE"}), ("aiExtractDocument", {"attachmentId": "NO-EXISTE"})]
+        elif args.suite == "webhook":
             checks = []
             raw_body = json.dumps({"object": "whatsapp_business_account", "entry": [{"id": "WABA1", "changes": [{"field": "messages", "value": {"messaging_product": "whatsapp", "metadata": {"display_phone_number": "573001112233", "phone_number_id": "PHONE1"}, "contacts": [{"profile": {"name": "Cliente Paridad"}, "wa_id": "573001112233"}], "messages": [{"from": "573001112233", "id": "wamid.parity.1", "timestamp": "1700000000", "type": "text", "text": {"body": "Hola paridad"}}]}}]}]}, separators=(",", ":")).encode()
             def wh(port, raw_body):
@@ -164,6 +180,7 @@ def main():
         print(f"\nRESULTADO suite={args.suite}: {passed} PASS / {len(failures)} FAIL")
         sys.exit(1 if failures else 0)
     finally:
+        if 'ai_server' in locals() and ai_server is not None: ai_server.shutdown(); ai_server.server_close()
         for p in procs:
             try: p.terminate(); p.wait(timeout=5)
             except Exception:
