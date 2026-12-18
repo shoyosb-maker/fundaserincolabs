@@ -34,6 +34,15 @@ fn provider_info(key: &str) -> Provider {
     PROVIDERS.iter().copied().find(|p| p.key == key).unwrap_or(PROVIDERS[0])
 }
 
+pub(crate) fn provider_public(key: &str) -> Value {
+    let p = provider_info(key);
+    json!({"key": p.key, "label": p.label})
+}
+
+pub(crate) fn qwen_base_for(key: &str, manual: &str) -> String {
+    qwen_base(key, manual)
+}
+
 fn qwen_base(key: &str, manual: &str) -> String {
     let m = manual.trim().trim_end_matches('/');
     if !m.is_empty() { return m.to_string(); }
@@ -51,7 +60,7 @@ fn model_for(conn: &Connection, provider: &str, tier: &str, override_model: &str
     if !chosen.is_empty() { chosen } else if tier == "smart" { info.smart.to_string() } else { info.fast.to_string() }
 }
 
-async fn call_text(conn: &Connection, purpose: &str, system: &str, user: &str, actor: Option<&PublicUser>) -> Value {
+pub(crate) async fn call_text(conn: &Connection, purpose: &str, system: &str, user: &str, actor: Option<&PublicUser>) -> Value {
     let usage = ai_ops::usage(conn);
     if usage.get("excedido").and_then(Value::as_bool).unwrap_or(false) {
         return json!({"ok": false, "reason": "limite"});

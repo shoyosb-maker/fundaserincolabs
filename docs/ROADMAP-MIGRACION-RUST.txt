@@ -1156,9 +1156,16 @@ FASE 8 (PARCIAL) - IA: 12 DE 14 METODOS PORTADOS
   ai_audit. Aun no se probaron llamadas reales a los proveedores externos.
 - aiMarketStudyRun usa un contexto agregado reducido; falta portar
   buildMarketContext/deterministicMarketStudy completos de Node.
-- PENDIENTES: aiAgent (bucle de herramientas AI_TOOLS/executeAiTool) y
-  transcripcion Qwen ASR/Whisper (transcribeBuffer).
-- Quedan tambien los 8 RPC de Meta/WhatsApp fuera de este alcance.
+- aiAgent y transcribeBuffer implementados en ai_extra.rs (commit
+  siguiente): agente conversacional basico y transcripcion Qwen/Whisper.
+  PENDIENTE: bucle completo de herramientas del agente (steps vacios).
+- meta_ops.rs implementa los 8 RPC de Meta/WhatsApp: metaData,
+  metaSaveConfig, metaSendTemplate, metaSaveTemplate, metaLeadConvert,
+  metaTestConnection, waEmbeddedSignup y deliverChatMessage.
+- Rust registra 135 RPC y cargo test: 63 OK. Los nuevos metodos faltan
+  por validar con paridad contra Node y con credenciales reales de Meta.
+- Procesos asincronicos de webhook (transcribir audios entrantes,
+  refrescar perfiles y responder ordenes por IA) siguen pendientes.
 
 --------------------------------------------------------------------
 FASE 9 - PENDIENTE: CIERRE Y CORTE A PRODUCCION RUST
