@@ -53,5 +53,9 @@ Estado de partida: Rust es backend paralelo con 135 RPC y 66 pruebas; producció
   permissions 24/0 (comercial, gerente, admin y 8 RPC por rol) y webhook
   firmado 2/0 (POST + webhookInfo).
 - Suite IA con proveedor HTTP local: 4/0. Detectadas y corregidas selección
-  de modelo fast/smart y forma de usage del agente. Siguiente: staging Rust
-  con copia de producción (Fase 4).
+  de modelo fast/smart y forma de usage del agente.
+- Fase 4 iniciada en servidor: binario Linux estático x86_64-musl compilado
+  con Zig; copia consistente de producción (13.481 cuentas) en
+  `/opt/fundaserinco/rust-staging/crm.db`; Rust aislado en 127.0.0.1:8790.
+  Verificados health, login admin de prueba, accountsList, analyticsData,
+  assets estáticos y ~5.7 MB RSS sin tocar el servicio Node de producción.
