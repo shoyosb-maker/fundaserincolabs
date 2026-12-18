@@ -6388,7 +6388,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         { type: 'steps', title: 'Consultar el registro de inicios de sesión', items: [
           'Entra a <b>Usuarios → Registro de inicios de sesión</b> (la segunda pestaña).',
           'Verás cada intento con fecha y hora, usuario, resultado, dispositivo e IP. Los fallidos muestran el motivo: clave incorrecta, cuenta inactiva o usuario no registrado.',
-          'Usa los filtros por texto, resultado o rango de fechas, o pulsa <b>Ver intentos</b> en el resumen por usuario.',
+          'Haz clic en <b>Buscar usuario, IP o motivo</b>: se despliega la lista de todos los usuarios del CRM para elegir uno. También puedes escribir una IP, un motivo o un dispositivo y pulsar <b>Filtrar</b> (o Enter) para buscar en todos los registros.',
           'Pulsa <b>Exportar CSV</b> para descargar el historial filtrado y revisarlo en Excel.',
           'Este registro solo lo puede ver el super usuario; ningún otro rol ni colaborador tiene acceso.'
         ] },
@@ -17116,6 +17116,7 @@ window.CITY_TOWERS_MODEL = null;
   var USERS_TAB = 'users';
   var LOGIN_FILTERS = { q: '', resultado: '', desde: '', hasta: '', usuario: '' };
   var LOGIN_CACHE = null;
+  var loginComboBound = false;
   var LOGIN_MOTIVOS = {
     usuario_no_existe: 'Usuario no registrado',
     clave_incorrecta: 'Contraseña incorrecta',
@@ -17154,6 +17155,208 @@ window.CITY_TOWERS_MODEL = null;
   function loginRolLabel(rol) {
     var r = userRole(rol);
     return r ? r.label : (rol || '');
+  }
+
+  function loginNorm(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function loginSugerencias(data) {
+    var out = [];
+    var vistos = {};
+    (USERS_MODEL.users || []).forEach(function (u) {
+      if (!u || !u.usuario) return;
+      var key = String(u.usuario).toLowerCase();
+      if (vistos[key]) return;
+      vistos[key] = true;
+      out.push({
+        usuario: u.usuario,
+        nombre: u.nombre || u.usuario,
+        rol: u.rol || '',
+        rolLabel: u.rolLabel || loginRolLabel(u.rol),
+        avatar: u.avatar || u.nombre || u.usuario,
+        activo: u.activo !== false,
+        registrado: true
+      });
+    });
+    ((data && data.porUsuario) || []).forEach(function (u) {
+      if (!u || !u.usuario) return;
+      var key = String(u.usuario).toLowerCase();
+      if (vistos[key]) return;
+      vistos[key] = true;
+      out.push({
+        usuario: u.usuario,
+        nombre: u.nombre || '',
+        rol: u.rol || '',
+        rolLabel: loginRolLabel(u.rol),
+        avatar: u.nombre || u.usuario,
+        activo: true,
+        registrado: Boolean(u.userId)
+      });
+    });
+    return out;
+  }
+
+  function loginUsuarioEtiqueta(usuario) {
+    var key = String(usuario || '').toLowerCase();
+    var lista = USERS_MODEL.users || [];
+    for (var i = 0; i < lista.length; i++) {
+      if (String(lista[i].usuario || '').toLowerCase() === key) {
+        return (lista[i].nombre || lista[i].usuario) + ' (@' + lista[i].usuario + ')';
+      }
+    }
+    return '@' + usuario;
+  }
+
+  function loginOpcionesHtml(data) {
+    var sugerencias = loginSugerencias(data);
+    var items = sugerencias.map(function (u) {
+      var nombre = u.nombre || u.usuario;
+      var meta = [];
+      if (!u.registrado) meta.push('No registrado');
+      else if (!u.activo) meta.push('Inactivo');
+      var rol = u.rolLabel || loginRolLabel(u.rol);
+      var buscar = loginNorm([u.usuario, nombre, rol, meta.join(' ')].join(' '));
+      var activo = LOGIN_FILTERS.usuario && String(LOGIN_FILTERS.usuario).toLowerCase() === String(u.usuario).toLowerCase();
+      return '<button type="button" class="login-user-option' + (activo ? ' on' : '') + '" role="option" aria-selected="' + (activo ? 'true' : 'false') + '" data-act="login-pick-user" data-usuario="' + App.esc(u.usuario) + '" data-buscar="' + App.esc(buscar) + '">' +
+        App.avatar(u.avatar || nombre, 'sm') +
+        '<span class="login-user-option-main"><span class="login-user-option-name">' + App.esc(nombre) + '</span>' +
+        '<span class="login-user-option-sub">@' + App.esc(u.usuario) + (rol ? ' · ' + App.esc(rol) : '') + (meta.length ? ' · ' + App.esc(meta.join(' · ')) : '') + '</span></span>' +
+        (activo ? App.icon('check') : '') +
+      '</button>';
+    }).join('');
+    return '<button type="button" class="login-user-option login-user-all' + (!LOGIN_FILTERS.usuario && !LOGIN_FILTERS.q ? ' on' : '') + '" role="option" data-act="login-pick-user" data-usuario="" data-buscar="todos los usuarios">' +
+        App.icon('groups') + '<span class="login-user-option-main"><span class="login-user-option-name">Todos los usuarios</span>' +
+        '<span class="login-user-option-sub">Ver todos los intentos sin filtrar por persona</span></span></button>' +
+      '<div class="login-user-sep"></div>' +
+      items +
+      '<div class="login-user-empty" id="login-user-empty" hidden></div>' +
+      '<button type="button" class="login-user-option login-user-free" role="option" id="login-user-free" data-act="login-search-free" hidden>' +
+        App.icon('search') + '<span class="login-user-option-main"><span class="login-user-option-name" id="login-user-free-text">Buscar en todos los campos</span>' +
+        '<span class="login-user-option-sub">Busca el texto en usuario, nombre, IP, motivo o dispositivo</span></span></button>';
+  }
+
+  function loginComboOpen() {
+    var menu = document.getElementById('login-user-menu');
+    var input = document.getElementById('login-user-search');
+    var combo = document.getElementById('login-user-combo');
+    if (!menu) return;
+    menu.hidden = false;
+    if (combo) combo.classList.add('open');
+    if (input) input.setAttribute('aria-expanded', 'true');
+    loginComboFiltrar(input ? input.value : '');
+  }
+
+  function loginComboClose() {
+    var menu = document.getElementById('login-user-menu');
+    var input = document.getElementById('login-user-search');
+    var combo = document.getElementById('login-user-combo');
+    if (menu) menu.hidden = true;
+    if (combo) combo.classList.remove('open');
+    if (input) input.setAttribute('aria-expanded', 'false');
+  }
+
+  function loginComboToggle() {
+    var menu = document.getElementById('login-user-menu');
+    var input = document.getElementById('login-user-search');
+    if (!menu) return;
+    if (menu.hidden) {
+      loginComboOpen();
+      if (input) input.focus();
+    } else {
+      loginComboClose();
+    }
+  }
+
+  function loginComboFiltrar(texto) {
+    var menu = document.getElementById('login-user-menu');
+    if (!menu) return;
+    var raw = String(texto === undefined || texto === null ? '' : texto).trim();
+    var q = loginNorm(raw);
+    var opts = menu.querySelectorAll('.login-user-option');
+    var visibles = 0;
+    Array.prototype.forEach.call(opts, function (btn) {
+      if (btn.classList.contains('login-user-all')) {
+        btn.hidden = Boolean(q);
+        return;
+      }
+      if (btn.classList.contains('login-user-free')) return;
+      var coincide = !q || String(btn.getAttribute('data-buscar') || '').indexOf(q) >= 0;
+      btn.hidden = !coincide;
+      if (coincide) visibles += 1;
+      btn.classList.remove('on');
+      btn.setAttribute('aria-selected', 'false');
+    });
+    var free = document.getElementById('login-user-free');
+    var empty = document.getElementById('login-user-empty');
+    if (free) {
+      free.hidden = !q;
+      var label = document.getElementById('login-user-free-text');
+      if (label) label.textContent = 'Buscar «' + raw + '» en todos los campos';
+    }
+    if (empty) {
+      empty.hidden = !(q && visibles === 0);
+      if (q && visibles === 0) empty.innerHTML = 'No hay usuarios que coincidan con «' + App.esc(raw) + '».';
+    }
+  }
+
+  function loginComboMove(delta) {
+    var menu = document.getElementById('login-user-menu');
+    if (!menu) return;
+    var opts = Array.prototype.filter.call(menu.querySelectorAll('.login-user-option'), function (b) { return !b.hidden; });
+    if (!opts.length) return;
+    var idx = -1;
+    for (var i = 0; i < opts.length; i++) {
+      if (opts[i].classList.contains('on')) { idx = i; break; }
+    }
+    if (idx >= 0) opts[idx].classList.remove('on');
+    var next = idx < 0 ? (delta > 0 ? 0 : opts.length - 1) : (idx + delta + opts.length) % opts.length;
+    opts[next].classList.add('on');
+    if (opts[next].scrollIntoView) opts[next].scrollIntoView({ block: 'nearest' });
+  }
+
+  function loginComboInit() {
+    var input = document.getElementById('login-user-search');
+    if (!input) return;
+    if (!loginComboBound) {
+      loginComboBound = true;
+      document.addEventListener('click', function (ev) {
+        var combo = document.getElementById('login-user-combo');
+        if (!combo) return;
+        if (combo.contains(ev.target)) return;
+        loginComboClose();
+      });
+    }
+    input.addEventListener('focus', function () { loginComboOpen(); });
+    input.addEventListener('click', function () { loginComboOpen(); });
+    input.addEventListener('input', function () { loginComboOpen(); });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        loginComboClose();
+        input.blur();
+        return;
+      }
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        var menu = document.getElementById('login-user-menu');
+        if (menu && menu.hidden) loginComboOpen();
+        loginComboMove(ev.key === 'ArrowDown' ? 1 : -1);
+        return;
+      }
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        var active = document.querySelector('#login-user-menu .login-user-option.on');
+        if (active && !active.hidden) { active.click(); return; }
+        var q = input.value.trim();
+        if (q) {
+          var free = document.getElementById('login-user-free');
+          if (free && !free.hidden) { free.click(); return; }
+        }
+        var button = document.querySelector('[data-act="login-log-filter"]');
+        if (button) button.click();
+      }
+    });
   }
 
   function loginLogCargar(extra) {
@@ -17267,7 +17470,15 @@ window.CITY_TOWERS_MODEL = null;
       '</div>' +
       '<div class="card login-filter-card">' +
         '<div class="login-filter-bar" id="login-filter-form">' +
-          '<label class="field login-q"><span>Buscar</span><input name="q" value="' + App.esc(LOGIN_FILTERS.q) + '" placeholder="Usuario, nombre, IP o motivo" autocomplete="off"></label>' +
+          '<div class="field login-q"><span>Buscar usuario, IP o motivo</span>' +
+            '<div class="login-combo" id="login-user-combo">' +
+              '<div class="login-combo-control">' + App.icon('search') +
+                '<input type="text" id="login-user-search" name="q" value="' + App.esc(LOGIN_FILTERS.q) + '" placeholder="Elige un usuario de la lista o escribe una IP, motivo..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="login-user-menu" aria-autocomplete="list">' +
+                '<button type="button" class="login-combo-toggle" data-act="login-combo-toggle" title="Mostrar lista de usuarios" aria-label="Mostrar lista de usuarios">' + App.icon('expand_more') + '</button>' +
+              '</div>' +
+              '<div class="login-user-menu" id="login-user-menu" role="listbox" hidden>' + loginOpcionesHtml(data) + '</div>' +
+            '</div>' +
+          '</div>' +
           '<label class="field"><span>Resultado</span><select name="resultado">' +
             opt('', 'Todos') + opt('ok', 'Exitosos') + opt('fallido', 'Fallidos') +
           '</select></label>' +
@@ -17282,8 +17493,8 @@ window.CITY_TOWERS_MODEL = null;
       '</div>' +
       (LOGIN_FILTERS.usuario
         ? '<div class="banner info" style="margin-bottom:14px;align-items:center">' + App.icon('manage_accounts') +
-          '<div class="xs grow">Mostrando solo los intentos de <b>@' + App.esc(LOGIN_FILTERS.usuario) + '</b>.</div>' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-act="login-log-clear">Ver todos</button></div>'
+          '<div class="xs grow">Mostrando solo los intentos de <b>' + App.esc(loginUsuarioEtiqueta(LOGIN_FILTERS.usuario)) + '</b>.</div>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="login-pick-user" data-usuario="">' + App.icon('close') + 'Quitar filtro</button></div>'
         : '') +
       '<div class="card">' +
         '<div class="card-head" style="margin-bottom:8px"><div><h3 class="card-title">Intentos de inicio de sesión</h3>' +
@@ -17550,8 +17761,9 @@ window.CITY_TOWERS_MODEL = null;
 
   Views.users = function () {
     if (USERS_TAB === 'login') {
-      return loginLogCargar().then(function (data) {
-        LOGIN_CACHE = data || {};
+      return Promise.all([loginLogCargar(), App.api('usersData')]).then(function (res) {
+        LOGIN_CACHE = res[0] || {};
+        if (res[1]) USERS_MODEL = res[1];
         return loginLogHtml(LOGIN_CACHE);
       });
     }
@@ -17670,6 +17882,8 @@ window.CITY_TOWERS_MODEL = null;
     });
   };
 
+  App.after.users = function () { loginComboInit(); };
+
   App.on('users-tab', function (el) {
     var tab = el.getAttribute('data-tab');
     if (tab !== 'login' && tab !== 'users') return;
@@ -17677,15 +17891,34 @@ window.CITY_TOWERS_MODEL = null;
     App.render();
   });
 
+  App.on('login-combo-toggle', function () {
+    loginComboToggle();
+  });
+
+  App.on('login-pick-user', function (el) {
+    LOGIN_FILTERS.usuario = el.getAttribute('data-usuario') || '';
+    LOGIN_FILTERS.q = '';
+    App.render();
+  });
+
+  App.on('login-search-free', function () {
+    var input = document.getElementById('login-user-search');
+    var q = input ? String(input.value || '').trim() : '';
+    LOGIN_FILTERS.q = q;
+    LOGIN_FILTERS.usuario = '';
+    App.render();
+  });
+
   App.on('login-log-filter', function () {
     var form = document.getElementById('login-filter-form');
     if (!form) return;
     var v = App.formValues(form);
-    LOGIN_FILTERS.q = String(v.q || '').trim();
+    var q = String(v.q || '').trim();
+    LOGIN_FILTERS.q = q;
     LOGIN_FILTERS.resultado = String(v.resultado || '');
     LOGIN_FILTERS.desde = String(v.desde || '');
     LOGIN_FILTERS.hasta = String(v.hasta || '');
-    LOGIN_FILTERS.usuario = String(v.usuario || '').trim();
+    LOGIN_FILTERS.usuario = q ? '' : String(v.usuario || '').trim();
     App.render();
   });
 
@@ -21474,17 +21707,41 @@ window.CITY_TOWERS_MODEL = null;
     .mk-phase-head { flex-direction: column; }
     .mk-phase-progress { text-align: left; width: 100%; }
   }
-  .login-filter-card { padding: 14px 16px; margin-bottom: 14px; }
+  .login-filter-card { padding: 14px 16px; margin-bottom: 14px; position: relative; z-index: 45; }
   .login-filter-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
   .login-filter-bar .field { flex: 1 1 150px; min-width: 140px; }
-  .login-filter-bar .field.login-q { flex: 2 1 240px; }
+  .login-filter-bar .field.login-q { flex: 2 1 260px; }
   .login-filter-actions { display: flex; gap: 8px; align-items: center; padding-bottom: 2px; }
   .login-ua { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .login-reason { margin-top: 4px; }
+  .login-combo { position: relative; }
+  .login-combo-control { display: flex; align-items: center; gap: 6px; background: var(--lowest); border: 1px solid var(--outline-variant); border-radius: var(--radius); padding: 0 6px 0 11px; transition: border-color .15s; }
+  .login-combo-control:focus-within, .login-combo.open .login-combo-control { border-color: var(--primary); }
+  .login-combo-control > .ms { color: var(--on-variant); font-size: 18px; flex: 0 0 auto; }
+  .login-combo-control input[type="text"] { flex: 1; min-width: 0; width: auto; border: 0 !important; background: transparent !important; padding: 9px 0; border-radius: 0; box-shadow: none; color: var(--on-surface); font-size: 13px; }
+  .login-combo-toggle { border: 0; background: transparent; color: var(--on-variant); cursor: pointer; display: flex; align-items: center; padding: 5px; border-radius: 8px; flex: 0 0 auto; }
+  .login-combo-toggle:hover { color: var(--primary); background: var(--high); }
+  .login-combo-toggle .ms { font-size: 20px; transition: transform .15s; }
+  .login-combo.open .login-combo-toggle .ms { transform: rotate(180deg); }
+  .login-user-menu { position: absolute; z-index: 80; top: calc(100% + 6px); left: 0; right: 0; min-width: 280px; max-height: 340px; overflow-y: auto; background: var(--surface); border: 1px solid var(--outline-variant); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .login-user-menu[hidden] { display: none !important; }
+  .login-user-menu [hidden] { display: none !important; }
+  .login-user-option { width: 100%; border: 0; background: transparent; color: inherit; text-align: left; display: flex; align-items: center; gap: 9px; padding: 8px 9px; border-radius: 10px; cursor: pointer; font-family: inherit; }
+  .login-user-option:hover, .login-user-option.on { background: var(--container); }
+  .login-user-option.on { outline: 1px solid var(--primary); }
+  .login-user-option > .ms { font-size: 19px; color: var(--primary); flex: 0 0 auto; }
+  .login-user-option-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .login-user-option-name { font-size: 12.5px; font-weight: 600; }
+  .login-user-option-sub { font-size: 11px; color: var(--on-variant); }
+  .login-user-sep { height: 1px; background: var(--outline-variant); margin: 4px 6px; }
+  .login-user-empty { padding: 8px 10px; font-size: 11.5px; color: var(--on-variant); }
+  .login-user-empty b { color: var(--on-surface); }
+  .login-user-free { border: 1px dashed var(--outline-variant); margin-top: 2px; }
   @media (max-width: 900px) {
     .login-filter-bar .field, .login-filter-bar .field.login-q { flex: 1 1 100%; }
     .login-filter-actions { width: 100%; flex-wrap: wrap; }
     .login-ua { max-width: 180px; }
+    .login-user-menu { min-width: 0; }
   }
 </style>
 <script>
