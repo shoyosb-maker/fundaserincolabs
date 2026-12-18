@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 
 use crate::chats::{js_or_empty, js_full_string, num};
 use crate::error::{AppError, AppResult};
+use crate::quotes;
 use crate::settings::raw_settings;
 use crate::users::{PublicUser, can_access_all, has_perm};
 
@@ -23,6 +24,11 @@ fn rule(name: &str) -> Option<&'static [&'static str]> {
         "eliminar_automatizacion" => Some(&["automations", "delete"]),
         "crear_cuenta" | "actualizar_cuenta" => Some(&["account", "edit"]),
         "crear_oportunidad" | "mover_oportunidad" => Some(&["pipeline", "edit"]),
+        "ver_cuenta" => Some(&["account"]),
+        "crear_cotizacion" | "agregar_concepto_cotizacion" | "actualizar_cotizacion" => Some(&["quotes", "edit"]),
+        "eliminar_cotizacion" => Some(&["quotes", "delete"]),
+        "actualizar_conversacion" | "responder_conversacion" => Some(&["chats", "edit"]),
+        "eliminar_conversacion" => Some(&["chats", "delete"]),
         "listar_bandeja" => Some(&["email"]),
         _ => None,
     }
@@ -37,7 +43,7 @@ fn allowed(actor: Option<&PublicUser>, name: &str) -> bool {
     }
 }
 
-const IMPLEMENTED: [&str; 14] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion"];
+const IMPLEMENTED: [&str; 22] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion"];
 const AUTOMATION_OPS: [&str; 2] = ["activar_automatizacion", "eliminar_automatizacion"];
 
 fn definition(name: &str, description: &str, properties: Value) -> Value {
@@ -62,6 +68,14 @@ pub fn offered(actor: Option<&PublicUser>) -> Vec<Value> {
         definition("crear_automatizacion", "Crea una automatización o secuencia.", json!({"nombre": {"type": "string"}, "flujo": {"type": "string"}, "disparador": {"type": "string"}, "condicion": {"type": "string"}, "accion": {"type": "string"}, "activa": {"type": "boolean"}})),
         definition("activar_automatizacion", "Activa o desactiva una automatización.", json!({"id": {"type": "string"}, "activa": {"type": "boolean"}})),
         definition("eliminar_automatizacion", "Elimina una automatización por ID.", json!({"id": {"type": "string"}})),
+        definition("ver_cuenta", "Consulta el detalle de una cuenta por id.", json!({"id": {"type": "string"}})),
+        definition("crear_cotizacion", "Crea una cotización para una cuenta o cliente.", json!({"cuenta": {"type": "string"}, "accountId": {"type": "string"}, "email": {"type": "string"}, "firmante": {"type": "string"}})),
+        definition("agregar_concepto_cotizacion", "Agrega un concepto o línea a una cotización.", json!({"quoteId": {"type": "string"}, "concepto": {"type": "string"}, "detalle": {"type": "string"}, "cantidad": {"type": "number"}, "precio": {"type": "number"}})),
+        definition("actualizar_cotizacion", "Actualiza descuento, envío, moneda, validez, firmante o cuenta de una cotización.", json!({"id": {"type": "string"}, "descuento": {"type": "number"}, "envio": {"type": "number"}, "moneda": {"type": "string"}, "validez": {"type": "string"}, "firmante": {"type": "string"}, "cuenta": {"type": "string"}})),
+        definition("eliminar_cotizacion", "Elimina una cotización por id.", json!({"id": {"type": "string"}})),
+        definition("responder_conversacion", "Envía una respuesta de texto por el canal de una conversación.", json!({"id": {"type": "string"}, "texto": {"type": "string"}})),
+        definition("actualizar_conversacion", "Actualiza estado o asignación de una conversación.", json!({"id": {"type": "string"}, "estado": {"type": "string"}, "asignado": {"type": "string"}, "cuenta": {"type": "string"}})),
+        definition("eliminar_conversacion", "Elimina una conversación por id.", json!({"id": {"type": "string"}})),
     ];
     all.into_iter().filter(|t| allowed(actor, t["function"]["name"].as_str().unwrap_or(""))).collect()
 }
@@ -88,6 +102,54 @@ fn state_value(conn: &Connection, key: &str) -> Value {
 }
 
 fn norm(v: Option<&Value>) -> String { js_or_empty(v).to_lowercase() }
+
+fn save_chat_state(conn: &Connection, data: &Value, slots: &Value) -> AppResult<()> {
+    for (key, value) in [("chatsData", data), ("chatThreads", slots)] {
+        conn.execute("INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", rusqlite::params![key, value.to_string(), crate::settings::now_iso()])?;
+    }
+    Ok(())
+}
+
+fn conversation_target(conn: &Connection, id: &str) -> Option<(String, String, String)> {
+    let data = state_value(conn, "chatsData");
+    let thread = data.get("threads").and_then(Value::as_array)?.iter().find(|t| js_or_empty(t.get("id")).eq_ignore_ascii_case(id))?.clone();
+    let canal = js_or_empty(thread.get("canal")); let tid = js_or_empty(thread.get("id"));
+    let destino = if canal == "whatsapp" { js_or_empty(thread.get("telefono")).chars().filter(|c| c.is_ascii_digit()).collect() } else { js_or_empty(thread.get("externo_id")) };
+    Some((canal, destino, tid))
+}
+
+fn conversation_append(conn: &Connection, thread_id: &str, canal: &str, texto: &str, envio: &Value) {
+    let mut data = state_value(conn, "chatsData"); let mut slots = state_value(conn, "chatThreads"); let stamp = crate::settings::now_iso();
+    let ok = envio.get("ok") == Some(&Value::Bool(true)); let simulated = envio.get("simulado") == Some(&Value::Bool(true));
+    let estado = if ok && simulated { "simulado" } else if ok { "enviado" } else { "error" };
+    let meta = if ok { if simulated { js_or_empty(envio.get("nota")) } else { String::new() } } else { js_or_empty(envio.get("error")) };
+    let id = format!("MSG-{}", crate::util::base36(chrono::Utc::now().timestamp_millis() as u128).to_uppercase());
+    if let Some(slot) = slots.get_mut(thread_id).and_then(Value::as_object_mut) {
+        if let Some(msgs) = slot.get_mut("messages").and_then(Value::as_array_mut) { msgs.push(json!({"id": id, "conversationId": thread_id, "canal": canal, "direccion": "saliente", "autor": "Agente IA", "texto": texto, "adjunto": "", "externo_msg_id": js_or_empty(envio.get("mensaje_id")), "estado": estado, "fecha": stamp, "meta": meta})); }
+        if let Some(th) = slot.get_mut("thread").and_then(Value::as_object_mut) { th.insert("ultimo".into(), json!(texto.chars().take(120).collect::<String>())); th.insert("ultima_fecha".into(), json!(stamp)); }
+    }
+    if let Some(th) = data.get_mut("threads").and_then(Value::as_array_mut).and_then(|ts| ts.iter_mut().find(|t| js_or_empty(t.get("id")) == thread_id)).and_then(Value::as_object_mut) { th.insert("ultimo".into(), json!(texto.chars().take(120).collect::<String>())); th.insert("ultima_fecha".into(), json!(stamp)); }
+    let _ = save_chat_state(conn, &data, &slots);
+}
+
+fn conversation_update(conn: &Connection, args: &Value) -> AppResult<Value> {
+    let id = arg_text(args, "id"); let mut data = state_value(conn, "chatsData"); let mut slots = state_value(conn, "chatThreads");
+    let Some(index) = data.get("threads").and_then(Value::as_array).and_then(|ts| ts.iter().position(|t| js_or_empty(t.get("id")).eq_ignore_ascii_case(&id))) else { return Ok(json!({"ok": false, "error": "Conversación no encontrada"})); };
+    let tid = js_or_empty(data.pointer(&format!("/threads/{index}/id")));
+    let mut patch = Map::new();
+    if let Some(v) = args.get("estado").filter(|v| !v.is_null()) { patch.insert("estado".into(), json!(arg_text(args, "estado"))); }
+    if let Some(v) = args.get("asignado").filter(|v| !v.is_null()) { patch.insert("asignado".into(), json!(arg_text(args, "asignado"))); }
+    if let Some(v) = args.get("account_id").or_else(|| args.get("cuenta")).filter(|v| !v.is_null()) {
+        let key = js_full_string(Some(v));
+        let acc = conn.query_row("SELECT id, nombre FROM accounts WHERE id = ?", [&key], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).ok().or_else(|| conn.query_row("SELECT id, nombre FROM accounts WHERE nombre = ?", [&key], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).ok());
+        let (aid, anombre) = acc.unwrap_or((String::new(), String::new()));
+        patch.insert("accountId".into(), json!(aid)); patch.insert("cuenta".into(), json!(anombre));
+    }
+    if let Some(t) = data.get_mut("threads").and_then(Value::as_array_mut).and_then(|ts| ts.get_mut(index)).and_then(Value::as_object_mut) { for (k, v) in &patch { t.insert(k.clone(), v.clone()); } }
+    if let Some(t) = slots.get_mut(&tid).and_then(|s| s.get_mut("thread")).and_then(Value::as_object_mut) { for (k, v) in &patch { t.insert(k.clone(), v.clone()); } }
+    save_chat_state(conn, &data, &slots)?;
+    Ok(json!({"ok": true, "id": tid, "cambios": patch}))
+}
 
 fn arg_text(args: &Value, key: &str) -> String { js_full_string(args.get(key)).trim().chars().take(200).collect() }
 
@@ -225,6 +287,38 @@ pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&Publi
                 let rest: Vec<Value> = list.into_iter().filter(|x| js_or_empty(x.get("id")).to_uppercase() != key).collect(); save_automations(conn, &raw, rest)?;
                 Ok(json!({"ok": true, "eliminada": item.get("id"), "nombre": item.get("nombre")}))
             }
+            "ver_cuenta" => {
+                if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la cuenta"})); }
+                crate::accounts::account_detail(conn, args, actor, if demo_only { 0 } else { 1 })
+            }
+            "crear_cotizacion" => quotes::create_quote(conn, args, actor, if demo_only { 0 } else { 1 }),
+            "agregar_concepto_cotizacion" => {
+                let mut p = args.clone();
+                if p.get("quoteId").is_none() { if let Some(id) = p.get("id").cloned() { if let Some(o) = p.as_object_mut() { o.insert("quoteId".into(), id); } } }
+                quotes::add_quote_item(conn, &p, actor, if demo_only { 0 } else { 1 })
+            }
+            "actualizar_cotizacion" => {
+                if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la cotización"})); }
+                quotes::save_quote(conn, args, actor, if demo_only { 0 } else { 1 })
+            }
+            "eliminar_cotizacion" => {
+                if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la cotización"})); }
+                let res = quotes::delete_quote(conn, args, actor, if demo_only { 0 } else { 1 })?;
+                Ok(json!({"ok": true, "eliminada": res.get("eliminada").cloned().unwrap_or(Value::Null), "numero": res.get("numero").cloned().unwrap_or(Value::Null), "cuenta": res.get("cuenta").cloned().unwrap_or(Value::Null)}))
+            }
+            "responder_conversacion" => {
+                let id = arg_text(args, "id"); let texto = js_full_string(args.get("texto")); if id.is_empty() || texto.trim().is_empty() { return Ok(json!({"ok": false, "error": "Faltan id y texto"})); }
+                let target = conversation_target(conn, &id);
+                let Some((canal, destino, thread_id)) = target else { return Ok(json!({"ok": false, "error": "Conversación no encontrada"})); };
+                let envio = match canal.as_str() {
+                    "whatsapp" | "messenger" | "instagram" => { let p = json!({"canal": canal, "destino": destino, "texto": texto}); tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(crate::meta_ops::deliver_chat_message(conn, &p)))? }
+                    _ => json!({"ok": false, "error": "Canal no soportado"}),
+                };
+                conversation_append(conn, &thread_id, &canal, &texto, &envio);
+                Ok(envio)
+            }
+            "actualizar_conversacion" => conversation_update(conn, args),
+            "eliminar_conversacion" => crate::chats::chat_delete(conn, args),
             _ => Ok(json!({"ok": false, "error": "Herramienta no disponible"})),
         }
     })();
