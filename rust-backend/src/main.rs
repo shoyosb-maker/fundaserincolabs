@@ -7,6 +7,7 @@ mod ai_async;
 mod ai_core;
 mod ai_extra;
 mod ai_ops;
+mod ai_tools;
 mod analytics;
 mod api;
 mod attachments;

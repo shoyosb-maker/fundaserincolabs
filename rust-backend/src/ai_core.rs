@@ -43,6 +43,14 @@ pub(crate) fn qwen_base_for(key: &str, manual: &str) -> String {
     qwen_base(key, manual)
 }
 
+pub(crate) fn provider_url(key: &str) -> &'static str {
+    provider_info(key).url
+}
+
+pub(crate) fn model_for_task(conn: &Connection, provider: &str, tier: &str) -> String {
+    model_for(conn, provider, tier, "")
+}
+
 fn qwen_base(key: &str, manual: &str) -> String {
     let m = manual.trim().trim_end_matches('/');
     if !m.is_empty() { return m.to_string(); }
