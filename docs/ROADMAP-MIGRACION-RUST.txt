@@ -32,10 +32,12 @@ Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
 6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (99 metodos RPC y
 rutas HTTP de demos/legales/avatares/archivos/media/webhooks). Dentro de
 7B-2C ya estan completadas y validadas la recuperacion publica de
-contrasena, la gestion/consulta de conversaciones y notificaciones, y la
-base publica de webhooks Meta con recepcion de mensajes. Quedan
-automatizaciones, Meta/WhatsApp, deliverChatMessage, tareas asincronas de
-webhooks y demas pendientes de 7B-2C.
+contrasena, la gestion/consulta de conversaciones y notificaciones, la
+base publica de webhooks Meta con recepcion de mensajes y el procesamiento
+de Lead Ads. Tambien se corrigieron en Node el limite de adjuntos y el
+envio SMTP de recuperacion. Quedan automatizaciones, Meta/WhatsApp,
+deliverChatMessage, tareas asincronas de audio/IA/perfil y demas
+pendientes de 7B-2C.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -746,15 +748,15 @@ Validacion realizada:
 - cargo test OK: 43 pruebas unitarias en total (3 nuevas de attachments).
 - Archivos, procesos y bases temporales eliminados.
 
-Hallazgo importante en Node:
-- server/api.js usa MAX_FILE_BYTES en createAttachment pero no lo declara;
-  en Node sin parche lanza ReferenceError y responde 500, por lo que hoy
-  la subida de adjuntos queda rota en produccion Node. Rust implementa el
-  limite previsto (12 MB, aunque antes aplica el de 3 MB del parser).
-  Para la prueba de paridad se precargo globalThis.MAX_FILE_BYTES con
-  node -r en el proceso Node de test, sin modificar el repositorio ni
-  produccion. Conviene corregir Node antes del corte o adelantar el corte
-  de esta seccion a Rust.
+Hallazgo importante en Node (corregido en commit 46bca75):
+- server/api.js usaba MAX_FILE_BYTES en createAttachment sin declararlo;
+  Node lanzaba ReferenceError y respondia 500, por lo que la subida de
+  adjuntos estaba rota. Rust implementa el limite previsto (12 MB, aunque
+  antes aplica el de 3 MB del parser). Para la prueba de paridad original
+  se precargo globalThis.MAX_FILE_BYTES con node -r en el proceso de test.
+- Correccion: se declaro MAX_FILE_BYTES = 12 * 1024 * 1024 en
+  server/api.js. Validado despues con Node/Rust: createAttachment responde
+  200 en ambos, guarda el adjunto y deleteAttachment lo elimina.
 
 --------------------------------------------------------------------
 FASE 7B-2C (PARCIAL) - RECUPERACION DE CONTRASENA COMPLETADA Y VALIDADA
@@ -802,17 +804,20 @@ Validacion realizada:
 - cargo test OK: 46 pruebas unitarias en total (3 nuevas de password_reset).
 - Archivos, procesos, puertos y bases temporales eliminados.
 
-Hallazgo importante en Node:
-- requestPasswordReset llama emailer.sendMail sin host/usuario/contrasena;
-  al fallar antes de conectar, el .catch(()=>{}) oculta el error y el
-  correo no se envia realmente. Rust implementa el envio previsto usando
-  la configuracion SMTP de settings, de forma asincrona e ignorando
-  errores para no alterar la respuesta publica. En la prueba de paridad se
-  dejo email_pass ausente para que ambos no enviasen correo.
+Hallazgo importante en Node (corregido en commit 46bca75):
+- requestPasswordReset llamaba emailer.sendMail sin host/puerto/usuario/
+  contrasena; al fallar antes de conectar, el .catch(()=>{}) ocultaba el
+  error y el correo no se enviaba realmente. Rust implementa el envio
+  previsto usando la configuracion SMTP de settings, de forma asincrona e
+  ignorando errores para no alterar la respuesta publica. En la prueba de
+  paridad original se dejo email_pass ausente para que ambos no enviasen.
+- Correccion: Node ahora envia host, port (con fallback 465 para Gmail o
+  587 para otros), user, pass, from, fromName, to, subject y text; el
+  envio sigue siendo asincrono y los errores no cambian la respuesta
+  publica. Prueba directa en Node: requestPasswordReset entrega las
+  opciones SMTP completas y genera token en el cuerpo.
 - Node acepta tokens cuya fecha expira no es parseable porque NaN < Date.now()
   es false; Rust replica ese comportamiento.
-- Conviene corregir el envio de correo en Node antes del corte o adelantar
-  el corte de esta seccion a Rust.
 
 --------------------------------------------------------------------
 FASE 7B-2C (PARCIAL 2) - CONVERSACIONES Y NOTIFICACIONES COMPLETADAS
@@ -949,15 +954,91 @@ Validacion realizada:
 - cargo test OK: 54 pruebas unitarias en total (3 nuevas de webhooks).
 - Archivos, procesos, puertos y bases temporales eliminados.
 
+--------------------------------------------------------------------
+FASE 7B-2C (PARCIAL 4) - LEAD ADS Y OPORTUNIDADES COMPLETADOS
+(commit 590f544 en main)
+--------------------------------------------------------------------
+Alcance: los webhooks POST de Meta ya procesan cambios leadgen, guardan
+meta_leads, asignan propietario y crean/actualizan oportunidades.
+Archivos nuevos/modificados:
+- rust-backend/src/meta_ads.rs   (nuevo: parseo field_data, ingestLeadAds,
+                                   propietario fijo/round, autoDeal,
+                                   pipelineData y enriquecimiento Graph)
+- rust-backend/src/webhooks.rs   (pending_leads y procesamiento local o
+                                   asincrono tras registrar el evento)
+- rust-backend/src/main.rs       (mod meta_ads y tokio::spawn cuando hay
+                                   Page Token)
+- rust-backend/src/chats.rs      (helpers JS compartidos pub(crate))
+
+Implementado:
+- Tras contar leads en POST /api/webhooks/meta, si leads > 0 ejecuta
+  ingest_lead_ads sobre data.entry[].changes[] con field === "leadgen".
+- Toma value.leadgen_id como texto; si falta se omite. Si ya existe en
+  meta_leads por leadgen_id no duplica ni modifica el registro.
+- Extrae form_id/form_name/campaign_id/campaign_name/ad_id/ad_name como
+  texto y field_data como campos nombre/email/telefono/ciudad/estado/zip:
+  reconoce full_name/name/nombre, email/correo, phone/telefono/teléfono/
+  whatsapp, city/ciudad, state/estado, zip/postal; valores[0] o value;
+  gana el primer valor no vacio de cada categoria.
+- Inserta meta_leads con id LEAD-<base36><10..99>, owner/deal_id vacios,
+  estado nuevo, raw JSON del value, origen lead_ads, is_demo 0 y created_at.
+- Sin meta_page_token configurado completa en la misma peticion:
+  * Propietario: meta_lead_owner activo si existe; si no, usuarios activos
+    no lectura/invitado ordenados como Node (super primero, nombre NOCASE).
+    meta_lead_owner_mode=round elige indice count(meta_leads) % activos;
+    si no hay activos usa "Sin asignar".
+  * Actualiza los campos y owner del lead.
+  * Si meta_lead_autodeal no es "false", crea OPP-<max+1> en la primera
+    etapa de app_state.pipelineData: cuenta nombre o "Lead Meta", contacto,
+    valor 0, etapa, probabilidad conv, owner, siguiente accion, origen
+    "Meta Lead Ads · campaña" y meta_lead_id/form_name/campaign_name.
+    Recalcula total (redondeo JS), count y totalWeighted, guarda
+    pipelineData y asigna deal_id. Sin stages no crea oportunidad.
+- Con meta_page_token configurado, el webhook responde sin esperar Graph:
+  el handler lanza enrich_async, consulta Graph v21.0 con timeout de 10 s
+  y luego aplica propietario/autoDeal actualizando la base. Los errores de
+  Graph no bloquean ni descartan el lead; se conservan los datos recibidos.
+  La prioridad de campos del payload se mantiene como en Node.
+- La respuesta del webhook conserva leads = cantidad de changes leadgen
+  recibidos (incluidos ids vacios), igual que Node.
+
+Validacion realizada:
+- Paridad Node/Rust sobre copias temporales de crm.db: 20 PASS / 0 FAIL
+  (17 de Lead Ads y 3 de la correccion de adjuntos).
+- Cubiertos: creacion de lead y oportunidad, cambio leadgen con id vacio,
+  duplicado exacto, variantes de field_data con values/value y mayusculas,
+  campos vacios, propietario round con dos leads, propietario fijo,
+  autoDeal=false, lead preexistente intacto y ausencia de pipelineData.
+- Estado SQLite meta_leads y app_state.pipelineData comparado tras cada
+  caso (incluidos total, count, totalWeighted y deal_id).
+- cargo test OK: 56 pruebas unitarias en total (2 nuevas de meta_ads).
+- La rama sin Page Token se valido contra Node; la rama con Graph real no
+  se probo contra Meta en esta suite, solo compilacion y logica local.
+- Archivos, procesos, puertos y bases temporales eliminados.
+
+Nota tecnica:
+- La columna raw de meta_leads guarda el JSON re-serializado por Rust; el
+  orden de claves puede variar frente a Node, pero claves y valores son
+  equivalentes (la paridad comparo el JSON interpretado).
+
+--------------------------------------------------------------------
+CORRECCIONES EN NODE (commit 46bca75 en main)
+--------------------------------------------------------------------
+- server/api.js declara MAX_FILE_BYTES = 12 * 1024 * 1024, eliminando el
+  ReferenceError de createAttachment. Verificado con Node/Rust: subida y
+  borrado de adjunto responden 200.
+- requestPasswordReset ahora pasa configuracion SMTP completa a sendMail:
+  host, port con fallback, user, pass, from, fromName, to, subject y text.
+  Sigue siendo asincrono con .catch(()=>{}). Verificado en Node que emite
+  las opciones completas y el token en el texto del correo.
+- Estos dos fallos quedaron corregidos en el codigo Node y desplegados en
+  produccion tras subir main.
+
 Pendiente de webhooks/Meta fuera de esta subfase:
-- Procesamiento asincrono de Lead Ads (meta.processWebhook): por ahora
-  POST cuenta los cambios leadgen en la respuesta pero no inserta ni
-  enriquece meta_leads ni crea oportunidades. No enviar leads reales hasta
-  portarlo.
 - Transcripcion asincrona de audios de WhatsApp (requiere IA/voz) y
   refresco de perfil Messenger/Instagram via Graph API.
 - Ordenes por WhatsApp a la IA y respuestas salientes automaticas.
-Estas tareas no afectan la ingesta sincronica de mensajes ya validada.
+Estas tareas no afectan la ingesta ni el procesamiento Lead Ads validados.
 
 Pendiente dentro de 7B-2C:
 - Bloqueo de acceso y automatizaciones.
