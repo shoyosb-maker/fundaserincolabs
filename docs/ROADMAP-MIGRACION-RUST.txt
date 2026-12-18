@@ -29,16 +29,17 @@ ESTADO GENERAL
 --------------
 Produccion: Node.js activo y sin cambios de arranque.
 Rust: backend paralelo compilable, con fases 1, 2, 3, 4, 5A, 5B, 6A,
-6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (105 metodos RPC y
+6B, 7A, 7B-1, 7B-2A y 7B-2B completadas y validadas (113 metodos RPC y
 rutas HTTP de demos/legales/avatares/archivos/media/webhooks). Dentro de
 7B-2C/8 ya estan completadas y validadas la recuperacion publica de
 contrasena, la gestion/consulta de conversaciones y notificaciones, la
 base publica de webhooks Meta con recepcion de mensajes, el procesamiento
-de Lead Ads, los reportes de cartera, la importacion CSV y la
-conversion/perdida de prospectos. Tambien se corrigieron en Node el limite
-de adjuntos y el envio SMTP de recuperacion. Quedan automatizaciones,
-Meta/WhatsApp, deliverChatMessage, tareas asincronas de audio/IA/perfil,
-IA/analitica y el cierre a produccion.
+de Lead Ads, los reportes de cartera, la importacion CSV, la
+conversion/perdida de prospectos y el bloque de analitica/dashboards.
+Tambien se corrigieron en Node el limite de adjuntos y el envio SMTP de
+recuperacion. Quedan automatizaciones, Meta/WhatsApp, deliverChatMessage,
+tareas asincronas de audio/IA/perfil, los 14 metodos de IA y el cierre a
+produccion.
 
 --------------------------------------------------------------------
 FASE 1 - COMPLETADA Y COMMITEADA (commit 15a77dc)
@@ -1119,17 +1120,37 @@ Pendiente dentro de 7B-2C:
 - Aceptaciones legales pendientes del roadmap.
 
 --------------------------------------------------------------------
-FASE 8 (PARCIAL) - PENDIENTE: IA Y ANALITICA
+FASE 8 (PARCIAL 6) - ANALITICA, DASHBOARDS Y BUSQUEDA COMPLETADOS
+(commits cade2c8 y 909b03a en main)
 --------------------------------------------------------------------
-- Quedan 30 RPC: 8 de Meta/WhatsApp y 22 de IA/analitica/dashboards.
-- IA: aiConfig, aiSaveConfig, aiAgent, aiTest, transcribeBuffer,
-  aiPriorityPanel, aiSaveScoring, aiClientSummary, aiDailyBrief,
+Alcance: 8 RPC de analitica/dashboards/equipo/audiencia/busqueda global.
+Archivo nuevo: rust-backend/src/analytics.rs
+Metodos: analyticsData, citySales, realDashboardData, realTeamData,
+realMemberProfile, realAudienceData, realGlobalSearch y saveUserQuotas.
+Implementa cartera visible por alcance, roster de usuarios/teamData,
+ventas por zonas/ciudades/canales, forecast mensual, salud de pipeline,
+ficha de miembro, exportacion de audiencia, buscador de cuentas/deals/
+contactos/cotizaciones y actualizacion de cuotas con persistencia.
+
+Validacion:
+- Paridad Node/Rust sobre copias temporales: 25 PASS / 0 FAIL.
+- Cubiertos permisos, alcance de cartera, dashboard real, equipo, ficha
+  propia/ajena, audiencia, busqueda objeto/texto/vacia, cuotas y estado
+  final teamData/auditoria.
+- cargo test OK: 59 pruebas. Commit 909b03a corrige diferencias detectadas
+  (slug OWN-, trimestre fiscal de fin de ano y rol Comercial fallback).
+- Archivos y procesos temporales eliminados.
+
+--------------------------------------------------------------------
+FASE 8 (PARCIAL) - PENDIENTE: 14 METODOS DE IA
+--------------------------------------------------------------------
+- aiConfig, aiSaveConfig, aiAgent, aiTest, transcribeBuffer.
+- aiPriorityPanel, aiSaveScoring, aiClientSummary, aiDailyBrief,
   aiExtractDocument, aiUsageData, aiSaveLimit, aiMarketStudyData,
-  aiMarketStudyRun y rutas/auditoria/herramientas asociadas.
-- Analitica/dashboards: analyticsData, citySales, saveUserQuotas,
-  realDashboardData, realTeamData, realMemberProfile, realAudienceData,
-  realGlobalSearch.
-- Cualquier endpoint restante hasta cubrir todos los metodos RPC de Node.
+  aiMarketStudyRun.
+- Incluye proveedores/modelos/rutas, herramientas del agente, auditoria
+  IA, limites de tokens, estudios de mercado y transcripcion.
+- Quedan tambien los 8 RPC de Meta/WhatsApp fuera de este alcance.
 
 --------------------------------------------------------------------
 FASE 9 - PENDIENTE: CIERRE Y CORTE A PRODUCCION RUST
