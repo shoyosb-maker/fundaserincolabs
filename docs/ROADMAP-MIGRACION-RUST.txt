@@ -1161,10 +1161,10 @@ FASE 8 (PARCIAL) - IA: 12 DE 14 METODOS PORTADOS
   4 herramientas de solo lectura: resumen_negocio, listar_cotizaciones,
   listar_cuentas, analisis_ventas, listar_pipeline, listar_conversaciones,
   listar_equipo, listar_automatizaciones y listar_bandeja.
-- 34 herramientas implementadas, incluyendo actualizar/eliminar oportunidad,
-  ajustar_meta del equipo y enviar_audio (Qwen TTS + adjunto en files).
-- PENDIENTE: despachar/enviar correos y cotizaciones y soporte de
-  herramientas Anthropic. Faltan pruebas reales con proveedores, Meta y CRM.
+- 37 herramientas implementadas: incluye enviar_borrador, enviar_correo y
+  enviar_cotizacion en conexion SQLite aislada para no bloquear la sesion
+  del agente; respetan dry_run/SMTP y auditoria existente.
+- PENDIENTE: soporte de herramientas Anthropic y validacion real integral.
 - meta_ops.rs implementa los 8 RPC de Meta/WhatsApp: metaData,
   metaSaveConfig, metaSendTemplate, metaSaveTemplate, metaLeadConvert,
   metaTestConnection, waEmbeddedSignup y deliverChatMessage.

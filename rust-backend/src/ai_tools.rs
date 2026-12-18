@@ -34,7 +34,8 @@ fn rule(name: &str) -> Option<&'static [&'static str]> {
         "enviar_whatsapp" => Some(&["chats", "edit"]),
         "estado_cotizacion" => Some(&["quotes"]),
         "ajustar_meta" => Some(&["analytics", "edit"]),
-        "crear_borrador_correo" | "actualizar_borrador" | "descartar_borrador" => Some(&["email"]),
+        "crear_borrador_correo" | "actualizar_borrador" | "descartar_borrador" | "enviar_borrador" | "enviar_correo" => Some(&["email"]),
+        "enviar_cotizacion" => Some(&["quotes", "edit"]),
         "listar_bandeja" => Some(&["email"]),
         _ => None,
     }
@@ -49,7 +50,7 @@ fn allowed(actor: Option<&PublicUser>, name: &str) -> bool {
     }
 }
 
-const IMPLEMENTED: [&str; 32] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador", "actualizar_oportunidad", "eliminar_oportunidad", "ajustar_meta", "enviar_audio"];
+const IMPLEMENTED: [&str; 35] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador", "actualizar_oportunidad", "eliminar_oportunidad", "ajustar_meta", "enviar_audio", "enviar_borrador", "enviar_correo", "enviar_cotizacion"];
 const AUTOMATION_OPS: [&str; 2] = ["activar_automatizacion", "eliminar_automatizacion"];
 
 fn definition(name: &str, description: &str, properties: Value) -> Value {
@@ -92,6 +93,9 @@ pub fn offered(actor: Option<&PublicUser>) -> Vec<Value> {
         definition("crear_borrador_correo", "Crea un borrador de correo sin enviarlo.", json!({"para": {"type": "string"}, "asunto": {"type": "string"}, "cuerpo": {"type": "string"}, "contacto": {"type": "string"}, "cuenta": {"type": "string"}, "accountId": {"type": "string"}})),
         definition("actualizar_borrador", "Actualiza un borrador de correo existente.", json!({"id": {"type": "string"}, "para": {"type": "string"}, "asunto": {"type": "string"}, "cuerpo": {"type": "string"}})),
         definition("descartar_borrador", "Descarta un borrador de correo.", json!({"id": {"type": "string"}})),
+        definition("enviar_borrador", "Envía un borrador existente de la Bandeja IA.", json!({"id": {"type": "string"}, "para": {"type": "string"}, "asunto": {"type": "string"}, "cuerpo": {"type": "string"}})),
+        definition("enviar_correo", "Envía un correo real o simulado según configuración SMTP y dry_run.", json!({"para": {"type": "string"}, "cc": {"type": "string"}, "asunto": {"type": "string"}, "cuerpo": {"type": "string"}, "contacto": {"type": "string"}, "cuenta": {"type": "string"}, "accountId": {"type": "string"}})),
+        definition("enviar_cotizacion", "Envía una cotización por correo.", json!({"id": {"type": "string"}, "email": {"type": "string"}, "asunto": {"type": "string"}, "mensaje": {"type": "string"}})),
     ];
     all.into_iter().filter(|t| allowed(actor, t["function"]["name"].as_str().unwrap_or(""))).collect()
 }
@@ -281,6 +285,31 @@ pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&Publi
             "eliminar_oportunidad" => {
                 if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la oportunidad"})); }
                 crate::pipeline::delete_deal(conn, args, actor, root)
+            }
+            "enviar_borrador" | "enviar_correo" | "enviar_cotizacion" => {
+                let config = std::sync::Arc::new(crate::config::Config::from_env());
+                let db = std::sync::Arc::new(crate::db::Db::open(&config.db_path).map_err(|e| AppError::internal(e.to_string()))?);
+                let auth = std::sync::Arc::new(crate::auth::Auth::new(&config.auth_secret, config.auth_ttl_hours));
+                let isolated = crate::state::AppState { config, db, auth, demos: std::sync::Arc::new(crate::demos::DemosState::new()) };
+                if name == "enviar_borrador" {
+                    if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id del correo"})); }
+                    match tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(crate::email::send_draft(&isolated, args))) {
+                        Ok(res) => Ok(json!({"ok": true, "correo": res.get("correo").cloned().unwrap_or(res.clone()), "simulado": res.get("simulated").cloned().unwrap_or(json!(false)), "aviso": res.get("aviso").cloned().unwrap_or(json!(""))})),
+                        Err(e) => Ok(json!({"ok": false, "error": e.message})),
+                    }
+                } else if name == "enviar_correo" {
+                    let mut p = args.clone(); if let Some(o) = p.as_object_mut() { o.insert("origen".into(), json!("ia")); }
+                    match tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(crate::email::enviar_correo(&isolated, &p))) {
+                        Ok(res) => Ok(json!({"ok": true, "correo": res.get("correo").cloned().unwrap_or(Value::Null), "simulado": res.get("simulado").cloned().unwrap_or(json!(false)), "aviso": res.get("aviso").cloned().unwrap_or(json!(""))})),
+                        Err(e) => Ok(json!({"ok": false, "error": e.message})),
+                    }
+                } else {
+                    if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la cotización"})); }
+                    match tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(crate::quotes::send_quote(&isolated, args, actor, if demo_only { 0 } else { 1 }))) {
+                        Ok(res) => Ok(json!({"ok": true, "correo": res.get("correo").cloned().unwrap_or(Value::Null), "simulado": res.get("simulado").cloned().unwrap_or(json!(false)), "aviso": res.get("aviso").cloned().unwrap_or(json!("")), "cotizacion": res.get("quote").cloned().unwrap_or(Value::Null)})),
+                        Err(e) => Ok(json!({"ok": false, "error": e.message})),
+                    }
+                }
             }
             "enviar_audio" => {
                 use base64::Engine;
