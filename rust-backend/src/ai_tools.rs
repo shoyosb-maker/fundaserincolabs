@@ -49,7 +49,7 @@ fn allowed(actor: Option<&PublicUser>, name: &str) -> bool {
     }
 }
 
-const IMPLEMENTED: [&str; 31] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador", "actualizar_oportunidad", "eliminar_oportunidad", "ajustar_meta"];
+const IMPLEMENTED: [&str; 32] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador", "actualizar_oportunidad", "eliminar_oportunidad", "ajustar_meta", "enviar_audio"];
 const AUTOMATION_OPS: [&str; 2] = ["activar_automatizacion", "eliminar_automatizacion"];
 
 fn definition(name: &str, description: &str, properties: Value) -> Value {
@@ -77,6 +77,7 @@ pub fn offered(actor: Option<&PublicUser>) -> Vec<Value> {
         definition("activar_automatizacion", "Activa o desactiva una automatización.", json!({"id": {"type": "string"}, "activa": {"type": "boolean"}})),
         definition("eliminar_automatizacion", "Elimina una automatización por ID.", json!({"id": {"type": "string"}})),
         definition("ajustar_meta", "Fija la meta comercial de un integrante del equipo por id o nombre.", json!({"id": {"type": "string"}, "nombre": {"type": "string"}, "meta": {"type": "number"}})),
+        definition("enviar_audio", "Genera un audio con la voz TTS de Qwen y lo deja como adjunto para escucharlo en el chat.", json!({"texto": {"type": "string"}, "voz": {"type": "string"}})),
         definition("ver_cuenta", "Consulta el detalle de una cuenta por id.", json!({"id": {"type": "string"}})),
         definition("crear_cotizacion", "Crea una cotización para una cuenta o cliente.", json!({"cuenta": {"type": "string"}, "accountId": {"type": "string"}, "email": {"type": "string"}, "firmante": {"type": "string"}})),
         definition("agregar_concepto_cotizacion", "Agrega un concepto o línea a una cotización.", json!({"quoteId": {"type": "string"}, "concepto": {"type": "string"}, "detalle": {"type": "string"}, "cantidad": {"type": "number"}, "precio": {"type": "number"}})),
@@ -281,6 +282,46 @@ pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&Publi
                 if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la oportunidad"})); }
                 crate::pipeline::delete_deal(conn, args, actor, root)
             }
+            "enviar_audio" => {
+                use base64::Engine;
+                let dicho = js_full_string(args.get("texto")).trim().chars().take(1200).collect::<String>();
+                if dicho.is_empty() { return Ok(json!({"ok": false, "error": "Falta el texto del audio."})); }
+                let chat_key = r.get("ai_key_qwen").cloned().unwrap_or_default(); let own = r.get("qwen_voice_key").cloned().unwrap_or_default().trim().to_string();
+                let key = if own.is_empty() { chat_key.clone() } else { own.clone() };
+                if key.trim().is_empty() { return Ok(json!({"ok": false, "error": "Para generar audio se necesita la clave de Qwen en Ajustes → Inteligencia artificial."})); }
+                let token = key.trim().starts_with("sk-sp-");
+                let base = crate::ai_core::qwen_base_for(&key, if own.is_empty() { r.get("qwen_base_url").map(String::as_str).unwrap_or("") } else { "" });
+                let derived = base.trim_start_matches("https://").trim_start_matches("http://").split('/').next().unwrap_or("dashscope-intl.aliyuncs.com");
+                let saved = r.get("qwen_audio_host").map(|s| s.trim()).unwrap_or("");
+                let host = if !saved.is_empty() && !(token && saved == "dashscope-intl.aliyuncs.com") { saved } else { derived };
+                let tts_model = r.get("qwen_tts_model").map(|s| s.trim()).filter(|s| !s.is_empty()).unwrap_or(if token { "qwen-audio-3.0-tts-plus" } else { "qwen-audio-3.1-tts-flash" });
+                let voice = { let v = arg_text(args, "voz"); if v.is_empty() { r.get("qwen_voice").map(String::as_str).filter(|s| !s.is_empty()).unwrap_or("longanhuan_v3.1").to_string() } else { v } };
+                let url = format!("https://{host}/api/v1/services/audio/tts/SpeechSynthesizer");
+                let body = json!({"model": tts_model, "input": {"text": dicho, "voice": voice, "format": "wav", "sample_rate": 24000}});
+                let data = tokio::task::block_in_place(|| {
+                    let handle = tokio::runtime::Handle::current();
+                    handle.block_on(async {
+                        let client = reqwest::Client::builder().timeout(Duration::from_secs(60)).build().map_err(|e| e.to_string())?;
+                        let res = client.post(&url).bearer_auth(&key).json(&body).send().await.map_err(|e| if e.is_timeout() { "Qwen tardó demasiado en responder.".to_string() } else { format!("No se pudo conectar con Qwen: {e}") })?;
+                        let status = res.status(); let raw = res.text().await.unwrap_or_default(); let data: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
+                        if !status.is_success() { return Err(format!("Qwen respondió {}: {}", status.as_u16(), data.get("message").or_else(|| data.pointer("/error/message")).and_then(Value::as_str).unwrap_or("sin detalle"))); }
+                        let audio = data.pointer("/output/audio").cloned().unwrap_or(Value::Null);
+                        let b64 = audio.get("data").or_else(|| audio.get("base64")).and_then(Value::as_str).unwrap_or("");
+                        if !b64.is_empty() { return base64::engine::general_purpose::STANDARD.decode(b64.split_once(',').map(|(_, b)| b).unwrap_or(b64)).map_err(|_| "Qwen devolvió audio inválido.".to_string()); }
+                        let link = audio.get("url").and_then(Value::as_str).unwrap_or(""); if link.is_empty() { return Err("Qwen no devolvió audio.".into()); }
+                        let bin = client.get(link).send().await.map_err(|e| format!("No se pudo descargar el audio generado: {e}"))?;
+                        if !bin.status().is_success() { return Err(format!("No se pudo descargar el audio generado ({}).", bin.status().as_u16())); }
+                        bin.bytes().await.map(|b| b.to_vec()).map_err(|e| format!("No se pudo descargar el audio generado: {e}"))
+                    })
+                });
+                let bytes = match data { Ok(b) if !b.is_empty() => b, Ok(_) => return Ok(json!({"ok": false, "error": "Qwen no devolvió audio."})), Err(e) => return Ok(json!({"ok": false, "error": e})) };
+                let kb = ((bytes.len() as f64) / 1024.0).round() as i64;
+                let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes); let stamp = chrono::Utc::now().timestamp_millis();
+                let files_dir = std::env::var("FILES_DIR").map(std::path::PathBuf::from).unwrap_or_else(|_| root.join("server").join("files"));
+                let created = crate::attachments::create_attachment(conn, &files_dir, &json!({"scope": "ai", "refId": "", "nombre": format!("voz-{stamp}.wav"), "mime": "audio/wav", "data": format!("data:audio/wav;base64,{encoded}")}))?;
+                let adjunto = created.get("attachment").cloned().unwrap_or(created);
+                Ok(json!({"ok": true, "adjunto": adjunto, "aviso": format!("Audio generado ({kb} KB). Ya se puede escuchar en el chat.")}))
+            }
             "ajustar_meta" => {
                 let meta = num(Some(args.get("meta").unwrap_or(&Value::Null))).max(0.0);
                 if meta == 0.0 { return Ok(json!({"ok": false, "error": "Indica la nueva meta (mayor a cero)"})); }
@@ -477,7 +518,7 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         let u = user(json!({"ia": true, "clients": true}));
         let offered_names: Vec<String> = offered(Some(&u)).iter().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str).map(str::to_string)).collect();
-        assert_eq!(offered_names, vec!["resumen_negocio"]);
+        assert_eq!(offered_names, vec!["resumen_negocio", "enviar_audio"]);
         let root = std::path::Path::new(".");
         let denied = execute(&conn, "listar_cuentas", &json!({}), Some(&u), root);
         assert_eq!(denied["ok"], false);
