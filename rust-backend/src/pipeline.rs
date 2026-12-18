@@ -565,6 +565,33 @@ pub fn client_pipeline_move(conn: &Connection, payload: &Value, actor: Option<&P
     }))
 }
 
+pub fn update_deal(conn: &Connection, payload: &Value, actor: Option<&PublicUser>, root: &Path) -> AppResult<Value> {
+    let mut stages = pipeline_state(conn, root)?;
+    let id = p_str(payload, "id");
+    let Some((si, di)) = locate_deal(&stages, &id) else { return Err(AppError::bad("Oportunidad no encontrada")); };
+    let map = stages[si].get_mut("deals").and_then(Value::as_array_mut).and_then(|d| d.get_mut(di)).and_then(Value::as_object_mut).ok_or_else(|| AppError::internal("Oportunidad inválida"))?;
+    for field in ["cuenta", "contacto", "siguiente_accion", "cierre_estimado", "owner", "origen", "notas"] {
+        if payload.get(field).is_some() { map.insert(field.to_string(), json!(p_str(payload, field))); }
+    }
+    if payload.get("valor").is_some() { map.insert("valor".into(), json!(num_value(payload.get("valor")).max(0.0))); }
+    if payload.get("probabilidad").is_some() { map.insert("probabilidad".into(), json!(num_value(payload.get("probabilidad")).clamp(0.0, 100.0))); }
+    let deal = Value::Object(map.clone());
+    pipeline_persist(conn, &stages)?;
+    log_audit(conn, actor, "editar", "oportunidad", &p_str(&deal, "id"), &value_string(deal.get("cuenta")));
+    Ok(json!({"ok": true, "deal": deal}))
+}
+
+pub fn delete_deal(conn: &Connection, payload: &Value, actor: Option<&PublicUser>, root: &Path) -> AppResult<Value> {
+    let mut stages = pipeline_state(conn, root)?;
+    let id = p_str(payload, "id");
+    let Some((si, di)) = locate_deal(&stages, &id) else { return Err(AppError::bad("Oportunidad no encontrada")); };
+    let removed = stages[si].get_mut("deals").and_then(Value::as_array_mut).and_then(|d| if di < d.len() { Some(d.remove(di)) } else { None }).ok_or_else(|| AppError::internal("Oportunidad inválida"))?;
+    pipeline_persist(conn, &stages)?;
+    let deal_id = value_string(removed.get("id")); let cuenta = value_string(removed.get("cuenta"));
+    log_audit(conn, actor, "eliminar", "oportunidad", &deal_id, &cuenta);
+    Ok(json!({"ok": true, "eliminada": deal_id, "cuenta": cuenta}))
+}
+
 fn locate_deal(stages: &[Value], id: &str) -> Option<(usize, usize)> {
     let key = id.trim().to_uppercase();
     for (stage_index, stage) in stages.iter().enumerate() {

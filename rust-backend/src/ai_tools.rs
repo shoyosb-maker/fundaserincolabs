@@ -23,7 +23,8 @@ fn rule(name: &str) -> Option<&'static [&'static str]> {
         "crear_automatizacion" | "activar_automatizacion" => Some(&["automations", "edit"]),
         "eliminar_automatizacion" => Some(&["automations", "delete"]),
         "crear_cuenta" | "actualizar_cuenta" => Some(&["account", "edit"]),
-        "crear_oportunidad" | "mover_oportunidad" => Some(&["pipeline", "edit"]),
+        "crear_oportunidad" | "mover_oportunidad" | "actualizar_oportunidad" => Some(&["pipeline", "edit"]),
+        "eliminar_oportunidad" => Some(&["pipeline", "delete"]),
         "ver_cuenta" => Some(&["account"]),
         "crear_cotizacion" | "agregar_concepto_cotizacion" | "actualizar_cotizacion" => Some(&["quotes", "edit"]),
         "eliminar_cotizacion" => Some(&["quotes", "delete"]),
@@ -47,7 +48,7 @@ fn allowed(actor: Option<&PublicUser>, name: &str) -> bool {
     }
 }
 
-const IMPLEMENTED: [&str; 28] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador"];
+const IMPLEMENTED: [&str; 30] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion", "ver_cuenta", "crear_cotizacion", "agregar_concepto_cotizacion", "actualizar_cotizacion", "eliminar_cotizacion", "actualizar_conversacion", "responder_conversacion", "eliminar_conversacion", "leer_conversacion", "enviar_whatsapp", "estado_cotizacion", "crear_borrador_correo", "actualizar_borrador", "descartar_borrador", "actualizar_oportunidad", "eliminar_oportunidad"];
 const AUTOMATION_OPS: [&str; 2] = ["activar_automatizacion", "eliminar_automatizacion"];
 
 fn definition(name: &str, description: &str, properties: Value) -> Value {
@@ -69,6 +70,8 @@ pub fn offered(actor: Option<&PublicUser>) -> Vec<Value> {
         definition("actualizar_cuenta", "Actualiza campos de una cuenta existente.", json!({"id": {"type": "string"}, "nombre": {"type": "string"}, "email": {"type": "string"}, "telefono": {"type": "string"}, "ciudad": {"type": "string"}, "estado": {"type": "string"}, "contacto": {"type": "string"}})),
         definition("crear_oportunidad", "Crea una oportunidad en el pipeline.", json!({"cuenta": {"type": "string"}, "contacto": {"type": "string"}, "valor": {"type": "number"}, "etapa": {"type": "string"}, "siguiente_accion": {"type": "string"}})),
         definition("mover_oportunidad", "Mueve una oportunidad a otra etapa.", json!({"id": {"type": "string"}, "etapa": {"type": "string"}})),
+        definition("actualizar_oportunidad", "Actualiza cuenta, contacto, valor, probabilidad, siguiente acción, cierre, owner u origen de una oportunidad.", json!({"id": {"type": "string"}, "cuenta": {"type": "string"}, "contacto": {"type": "string"}, "valor": {"type": "number"}, "probabilidad": {"type": "number"}, "siguiente_accion": {"type": "string"}})),
+        definition("eliminar_oportunidad", "Elimina una oportunidad del pipeline.", json!({"id": {"type": "string"}})),
         definition("crear_automatizacion", "Crea una automatización o secuencia.", json!({"nombre": {"type": "string"}, "flujo": {"type": "string"}, "disparador": {"type": "string"}, "condicion": {"type": "string"}, "accion": {"type": "string"}, "activa": {"type": "boolean"}})),
         definition("activar_automatizacion", "Activa o desactiva una automatización.", json!({"id": {"type": "string"}, "activa": {"type": "boolean"}})),
         definition("eliminar_automatizacion", "Elimina una automatización por ID.", json!({"id": {"type": "string"}})),
@@ -266,6 +269,15 @@ pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&Publi
                 if id.is_empty() || etapa.is_empty() { return Ok(json!({"ok": false, "error": "Faltan id y etapa"})); }
                 let res = crate::pipeline::move_deal(conn, &json!({"id": id, "etapa": etapa}), actor, root)?;
                 Ok(json!({"ok": true, "oportunidad": res.get("deal").cloned().unwrap_or(res)}))
+            }
+            "actualizar_oportunidad" => {
+                if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la oportunidad"})); }
+                let res = crate::pipeline::update_deal(conn, args, actor, root)?;
+                Ok(json!({"ok": true, "oportunidad": res.get("deal").cloned().unwrap_or(res)}))
+            }
+            "eliminar_oportunidad" => {
+                if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la oportunidad"})); }
+                crate::pipeline::delete_deal(conn, args, actor, root)
             }
             "crear_automatizacion" => {
                 let nombre = arg_text(args, "nombre"); if nombre.is_empty() { return Ok(json!({"ok": false, "error": "Escribe el nombre de la secuencia"})); }
