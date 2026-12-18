@@ -6766,6 +6766,24 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           '<b>Ajustes → Inteligencia artificial → Abrir chat</b>.' }
       ],
       quick: [{ route: 'settings', label: 'Conectar la IA' }, { route: 'pipeline', label: 'Ir a Pipeline' }]
+    },
+    marketing: {
+      title: 'Marketing y Diseño',
+      icon: 'campaign',
+      kicker: 'Guía de esta pantalla',
+      intro: 'Este espacio concentra el plan de trabajo de redes sociales, los entregables, el checklist paso a paso y las métricas de Fundaserinco. Lo usan Manuel como director y Laura como diseñadora.',
+      blocks: [
+        { type: 'steps', title: 'Cómo trabajar el plan', items: [
+          'Entra a <b>Plan de trabajo</b> y revisa las fases en orden: bases, Instagram, LinkedIn, piezas gráficas y lanzamiento.',
+          'Abre cada tarea para leer el <b>paso a paso</b>; ahí mismo puedes cambiar estado, responsable, prioridad y fecha límite.',
+          'Marca la casilla cuando termines una tarea. El avance se actualiza solo en el resumen y en los entregables.',
+          'En <b>Entregables</b> revisa qué resultado está pendiente y qué tareas le faltan.',
+          'Cada viernes actualiza los valores reales en <b>Métricas</b> para comparar contra la meta del mes.'
+        ] },
+        { type: 'note', text: 'Los cambios se guardan en el servidor del CRM y los ven todas las personas con permiso de Marketing y Diseño.' },
+        { type: 'tip', text: 'Si necesitas una tarea nueva, pulsa <b>Nueva tarea</b>; para sumar un indicador, usa <b>Nueva métrica</b>.' }
+      ],
+      quick: []
     }
   };
 
@@ -6853,6 +6871,10 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
 
   function openWelcome() {
     try { if (localStorage.getItem('lgcrm.guide.welcome') === '1') return; } catch (e) { return; }
+    if (!App.can('dashboard')) {
+      try { localStorage.setItem('lgcrm.guide.welcome', '1'); } catch (e) {}
+      return;
+    }
     App.modal({
       title: 'Bienvenido a Fundaserinco CRM',
       size: 'lg',
