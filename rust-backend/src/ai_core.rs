@@ -245,17 +245,75 @@ pub async fn extract_with_audit(conn: &Connection, payload: &Value, actor: Optio
     Ok(res)
 }
 
+fn market_rows(conn: &Connection, demo: bool) -> Vec<Map<String, Value>> {
+    let Ok(mut stmt) = conn.prepare("SELECT * FROM accounts WHERE is_demo = ?") else { return Vec::new() };
+    let names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let Ok(rows) = stmt.query_map([if demo { 1 } else { 0 }], |r| { let mut m = Map::new(); for (i, n) in names.iter().enumerate() { let v: rusqlite::types::Value = r.get(i)?; m.insert(n.clone(), match v { rusqlite::types::Value::Null => Value::Null, rusqlite::types::Value::Integer(x) => json!(x), rusqlite::types::Value::Real(x) => json!(x), rusqlite::types::Value::Text(s) => json!(s), rusqlite::types::Value::Blob(_) => Value::Null }); } Ok(m) }) else { return Vec::new() };
+    rows.filter_map(Result::ok).collect()
+}
+fn market_groups(rows: &[Map<String, Value>], field: &str, fallback: &str) -> Vec<Value> {
+    let mut counts: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    for r in rows { let raw = js_or_empty(r.get(field)).trim().to_string(); let key = if raw.is_empty() { fallback.to_string() } else { raw }; *counts.entry(key).or_default() += 1; }
+    let mut out: Vec<Value> = counts.into_iter().map(|(nombre, cantidad)| json!({"nombre": nombre, "cantidad": cantidad})).collect();
+    out.sort_by(|a, b| b["cantidad"].as_i64().unwrap_or(0).cmp(&a["cantidad"].as_i64().unwrap_or(0)).then(a["nombre"].as_str().unwrap_or("").cmp(b["nombre"].as_str().unwrap_or("")))); out
+}
+fn market_pct(n: i64, total: i64) -> f64 { if total == 0 { 0.0 } else { (n as f64 / total as f64 * 10000.0).round() / 100.0 } }
+pub(crate) fn build_market_context(conn: &Connection, demo: bool) -> Value {
+    let rows = market_rows(conn, demo); let total = rows.len() as i64;
+    let mut ctx = json!({"generado": now_iso(), "entorno": if demo { "simulacion" } else { "real" }, "totalClientes": total});
+    if total == 0 { return ctx; }
+    let mut frios = 0i64; let mut trabajados = 0i64; let mut clases = [0i64; 4]; let mut sin_clase = 0i64; let mut sin_depto = 0i64; let mut sin_ciudad = 0i64;
+    let mut cob = [0i64; 12]; // industria,nit,web,tel,correo,contacto,direccion,ciudad,depto,gestion,conversaciones,alertas
+    let mut alertas_cel = 0i64; let mut alertas_dup = 0i64; let mut multi = 0i64; let mut origenes = 0i64;
+    for r in &rows {
+        if js_or_empty(r.get("gestion")) == "trabajado" { trabajados += 1; } else { frios += 1; }
+        match js_or_empty(r.get("clasificacion")).trim().to_uppercase().as_str() { "A" => clases[0]+=1, "B" => clases[1]+=1, "C" => clases[2]+=1, "D" => clases[3]+=1, _ => sin_clase+=1 }
+        let non = |k: &str| !js_or_empty(r.get(k)).trim().is_empty();
+        if non("industria") { cob[0]+=1; } if non("tax_id") { cob[1]+=1; } if non("sitio_web") { cob[2]+=1; }
+        if non("telefono") || non("celulares") { cob[3]+=1; } if non("email") || non("correos") { cob[4]+=1; } if non("contacto") { cob[5]+=1; } if non("direccion") { cob[6]+=1; }
+        if non("ciudad") { cob[7]+=1; } else { sin_ciudad+=1; } if non("estado") { cob[8]+=1; } else { sin_depto+=1; }
+        if non("notas") { cob[9]+=1; } if num(r.get("num_conversaciones")) > 0.0 || non("notas") { cob[10]+=1; } if non("alertas") { cob[11]+=1; }
+        let alert = js_or_empty(r.get("alertas")).to_lowercase(); if alert.contains("celular por confirmar") { alertas_cel+=1; } if alert.contains("posible duplicado") { alertas_dup+=1; }
+        let n = num(r.get("num_origenes")); origenes += n as i64; if n > 1.0 { multi+=1; }
+    }
+    let keys = ["conIndustria","conNIT","conSitioWeb","conTelefono","conCorreo","conContacto","conDireccion","conCiudad","conDepartamento","conGestion","conConversaciones","conAlertas"];
+    let mut cobertura = Map::new(); for (i,k) in keys.iter().enumerate() { cobertura.insert(k.to_string(), json!({"cantidad": cob[i], "porcentaje": market_pct(cob[i], total)})); }
+    let estados = market_groups(&rows, "estado_cliente", "Sin dato");
+    let ubicacion = json!({"porDepartamento": market_groups(&rows, "estado", "Sin departamento"), "porCiudad": market_groups(&rows, "ciudad", "Sin ciudad").into_iter().take(25).collect::<Vec<_>>(), "ciudadesDistintas": market_groups(&rows, "ciudad", "").iter().filter(|x| !js_or_empty(x.get("nombre")).is_empty()).count(), "sinDepartamento": sin_depto, "sinCiudad": sin_ciudad});
+    let contactos_total: i64 = rows.iter().filter(|r| !js_or_empty(r.get("contacto")).trim().is_empty()).count() as i64;
+    let actividad: Value = conn.query_row("SELECT COUNT(*), COUNT(DISTINCT account_id) FROM account_interactions", [], |r| Ok(json!({"totalInteracciones": r.get::<_, i64>(0)?, "cuentasConInteracciones": r.get::<_, i64>(1)?, "cuentanComoConversacion": r.get::<_, i64>(0)?, "porTipo": [], "proximosPasosFrecuentes": [], "rangoFechas": {"desde":"", "hasta":""}, "sinFecha": 0}))).unwrap_or_else(|_| json!({"totalInteracciones":0,"cuentasConInteracciones":0,"cuentanComoConversacion":0,"porTipo":[],"proximosPasosFrecuentes":[],"rangoFechas":{"desde":"","hasta":""},"sinFecha":0}));
+    let obj = ctx.as_object_mut().unwrap();
+    obj.insert("gestion".into(), json!({"frios": frios, "trabajados": trabajados, "porcentajeTrabajados": market_pct(trabajados,total)}));
+    obj.insert("clasificacionCuenta".into(), json!({"A":clases[0],"B":clases[1],"C":clases[2],"D":clases[3],"sinClasificar":sin_clase,"porcentajeConClasificacion":market_pct(total-sin_clase,total)}));
+    obj.insert("estadoCliente".into(), Value::Array(estados));
+    obj.insert("coberturaDatos".into(), Value::Object(cobertura));
+    obj.insert("tiposRelacion".into(), Value::Array(market_groups(&rows, "tipo_relacion", "Sin tipo de relación")));
+    obj.insert("industrias".into(), Value::Array(market_groups(&rows, "industria", "Sin industria registrada")));
+    obj.insert("ubicacion".into(), ubicacion);
+    obj.insert("origenDatos".into(), json!({"cuentasConMultifuentes": multi, "cuentasConMultiplesFuentes": multi, "promedioRegistrosOrigen": if total>0 {(origenes as f64/total as f64*100.0).round()/100.0} else {0.0}, "principalesFuentes": market_groups(&rows,"fuentes","Sin fuente")}));
+    obj.insert("alertas".into(), json!({"cuentasConAlertas":cob[11],"porCelularPrefijo606":alertas_cel,"porPosibleDuplicado":alertas_dup}));
+    obj.insert("contactos".into(), json!({"total": contactos_total, "cuentasConContactos": contactos_total, "conCelular": cob[3], "conCorreo": cob[4], "calidadCelular": []}));
+    obj.insert("actividadComercial".into(), actividad);
+    ctx
+}
+fn market_top(c: &Value, path: &str, n: usize, empty: &str, skip: &str) -> String { let s: Vec<String> = c.pointer(path).and_then(Value::as_array).map(|a| a.iter().filter(|x| js_or_empty(x.get("nombre")) != skip).take(n).map(|x| format!("{} ({})", js_or_empty(x.get("nombre")), x["cantidad"])).collect()).unwrap_or_default(); if s.is_empty() { empty.to_string() } else { s.join(", ") } }
+pub(crate) fn deterministic_market_study(c: &Value) -> String {
+    if c["totalClientes"].as_i64().unwrap_or(0) == 0 { return "## Estudio de mercado de la cartera\n\nNo hay clientes cargados en este entorno para analizar.".into(); }
+    let f = |v: &Value| v.as_i64().unwrap_or(0); let cl = &c["clasificacionCuenta"]; let cob = &c["coberturaDatos"]; let total=f(&c["totalClientes"]);
+    let p = market_pct; let pctv = |v: &Value| v.as_f64().unwrap_or(0.0);
+    format!("## Estudio de mercado de la cartera (análisis automático)\n**Universo:** {total} clientes en el entorno {}.\n\n### Composición de la cartera\n- En frío: **{}** ({}%) · Ya trabajados: **{}** ({}%).\n- Clasificación A-D: A {} · B {} · C {} · D {} · sin clasificar {}.\n- Estado del cliente: {}.\n\n### Segmentos por tipo de relación e industria\n- Tipos de relación: {}.\n- Industria registrada en {} clientes ({}%). {}.\n\n### Distribución geográfica\n- Departamentos: {}.\n- Ciudades: {}.\n- Sin departamento: {} · sin ciudad: {}.\n\n### Contactabilidad y calidad de datos\n- Con teléfono/celular: {}% · con correo: {}% · con contacto principal: {}% · con NIT: {}% · con sitio web: {}%.\n- Alertas por revisar: {} cuentas ({} por prefijo 606 y {} por posible duplicado).\n\n### Oportunidades y focos sugeridos (según los datos)\n- Concentrar prospección en sectores y ciudades con mayor volumen.\n- Reactivar clientes en frío con datos de contacto.\n- Cerrar brechas de datos para afinar la segmentación.\n- Revisar cuentas con alertas antes de usarlas en campañas.",
+        js_or_empty(c.get("entorno")), f(&c["gestion"]["frios"]), pctv(&c["gestion"]["frios"].as_f64().map(|_| Value::from(p(f(&c["gestion"]["frios"]),total))).unwrap_or(Value::Null)), f(&c["gestion"]["trabajados"]), pctv(&c["gestion"]["porcentajeTrabajados"]), f(cl.get("A").unwrap_or(&Value::Null)), f(cl.get("B").unwrap_or(&Value::Null)), f(cl.get("C").unwrap_or(&Value::Null)), f(cl.get("D").unwrap_or(&Value::Null)), f(cl.get("sinClasificar").unwrap_or(&Value::Null)), market_top(c,"/estadoCliente",8,"sin datos",""), market_top(c,"/tiposRelacion",10,"sin datos",""), f(&cob["conIndustria"]["cantidad"]), pctv(&cob["conIndustria"]["porcentaje"]), market_top(c,"/industrias",10,"sin industrias registradas","Sin industria registrada"), market_top(c,"/ubicacion/porDepartamento",10,"sin departamentos registrados","Sin departamento"), market_top(c,"/ubicacion/porCiudad",12,"sin ciudades registradas","Sin ciudad"), f(&c["ubicacion"]["sinDepartamento"]), f(&c["ubicacion"]["sinCiudad"]), pctv(&cob["conTelefono"]["porcentaje"]), pctv(&cob["conCorreo"]["porcentaje"]), pctv(&cob["conContacto"]["porcentaje"]), pctv(&cob["conNIT"]["porcentaje"]), pctv(&cob["conSitioWeb"]["porcentaje"]), f(&c["alertas"]["cuentasConAlertas"]), f(&c["alertas"]["porCelularPrefijo606"]), f(&c["alertas"]["porPosibleDuplicado"]))
+}
+
 pub async fn market_study_run(conn: &Connection, actor: Option<&PublicUser>, demo: bool) -> AppResult<Value> {
-    let flag = if demo { 1 } else { 0 };
-    let total: i64 = conn.query_row("SELECT COUNT(*) FROM accounts WHERE is_demo = ?", [flag], |r| r.get(0)).unwrap_or(0);
-    let contexto = json!({"generado": now_iso(), "entorno": if demo { "simulacion" } else { "real" }, "totalClientes": total});
+    let contexto = build_market_context(conn, demo); let total = contexto["totalClientes"].as_i64().unwrap_or(0);
     let mut res = json!({"ok": false, "reason": "sin_datos"});
     if total > 0 {
         let user_content = format!("Datos agregados de la cartera de clientes (JSON):\n{}\n\nElabora el estudio de mercado solicitado con estos datos.", serde_json::to_string_pretty(&contexto).unwrap_or_default());
         res = call_text(conn, "estudio_mercado", "Eres analista de mercado senior, especializado en B2B en Colombia. Elabora un estudio de mercado con los datos entregados.", &user_content, actor).await;
     }
     let ok = res.get("ok").and_then(Value::as_bool).unwrap_or(false) && !json_text(res.get("text").unwrap_or(&Value::Null)).trim().is_empty();
-    let informe = if ok { json_text(res.get("text").unwrap_or(&Value::Null)) } else if total == 0 { "## Estudio de mercado de la cartera\n\nNo hay clientes cargados en este entorno para analizar.".to_string() } else { format!("## Estudio de mercado de la cartera (análisis automático)\n**Universo:** {total} clientes en el entorno {}.", if demo { "simulacion" } else { "real" }) };
+    let informe = if ok { json_text(res.get("text").unwrap_or(&Value::Null)).trim_start_matches("```").trim().trim_start_matches("markdown").trim().trim_end_matches("```").trim().to_string() } else { deterministic_market_study(&contexto) };
     let millis = Utc::now().timestamp_millis() as u128;
     let id = format!("EST-{}", crate::util::base36(millis).to_uppercase());
     let estudio = json!({"id": id, "creado": now_iso(), "creadoPor": actor.map(|u| if !u.nombre.is_empty() { u.nombre.clone() } else if !u.usuario.is_empty() { u.usuario.clone() } else { "Sistema".to_string() }).unwrap_or_else(|| "Sistema".to_string()), "generadoConIA": ok, "proveedor": if ok { raw_settings(conn).get("ai_provider").cloned().unwrap_or_else(|| "deepseek".into()) } else { String::new() }, "modelo": if ok { json_text(res.get("model").unwrap_or(&Value::Null)) } else { String::new() }, "motivo": if ok { String::new() } else if total == 0 { "sin_datos".to_string() } else { js_or_empty(res.get("reason")) }, "error": if ok { String::new() } else { js_or_empty(res.get("error")) }, "informe": informe, "contexto": contexto});

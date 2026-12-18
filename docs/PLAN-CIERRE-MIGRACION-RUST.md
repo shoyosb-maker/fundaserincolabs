@@ -45,5 +45,5 @@ Estado de partida: Rust es backend paralelo con 135 RPC y 66 pruebas; producció
 
 ## Progreso
 - 2026-12-17: plan creado. Línea base: 66 pruebas OK y release compilado.
-- Fase 1: agente con 37 herramientas, envíos, TTS y soporte Anthropic.
-  Falta completar contexto de mercado y validación funcional real; luego Fase 2.
+- Fase 1: agente con 37 herramientas, envíos, TTS, Anthropic y contexto amplio de estudio de mercado con fallback determinista.
+  Falta validación real y paridad exacta del estudio; siguiente hito: arnés Fase 2.

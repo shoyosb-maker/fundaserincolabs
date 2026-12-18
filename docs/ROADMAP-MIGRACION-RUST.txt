@@ -1166,8 +1166,11 @@ FASE 8 (PARCIAL) - IA: 12 DE 14 METODOS PORTADOS
   del agente; respetan dry_run/SMTP y auditoria existente.
 - Agente con function calling para proveedores OpenAI-compatibles y
   Anthropic (Messages API, tool_use/tool_result, hasta 5 pasos, auditoria).
-- PENDIENTE: validacion real integral, contexto completo de estudio de
-  mercado y Fase 2 (paridad automatizada).
+- aiMarketStudyRun construye contexto agregado amplio (gestion, clasificacion,
+  industrias, ubicacion, cobertura, contactos, alertas, actividad) y tiene
+  informe deterministico completo de respaldo.
+- PENDIENTE: paridad exacta del contexto/reporte contra Node, validacion real
+  integral y Fase 2 (arnes automatizado).
 - meta_ops.rs implementa los 8 RPC de Meta/WhatsApp: metaData,
   metaSaveConfig, metaSendTemplate, metaSaveTemplate, metaLeadConvert,
   metaTestConnection, waEmbeddedSignup y deliverChatMessage.
