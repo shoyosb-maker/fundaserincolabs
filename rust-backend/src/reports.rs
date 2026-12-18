@@ -519,7 +519,7 @@ fn collation_units(value: &str) -> Vec<(char, u8, u8)> {
     out
 }
 
-fn locale_compare(left: &str, right: &str) -> Ordering {
+pub(crate) fn locale_compare(left: &str, right: &str) -> Ordering {
     let a = collation_units(left);
     let b = collation_units(right);
     a.cmp(&b).then_with(|| left.cmp(right))

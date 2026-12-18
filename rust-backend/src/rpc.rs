@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::accounts;
 use crate::admin_ops;
+use crate::analytics;
 use crate::agenda;
 use crate::api;
 use crate::attachments;
@@ -22,7 +23,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 105] = [
+pub const IMPLEMENTED: [&str; 113] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -128,6 +129,14 @@ pub const IMPLEMENTED: [&str; 105] = [
     "csvCommit",
     "convertProspect",
     "loseProspect",
+    "analyticsData",
+    "citySales",
+    "saveUserQuotas",
+    "realDashboardData",
+    "realTeamData",
+    "realMemberProfile",
+    "realAudienceData",
+    "realGlobalSearch",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -206,6 +215,11 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "csvTemplate" | "csvPreview" => has_perm(user, "imports"),
         "csvCommit" => can_access_all(user, &["imports", "edit"]),
         "convertProspect" | "loseProspect" => can_access_all(user, &["pipeline", "edit"]),
+        "analyticsData" | "citySales" | "realTeamData" | "realMemberProfile" => has_perm(user, "analytics"),
+        "saveUserQuotas" => can_access_all(user, &["analytics", "edit"]),
+        "realDashboardData" => has_perm(user, "dashboard"),
+        "realAudienceData" => can_access_any(user, &["account", "clients", "chats"]),
+        "realGlobalSearch" => true,
         _ => false,
     }
 }
@@ -339,6 +353,17 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "csvCommit" => reports::csv_commit(conn, payload, actor, flag, &state.config.root_dir),
             "convertProspect" => pipeline::convert_prospect(conn, payload, actor, &state.config.root_dir),
             "loseProspect" => pipeline::lose_prospect(conn, payload, actor, &state.config.root_dir),
+            "analyticsData" => analytics::analytics_data(conn, actor, flag, &state.config.root_dir),
+            "citySales" => analytics::city_sales(conn, actor, flag, &state.config.root_dir),
+            "saveUserQuotas" => analytics::save_user_quotas(conn, payload),
+            "realDashboardData" => analytics::real_dashboard_data(conn, actor, flag, &state.config.root_dir),
+            "realTeamData" => analytics::real_team(conn, actor, flag, &state.config.root_dir),
+            "realMemberProfile" => analytics::real_member_profile(conn, payload, actor, flag, &state.config.root_dir),
+            "realAudienceData" => analytics::real_audience_data(conn, actor, flag),
+            "realGlobalSearch" => match actor {
+                Some(user) => analytics::real_global_search(conn, payload, user, flag),
+                None => Err(AppError::internal("Sesión no válida")),
+            },
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })
