@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::accounts;
 use crate::admin_ops;
+use crate::ai_ops;
 use crate::analytics;
 use crate::agenda;
 use crate::api;
@@ -23,7 +24,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 113] = [
+pub const IMPLEMENTED: [&str; 118] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -137,6 +138,11 @@ pub const IMPLEMENTED: [&str; 113] = [
     "realMemberProfile",
     "realAudienceData",
     "realGlobalSearch",
+    "aiPriorityPanel",
+    "aiSaveScoring",
+    "aiUsageData",
+    "aiSaveLimit",
+    "aiMarketStudyData",
 ];
 
 pub fn is_implemented(method: &str) -> bool {
@@ -220,6 +226,11 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "realDashboardData" => has_perm(user, "dashboard"),
         "realAudienceData" => can_access_any(user, &["account", "clients", "chats"]),
         "realGlobalSearch" => true,
+        "aiPriorityPanel" => can_access_any(user, &["ia", "analytics", "pipeline"]),
+        "aiSaveScoring" => can_access_any(user, &["ia", "edit"]),
+        "aiUsageData" => can_access_any(user, &["ia", "settings", "analytics"]),
+        "aiSaveLimit" => can_access_any(user, &["ia", "settings", "edit"]),
+        "aiMarketStudyData" => can_access_any(user, &["ia", "analytics"]),
         _ => false,
     }
 }
@@ -364,6 +375,11 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
                 Some(user) => analytics::real_global_search(conn, payload, user, flag),
                 None => Err(AppError::internal("Sesión no válida")),
             },
+            "aiPriorityPanel" => ai_ops::priority_panel(conn, payload),
+            "aiSaveScoring" => ai_ops::save_scoring_with_audit(conn, payload, actor),
+            "aiUsageData" => ai_ops::usage_data(conn),
+            "aiSaveLimit" => ai_ops::save_limit(conn, payload, actor),
+            "aiMarketStudyData" => ai_ops::market_study_data(conn),
             _ => Err(AppError::bad(format!("Método no disponible: {method}"))),
         }
     })

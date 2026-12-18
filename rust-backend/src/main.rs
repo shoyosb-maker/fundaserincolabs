@@ -3,6 +3,7 @@
 mod accounts;
 mod admin_ops;
 mod agenda;
+mod ai_ops;
 mod analytics;
 mod api;
 mod attachments;
