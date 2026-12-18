@@ -301,7 +301,7 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
                 tokio::task::block_in_place(|| {
                     let handle = tokio::runtime::Handle::current();
                     match name.as_str() {
-                        "aiAgent" => handle.block_on(ai_extra::agent(conn, payload, Some(user))),
+                        "aiAgent" => { let root = state.config.root_dir.clone(); handle.block_on(ai_extra::agent(conn, payload, Some(user), &root)) },
                         "transcribeBuffer" => handle.block_on(ai_extra::transcribe_buffer(conn, payload)),
                         _ => unreachable!(),
                     }

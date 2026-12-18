@@ -154,7 +154,7 @@ async fn run_command(state: &AppState, task: CommandTask, actor: Option<&crate::
         let dry = state.db.with_conn_app(|c| Ok(raw_settings(c).get("dry_run").map(|v| v != "false").unwrap_or(true))).unwrap_or(true);
         let res = state.db.with_conn_app(|conn| {
             let payload = json!({"history": [{"role": "user", "content": task.texto}], "attachments": [], "entorno": if dry { "simulacion" } else { "real" }});
-            tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(ai_extra::agent(conn, &payload, actor)))
+            tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(ai_extra::agent(conn, &payload, actor, &state.config.root_dir)))
         });
         let reply = match res { Ok(v) => value_text(v.get("reply")).chars().take(3900).collect::<String>(), Err(e) => format!("No pude procesar la orden: {}", e.message) };
         (reply, if dry { "Modo simulación: la respuesta no salió de Meta.".to_string() } else { String::new() }, dry)

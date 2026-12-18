@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
@@ -18,6 +19,10 @@ fn rule(name: &str) -> Option<&'static [&'static str]> {
         "listar_pipeline" => Some(&["pipeline"]),
         "listar_conversaciones" => Some(&["chats"]),
         "listar_automatizaciones" => Some(&["automations"]),
+        "crear_automatizacion" | "activar_automatizacion" => Some(&["automations", "edit"]),
+        "eliminar_automatizacion" => Some(&["automations", "delete"]),
+        "crear_cuenta" | "actualizar_cuenta" => Some(&["account", "edit"]),
+        "crear_oportunidad" | "mover_oportunidad" => Some(&["pipeline", "edit"]),
         "listar_bandeja" => Some(&["email"]),
         _ => None,
     }
@@ -31,6 +36,9 @@ fn allowed(actor: Option<&PublicUser>, name: &str) -> bool {
         Some(keys) => can_access_all(user, keys),
     }
 }
+
+const IMPLEMENTED: [&str; 14] = ["resumen_negocio", "listar_cotizaciones", "listar_cuentas", "analisis_ventas", "listar_pipeline", "listar_conversaciones", "listar_equipo", "listar_automatizaciones", "listar_bandeja", "crear_cuenta", "actualizar_cuenta", "crear_oportunidad", "mover_oportunidad", "crear_automatizacion"];
+const AUTOMATION_OPS: [&str; 2] = ["activar_automatizacion", "eliminar_automatizacion"];
 
 fn definition(name: &str, description: &str, properties: Value) -> Value {
     json!({"type": "function", "function": {"name": name, "description": description, "parameters": {"type": "object", "properties": properties}}})
@@ -47,6 +55,13 @@ pub fn offered(actor: Option<&PublicUser>) -> Vec<Value> {
         definition("listar_equipo", "Lista el equipo comercial y sus métricas.", json!({})),
         definition("listar_automatizaciones", "Lista automatizaciones configuradas.", json!({})),
         definition("listar_bandeja", "Lista correos de la bandeja.", json!({"limite": {"type": "number"}})),
+        definition("crear_cuenta", "Crea una cuenta o cliente del CRM.", json!({"nombre": {"type": "string"}, "email": {"type": "string"}, "telefono": {"type": "string"}, "ciudad": {"type": "string"}, "estado": {"type": "string"}, "contacto": {"type": "string"}, "industria": {"type": "string"}})),
+        definition("actualizar_cuenta", "Actualiza campos de una cuenta existente.", json!({"id": {"type": "string"}, "nombre": {"type": "string"}, "email": {"type": "string"}, "telefono": {"type": "string"}, "ciudad": {"type": "string"}, "estado": {"type": "string"}, "contacto": {"type": "string"}})),
+        definition("crear_oportunidad", "Crea una oportunidad en el pipeline.", json!({"cuenta": {"type": "string"}, "contacto": {"type": "string"}, "valor": {"type": "number"}, "etapa": {"type": "string"}, "siguiente_accion": {"type": "string"}})),
+        definition("mover_oportunidad", "Mueve una oportunidad a otra etapa.", json!({"id": {"type": "string"}, "etapa": {"type": "string"}})),
+        definition("crear_automatizacion", "Crea una automatización o secuencia.", json!({"nombre": {"type": "string"}, "flujo": {"type": "string"}, "disparador": {"type": "string"}, "condicion": {"type": "string"}, "accion": {"type": "string"}, "activa": {"type": "boolean"}})),
+        definition("activar_automatizacion", "Activa o desactiva una automatización.", json!({"id": {"type": "string"}, "activa": {"type": "boolean"}})),
+        definition("eliminar_automatizacion", "Elimina una automatización por ID.", json!({"id": {"type": "string"}})),
     ];
     all.into_iter().filter(|t| allowed(actor, t["function"]["name"].as_str().unwrap_or(""))).collect()
 }
@@ -74,8 +89,26 @@ fn state_value(conn: &Connection, key: &str) -> Value {
 
 fn norm(v: Option<&Value>) -> String { js_or_empty(v).to_lowercase() }
 
-pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&PublicUser>) -> Value {
-    if !READONLY.contains(&name) { return json!({"ok": false, "error": "Herramienta no disponible en el agente Rust"}); }
+fn arg_text(args: &Value, key: &str) -> String { js_full_string(args.get(key)).trim().chars().take(200).collect() }
+
+fn save_automations(conn: &Connection, raw: &Value, list: Vec<Value>) -> AppResult<()> {
+    let mut next = raw.as_object().cloned().unwrap_or_default();
+    let activas = list.iter().filter(|x| x.get("activa").map(|v| crate::users::js_truthy(Some(v))).unwrap_or(false)).count();
+    let mut kpis = raw.get("kpis").and_then(Value::as_object).cloned().unwrap_or_default();
+    kpis.insert("activas".into(), json!(activas)); kpis.insert("total".into(), json!(list.len()));
+    next.insert("automations".into(), Value::Array(list)); next.insert("kpis".into(), Value::Object(kpis));
+    conn.execute("INSERT INTO app_state (key, value, updated_at) VALUES ('automationsData', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", rusqlite::params![Value::Object(next).to_string(), crate::settings::now_iso()])?;
+    Ok(())
+}
+
+fn automations(conn: &Connection) -> (Value, Vec<Value>) {
+    let raw = state_value(conn, "automationsData");
+    let list = raw.get("automations").and_then(Value::as_array).cloned().unwrap_or_default();
+    (raw, list)
+}
+
+pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&PublicUser>, root: &Path) -> Value {
+    if !IMPLEMENTED.contains(&name) && !AUTOMATION_OPS.contains(&name) { return json!({"ok": false, "error": "Herramienta no disponible en el agente Rust"}); }
     if !allowed(actor, name) { return json!({"ok": false, "error": "Tu usuario no tiene permiso para esa acción"}); }
     let result: AppResult<Value> = (|| {
         let r = raw_settings(conn);
@@ -142,6 +175,56 @@ pub fn execute(conn: &Connection, name: &str, args: &Value, actor: Option<&Publi
                 let list: Vec<Value> = rows.into_iter().map(|e| json!({"id": e.get("id"), "para": e.get("para"), "asunto": e.get("asunto"), "estado": e.get("estado"), "cuenta": e.get("cuenta"), "creado": e.get("creado")})).collect();
                 Ok(json!({"ok": true, "total": list.len(), "correos": list, "modo": if demo_only { "real" } else { "simulacion" }}))
             }
+            "crear_cuenta" => {
+                let res = crate::accounts::create_account(conn, args, actor, if demo_only { 0 } else { 1 })?;
+                Ok(json!({"ok": true, "cuenta": res.get("account").cloned().unwrap_or(res)}))
+            }
+            "actualizar_cuenta" => {
+                if arg_text(args, "id").is_empty() { return Ok(json!({"ok": false, "error": "Falta el id de la cuenta"})); }
+                let res = crate::accounts::update_account(conn, args, actor, if demo_only { 0 } else { 1 })?;
+                Ok(json!({"ok": true, "cuenta": res.get("account").cloned().unwrap_or(res)}))
+            }
+            "crear_oportunidad" => {
+                if arg_text(args, "cuenta").is_empty() { return Ok(json!({"ok": false, "error": "Falta el nombre de la cuenta"})); }
+                let res = crate::pipeline::save_deal(conn, args, actor, root)?;
+                Ok(json!({"ok": true, "oportunidad": res.get("deal").cloned().unwrap_or(res)}))
+            }
+            "mover_oportunidad" => {
+                let id = arg_text(args, "id"); let etapa = arg_text(args, "etapa");
+                if id.is_empty() || etapa.is_empty() { return Ok(json!({"ok": false, "error": "Faltan id y etapa"})); }
+                let res = crate::pipeline::move_deal(conn, &json!({"id": id, "etapa": etapa}), actor, root)?;
+                Ok(json!({"ok": true, "oportunidad": res.get("deal").cloned().unwrap_or(res)}))
+            }
+            "crear_automatizacion" => {
+                let nombre = arg_text(args, "nombre"); if nombre.is_empty() { return Ok(json!({"ok": false, "error": "Escribe el nombre de la secuencia"})); }
+                let (raw, mut list) = automations(conn);
+                let max = list.iter().filter_map(|x| js_or_empty(x.get("id")).chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse::<i64>().ok()).max().unwrap_or(4000);
+                let id = if list.is_empty() { "AUT-4001".to_string() } else { format!("AUT-{}", max + 1) };
+                let options = raw.get("options").cloned().unwrap_or(json!({}));
+                let first = |key: &str| options.get(key).and_then(Value::as_array).and_then(|a| a.first()).cloned().unwrap_or_else(|| json!(""));
+                let field = |key: &str, fallback: String| { let v = arg_text(args, key); if v.is_empty() { fallback } else { v } };
+                let defaults = crate::settings::brand_seed(root);
+                let flow_default = defaults.get("flows").and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_str).unwrap_or("B2B Ciclo Largo").to_string();
+                let activa = args.get("activa").map(|v| if v.is_null() { true } else { crate::users::js_truthy(Some(v)) }).unwrap_or(true);
+                let record = json!({"id": id, "nombre": nombre, "flujo": field("flujo", flow_default), "disparador": field("disparador", first("triggers").as_str().unwrap_or("").to_string()), "condicion": field("condicion", first("tones").as_str().unwrap_or("").to_string()), "accion": field("accion", first("actions").as_str().unwrap_or("").to_string()), "activa": activa, "cuentas": 0, "ejecuciones": 0, "metrica": "Sin ejecuciones"});
+                list.insert(0, record.clone()); save_automations(conn, &raw, list)?;
+                Ok(json!({"ok": true, "automatizacion": record}))
+            }
+            "activar_automatizacion" => {
+                let key = arg_text(args, "id").to_uppercase(); let (raw, mut list) = automations(conn);
+                let Some(item) = list.iter_mut().find(|x| js_or_empty(x.get("id")).to_uppercase() == key) else { return Ok(json!({"ok": false, "error": "Automatización no encontrada"})); };
+                let activa = args.get("activa").map(|v| crate::users::js_truthy(Some(v))).unwrap_or(false);
+                if let Some(o) = item.as_object_mut() { o.insert("activa".into(), json!(activa)); }
+                let out = json!({"id": item.get("id"), "nombre": item.get("nombre"), "activa": activa});
+                save_automations(conn, &raw, list)?;
+                Ok(json!({"ok": true, "automatizacion": out}))
+            }
+            "eliminar_automatizacion" => {
+                let key = arg_text(args, "id").to_uppercase(); let (raw, list) = automations(conn);
+                let Some(item) = list.iter().find(|x| js_or_empty(x.get("id")).to_uppercase() == key).cloned() else { return Ok(json!({"ok": false, "error": "Automatización no encontrada"})); };
+                let rest: Vec<Value> = list.into_iter().filter(|x| js_or_empty(x.get("id")).to_uppercase() != key).collect(); save_automations(conn, &raw, rest)?;
+                Ok(json!({"ok": true, "eliminada": item.get("id"), "nombre": item.get("nombre")}))
+            }
             _ => Ok(json!({"ok": false, "error": "Herramienta no disponible"})),
         }
     })();
@@ -159,7 +242,7 @@ async fn post(client: &reqwest::Client, url: &str, key: &str, body: &Value) -> R
     Ok(data)
 }
 
-pub async fn run(conn: &Connection, system: &str, history: &Value, actor: Option<&PublicUser>) -> AppResult<Value> {
+pub async fn run(conn: &Connection, system: &str, history: &Value, actor: Option<&PublicUser>, root: &Path) -> AppResult<Value> {
     let raw = raw_settings(conn); let provider = raw.get("ai_provider").map(String::as_str).filter(|s| !s.is_empty()).unwrap_or("deepseek");
     let key_name = format!("ai_key_{provider}"); let key = raw.get(&key_name).cloned().unwrap_or_default();
     let url = if provider == "qwen" { format!("{}/chat/completions", crate::ai_core::qwen_base_for(&key, raw.get("qwen_base_url").map(String::as_str).unwrap_or(""))) } else { crate::ai_core::provider_url(provider).to_string() };
@@ -191,7 +274,7 @@ pub async fn run(conn: &Connection, system: &str, history: &Value, actor: Option
         for call in calls {
             let name = js_or_empty(call.pointer("/function/name")); let raw_args = js_or_empty(call.pointer("/function/arguments"));
             let args: Value = serde_json::from_str(&raw_args).unwrap_or_else(|_| json!({}));
-            let result = execute(conn, &name, &args, actor);
+            let result = execute(conn, &name, &args, actor, root);
             steps.push(json!({"name": name, "ok": result.get("ok") == Some(&Value::Bool(true)), "detalle": if result.get("ok") == Some(&Value::Bool(true)) { String::new() } else { js_or_empty(result.get("error")) }, "readonly": READONLY.contains(&name.as_str())}));
             messages.push(json!({"role": "tool", "tool_call_id": call.get("id"), "name": name, "content": result.to_string()}));
         }
@@ -215,10 +298,29 @@ mod tests {
         let u = user(json!({"ia": true, "clients": true}));
         let offered_names: Vec<String> = offered(Some(&u)).iter().filter_map(|t| t.pointer("/function/name").and_then(Value::as_str).map(str::to_string)).collect();
         assert_eq!(offered_names, vec!["resumen_negocio"]);
-        let denied = execute(&conn, "listar_cuentas", &json!({}), Some(&u));
+        let root = std::path::Path::new(".");
+        let denied = execute(&conn, "listar_cuentas", &json!({}), Some(&u), root);
         assert_eq!(denied["ok"], false);
-        let unavailable = execute(&conn, "crear_automatizacion", &json!({"nombre": "x"}), Some(&user(json!({"ia": true, "automations": true, "edit": true}))));
+        let unavailable = execute(&conn, "eliminar_oportunidad", &json!({"id": "x"}), Some(&user(json!({"ia": true, "pipeline": true, "delete": true}))), root);
         assert_eq!(unavailable["ok"], false);
-        assert!(READONLY.iter().all(|n| execute(&conn, n, &json!({}), None)["error"] == "Tu usuario no tiene permiso para esa acción"));
+        assert!(READONLY.iter().all(|n| execute(&conn, n, &json!({}), None, root)["error"] == "Tu usuario no tiene permiso para esa acción"));
+    }
+
+    #[test]
+    fn automation_tools_create_toggle_and_delete_state() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL); CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);").unwrap();
+        let u = user(json!({"automations": true, "edit": true, "delete": true}));
+        let root = std::path::Path::new(".");
+        let created = execute(&conn, "crear_automatizacion", &json!({"nombre": "Seguimiento", "activa": false}), Some(&u), root);
+        assert_eq!(created["ok"], true);
+        assert_eq!(created["automatizacion"]["id"], "AUT-4001");
+        assert_eq!(created["automatizacion"]["activa"], false);
+        let active = execute(&conn, "activar_automatizacion", &json!({"id": "aut-4001", "activa": true}), Some(&u), root);
+        assert_eq!(active["automatizacion"]["activa"], true);
+        let removed = execute(&conn, "eliminar_automatizacion", &json!({"id": "AUT-4001"}), Some(&u), root);
+        assert_eq!(removed["eliminada"], "AUT-4001");
+        let (_, list) = automations(&conn);
+        assert!(list.is_empty());
     }
 }

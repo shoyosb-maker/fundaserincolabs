@@ -1161,9 +1161,11 @@ FASE 8 (PARCIAL) - IA: 12 DE 14 METODOS PORTADOS
   4 herramientas de solo lectura: resumen_negocio, listar_cotizaciones,
   listar_cuentas, analisis_ventas, listar_pipeline, listar_conversaciones,
   listar_equipo, listar_automatizaciones y listar_bandeja.
-- PENDIENTE: portar las herramientas mutantes del agente (crear/mover/
-  actualizar/eliminar oportunidades, correos, WhatsApp, audio, etc.) y
-  soporte de herramientas Anthropic.
+- Herramientas mutantes implementadas: crear/actualizar cuenta, crear/
+  mover oportunidad y crear/activar/eliminar automatizacion (16 en total).
+- PENDIENTE: resto de herramientas mutantes (cotizaciones, correos,
+  WhatsApp, audio, eliminar/actualizar oportunidad, conversaciones), soporte
+  de herramientas Anthropic y pruebas contra proveedores/CRM reales.
 - meta_ops.rs implementa los 8 RPC de Meta/WhatsApp: metaData,
   metaSaveConfig, metaSendTemplate, metaSaveTemplate, metaLeadConvert,
   metaTestConnection, waEmbeddedSignup y deliverChatMessage.

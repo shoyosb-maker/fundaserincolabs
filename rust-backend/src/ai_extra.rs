@@ -26,7 +26,7 @@ fn pick_tier(text: &str) -> &'static str {
 
 /// Conversación con el proveedor configurado. El bucle de herramientas del
 /// agente Node aún no está portado; se devuelve la lista de pasos vacía.
-pub async fn agent(conn: &Connection, payload: &Value, actor: Option<&PublicUser>) -> AppResult<Value> {
+pub async fn agent(conn: &Connection, payload: &Value, actor: Option<&PublicUser>, root: &std::path::Path) -> AppResult<Value> {
     let prompt = last_user(payload);
     if prompt.trim().is_empty() { return Err(AppError::bad("Escribe un mensaje para la IA")); }
     let requested_env = js_or_empty(payload.get("entorno")).to_lowercase();
@@ -44,7 +44,7 @@ pub async fn agent(conn: &Connection, payload: &Value, actor: Option<&PublicUser
     let note = if entorno.is_empty() { " [Entorno de datos sin definir: pregunta al usuario si quiere trabajar con datos reales o de simulación.]" } else { "" };
     if !ask_env && provider != "anthropic" {
         let sys = format!("{SYSTEM}{note} Entorno activo: {}. Usa las herramientas disponibles cuando necesites datos reales del CRM.", if entorno == "real" { "DATOS REALES" } else { "DATOS DE SIMULACIÓN" });
-        let result = crate::ai_tools::run(conn, &sys, payload.get("history").unwrap_or(&json!([])), actor).await?;
+        let result = crate::ai_tools::run(conn, &sys, payload.get("history").unwrap_or(&json!([])), actor, root).await?;
         let steps = result.get("steps").cloned().unwrap_or(json!([]));
         let usage = json!({"inputTokens": result.get("inputTokens"), "outputTokens": result.get("outputTokens"), "totalTokens": result.get("inputTokens").and_then(Value::as_i64).unwrap_or(0) + result.get("outputTokens").and_then(Value::as_i64).unwrap_or(0)});
         return Ok(json!({"ok": true, "reply": result.get("reply").cloned().unwrap_or(json!("")), "adjuntos": [], "provider": provider, "providerLabel": label, "model": ai_core::model_for_task(conn, &provider, "smart"), "tier": tier, "tarea": if ask_env { "fast" } else { tier }, "entorno": entorno, "askEnv": false, "steps": steps, "changed": result.get("changed").cloned().unwrap_or(json!(false)), "usage": usage}));
