@@ -1312,7 +1312,7 @@ input[type=range] { width: 100%; accent-color: var(--primary); }
   background: linear-gradient(90deg, #333B4A, #8A5A22, #F2A93B);
 }
 
-/* Modo visor: Equipo y metas a pantalla completa */
+/* Modo visor: Ventas y alcances a pantalla completa */
 .app-shell.visor-mode .sidebar.open {
   display: flex; position: fixed; top: 0; bottom: 0; left: 0; width: 244px; z-index: 60;
   box-shadow: 0 0 70px rgba(0, 0, 0, .7);
@@ -1968,7 +1968,7 @@ body.state-open .ai-hero { display: none; }
 
 <style>
 /* ------------------------------------------------------------------ */
-/* Móvil: cabecera compacta y Equipo y metas en una pila vertical      */
+/* Móvil: cabecera compacta y Ventas y alcances en una pila vertical      */
 /* ------------------------------------------------------------------ */
 
 @media (max-width: 720px) {
@@ -4515,7 +4515,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
     chats:       { title: 'Conversaciones', sub: 'Messenger, Instagram y WhatsApp' },
     automations: { title: 'Automatizaciones', sub: 'Automatizaciones y secuencias IA' },
-    analytics:   { title: 'Equipo y metas', sub: 'Analítica de equipo y metas' },
+    analytics:   { title: 'Ventas y alcances', sub: 'Analítica de ventas y alcances' },
     quotes:      { title: 'Cotizaciones', sub: 'Cotizaciones y propuestas' },
     reports:     { title: 'Informes', sub: 'Cartera de clientes y exportación' },
     imports:     { title: 'Importar', sub: 'Carga CSV de clientes y prospectos' },
@@ -4544,7 +4544,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     { id: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread', badge: 'drafts' },
     { id: 'chats', label: 'Conversaciones', icon: 'forum', badge: 'chats' },
     { id: 'automations', label: 'Automatizaciones', icon: 'bolt' },
-    { id: 'analytics', label: 'Equipo y metas', icon: 'leaderboard' },
+    { id: 'analytics', label: 'Ventas y alcances', icon: 'leaderboard' },
     { id: 'integrations', label: 'Integraciones', icon: 'hub' },
     { id: 'users', label: 'Usuarios', icon: 'manage_accounts', superOnly: true }
   ];
@@ -6154,7 +6154,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         ] },
         { type: 'tip', text: 'El gerente comercial y los comerciales con permiso de asignar ven toda la base y reparten la cartera; quien no tenga ese permiso solo ve su propia cartera.' }
       ],
-      quick: [{ route: 'account', label: 'Abrir Cuentas 360°' }, { route: 'analytics', label: 'Ver Equipo y metas' }]
+      quick: [{ route: 'account', label: 'Abrir Cuentas 360°' }, { route: 'analytics', label: 'Ver Ventas y alcances' }]
     },
 
     account: {
@@ -6175,7 +6175,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
           ['Sentimiento', 'Cómo se siente el cliente según sus respuestas.'],
           ['Firma estimada', 'Fecha probable de firma.']
         ] },
-        { type: 'note', text: 'Asigna la cuenta a un usuario en el selector <b>Comercial</b>. Su cartera contará para esa persona en <b>Equipo y metas</b>.' },
+        { type: 'note', text: 'Asigna la cuenta a un usuario en el selector <b>Comercial</b>. Su cartera contará para esa persona en <b>Ventas y alcances</b>.' },
         { type: 'list', title: 'Las tres pestañas', items: [
           '<b>Resumen y actividad:</b> historial omnicanal de llamadas, correos y reuniones.',
           '<b>Contactos:</b> el comité de compra completo.',
@@ -6303,7 +6303,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     },
 
     analytics: {
-      title: 'Equipo y metas',
+      title: 'Ventas y alcances',
       icon: 'leaderboard',
       intro: 'El mapa 3D de la cartera de Colombia, las metas del equipo y el perfil de cada persona. El equipo son los usuarios activos del CRM y la cartera se atribuye al comercial asignado a cada cliente.',
       blocks: [
@@ -6729,7 +6729,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         { type: 'tip', text: 'Genera el mismo rango dos veces con filtros distintos y compara: así detectas qué departamento ' +
           'o comercial concentra la cartera.' }
       ],
-      quick: [{ route: 'clients', label: 'Ir a Clientes' }, { route: 'analytics', label: 'Ver Equipo y metas' }]
+      quick: [{ route: 'clients', label: 'Ir a Clientes' }, { route: 'analytics', label: 'Ver Ventas y alcances' }]
     },
 
     imports: {
@@ -6848,7 +6848,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
         'Entra a <b>Clientes</b> y asigna cartera a un comercial con el botón <b>Asignar comerciales</b>.',
         'En <b>Pipeline</b> abre una tarjeta para ver el detalle de una oportunidad.',
         'En <b>Cuentas 360°</b> revisa el comité de compra de un cliente y registra una actividad de prueba.',
-        'En <b>Equipo y metas</b> abre el mapa, entra a un estado y haz clic en un edificio.'
+        'En <b>Ventas y alcances</b> abre el mapa, entra a un estado y haz clic en un edificio.'
       ] },
       { type: 'note', text: 'Los clientes, cotizaciones y conversaciones se guardan en el servidor del CRM y los ven todos los usuarios con permiso.' },
       { type: 'tip', text: 'Las guías se abren con el botón <b>Guía</b> de la barra superior y se adaptan a la pantalla en la que estés.' }
@@ -7018,7 +7018,7 @@ window.coDepartmentCode = function (key) {
 
 
 <script>
-/* Fondo del tablero 3D de "Equipo y metas". Desactivado en esta fase:
+/* Fondo del tablero 3D de "Ventas y alcances". Desactivado en esta fase:
    cuando exista la imagen de marca de Fundaserinco se asigna aquí. */
 window.BOARD_BACKDROP = '';
 </script>
@@ -15315,7 +15315,7 @@ window.CITY_TOWERS_MODEL = null;
             '</button>' +
           '</div>' +
           '<div class="visor-menu-scrim" data-act="visor-menu-close"></div>' +
-          '<aside class="visor-menu" id="visor-menu" aria-label="Paneles de Equipo y metas">' +
+          '<aside class="visor-menu" id="visor-menu" aria-label="Paneles de Ventas y alcances">' +
             '<div class="vm-head">' +
               '<div><div class="vm-title">Paneles</div>' +
                 '<div class="vm-sub">Elige qué ver sobre el mapa</div></div>' +

@@ -3307,7 +3307,7 @@ function deleteQuote(payload, session) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Equipo y metas con datos del inventario                             */
+/* Ventas y alcances con datos del inventario                             */
 /* ------------------------------------------------------------------ */
 
 function initialsOf(nombre) {
@@ -3384,7 +3384,7 @@ function sellerRoster() {
 /**
  * Las metricas del equipo salen de la cartera: cada cliente suma su ARR al
  * comercial asignado, y el pipeline abierto alimenta la proyeccion. Las metas
- * vienen de Equipo y metas (teamData) y el responsable de accounts.owner_id.
+ * vienen de Ventas y alcances (teamData) y el responsable de accounts.owner_id.
  */
 function buildAnalytics(session) {
   const alcance = alcanceCartera(session);
@@ -3983,7 +3983,7 @@ function dayNumber(value) {
 }
 
 /* Las cuotas del equipo viven en teamData (app_state) porque alimentan la
-   meta grupal de Equipo y metas y la herramienta ajustar_meta del agente. */
+   meta grupal de Ventas y alcances y la herramienta ajustar_meta del agente. */
 function saveUserQuotas(payload) {
   const quotas = Array.isArray(payload && payload.quotas) ? payload.quotas : [];
   const team = sectionOf('teamData');
@@ -5483,7 +5483,7 @@ const AI_TOOLS = [
     }
   },
 
-  /* --------------------------- Equipo y metas --------------------- */
+  /* --------------------------- Ventas y alcances --------------------- */
   {
     name: 'listar_equipo',
     description: 'Lista al equipo con meta, logrado y porcentaje de avance.',
@@ -7913,7 +7913,7 @@ function automationSave(state, list) {
   return next;
 }
 
-/* --- Equipo y metas -------------------------------------------------- */
+/* --- Ventas y alcances -------------------------------------------------- */
 
 function teamState() {
   const data = sectionOf('teamData');

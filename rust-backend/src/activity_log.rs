@@ -55,7 +55,7 @@ fn route_label(key: &str) -> &'static str {
         "inbox" => "Bandeja IA",
         "chats" => "Conversaciones",
         "automations" => "Automatizaciones",
-        "analytics" => "Equipo y metas",
+        "analytics" => "Ventas y alcances",
         "quotes" => "Cotizaciones",
         "reports" => "Informes",
         "imports" => "Importar",

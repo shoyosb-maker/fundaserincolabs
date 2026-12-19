@@ -84,7 +84,7 @@ const SECTIONS = [
   { key: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread' },
   { key: 'chats', label: 'Conversaciones', icon: 'forum' },
   { key: 'automations', label: 'Automatizaciones', icon: 'bolt' },
-  { key: 'analytics', label: 'Equipo y metas', icon: 'leaderboard' },
+  { key: 'analytics', label: 'Ventas y alcances', icon: 'leaderboard' },
   { key: 'reports', label: 'Informes', icon: 'summarize' },
   { key: 'imports', label: 'Importar', icon: 'upload_file' },
   { key: 'ia', label: 'IA', icon: 'auto_awesome' },

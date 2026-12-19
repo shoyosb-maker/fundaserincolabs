@@ -39,7 +39,7 @@ const SECTIONS: [(&str, &str, &str); 21] = [
     ("inbox", "Bandeja IA", "mark_email_unread"),
     ("chats", "Conversaciones", "forum"),
     ("automations", "Automatizaciones", "bolt"),
-    ("analytics", "Equipo y metas", "leaderboard"),
+    ("analytics", "Ventas y alcances", "leaderboard"),
     ("reports", "Informes", "summarize"),
     ("imports", "Importar", "upload_file"),
     ("ia", "IA", "auto_awesome"),
