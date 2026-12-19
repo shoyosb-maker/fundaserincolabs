@@ -24,7 +24,7 @@
     },
     {
       id: 'trazador', code: 'ING-02', name: 'El Trazador', watermark: 'TRAZADOR', role: 'Ingeniero de Diseño',
-      tagline: 'Convierte una idea en planos.', status: 'ready', icon: 'architecture', rigged: false, model: '/api/media/ingeniero-trazador.glb?v=1',
+      tagline: 'Convierte una idea en planos.', status: 'ready', icon: 'architecture', rigged: true, bones: 65, clips: 1, poses: ['idle'], sizeLabel: '11,3', model: '/api/media/ingeniero-trazador.glb?v=2',
       portrait: 'assets/characters/trazador-retrato.webp', level: 1, rarity: 'ORIGEN VERIFICADO',
       desc: 'Casco blanco impecable, camisa azul remangada y el plano siempre a la mano. Diseña la solución antes de que alguien pise la obra.',
       stats: [['ING', 15], ['DEX', 16], ['RES', 11], ['INT', 15], ['AUT', 9], ['CAR', 14]],
@@ -37,7 +37,7 @@
     },
     {
       id: 'nucleo', code: 'ING-03', name: 'El Núcleo', watermark: 'NÚCLEO', role: 'Ingeniero de Sistemas',
-      tagline: 'Redes, código y un PC bajo el brazo.', status: 'ready', icon: 'computer', rigged: false, model: '/api/media/ingeniero-nucleo.glb?v=1',
+      tagline: 'Redes, código y un PC bajo el brazo.', status: 'ready', icon: 'computer', rigged: true, bones: 65, clips: 1, poses: ['idle'], sizeLabel: '11,8', model: '/api/media/ingeniero-nucleo.glb?v=2',
       portrait: 'assets/characters/nucleo-retrato.webp', level: 1, rarity: 'ORIGEN VERIFICADO',
       desc: 'Gafas inteligentes, buzo técnico gris grafito con líneas cian y un portátil siempre listo. Domador de redes, automatizaciones y datos.',
       stats: [['ING', 13], ['DEX', 14], ['RES', 11], ['INT', 18], ['AUT', 17], ['CAR', 10]],
@@ -50,7 +50,7 @@
     },
     {
       id: 'estratega', code: 'ING-04', name: 'El Estratega', watermark: 'ESTRATEGA', role: 'Ingeniero de Proyectos',
-      tagline: 'Traje pulcro, mente de tablero.', status: 'ready', icon: 'business_center', rigged: false, model: '/api/media/ingeniero-estratega.glb?v=1',
+      tagline: 'Traje pulcro, mente de tablero.', status: 'ready', icon: 'business_center', rigged: true, bones: 65, clips: 1, poses: ['idle'], sizeLabel: '6,7', model: '/api/media/ingeniero-estratega.glb?v=2',
       portrait: 'assets/characters/estratega-retrato.webp', level: 1, rarity: 'ORIGEN VERIFICADO',
       desc: 'Chaqueta sastre gris carbón con sutiles acentos cian, camisa clara y tablet en mano. Alinea clientes, cronograma y presupuesto.',
       stats: [['ING', 14], ['DEX', 11], ['RES', 13], ['INT', 16], ['AUT', 12], ['CAR', 18]],
@@ -145,7 +145,7 @@
       '<div class="cs-rule">Habilidades de origen</div><div class="cs-traits">' + traits + '</div>' +
       '<div class="cs-rule">Equipo insignia</div><div class="cs-equip">' + equip + '</div>' +
       '<div class="cs-rigline">' + icon(c.rigged ? 'accessibility_new' : 'view_in_ar') +
-        (c.rigged ? '<b>30 HUESOS</b><i></i><b>3 CLIPS</b><i></i><b>GLB 4,7 MB</b>' : '<b>MODELO TRIPO</b><i></i><b>GLB 5,3 MB</b><i></i><b>RIG EN PREPARACIÓN</b>') +
+        (c.rigged ? '<b>' + (c.bones || 30) + ' HUESOS</b><i></i><b>' + (c.clips || 3) + (c.clips === 1 ? ' CLIP' : ' CLIPS') + '</b><i></i><b>GLB ' + (c.sizeLabel || '4,7') + ' MB</b>' : '<b>MODELO TRIPO</b><i></i><b>GLB 5,3 MB</b><i></i><b>RIG EN PREPARACIÓN</b>') +
         '<i></i><span>THREE.JS</span></div>';
   }
 
@@ -189,7 +189,7 @@
         '<aside class="cs-roster" aria-label="Estilos de ingeniero">' +
           '<div class="cs-roster-head"><span><i></i> Orígenes disponibles</span><span class="cs-roster-count" id="cs-roster-count">01 / 04</span></div>' +
           '<div class="cs-roster-list">' + CATALOG.map(originHtml).join('') + '</div>' +
-          '<div class="cs-roster-foot">' + icon('bolt') + '<p><strong>4 estilos en escena.</strong> Los tres nuevos nacieron en Tripo a partir de conceptos Gemini para cuidar el mismo estilo; su rig en Blender 5.3 viene en camino.</p></div>' +
+          '<div class="cs-roster-foot">' + icon('bolt') + '<p><strong>4 estilos en escena.</strong> Los tres nuevos nacieron en Tripo a partir de conceptos Gemini en T-pose y ya tienen esqueleto de 65 huesos y su clip Idle.</p></div>' +
         '</aside>' +
         '<section class="cs-stage" id="cs-stage" aria-label="Vista 3D del ingeniero">' +
           '<div class="cs-aura" aria-hidden="true"></div><div class="cs-halo" aria-hidden="true"></div><div class="cs-halo-b" aria-hidden="true"></div>' +
@@ -240,10 +240,13 @@
     });
     var canPose = c.rigged !== false;
     root.querySelectorAll('.cs-pose-btn').forEach(function (el) {
-      var on = el.getAttribute('data-id') === disp.pose && canPose;
+      var id = el.getAttribute('data-id');
+      var available = canPose && (!c.poses || c.poses.indexOf(id) !== -1);
+      var on = id === disp.pose && available;
       el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false');
-      el.disabled = !canPose;
-      el.classList.toggle('is-disabled', !canPose);
+      el.disabled = !available;
+      el.classList.toggle('is-disabled', !available);
+      el.title = available ? '' : 'Este origen por ahora solo tiene el clip Idle';
     });
     var sk = root.querySelector('[data-act="cs-skeleton"]');
     var canRig = c.rigged !== false;
@@ -254,7 +257,7 @@
       sk.setAttribute('aria-disabled', canRig ? 'false' : 'true');
     }
     var skHelp = document.getElementById('cs-skeleton-help');
-    if (skHelp) skHelp.textContent = canRig ? 'Rayos X del rig: 30 huesos en vivo' : 'Rig en preparación para este origen';
+    if (skHelp) skHelp.textContent = canRig ? ('Rayos X del rig: ' + (c.bones || 30) + ' huesos en vivo') : 'Rig en preparación para este origen';
     var au = root.querySelector('[data-act="cs-auto"]');
     if (au) au.setAttribute('aria-pressed', disp.auto ? 'true' : 'false');
     var primary = root.querySelector('.cs-btn-primary .ms');
@@ -348,6 +351,11 @@
     }
     var id = el.getAttribute('data-id');
     if (!POSES[id]) return;
+    var origin = current();
+    if (origin.poses && origin.poses.indexOf(id) === -1) {
+      CS.toast(origin.name + ' ya tiene esqueleto y clip Idle; los clips de patrulla y saludo están en preparación.', 'warn');
+      return;
+    }
     var same = CS.draft.pose === id;
     CS.draft.pose = id;
     CS.draft.auto = id === 'idle' ? CS.draft.auto : CS.draft.auto;
