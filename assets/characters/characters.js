@@ -238,9 +238,12 @@
       var on = el.getAttribute('data-id') === disp.palette;
       el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    var canPose = c.rigged !== false;
     root.querySelectorAll('.cs-pose-btn').forEach(function (el) {
-      var on = el.getAttribute('data-id') === disp.pose;
+      var on = el.getAttribute('data-id') === disp.pose && canPose;
       el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      el.disabled = !canPose;
+      el.classList.toggle('is-disabled', !canPose);
     });
     var sk = root.querySelector('[data-act="cs-skeleton"]');
     var canRig = c.rigged !== false;
@@ -339,6 +342,10 @@
 
   App.on('cs-pose', function (el) {
     if (!CS.draft) return;
+    if (current().rigged === false) {
+      CS.toast('Las poses de ' + current().name + ' se activarán cuando terminemos su rig en Blender 5.3.', 'warn');
+      return;
+    }
     var id = el.getAttribute('data-id');
     if (!POSES[id]) return;
     var same = CS.draft.pose === id;
