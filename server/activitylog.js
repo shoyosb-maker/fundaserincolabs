@@ -51,6 +51,7 @@ const ROUTE_LABELS = {
   legal: 'Jurídico',
   library: 'Material de apoyo',
   demos: 'Demos',
+  characters: 'Selección de personaje',
   inbox: 'Bandeja IA',
   chats: 'Conversaciones',
   automations: 'Automatizaciones',

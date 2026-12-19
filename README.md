@@ -155,3 +155,12 @@ Los pasos completos (DNS, primer push, preparación del servidor, secrets de Git
 3. Revisar textos de ayuda y el manual de usuario con la operación real.
 
 > Los archivos de `docs/` y `src/` provienen del proyecto Luxe Grip y se conservan solo como referencia técnica.
+
+## Selección de personaje 3D (Ingenieros)
+
+La ruta `#/characters` (menú **Ingenieros**, visible para super usuario y perfiles con permiso `ia`, `dashboard` o `demos`) abre una pantalla inmersiva para elegir y personalizar al ingeniero 3D del CRM.
+
+- **Escena Three.js** en `assets/characters/characters3d.js`: carga `server/media/ingeniero.glb`, aplica luz y partículas según la paleta, reproduce los clips `Idle`, `Caminar` y `Saludar`, permite girar el modelo arrastrando y muestra el esqueleto de 30 huesos con `SkeletonHelper`.
+- **Vista y estado** en `assets/characters/characters.js` y `assets/characters/characters.css`: catálogo de orígenes (El Constructor disponible; El Trazador, El Núcleo y El Estratega en producción con Tripo), ficha de atributos, tarjeta neón de personalización (paleta, postura, esqueleto y giro automático) y guardado de la selección en `localStorage` por usuario.
+- El retrato del constructor sale de `assets/characters/constructor-retrato.webp` y se usa en la tarjeta y en el modo sin WebGL.
+- La ruta `characters` está registrada en `server/activitylog.js` y `rust-backend/src/activity_log.rs` para la trazabilidad de navegación.

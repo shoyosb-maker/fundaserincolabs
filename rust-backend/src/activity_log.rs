@@ -52,6 +52,7 @@ fn route_label(key: &str) -> &'static str {
         "legal" => "Jurídico",
         "library" => "Material de apoyo",
         "demos" => "Demos",
+        "characters" => "Selección de personaje",
         "inbox" => "Bandeja IA",
         "chats" => "Conversaciones",
         "automations" => "Automatizaciones",

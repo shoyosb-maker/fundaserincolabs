@@ -3163,6 +3163,7 @@ body.pass-force-open .toasts { z-index: 560; }
   .demo-frame-shell iframe { height: calc(100vh - 250px); min-height: 560px; }
 }
 </style>
+<link rel="stylesheet" href="assets/characters/characters.css?v=1">
 </head><body>
 <div class="app-bg" aria-hidden="true">
   <div class="app-bg-img" id="app-bg-img" aria-hidden="true"></div>
@@ -3915,6 +3916,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     if (!user) return false;
     if (user.super) return true;
     if (route === 'users') return false;
+    if (route === 'characters') return Boolean(user.permisos && (user.permisos.ai || user.permisos.dashboard || user.permisos.demos || user.permisos.characters));
     return Boolean(user.permisos && user.permisos[route]);
   };
 
@@ -4512,6 +4514,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     legal:       { title: 'Jurídico', sub: 'Contratos, pólizas, seguros y asuntos legales' },
     library:     { title: 'Material de apoyo', sub: 'Guías y documentos para el equipo comercial' },
     demos:       { title: 'Demos', sub: 'Proyectos y demos de prueba dentro del CRM' },
+    characters:  { title: 'Selección de personaje', sub: 'Elige y personaliza tu ingeniero 3D' },
     inbox:       { title: 'Bandeja IA', sub: 'Bandeja de seguimiento automatizado' },
     chats:       { title: 'Conversaciones', sub: 'Messenger, Instagram y WhatsApp' },
     automations: { title: 'Automatizaciones', sub: 'Automatizaciones y secuencias IA' },
@@ -4537,6 +4540,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     { id: 'legal', label: 'Jurídico', icon: 'gavel' },
     { id: 'library', label: 'Material de apoyo', icon: 'library_books' },
     { id: 'demos', label: 'Demos', icon: 'smart_display' },
+    { id: 'characters', label: 'Ingenieros', icon: 'engineering' },
     { id: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
     { id: 'reports', label: 'Informes', icon: 'summarize' },
     { id: 'imports', label: 'Importar', icon: 'upload_file' },
@@ -4604,7 +4608,8 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     if (menuTab) {
       menuTab.classList.toggle('active', ['dashboard', 'pipeline', 'clients', 'chats'].indexOf(route.name) === -1);
     }
-    document.body.classList.toggle('visor-active', route.name === 'analytics');
+    document.body.classList.toggle('visor-active', route.name === 'analytics' || route.name === 'characters');
+    document.body.classList.toggle('cs-active', route.name === 'characters');
     var meta = ROUTES[route.name];
     var titleEl = document.getElementById('topbar-title');
     var subEl = document.getElementById('topbar-sub');
@@ -4613,7 +4618,7 @@ Object.defineProperty(window.google.script, 'run', { get: makeRunner });
     if (typeof App.onRouteChange === 'function') App.onRouteChange(route.name);
 
     var shell = document.querySelector('.app-shell');
-    if (shell) shell.classList.toggle('visor-mode', route.name === 'analytics');
+    if (shell) shell.classList.toggle('visor-mode', route.name === 'analytics' || route.name === 'characters');
 
     var view = document.getElementById('view');
     if (state.boot && !App.canRoute(route.name)) {
@@ -20182,6 +20187,7 @@ window.CITY_TOWERS_MODEL = null;
 })();
 </script>
 
+<script src="assets/characters/characters.js?v=1"></script>
 <script>App.boot();</script>
 
 <script>
@@ -24152,4 +24158,5 @@ window.CITY_TOWERS_MODEL = null;
 </script>
 
 
+<script type="module" src="assets/characters/characters3d.js?v=1"></script>
 </body></html>
