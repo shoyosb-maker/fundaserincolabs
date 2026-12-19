@@ -235,6 +235,8 @@
 .cs-toggles { display: flex; flex-direction: column; gap: 7px; }
 .cs-toggle { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px; border-radius: 11px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.055); cursor: pointer; text-align: left; transition: border-color .18s ease, background .18s ease; }
 .cs-toggle:hover { border-color: rgba(255,255,255,.4); }
+.cs-toggle.is-disabled { opacity: .5; cursor: not-allowed; }
+.cs-toggle.is-disabled:hover { border-color: rgba(255,255,255,.14); }
 .cs-toggle > .ms { font-size: 19px; color: #ff8cc7; }
 .cs-toggle-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cs-toggle-text strong { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 11.5px; color: #fff; line-height: 1.15; }

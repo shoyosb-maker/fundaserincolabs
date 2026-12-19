@@ -11,7 +11,7 @@
   var CATALOG = [
     {
       id: 'constructor', code: 'ING-01', name: 'El Constructor', watermark: 'CONSTRUCTOR', role: 'Ingeniero de Campo',
-      tagline: 'Casco firme, solución a pie de obra.', status: 'ready', icon: 'engineering',
+      tagline: 'Casco firme, solución a pie de obra.', status: 'ready', icon: 'engineering', rigged: true, model: '/api/media/ingeniero.glb?v=1',
       portrait: 'assets/characters/constructor-retrato.webp', level: 1, rarity: 'ORIGEN VERIFICADO',
       desc: 'El que llega a la obra con el plan claro. Chaleco reflectivo, logo de Fundaserinco en la espalda y criterio para resolver antes de que el problemita crezca.',
       stats: [['ING', 16], ['DEX', 12], ['RES', 15], ['INT', 14], ['AUT', 10], ['CAR', 13]],
@@ -24,30 +24,42 @@
     },
     {
       id: 'trazador', code: 'ING-02', name: 'El Trazador', watermark: 'TRAZADOR', role: 'Ingeniero de Diseño',
-      tagline: 'Convierte una idea en planos.', status: 'soon', icon: 'architecture',
-      portrait: '', level: 1, rarity: 'EN PRODUCCIÓN · TRIPO',
-      desc: 'La versión de cálculo y diseño: casco blanco, camisa remangada y planos enrollados bajo el brazo. Estilo en preparación para el laboratorio.',
+      tagline: 'Convierte una idea en planos.', status: 'ready', icon: 'architecture', rigged: false, model: '/api/media/ingeniero-trazador.glb?v=1',
+      portrait: 'assets/characters/trazador-retrato.webp', level: 1, rarity: 'ORIGEN VERIFICADO',
+      desc: 'Casco blanco impecable, camisa azul remangada y el plano siempre a la mano. Diseña la solución antes de que alguien pise la obra.',
       stats: [['ING', 15], ['DEX', 16], ['RES', 11], ['INT', 15], ['AUT', 9], ['CAR', 14]],
-      traits: [{ icon: 'straighten', title: 'Planos maestros', desc: 'Cada milímetro cuenta y él lo sabe.' }],
-      equipment: [['architecture', 'Planos enrollados']]
+      traits: [
+        { icon: 'straighten', title: 'Planos maestros', desc: 'Cada milímetro cuenta y él lo sabe antes de construir.' },
+        { icon: 'architecture', title: 'Visión de diseño', desc: 'Convierte un requerimiento suelto en un plano claro.' },
+        { icon: 'calculate', title: 'Precisión de cálculo', desc: 'Revisa cotas y materiales antes de que la obra avance.' }
+      ],
+      equipment: [['construction', 'Casco blanco'], ['checkroom', 'Camisa azul de diseño'], ['architecture', 'Planos enrollados'], ['build', 'Cinturón de herramientas']]
     },
     {
       id: 'nucleo', code: 'ING-03', name: 'El Núcleo', watermark: 'NÚCLEO', role: 'Ingeniero de Sistemas',
-      tagline: 'Redes, código y un PC bajo el brazo.', status: 'soon', icon: 'computer',
-      portrait: '', level: 1, rarity: 'EN PRODUCCIÓN · TRIPO',
-      desc: 'El estilo tecnológico: gafas inteligentes, sudadera técnica y computador portátil. Domador de redes, automatizaciones y datos.',
+      tagline: 'Redes, código y un PC bajo el brazo.', status: 'ready', icon: 'computer', rigged: false, model: '/api/media/ingeniero-nucleo.glb?v=1',
+      portrait: 'assets/characters/nucleo-retrato.webp', level: 1, rarity: 'ORIGEN VERIFICADO',
+      desc: 'Gafas inteligentes, buzo técnico gris grafito con líneas cian y un portátil siempre listo. Domador de redes, automatizaciones y datos.',
       stats: [['ING', 13], ['DEX', 14], ['RES', 11], ['INT', 18], ['AUT', 17], ['CAR', 10]],
-      traits: [{ icon: 'terminal', title: 'Automación total', desc: 'Si lo haces dos veces, lo scriptea.' }],
-      equipment: [['computer', 'Estación portátil']]
+      traits: [
+        { icon: 'terminal', title: 'Automatización total', desc: 'Si lo haces dos veces, lo scriptea para siempre.' },
+        { icon: 'dns', title: 'Arquitecto de redes', desc: 'Conecta sistemas, sensores y servidores sin caídas.' },
+        { icon: 'password', title: 'Criptoguardián', desc: 'Protege credenciales, accesos y datos sensibles.' }
+      ],
+      equipment: [['computer', 'Portátil robusto'], ['visibility', 'Gafas inteligentes'], ['checkroom', 'Buzo técnico grafito'], ['category', 'Zapatillas técnicas']]
     },
     {
       id: 'estratega', code: 'ING-04', name: 'El Estratega', watermark: 'ESTRATEGA', role: 'Ingeniero de Proyectos',
-      tagline: 'Traje pulcro, mente de tablero.', status: 'soon', icon: 'business_center',
-      portrait: '', level: 1, rarity: 'EN PRODUCCIÓN · TRIPO',
-      desc: 'La versión directiva: chaqueta sastre oscura con detalles técnicos, tablet en mano y una hoja de ruta bajo el brazo.',
+      tagline: 'Traje pulcro, mente de tablero.', status: 'ready', icon: 'business_center', rigged: false, model: '/api/media/ingeniero-estratega.glb?v=1',
+      portrait: 'assets/characters/estratega-retrato.webp', level: 1, rarity: 'ORIGEN VERIFICADO',
+      desc: 'Chaqueta sastre gris carbón con sutiles acentos cian, camisa clara y tablet en mano. Alinea clientes, cronograma y presupuesto.',
       stats: [['ING', 14], ['DEX', 11], ['RES', 13], ['INT', 16], ['AUT', 12], ['CAR', 18]],
-      traits: [{ icon: 'workspace_premium', title: 'Visión de cierre', desc: 'Alinea clientes, cronograma y presupuesto.' }],
-      equipment: [['business_center', 'Tablet ejecutiva']]
+      traits: [
+        { icon: 'workspace_premium', title: 'Visión de cierre', desc: 'Alinea clientes, cronograma y presupuesto en una ruta.' },
+        { icon: 'handshake', title: 'Negociador nato', desc: 'Convierte una reunión tensa en un sí firmado.' },
+        { icon: 'leaderboard', title: 'Timón de proyecto', desc: 'Anticipa riesgos y mantiene el plan en curso.' }
+      ],
+      equipment: [['business_center', 'Tablet ejecutiva'], ['checkroom', 'Chaqueta sastre técnica'], ['badge', 'Camisa clara'], ['description', 'Hoja de ruta']]
     }
   ];
 
@@ -132,7 +144,9 @@
       '<div class="cs-attr-grid" aria-label="Atributos del ingeniero">' + stats + '</div>' +
       '<div class="cs-rule">Habilidades de origen</div><div class="cs-traits">' + traits + '</div>' +
       '<div class="cs-rule">Equipo insignia</div><div class="cs-equip">' + equip + '</div>' +
-      '<div class="cs-rigline">' + icon('accessibility_new') + '<b>30 HUESOS</b><i></i><b>3 CLIPS</b><i></i><b>GLB 4,7 MB</b><i></i><span>THREE.JS</span></div>';
+      '<div class="cs-rigline">' + icon(c.rigged ? 'accessibility_new' : 'view_in_ar') +
+        (c.rigged ? '<b>30 HUESOS</b><i></i><b>3 CLIPS</b><i></i><b>GLB 4,7 MB</b>' : '<b>MODELO TRIPO</b><i></i><b>GLB 5,3 MB</b><i></i><b>RIG EN PREPARACIÓN</b>') +
+        '<i></i><span>THREE.JS</span></div>';
   }
 
   function swatchesHtml() {
@@ -159,7 +173,7 @@
       '<div class="cs-cc-sec"><div class="cs-cc-label"><span>01</span> Paleta de energía</div><div class="cs-swatches">' + swatchesHtml() + '</div></div>' +
       '<div class="cs-cc-sec"><div class="cs-cc-label"><span>02</span> Postura y acción</div><div class="cs-poses">' + posesHtml() + '</div></div>' +
       '<div class="cs-cc-sec"><div class="cs-cc-label"><span>03</span> Rig y visualización</div><div class="cs-toggles">' +
-        '<button type="button" class="cs-toggle" data-act="cs-skeleton" aria-pressed="false">' + icon('accessibility_new') + '<span class="cs-toggle-text"><strong>Ver esqueleto</strong><small>Rayos X del rig: 30 huesos en vivo</small></span><i class="cs-switch"></i></button>' +
+        '<button type="button" class="cs-toggle" data-act="cs-skeleton" aria-pressed="false">' + icon('accessibility_new') + '<span class="cs-toggle-text"><strong>Ver esqueleto</strong><small id="cs-skeleton-help">Rayos X del rig: 30 huesos en vivo</small></span><i class="cs-switch"></i></button>' +
         '<button type="button" class="cs-toggle" data-act="cs-auto" aria-pressed="true">' + icon('3d_rotation') + '<span class="cs-toggle-text"><strong>Giro automático</strong><small>Balanceo suave del modelo en escena</small></span><i class="cs-switch"></i></button>' +
       '</div></div>' +
       '<div class="cs-cc-actions"><button type="button" class="cs-btn cs-btn-ghost" data-act="cs-reset-custom">' + icon('restart_alt') + 'Restablecer</button><button type="button" class="cs-btn cs-btn-primary" data-act="cs-apply">' + icon('auto_awesome') + 'Aplicar diseño</button></div>' +
@@ -175,7 +189,7 @@
         '<aside class="cs-roster" aria-label="Estilos de ingeniero">' +
           '<div class="cs-roster-head"><span><i></i> Orígenes disponibles</span><span class="cs-roster-count" id="cs-roster-count">01 / 04</span></div>' +
           '<div class="cs-roster-list">' + CATALOG.map(originHtml).join('') + '</div>' +
-          '<div class="cs-roster-foot">' + icon('bolt') + '<p><strong>3 estilos más en el horno.</strong> Se generan con Tripo y se riguean en Blender 5.3 para animarlos igual que al constructor.</p></div>' +
+          '<div class="cs-roster-foot">' + icon('bolt') + '<p><strong>4 estilos en escena.</strong> Los tres nuevos nacieron en Tripo a partir de conceptos Gemini para cuidar el mismo estilo; su rig en Blender 5.3 viene en camino.</p></div>' +
         '</aside>' +
         '<section class="cs-stage" id="cs-stage" aria-label="Vista 3D del ingeniero">' +
           '<div class="cs-aura" aria-hidden="true"></div><div class="cs-halo" aria-hidden="true"></div><div class="cs-halo-b" aria-hidden="true"></div>' +
@@ -229,7 +243,15 @@
       el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     var sk = root.querySelector('[data-act="cs-skeleton"]');
-    if (sk) sk.setAttribute('aria-pressed', disp.skeleton ? 'true' : 'false');
+    var canRig = c.rigged !== false;
+    if (sk) {
+      sk.setAttribute('aria-pressed', disp.skeleton && canRig ? 'true' : 'false');
+      sk.disabled = !canRig;
+      sk.classList.toggle('is-disabled', !canRig);
+      sk.setAttribute('aria-disabled', canRig ? 'false' : 'true');
+    }
+    var skHelp = document.getElementById('cs-skeleton-help');
+    if (skHelp) skHelp.textContent = canRig ? 'Rayos X del rig: 30 huesos en vivo' : 'Rig en preparación para este origen';
     var au = root.querySelector('[data-act="cs-auto"]');
     if (au) au.setAttribute('aria-pressed', disp.auto ? 'true' : 'false');
     var primary = root.querySelector('.cs-btn-primary .ms');
@@ -328,6 +350,11 @@
 
   App.on('cs-skeleton', function () {
     if (!CS.draft) return;
+    var c = current();
+    if (c.rigged === false) {
+      CS.toast('El esqueleto de ' + c.name + ' estará disponible cuando terminemos su rig en Blender 5.3.', 'warn');
+      return;
+    }
     CS.draft.skeleton = !CS.draft.skeleton;
     sync();
     emit(false);

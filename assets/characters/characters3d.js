@@ -1,5 +1,10 @@
 /* Visor 3D de la selección de personaje: ingeniero.glb, paletas, poses y esqueleto */
-const MODEL_URL = '/api/media/ingeniero.glb?v=1';
+const MODEL_URLS = {
+  constructor: '/api/media/ingeniero.glb?v=1',
+  trazador: '/api/media/ingeniero-trazador.glb?v=1',
+  nucleo: '/api/media/ingeniero-nucleo.glb?v=1',
+  estratega: '/api/media/ingeniero-estratega.glb?v=1'
+};
 let active = null;
 
 function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
@@ -31,6 +36,13 @@ async function mountViewer() {
   const loadText = document.getElementById('cs-load-text');
   const loadFill = document.getElementById('cs-load-fill');
   const fallback = document.getElementById('cs-fallback');
+  const selectedId = (Library.state && Library.state.selected) || 'constructor';
+  if (loading) { loading.classList.remove('is-done'); }
+  if (loadFill) loadFill.style.width = '0%';
+  if (loadText) loadText.textContent = 'SINCRONIZANDO MOLDE 3D…';
+  if (root) root.classList.remove('is-3d-ready');
+  if (fallback) fallback.hidden = true;
+  canvas.classList.remove('is-hidden');
 
   function showFallback(text) {
     if (loading) loading.classList.add('is-done');
@@ -190,6 +202,8 @@ async function mountViewer() {
   let centerY = 0.5;
   let ready = false;
   let currentState = Library.state || { palette: 'magenta', pose: 'idle', skeleton: false, auto: true };
+  let activeSelection = selectedId;
+  let hasRig = false;
 
   function applyPalette(paletteId) {
     const p = Library.getPalette(paletteId);
@@ -224,8 +238,9 @@ async function mountViewer() {
   }
 
   function applySkeleton(show) {
+    if (!skeleton || !hasRig) return;
     skeletonVisible = !!show;
-    if (skeleton) skeleton.visible = skeletonVisible;
+    skeleton.visible = skeletonVisible;
     bodyMats.forEach(function (item) {
       const m = item.mat;
       if (skeletonVisible) {
@@ -377,10 +392,15 @@ async function mountViewer() {
   }
 
   function onUpdate(ev) {
-    if (!ev || !ev.detail) return;
+    if (!ev || !ev.detail || !ev.detail.state) return;
+    if (ev.detail.state.selected !== activeSelection) {
+      activeSelection = ev.detail.state.selected;
+      if (active) active.stop();
+      mountViewer().catch(function (e) { console.warn('[characters] cambio de modelo', e); });
+      return;
+    }
     applyState(ev.detail.state, ev.detail.replay);
   }
-  function onOpen() { if (ready) applyState(active && active.currentState ? currentState : currentState, false); }
   window.addEventListener('cs:update', onUpdate);
 
   function stop() {
@@ -408,7 +428,8 @@ async function mountViewer() {
 
   // Carga del GLB con progreso visible.
   const loader = new GLTFLoader();
-  loader.load(MODEL_URL, function (gltf) {
+  const modelUrl = MODEL_URLS[currentState.selected] || MODEL_URLS.constructor;
+  loader.load(modelUrl, function (gltf) {
     if (stopped) return;
     try {
       model = gltf.scene;
@@ -423,38 +444,51 @@ async function mountViewer() {
       model.traverse(function (o) {
         if (!o.isMesh) return;
         o.frustumCulled = false;
+        if (selectedId !== 'constructor') {
+          // Moldes nuevos de Tripo: material base con su textura para que el color sea estable bajo la luz neón.
+          if (Array.isArray(o.material)) {
+            o.material = o.material.map(function (old) { return new THREE.MeshBasicMaterial({ map: old && old.map ? old.map : null, color: 0xffffff, side: THREE.DoubleSide }); });
+          } else {
+            const old = o.material;
+            o.material = new THREE.MeshBasicMaterial({ map: old && old.map ? old.map : null, color: 0xffffff, side: THREE.DoubleSide });
+          }
+        }
         const list = Array.isArray(o.material) ? o.material : [o.material];
         list.forEach(function (m) {
           if (!m) return;
           if (typeof m.envMapIntensity === 'number') m.envMapIntensity = 0.9;
+          m.side = THREE.DoubleSide;
           if (bodyMats.some(function (x) { return x.mat === m; })) return;
           bodyMats.push({ mat: m, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite });
         });
       });
       grupo.add(model);
 
-      skeleton = new THREE.SkeletonHelper(model);
-      const skMat = new THREE.LineBasicMaterial({ color: 0xff7fc0, transparent: true, opacity: 0.95, depthTest: false, blending: THREE.AdditiveBlending });
-      try { skeleton.material = skMat; } catch (e) { if (skeleton.material) skeleton.material.depthTest = false; }
-      skeleton.visible = false;
-      skeleton.renderOrder = 60;
-      scene.add(skeleton);
+      hasRig = !!(gltf.animations && gltf.animations.length);
+      if (hasRig) {
+        skeleton = new THREE.SkeletonHelper(model);
+        const skMat = new THREE.LineBasicMaterial({ color: 0xff7fc0, transparent: true, opacity: 0.95, depthTest: false, blending: THREE.AdditiveBlending });
+        try { skeleton.material = skMat; } catch (e) { if (skeleton.material) skeleton.material.depthTest = false; }
+        skeleton.visible = false;
+        skeleton.renderOrder = 60;
+        scene.add(skeleton);
 
-      mixer = new THREE.AnimationMixer(model);
-      gltf.animations.forEach(function (clip) { actions[clip.name] = mixer.clipAction(clip); });
-      if (actions.Saludar && !actions.Saludo) actions.Saludo = actions.Saludar;
-      mixer.addEventListener('finished', function (ev) {
-        if (!ev || !ev.action) return;
-        if (ev.action === actions.Saludar && animPose === 'salute' && !stopped) {
-          const idle = actions.Idle;
-          if (idle) {
-            idle.reset(); idle.setLoop(THREE.LoopRepeat, Infinity); idle.enabled = true; idle.setEffectiveWeight(1);
-            idle.play();
-            try { ev.action.crossFadeTo(idle, 0.35, false); } catch (e) {}
-            currentAction = idle; animPose = 'idle';
+        mixer = new THREE.AnimationMixer(model);
+        gltf.animations.forEach(function (clip) { actions[clip.name] = mixer.clipAction(clip); });
+        if (actions.Saludar && !actions.Saludo) actions.Saludo = actions.Saludar;
+        mixer.addEventListener('finished', function (ev) {
+          if (!ev || !ev.action) return;
+          if (ev.action === actions.Saludar && animPose === 'salute' && !stopped) {
+            const idle = actions.Idle;
+            if (idle) {
+              idle.reset(); idle.setLoop(THREE.LoopRepeat, Infinity); idle.enabled = true; idle.setEffectiveWeight(1);
+              idle.play();
+              try { ev.action.crossFadeTo(idle, 0.35, false); } catch (e) {}
+              currentAction = idle; animPose = 'idle';
+            }
           }
-        }
-      });
+        });
+      }
 
       // encuadre calculado con la altura real del modelo
       const dist = Math.max(2.0, (size.y / 0.74) / (2 * Math.tan(THREE.MathUtils.degToRad(15))));
