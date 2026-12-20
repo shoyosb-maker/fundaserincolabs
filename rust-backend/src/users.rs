@@ -7,8 +7,8 @@ use serde_json::{Map, Value, json};
 
 use crate::auth::{hash_password, verify_password};
 
-pub const ALL_KEYS: [&str; 27] = [
-    "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "marketing", "legal", "library", "demos",
+pub const ALL_KEYS: [&str; 28] = [
+    "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "marketing", "legal", "library", "demos", "characters",
     "quotes", "inbox", "chats", "automations", "analytics", "reports", "imports", "ia", "integrations",
     "settings", "edit", "assign", "ai", "email", "delete", "data",
 ];
@@ -455,8 +455,9 @@ mod tests {
 
     #[test]
     fn permissions_only_known_true_keys() {
-        let out = parse_permissions(r#"{"clients":true,"edit":true,"delete":false,"foo":true}"#);
+        let out = parse_permissions(r#"{"clients":true,"characters":true,"edit":true,"delete":false,"foo":true}"#);
         assert_eq!(out.get("clients").and_then(Value::as_bool), Some(true));
+        assert_eq!(out.get("characters").and_then(Value::as_bool), Some(true));
         assert_eq!(out.get("edit").and_then(Value::as_bool), Some(true));
         assert!(out.get("delete").is_none());
         assert!(out.get("foo").is_none());

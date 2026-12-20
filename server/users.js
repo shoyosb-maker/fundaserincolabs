@@ -80,6 +80,7 @@ const SECTIONS = [
   { key: 'legal', label: 'Jurídico', icon: 'gavel' },
   { key: 'library', label: 'Material de apoyo', icon: 'library_books' },
   { key: 'demos', label: 'Demos', icon: 'smart_display' },
+  { key: 'characters', label: 'Ingenieros', icon: 'engineering' },
   { key: 'quotes', label: 'Cotizaciones', icon: 'receipt_long' },
   { key: 'inbox', label: 'Bandeja IA', icon: 'mark_email_unread' },
   { key: 'chats', label: 'Conversaciones', icon: 'forum' },
@@ -141,9 +142,9 @@ const THEME_DEFAULT = {
 
 const FONDO_MODOS = ['video', 'imagen', 'ninguno'];
 
-const GERENTE_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'marketing', 'legal', 'library', 'demos',
+const GERENTE_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'marketing', 'legal', 'library', 'demos', 'characters',
   'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
-  'edit', 'assign', 'ai', 'email'];
+  'edit', 'assign', 'ai', 'email', 'delete'];
 const VENTAS_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
   'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
   'edit', 'assign', 'ai', 'email'];

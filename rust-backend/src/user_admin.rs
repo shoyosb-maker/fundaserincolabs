@@ -23,7 +23,7 @@ use crate::util::base36;
 
 const MAX_AVATAR_BYTES: usize = 350 * 1024;
 
-const SECTIONS: [(&str, &str, &str); 21] = [
+const SECTIONS: [(&str, &str, &str); 22] = [
     ("dashboard", "Centro de mando", "space_dashboard"),
     ("pipeline", "Pipeline", "view_kanban"),
     ("clients", "Clientes", "groups"),
@@ -35,6 +35,7 @@ const SECTIONS: [(&str, &str, &str); 21] = [
     ("legal", "Jurídico", "gavel"),
     ("library", "Material de apoyo", "library_books"),
     ("demos", "Demos", "smart_display"),
+    ("characters", "Ingenieros", "engineering"),
     ("quotes", "Cotizaciones", "receipt_long"),
     ("inbox", "Bandeja IA", "mark_email_unread"),
     ("chats", "Conversaciones", "forum"),
@@ -56,9 +57,9 @@ const ACTIONS: [(&str, &str, &str); 6] = [
     ("data", "Exportar, limpiar datos y cambiar modo", "database"),
 ];
 
-const GERENTE_PERMISSIONS: [&str; 23] = [
-    "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "marketing", "legal", "library", "demos",
-    "quotes", "chats", "inbox", "analytics", "reports", "imports", "automations", "ia", "edit", "assign", "ai", "email",
+const GERENTE_PERMISSIONS: [&str; 25] = [
+    "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "marketing", "legal", "library", "demos", "characters",
+    "quotes", "chats", "inbox", "analytics", "reports", "imports", "automations", "ia", "edit", "assign", "ai", "email", "delete",
 ];
 const VENTAS_PERMISSIONS: [&str; 21] = [
     "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "library", "demos",
@@ -776,6 +777,18 @@ mod tests {
         big[0] = 0xFF; big[1] = 0xD8; big[last - 1] = 0xFF; big[last] = 0xD9;
         let big_uri = format!("data:image/jpeg;base64,{}", STANDARD.encode(&big));
         assert!(validar_avatar(Some(&json!(big_uri))).is_err());
+    }
+
+    #[test]
+    fn gerente_incluye_ingenieros_y_eliminar_registros() {
+        let keys = default_role_keys("gerente");
+        assert!(keys.contains(&"characters"));
+        assert!(keys.contains(&"delete"));
+        let permisos = permissions_from_keys(&keys);
+        assert_eq!(permisos.get("characters"), Some(&json!(true)));
+        assert_eq!(permisos.get("delete"), Some(&json!(true)));
+        assert!(SECTIONS.iter().any(|(key, label, icon)| *key == "characters" && *label == "Ingenieros" && *icon == "engineering"));
+        assert!(!default_role_keys("ventas").contains(&"delete"));
     }
 
     #[test]
