@@ -61,9 +61,9 @@ const GERENTE_PERMISSIONS: [&str; 25] = [
     "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "marketing", "legal", "library", "demos", "characters",
     "quotes", "chats", "inbox", "analytics", "reports", "imports", "automations", "ia", "edit", "assign", "ai", "email", "delete",
 ];
-const VENTAS_PERMISSIONS: [&str; 21] = [
+const VENTAS_PERMISSIONS: [&str; 22] = [
     "dashboard", "pipeline", "clients", "account", "agenda", "sala", "projects", "library", "demos",
-    "quotes", "chats", "inbox", "analytics", "reports", "imports", "automations", "ia", "edit", "assign", "ai", "email",
+    "quotes", "chats", "inbox", "analytics", "reports", "imports", "automations", "ia", "edit", "assign", "ai", "email", "delete",
 ];
 const MARKETING_PERMISSIONS: [&str; 1] = ["marketing"];
 const LEGAL_PERMISSIONS: [&str; 1] = ["legal"];
@@ -788,7 +788,21 @@ mod tests {
         assert_eq!(permisos.get("characters"), Some(&json!(true)));
         assert_eq!(permisos.get("delete"), Some(&json!(true)));
         assert!(SECTIONS.iter().any(|(key, label, icon)| *key == "characters" && *label == "Ingenieros" && *icon == "engineering"));
-        assert!(!default_role_keys("ventas").contains(&"delete"));
+        let ventas = default_role_keys("ventas");
+        assert!(ventas.contains(&"delete"));
+        assert!(ventas.contains(&"edit"));
+        assert!(ventas.contains(&"clients"));
+        assert!(ventas.contains(&"assign"));
+    }
+
+    #[test]
+    fn ventas_puede_editar_y_eliminar_clientes() {
+        let keys = default_role_keys("ventas");
+        let permisos = permissions_from_keys(&keys);
+        assert_eq!(permisos.get("clients"), Some(&json!(true)));
+        assert_eq!(permisos.get("edit"), Some(&json!(true)));
+        assert_eq!(permisos.get("delete"), Some(&json!(true)));
+        assert_eq!(permisos.get("assign"), Some(&json!(true)));
     }
 
     #[test]

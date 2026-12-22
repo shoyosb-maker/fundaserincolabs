@@ -224,7 +224,7 @@ pub fn save_settings(conn: &Connection, payload: &Value) -> AppResult<Value> {
 
 pub fn clear_data(conn: &Connection) -> AppResult<Value> {
     for table in [
-        "account_assignments", "client_pipeline", "account_interactions", "account_contacts",
+        "account_assignments", "account_comments", "client_pipeline", "account_interactions", "account_contacts",
         "quote_items", "quotes", "account_addresses", "accounts",
     ] {
         conn.execute(&format!("DELETE FROM {table}"), [])?;

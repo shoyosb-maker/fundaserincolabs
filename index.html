@@ -3798,6 +3798,7 @@ var SERVER_METHODS = {
   legalDocsData: 1, uploadLegalDoc: 1, deleteLegalDoc: 1,
   webhookInfo: 1, webhookSelfTest: 1, clearWebhookEvents: 1, metaTestConnection: 1, waEmbeddedSignup: 1,
   setOperationMode: 1, createAccount: 1, updateAccount: 1, deleteAccount: 1, accountDetail: 1,
+  saveAccountComment: 1, deleteAccountComment: 1,
   aiConfig: 1, aiAgent: 1, aiTest: 1, aiSaveConfig: 1,
   emailData: 1, emailConfig: 1, emailSaveConfig: 1, emailTest: 1, emailSend: 1, emailDraft: 1,
   inboxData: 1, saveDraft: 1, sendDraft: 1, discardDraft: 1, approveAllDrafts: 1, processEmailQueue: 1,
@@ -11427,6 +11428,194 @@ window.CITY_TOWERS_MODEL = null;
   }
 
   /* ---------------------------------------------------------------- */
+  /* Comentarios de trabajo por cliente                                 */
+  /* ---------------------------------------------------------------- */
+
+  var COMENTARIO_TIPOS = {
+    tema:     { label: 'Tema hablado',      tone: 'secondary', icon: 'forum' },
+    dolor:    { label: 'Dolor / necesidad', tone: 'danger',    icon: 'report_problem' },
+    atencion: { label: 'Por atender',       tone: 'warn',      icon: 'flag' },
+    avance:   { label: 'Trabajo realizado', tone: 'success',   icon: 'task_alt' }
+  };
+  var COMENTARIO_ORDEN = ['tema', 'dolor', 'atencion', 'avance'];
+
+  function comTipo(tipo) { return COMENTARIO_TIPOS[tipo] || COMENTARIO_TIPOS.tema; }
+  function comPuedeEditar() { return App.can('edit') && App.can('clients'); }
+  function comPuedeEliminar() { return App.can('delete') && App.can('clients'); }
+
+  function comFecha(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    var dd = ('0' + d.getDate()).slice(-2);
+    var mm = ('0' + (d.getMonth() + 1)).slice(-2);
+    var hh = ('0' + d.getHours()).slice(-2);
+    var mi = ('0' + d.getMinutes()).slice(-2);
+    return dd + '/' + mm + '/' + d.getFullYear() + ' ' + hh + ':' + mi;
+  }
+
+  function comResumen(comentarios) {
+    var c = { total: comentarios.length, tema: 0, dolor: 0, atencion: 0, avance: 0, pendientes: 0, atendidos: 0 };
+    comentarios.forEach(function (x) {
+      var key = COMENTARIO_TIPOS[x.tipo] ? x.tipo : 'tema';
+      c[key] += 1;
+      if (x.tipo === 'atencion' || x.tipo === 'dolor') {
+        if (x.resuelto) c.atendidos += 1; else c.pendientes += 1;
+      }
+    });
+    return c;
+  }
+
+  function comItemHtml(c) {
+    var tipo = comTipo(c.tipo);
+    var editable = comPuedeEditar();
+    var eliminar = comPuedeEliminar();
+    var atendible = c.tipo === 'atencion' || c.tipo === 'dolor';
+    var estado = atendible
+      ? (c.resuelto ? App.badge('Atendido', 'success', 'task_alt') : App.badge('Pendiente', 'warn', 'pending'))
+      : '';
+    var acciones = '';
+    if (editable && atendible) {
+      acciones += '<button type="button" class="btn btn-ghost btn-sm" data-act="comment-toggle" data-id="' + App.esc(c.id) + '" data-resuelto="' + (c.resuelto ? '1' : '0') + '">' +
+        App.icon(c.resuelto ? 'undo' : 'task_alt') + (c.resuelto ? 'Reabrir' : 'Marcar atendido') + '</button>';
+    }
+    if (eliminar) {
+      acciones += '<button type="button" class="btn btn-ghost btn-sm danger" data-act="comment-del" data-id="' + App.esc(c.id) + '" title="Eliminar comentario">' + App.icon('delete') + '</button>';
+    }
+    return '<div class="cmt-item" style="border:1px solid var(--outline-variant);border-radius:12px;padding:10px 12px;background:var(--low)">' +
+      '<div class="flex wrap" style="gap:6px;align-items:center;margin-bottom:6px">' +
+        App.badge(tipo.label, tipo.tone, tipo.icon) + estado +
+        '<span class="xs muted grow" style="min-width:140px">' + App.icon('person') + ' ' + App.esc(c.autor || 'Sin autor') + ' · ' + App.esc(comFecha(c.createdAt)) + '</span>' +
+        acciones +
+      '</div>' +
+      '<div class="small" style="white-space:pre-line;line-height:1.55">' + App.esc(c.texto) + '</div>' +
+    '</div>';
+  }
+
+  function comBodyHtml(cuentaId, comentarios, scope, compact) {
+    comentarios = comentarios || [];
+    var r = comResumen(comentarios);
+    var editable = comPuedeEditar();
+    var opciones = COMENTARIO_ORDEN.map(function (k) {
+      return '<option value="' + k + '">' + App.esc(COMENTARIO_TIPOS[k].label) + '</option>';
+    }).join('');
+    var form = '';
+    if (editable) {
+      form = '<form class="cmt-form flex-col" data-comment-form="' + App.esc(scope) + '" style="gap:8px;margin-bottom:12px" onsubmit="return false">' +
+        '<label class="field" style="margin:0;max-width:260px"><span>Tipo de comentario</span>' +
+          '<select name="tipo">' + opciones + '</select></label>' +
+        '<label class="field" style="margin:0"><span>Comentario de trabajo</span>' +
+          '<textarea name="texto" rows="' + (compact ? '2' : '3') + '" maxlength="4000" style="min-height:' + (compact ? '72px' : '96px') + '" placeholder="¿Qué se habló con el cliente? ¿Qué dolor tiene la empresa? ¿Qué queda por atender?" required></textarea></label>' +
+        '<div class="flex" style="gap:8px;align-items:center;justify-content:flex-end">' +
+          '<span class="xs muted grow">Queda registrado con tu nombre y la fecha.</span>' +
+          '<button type="button" class="btn btn-primary btn-sm" data-act="comment-add">' + App.icon('add_comment') + 'Agregar comentario</button>' +
+        '</div>' +
+      '</form>';
+    } else {
+      form = '<div class="banner info" style="margin-bottom:12px">' + App.icon('info') + '<span>Necesitas permiso de edición sobre clientes para escribir comentarios.</span></div>';
+    }
+    var resumen = '<div class="flex wrap" style="gap:6px;align-items:center;margin-bottom:10px">' +
+      App.badge(r.total + (r.total === 1 ? ' comentario' : ' comentarios'), 'neutral', 'chat') +
+      (r.tema ? App.badge('Temas ' + r.tema, 'secondary', 'forum') : '') +
+      (r.dolor ? App.badge('Dolores ' + r.dolor, 'danger', 'report_problem') : '') +
+      (r.atencion ? App.badge('Por atender ' + r.atencion, 'warn', 'flag') : '') +
+      (r.avance ? App.badge('Avances ' + r.avance, 'success', 'task_alt') : '') +
+      (r.atendidos ? App.badge(r.atendidos + (r.atendidos === 1 ? ' atendido' : ' atendidos'), 'success', 'task_alt') : '') +
+      (r.pendientes ? App.badge(r.pendientes + (r.pendientes === 1 ? ' pendiente' : ' pendientes'), 'warn', 'pending') : '') +
+      '</div>';
+    var lista = '';
+    if (!comentarios.length) {
+      lista = '<div class="empty" style="padding:22px 10px">' + App.icon('chat_bubble_outline') +
+        '<div class="small">Aún no hay comentarios de trabajo para este cliente.</div>' +
+        '<div class="xs muted" style="margin-top:4px">Registra aquí los temas hablados, los dolores de la empresa y lo que queda por atender.</div></div>';
+    } else {
+      var items = comentarios.map(function (c) { return comItemHtml(c); }).join('');
+      lista = '<div class="flex-col" style="gap:8px' + (compact ? ';max-height:340px;overflow:auto;padding-right:4px' : '') + '">' + items + '</div>';
+    }
+    return resumen + form + lista;
+  }
+
+  function comPanelHtml(cuentaId, comentarios, scope, compact) {
+    return '<div class="cmt-panel" data-comment-scope="' + App.esc(scope) + '" data-account="' + App.esc(cuentaId) + '">' +
+      comBodyHtml(cuentaId, comentarios || [], scope, compact) + '</div>';
+  }
+
+  function comPanel(scope, cuentaId) {
+    var all = document.querySelectorAll('.cmt-panel[data-comment-scope="' + scope + '"]');
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-account') === String(cuentaId)) return all[i];
+    return null;
+  }
+
+  function comActualizar(scope, cuentaId, comentarios) {
+    var cont = comPanel(scope, cuentaId);
+    if (cont) cont.innerHTML = comBodyHtml(cuentaId, comentarios || [], scope, scope === 'modal');
+    if (scope === 'modal' && CLIENTE_MODAL.data) CLIENTE_MODAL.data.comentarios = comentarios || [];
+    if (scope === 'ficha') {
+      var tab = document.getElementById('account-comments-tab');
+      if (tab) tab.textContent = 'Comentarios (' + (comentarios || []).length + ')';
+    }
+  }
+
+  function comScopeDe(el) {
+    return el && el.closest ? el.closest('[data-comment-scope]') : null;
+  }
+
+  App.on('comment-add', function (el) {
+    var panel = comScopeDe(el);
+    if (!panel) return;
+    var scope = panel.getAttribute('data-comment-scope');
+    var cuentaId = panel.getAttribute('data-account');
+    var form = panel.querySelector('[data-comment-form]');
+    var values = form ? App.formValues(form) : {};
+    var texto = String(values.texto || '').trim();
+    if (texto.length < 2) { App.toast('Escribe el comentario', 'warn'); return; }
+    el.disabled = true;
+    return App.api('saveAccountComment', { accountId: cuentaId, tipo: values.tipo || 'tema', texto: texto }).then(function (res) {
+      App.toast('Comentario agregado', 'ok');
+      comActualizar(scope, cuentaId, res.comentarios || []);
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo guardar el comentario', 'err');
+    });
+  });
+
+  App.on('comment-toggle', function (el) {
+    var panel = comScopeDe(el);
+    if (!panel) return;
+    var scope = panel.getAttribute('data-comment-scope');
+    var cuentaId = panel.getAttribute('data-account');
+    var nuevo = el.getAttribute('data-resuelto') !== '1';
+    el.disabled = true;
+    return App.api('saveAccountComment', { accountId: cuentaId, id: el.getAttribute('data-id'), resuelto: nuevo }).then(function (res) {
+      App.toast(nuevo ? 'Comentario marcado como atendido' : 'Comentario reabierto', 'ok');
+      comActualizar(scope, cuentaId, res.comentarios || []);
+    }).catch(function (err) {
+      el.disabled = false;
+      App.toast(err.message || 'No se pudo actualizar el comentario', 'err');
+    });
+  });
+
+  App.on('comment-del', function (el) {
+    var panel = comScopeDe(el);
+    if (!panel) return;
+    var scope = panel.getAttribute('data-comment-scope');
+    var cuentaId = panel.getAttribute('data-account');
+    var id = el.getAttribute('data-id');
+    App.confirm('Eliminar comentario', 'Se eliminará este comentario del cliente. Esta acción no se puede deshacer.', 'Eliminar', function () {
+      return App.api('deleteAccountComment', { accountId: cuentaId, id: id }).then(function (res) {
+        App.toast('Comentario eliminado', 'ok');
+        if (scope === 'modal' && CLIENTE_MODAL.data) {
+          CLIENTE_MODAL.data.comentarios = res.comentarios || [];
+          return abrirModalCliente(cuentaId);
+        }
+        comActualizar(scope, cuentaId, res.comentarios || []);
+      }).catch(function (err) {
+        App.toast(err.message || 'No se pudo eliminar el comentario', 'err');
+      });
+    });
+  });
+
+  /* ---------------------------------------------------------------- */
   /* Modal de cliente (vista rápida + edición de datos desde Clientes)  */
   /* ---------------------------------------------------------------- */
 
@@ -11453,6 +11642,7 @@ window.CITY_TOWERS_MODEL = null;
     var a = data.account || {};
     var contacts = data.contacts || [];
     var interacciones = data.interacciones || [];
+    var comentarios = data.comentarios || [];
     var esMaestra = Boolean(a.fuentes || a.tipoRelacion || a.clasificacion || a.celulares || a.correos || a.estadoCliente);
     var catClase = a.clasificacion === 'A' ? 'success' : a.clasificacion === 'B' ? 'secondary' : a.clasificacion === 'C' ? 'warn' : 'neutral';
 
@@ -11514,7 +11704,11 @@ window.CITY_TOWERS_MODEL = null;
       badges +
       (esMaestra ? masterCardHtml(a) : '') +
       '<div><div class="small strong" style="margin-bottom:6px">' + App.icon('badge') + ' Datos del cliente</div>' + resumen + '</div>' +
-      gestion + contactosHtml + convHtml +
+      gestion +
+      '<div><div class="small strong" style="margin-bottom:6px">' + App.icon('chat') + ' Comentarios de trabajo</div>' +
+        '<div class="xs muted" style="margin-bottom:8px">Temas hablados, dolores de la empresa y cosas por atender.</div>' +
+        comPanelHtml(a.id, comentarios, 'modal', true) + '</div>' +
+      contactosHtml + convHtml +
       '</div>';
   }
 
@@ -11716,6 +11910,7 @@ window.CITY_TOWERS_MODEL = null;
       var healthBadge = a.salud >= 85 ? 'success' : a.salud >= 70 ? 'warn' : 'danger';
       var esMaestra = Boolean(a.fuentes || a.tipoRelacion || a.clasificacion || a.celulares || a.correos || a.estadoCliente);
       var interacciones = data.interacciones || [];
+      var comentarios = data.comentarios || [];
 
       var timeline = data.activities.map(function (act) {
         var ico = TIPO_ICON[act.tipo] || 'circle';
@@ -11887,6 +12082,7 @@ window.CITY_TOWERS_MODEL = null;
                 ? '<button data-act="account-tab" data-tab="conversaciones">Conversaciones (' + interacciones.length + ')</button>'
                 : '') +
               '<button data-act="account-tab" data-tab="deals">Oportunidades (' + data.deals.length + ')</button>' +
+              '<button id="account-comments-tab" data-act="account-tab" data-tab="comentarios">Comentarios (' + comentarios.length + ')</button>' +
             '</div>' +
             '<div id="tab-activity">' +
               '<div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">Línea de tiempo omnicanal</h3>' +
@@ -11912,6 +12108,12 @@ window.CITY_TOWERS_MODEL = null;
               '<div class="card-head" style="margin-bottom:6px"><div><h3 class="card-title">Oportunidades</h3>' +
                 '<p class="card-sub">Historial de la cuenta</p></div></div>' +
               (deals || '<div class="empty">Sin oportunidades</div>') +
+            '</div>' +
+            '<div id="tab-comentarios" style="display:none">' +
+              '<div class="card-head" style="margin-bottom:10px"><div><h3 class="card-title">Comentarios de trabajo</h3>' +
+                '<p class="card-sub">Temas hablados, dolores de la empresa y cosas por atender</p></div>' +
+                App.badge('Seguimiento', 'secondary', 'chat') + '</div>' +
+              comPanelHtml(a.id, comentarios, 'ficha', false) +
             '</div>' +
           '</div>' +
 
@@ -12040,7 +12242,7 @@ window.CITY_TOWERS_MODEL = null;
   });
 
   App.on('account-tab', function (el) {    var tab = el.getAttribute('data-tab');
-    ['activity', 'contacts', 'conversaciones', 'deals'].forEach(function (name) {
+    ['activity', 'contacts', 'conversaciones', 'deals', 'comentarios'].forEach(function (name) {
       var panel = document.getElementById('tab-' + name);
       if (panel) panel.style.display = name === tab ? '' : 'none';
     });

@@ -326,6 +326,7 @@ pub fn account_detail(conn: &Connection, payload: &Value, actor: Option<&PublicU
         "deals": [],
         "contacts": contacts,
         "interacciones": interacciones,
+        "comentarios": comments_for(conn, &account_id)?,
         "activities": [],
         "quotes": quotes,
         "copilot": "",
@@ -782,6 +783,7 @@ fn write_state_section(conn: &Connection, key: &str, value: &Value) -> AppResult
 }
 
 pub fn delete_account(conn: &Connection, payload: &Value, actor: Option<&PublicUser>, flag: i64) -> AppResult<Value> {
+    ensure_comments_schema(conn)?;
     let p = payload;
     let id = if p_str(p, "id").is_empty() { p_str(p, "accountId") } else { p_str(p, "id") };
     let row = env_account(conn, &id, flag)?;
@@ -856,6 +858,7 @@ pub fn delete_account(conn: &Connection, payload: &Value, actor: Option<&PublicU
         conn.execute("DELETE FROM account_assignments WHERE account_id = ?", [&account_id])?;
         conn.execute("DELETE FROM account_contacts WHERE account_id = ?", [&account_id])?;
         conn.execute("DELETE FROM account_interactions WHERE account_id = ?", [&account_id])?;
+        conn.execute("DELETE FROM account_comments WHERE account_id = ?", [&account_id])?;
         conn.execute("DELETE FROM client_pipeline WHERE account_id = ?", [&account_id])?;
         conn.execute("DELETE FROM accounts WHERE id = ?", [&account_id])?;
         Ok(())
@@ -932,4 +935,180 @@ pub fn delete_account_address(conn: &Connection, payload: &Value, actor: Option<
     conn.execute("DELETE FROM account_addresses WHERE id = ? AND account_id = ?", rusqlite::params![id, account_id])?;
     log_audit(conn, actor, "eliminar", "direccion", &account_id, &id);
     Ok(json!({ "ok": true, "addresses": addresses_for(conn, &account_id)? }))
+}
+
+/* ------------------------------------------------------------------ */
+/* Comentarios de trabajo por cliente                                  */
+/* ------------------------------------------------------------------ */
+
+const COMMENT_TYPES: [&str; 4] = ["tema", "dolor", "atencion", "avance"];
+
+pub fn ensure_comments_schema(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS account_comments (
+            id         TEXT PRIMARY KEY,
+            account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+            autor_id   TEXT NOT NULL DEFAULT '',
+            autor      TEXT NOT NULL DEFAULT '',
+            tipo       TEXT NOT NULL DEFAULT 'tema',
+            texto      TEXT NOT NULL DEFAULT '',
+            resuelto   INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_account_comments_account ON account_comments(account_id, created_at DESC);",
+    )
+}
+
+fn comments_for(conn: &Connection, account_id: &str) -> AppResult<Vec<Value>> {
+    ensure_comments_schema(conn)?;
+    let mut stmt = conn.prepare(
+        "SELECT * FROM account_comments WHERE account_id = ? ORDER BY created_at DESC, id DESC",
+    )?;
+    let mapped = stmt.query_map([account_id], row_to_map)?;
+    Ok(mapped
+        .filter_map(Result::ok)
+        .map(|r| {
+            let tipo = map_str(&r, "tipo");
+            json!({
+                "id": map_str(&r, "id"),
+                "accountId": map_str(&r, "account_id"),
+                "autorId": map_str(&r, "autor_id"),
+                "autor": map_str(&r, "autor"),
+                "tipo": if COMMENT_TYPES.contains(&tipo.as_str()) { tipo } else { "tema".to_string() },
+                "texto": map_str(&r, "texto"),
+                "resuelto": map_num(&r, "resuelto") != 0.0,
+                "createdAt": map_str(&r, "created_at"),
+                "updatedAt": map_str(&r, "updated_at"),
+            })
+        })
+        .collect())
+}
+
+fn comment_by_id(conn: &Connection, id: &str, account_id: &str) -> AppResult<Option<RowMap>> {
+    let mut stmt = conn.prepare("SELECT * FROM account_comments WHERE id = ? AND account_id = ?")?;
+    let mut rows = stmt.query_map(rusqlite::params![id, account_id], row_to_map)?;
+    Ok(rows.next().transpose()?)
+}
+
+fn bool_value(value: Option<&Value>) -> bool {
+    match value {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().map(|f| f != 0.0).unwrap_or(false),
+        Some(Value::String(s)) => s == "true" || s == "1",
+        _ => false,
+    }
+}
+
+pub fn save_account_comment(conn: &Connection, payload: &Value, actor: Option<&PublicUser>, flag: i64) -> AppResult<Value> {
+    ensure_comments_schema(conn)?;
+    let p = payload;
+    let account_id_raw = if p_str(p, "accountId").is_empty() { p_str(p, "account_id") } else { p_str(p, "accountId") };
+    let account = env_account_named(conn, &account_id_raw, flag, "Cuenta")?;
+    let account_id = map_str(&account, "id");
+    if !can_see_account(conn, actor, &account_id)? {
+        return Err(AppError::bad("No tienes acceso a este cliente: no estÃ¡ en tu cartera"));
+    }
+    let now = now_iso();
+    let mut id = text_value(p.get("id"), 80);
+    let tipo_raw = text_value(p.get("tipo"), 20).to_lowercase();
+    let tipo_val = if COMMENT_TYPES.contains(&tipo_raw.as_str()) { tipo_raw } else { "tema".to_string() };
+    if id.is_empty() {
+        let texto = text_value(p.get("texto"), 4000);
+        if texto.chars().count() < 2 {
+            return Err(AppError::bad("Escribe el comentario"));
+        }
+        let resuelto = bool_value(p.get("resuelto"));
+        let millis = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        id = format!("CMT-{}{}", base36(millis).to_uppercase(), rand::thread_rng().gen_range(10..100));
+        let autor_id = actor.map(|u| u.id.clone()).unwrap_or_default();
+        let autor = actor
+            .map(|u| if u.nombre.trim().is_empty() { u.usuario.clone() } else { u.nombre.clone() })
+            .unwrap_or_default();
+        conn.execute(
+            "INSERT INTO account_comments (id, account_id, autor_id, autor, tipo, texto, resuelto, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            rusqlite::params![id, account_id, autor_id, autor, tipo_val, texto, if resuelto { 1 } else { 0 }, now, now],
+        )?;
+        log_audit(conn, actor, "crear", "comentario", &account_id, &format!("{tipo_val} Â· {}", text(&texto, 120)));
+    } else {
+        let Some(row) = comment_by_id(conn, &id, &account_id)? else {
+            return Err(AppError::bad("Comentario no encontrado"));
+        };
+        let mut texto = map_str(&row, "texto");
+        if p_has(p, "texto") {
+            texto = text_value(p.get("texto"), 4000);
+            if texto.chars().count() < 2 {
+                return Err(AppError::bad("Escribe el comentario"));
+            }
+        }
+        let tipo_final = if p_has(p, "tipo") { tipo_val } else { map_str(&row, "tipo") };
+        let resuelto = if p_has(p, "resuelto") { bool_value(p.get("resuelto")) } else { map_num(&row, "resuelto") != 0.0 };
+        conn.execute(
+            "UPDATE account_comments SET tipo = ?, texto = ?, resuelto = ?, updated_at = ? WHERE id = ? AND account_id = ?",
+            rusqlite::params![tipo_final, texto, if resuelto { 1 } else { 0 }, now, id, account_id],
+        )?;
+        log_audit(conn, actor, "editar", "comentario", &account_id, &format!("{tipo_final} Â· {}", text(&texto, 120)));
+    }
+    let comentarios = comments_for(conn, &account_id)?;
+    let comentario = comentarios.iter().find(|c| c.get("id").and_then(Value::as_str) == Some(id.as_str())).cloned();
+    Ok(json!({ "ok": true, "comentario": comentario, "comentarios": comentarios }))
+}
+
+pub fn delete_account_comment(conn: &Connection, payload: &Value, actor: Option<&PublicUser>, flag: i64) -> AppResult<Value> {
+    ensure_comments_schema(conn)?;
+    let p = payload;
+    let account_id_raw = if p_str(p, "accountId").is_empty() { p_str(p, "account_id") } else { p_str(p, "accountId") };
+    let account = env_account_named(conn, &account_id_raw, flag, "Cuenta")?;
+    let account_id = map_str(&account, "id");
+    if !can_see_account(conn, actor, &account_id)? {
+        return Err(AppError::bad("No tienes acceso a este cliente: no estÃ¡ en tu cartera"));
+    }
+    let id = text_value(p.get("id"), 80);
+    let Some(row) = comment_by_id(conn, &id, &account_id)? else {
+        return Err(AppError::bad("Comentario no encontrado"));
+    };
+    conn.execute("DELETE FROM account_comments WHERE id = ? AND account_id = ?", rusqlite::params![id, account_id])?;
+    log_audit(conn, actor, "eliminar", "comentario", &account_id, &text(&map_str(&row, "texto"), 120));
+    Ok(json!({ "ok": true, "comentarios": comments_for(conn, &account_id)? }))
+}
+
+#[cfg(test)]
+mod comment_tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    fn setup() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE accounts (id TEXT PRIMARY KEY, nombre TEXT, is_demo INTEGER DEFAULT 0);
+             INSERT INTO accounts (id, nombre, is_demo) VALUES ('CTE-TEST', 'Empresa Prueba', 0);",
+        )
+        .unwrap();
+        ensure_comments_schema(&conn).unwrap();
+        conn
+    }
+
+    #[test]
+    fn comentarios_crear_listar_actualizar_y_eliminar() {
+        let conn = setup();
+        let a = save_account_comment(&conn, &json!({"accountId":"CTE-TEST","tipo":"dolor","texto":"Pierden tiempo registrando pedidos a mano."}), None, 0).unwrap();
+        assert_eq!(a["comentarios"].as_array().unwrap().len(), 1);
+        let id = a["comentario"]["id"].as_str().unwrap().to_string();
+        assert_eq!(a["comentario"]["tipo"], json!("dolor"));
+        assert_eq!(a["comentario"]["resuelto"], json!(false));
+        let b = save_account_comment(&conn, &json!({"accountId":"CTE-TEST","tipo":"atencion","texto":"Enviar propuesta el lunes."}), None, 0).unwrap();
+        assert_eq!(b["comentarios"].as_array().unwrap().len(), 2);
+        let c = save_account_comment(&conn, &json!({"accountId":"CTE-TEST","id":id,"resuelto":true}), None, 0).unwrap();
+        assert_eq!(c["comentario"]["resuelto"], json!(true));
+        assert_eq!(c["comentario"]["texto"], json!("Pierden tiempo registrando pedidos a mano."));
+        let d = save_account_comment(&conn, &json!({"accountId":"CTE-TEST","id":id,"texto":"Dolor validado con gerencia."}), None, 0).unwrap();
+        assert_eq!(d["comentario"]["texto"], json!("Dolor validado con gerencia."));
+        let e = delete_account_comment(&conn, &json!({"accountId":"CTE-TEST","id":id}), None, 0).unwrap();
+        assert_eq!(e["comentarios"].as_array().unwrap().len(), 1);
+        assert!(save_account_comment(&conn, &json!({"accountId":"CTE-TEST","texto":" "}), None, 0).is_err());
+    }
 }

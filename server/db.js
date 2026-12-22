@@ -643,6 +643,20 @@ CREATE TABLE IF NOT EXISTS account_interactions (
 );
 CREATE INDEX IF NOT EXISTS idx_interactions_account ON account_interactions(account_id);
 
+-- Comentarios de trabajo por cliente: temas hablados, dolores, cosas por atender y avances.
+CREATE TABLE IF NOT EXISTS account_comments (
+  id         TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  autor_id   TEXT NOT NULL DEFAULT '',
+  autor      TEXT NOT NULL DEFAULT '',
+  tipo       TEXT NOT NULL DEFAULT 'tema',
+  texto      TEXT NOT NULL DEFAULT '',
+  resuelto   INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_account_comments_account ON account_comments(account_id, created_at DESC);
+
 -- Pipeline de clientes actuales: cada cuenta de la base puede ir avanzando de
 -- etapa comercial (sin gestión por defecto) con su siguiente acción y notas.
 CREATE TABLE IF NOT EXISTS client_pipeline (

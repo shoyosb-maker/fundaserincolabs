@@ -29,7 +29,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 141] = [
+pub const IMPLEMENTED: [&str; 143] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -41,6 +41,8 @@ pub const IMPLEMENTED: [&str; 141] = [
     "createAccount",
     "updateAccount",
     "deleteAccount",
+    "saveAccountComment",
+    "deleteAccountComment",
     "updateAccountOwner",
     "saveAccountAddress",
     "deleteAccountAddress",
@@ -200,6 +202,8 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "updateAccountOwner" => can_access_all(user, &["account", "assign"]),
         "saveAccountAddress" => can_access_all(user, &["account", "edit"]),
         "deleteAccountAddress" => can_access_all(user, &["account", "delete"]),
+        "saveAccountComment" => can_access_all(user, &["clients", "edit"]),
+        "deleteAccountComment" => can_access_all(user, &["clients", "delete"]),
         "quotesData" | "quoteDetail" => has_perm(user, "quotes"),
         "createQuote" | "addQuoteItem" | "saveQuote" | "quoteDraft" | "sendQuote" => can_access_all(user, &["quotes", "edit"]),
         "deleteQuote" => can_access_all(user, &["quotes", "delete"]),
@@ -369,6 +373,8 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             "updateAccountOwner" => portfolio::update_account_owner(conn, payload, actor, flag),
             "saveAccountAddress" => accounts::save_account_address(conn, payload, actor, flag),
             "deleteAccountAddress" => accounts::delete_account_address(conn, payload, actor, flag),
+            "saveAccountComment" => accounts::save_account_comment(conn, payload, actor, flag),
+            "deleteAccountComment" => accounts::delete_account_comment(conn, payload, actor, flag),
             "quotesData" => quotes::quotes_data(conn, actor, flag),
             "quoteDetail" => quotes::quote_detail(conn, payload, actor, flag),
             "createQuote" => quotes::create_quote(conn, payload, actor, flag),

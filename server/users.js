@@ -147,7 +147,7 @@ const GERENTE_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'age
   'edit', 'assign', 'ai', 'email', 'delete'];
 const VENTAS_PERMISSIONS = ['dashboard', 'pipeline', 'clients', 'account', 'agenda', 'sala', 'projects', 'library', 'demos',
   'quotes', 'chats', 'inbox', 'analytics', 'reports', 'imports', 'automations', 'ia',
-  'edit', 'assign', 'ai', 'email'];
+  'edit', 'assign', 'ai', 'email', 'delete'];
 const MARKETING_PERMISSIONS = ['marketing'];
 const LEGAL_PERMISSIONS = ['legal'];
 
@@ -904,6 +904,8 @@ const METHOD_RULES = {
   createAccount: ['account', 'edit'],
   updateAccount: ['clients', 'edit'],
   deleteAccount: ['clients', 'delete'],
+  saveAccountComment: ['clients', 'edit'],
+  deleteAccountComment: ['clients', 'delete'],
   accountDetail: ['account'],
   assignableUsers: { any: ['account', 'analytics', 'clients'] },
   clientsRepo: ['clients'],

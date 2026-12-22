@@ -678,6 +678,7 @@ async fn main() {
     let _ = db.with_conn(login_log::ensure_schema);
     let _ = db.with_conn(activity_log::ensure_schema);
     let _ = db.with_conn(attachments::ensure_schema);
+    let _ = db.with_conn(accounts::ensure_comments_schema);
     let auth = Arc::new(auth::Auth::new(&config.auth_secret, config.auth_ttl_hours));
     let state = AppState { config: config.clone(), db, auth, demos: Arc::new(demos::DemosState::new()) };
 

@@ -885,6 +885,7 @@ function accountDetail(payload, session) {
     deals: [],
     contacts,
     interacciones,
+    comentarios: comentariosDeCuenta(row.id),
     activities: [],
     quotes,
     copilot: '',
@@ -2893,6 +2894,7 @@ async function deleteAccount(payload, session) {
     db.prepare('DELETE FROM account_assignments WHERE account_id = ?').run(row.id);
     db.prepare('DELETE FROM account_contacts WHERE account_id = ?').run(row.id);
     db.prepare('DELETE FROM account_interactions WHERE account_id = ?').run(row.id);
+    db.prepare('DELETE FROM account_comments WHERE account_id = ?').run(row.id);
     db.prepare('DELETE FROM client_pipeline WHERE account_id = ?').run(row.id);
     db.prepare('DELETE FROM accounts WHERE id = ?').run(row.id);
     db.exec('COMMIT');
@@ -2960,6 +2962,73 @@ function deleteAccountAddress(payload, session) {
   db.prepare('DELETE FROM account_addresses WHERE id = ? AND account_id = ?').run(text(p.id, 60), account.id);
   ops.logAudit(session && session.user, 'eliminar', 'direccion', account.id, text(p.id, 60));
   return { ok: true, addresses: addressesFor(account.id) };
+}
+
+function comentarioView(r) {
+  const tipo = ['tema', 'dolor', 'atencion', 'avance'].includes(r.tipo) ? r.tipo : 'tema';
+  return {
+    id: r.id, accountId: r.account_id, autorId: r.autor_id || '', autor: r.autor || '',
+    tipo, texto: r.texto || '', resuelto: Boolean(r.resuelto),
+    createdAt: r.created_at || '', updatedAt: r.updated_at || ''
+  };
+}
+
+function comentariosDeCuenta(accountId) {
+  return db.prepare('SELECT * FROM account_comments WHERE account_id = ? ORDER BY created_at DESC, id DESC')
+    .all(String(accountId)).map(comentarioView);
+}
+
+function saveAccountComment(payload, session) {
+  const p = payload || {};
+  const account = envRow('accounts', p.accountId || p.account_id, 'Cuenta');
+  if (onlyOwnPortfolio(session) && assignedAccountIds(session.user.id).indexOf(String(account.id)) === -1) {
+    throw new Error('No tienes acceso a este cliente: no está en tu cartera');
+  }
+  const actor = (session && session.user) || {};
+  const autor = String(actor.nombre || actor.usuario || '').trim();
+  const now = nowIso();
+  let id = text(p.id, 80);
+  const tipoRaw = text(p.tipo, 20).toLowerCase();
+  const tipo = ['tema', 'dolor', 'atencion', 'avance'].includes(tipoRaw) ? tipoRaw : 'tema';
+  const flagResuelto = (v) => (v === true || String(v) === 'true' || v === 1) ? 1 : 0;
+  if (id) {
+    const row = db.prepare('SELECT * FROM account_comments WHERE id = ? AND account_id = ?').get(id, account.id);
+    if (!row) throw new Error('Comentario no encontrado');
+    let texto = row.texto;
+    if (Object.prototype.hasOwnProperty.call(p, 'texto')) {
+      texto = text(p.texto, 4000);
+      if (texto.length < 2) throw new Error('Escribe el comentario');
+    }
+    const tipoFinal = Object.prototype.hasOwnProperty.call(p, 'tipo') ? tipo : row.tipo;
+    const resuelto = Object.prototype.hasOwnProperty.call(p, 'resuelto') ? flagResuelto(p.resuelto) : row.resuelto;
+    db.prepare('UPDATE account_comments SET tipo = ?, texto = ?, resuelto = ?, updated_at = ? WHERE id = ? AND account_id = ?')
+      .run(tipoFinal, texto, resuelto, now, id, account.id);
+    ops.logAudit(actor, 'editar', 'comentario', account.id, `${tipoFinal} · ${texto.slice(0, 120)}`);
+  } else {
+    const texto = text(p.texto, 4000);
+    if (texto.length < 2) throw new Error('Escribe el comentario');
+    id = 'CMT-' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 90 + 10);
+    db.prepare(`INSERT INTO account_comments (id, account_id, autor_id, autor, tipo, texto, resuelto, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      id, account.id, String(actor.id || ''), autor, tipo, texto, flagResuelto(p.resuelto), now, now);
+    ops.logAudit(actor, 'crear', 'comentario', account.id, `${tipo} · ${texto.slice(0, 120)}`);
+  }
+  const comentarios = comentariosDeCuenta(account.id);
+  return { ok: true, comentario: comentarios.find((c) => c.id === id) || null, comentarios };
+}
+
+function deleteAccountComment(payload, session) {
+  const p = payload || {};
+  const account = envRow('accounts', p.accountId || p.account_id, 'Cuenta');
+  if (onlyOwnPortfolio(session) && assignedAccountIds(session.user.id).indexOf(String(account.id)) === -1) {
+    throw new Error('No tienes acceso a este cliente: no está en tu cartera');
+  }
+  const id = text(p.id, 80);
+  const row = db.prepare('SELECT * FROM account_comments WHERE id = ? AND account_id = ?').get(id, account.id);
+  if (!row) throw new Error('Comentario no encontrado');
+  db.prepare('DELETE FROM account_comments WHERE id = ? AND account_id = ?').run(id, account.id);
+  ops.logAudit(session && session.user, 'eliminar', 'comentario', account.id, text(row.texto, 120));
+  return { ok: true, comentarios: comentariosDeCuenta(account.id) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -8752,6 +8821,7 @@ function saveUserTheme(payload, session) {
 
 function clearData() {
   db.exec('DELETE FROM account_assignments');
+  db.exec('DELETE FROM account_comments');
   db.exec('DELETE FROM client_pipeline');
   db.exec('DELETE FROM account_interactions');
   db.exec('DELETE FROM account_contacts');
@@ -9235,6 +9305,8 @@ module.exports = {
   updateAccount,
   deleteAccount,
   accountDetail,
+  saveAccountComment,
+  deleteAccountComment,
   assignableUsers,
   updateAccountOwner,
   clientsRepo,
