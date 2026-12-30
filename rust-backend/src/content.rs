@@ -431,6 +431,74 @@ pub fn delete_library_item(conn: &Connection, payload: &Value, actor: Option<&Pu
     Ok(json!({ "ok": true, "id": row_id }))
 }
 
+/// Siembra en `library_items` el manual y las guías de la Academia Comercial.
+/// Inserta una copia real (`is_demo = 0`) y una de simulación (`-SIM`, `is_demo = 1`).
+/// Usa INSERT OR IGNORE: nunca pisa ediciones que el equipo haya hecho en el CRM.
+pub fn seed_academia_library(conn: &Connection, root: &std::path::Path) {
+    let archivo = root.join("server").join("media").join("academia-library.json");
+    let Ok(texto) = std::fs::read_to_string(&archivo) else { return; };
+    let Ok(Value::Array(items)) = serde_json::from_str::<Value>(&texto) else { return; };
+    if items.is_empty() {
+        return;
+    }
+    let _ = conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS library_items (
+          id            TEXT PRIMARY KEY,
+          titulo        TEXT NOT NULL,
+          categoria     TEXT NOT NULL DEFAULT 'Guía de ventas',
+          tipo          TEXT NOT NULL DEFAULT 'guia',
+          resumen       TEXT NOT NULL DEFAULT '',
+          contenido     TEXT NOT NULL DEFAULT '',
+          enlace        TEXT NOT NULL DEFAULT '',
+          etiquetas     TEXT NOT NULL DEFAULT '',
+          fijado        INTEGER NOT NULL DEFAULT 0,
+          creado_por_id TEXT NOT NULL DEFAULT '',
+          creado_por    TEXT NOT NULL DEFAULT '',
+          creado        TEXT NOT NULL,
+          actualizado   TEXT NOT NULL,
+          is_demo       INTEGER NOT NULL DEFAULT 0
+        );",
+    );
+    let ahora = now_iso();
+    let mut insertados = 0i64;
+    for it in &items {
+        let base = it.get("id").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        if base.len() != 10 || !base.starts_with("MAT-CAP-") {
+            continue;
+        }
+        let titulo = it.get("titulo").and_then(Value::as_str).unwrap_or("");
+        let contenido = it.get("contenido").and_then(Value::as_str).unwrap_or("");
+        if titulo.is_empty() || contenido.is_empty() {
+            continue;
+        }
+        let categoria = it.get("categoria").and_then(Value::as_str).unwrap_or("Capacitación");
+        let tipo = it.get("tipo").and_then(Value::as_str).unwrap_or("guia");
+        let resumen = it.get("resumen").and_then(Value::as_str).unwrap_or("");
+        let enlace = it.get("enlace").and_then(Value::as_str).unwrap_or("");
+        let etiquetas = it
+            .get("etiquetas")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "))
+            .unwrap_or_default();
+        let fijado: i64 = if it.get("fijado").and_then(Value::as_bool).unwrap_or(true) { 1 } else { 0 };
+        for flag in [0i64, 1i64] {
+            let id = if flag == 1 { format!("{base}-SIM") } else { base.clone() };
+            if let Ok(cambios) = conn.execute(
+                "INSERT OR IGNORE INTO library_items
+                 (id, titulo, categoria, tipo, resumen, contenido, enlace, etiquetas, fijado,
+                  creado_por_id, creado_por, creado, actualizado, is_demo)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, '', 'Academia Fundaserinco', ?10, ?11, ?12)",
+                rusqlite::params![id, titulo, categoria, tipo, resumen, contenido, enlace, etiquetas, fijado, ahora, ahora, flag],
+            ) {
+                insertados += cambios as i64;
+            }
+        }
+    }
+    if insertados > 0 {
+        println!("Academia: {insertados} materiales de capacitación sembrados en Material de apoyo.");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -500,5 +568,29 @@ mod tests {
         assert_eq!(out["fijado"], false);
         assert_eq!(out["etiquetas"], json!(["uno", "dos"]));
         assert_eq!(out["contenido"], "");
+    }
+
+    #[test]
+    fn seed_academia_inserta_real_y_simulacion_sin_duplicar() {
+        let conn = Connection::open_in_memory().unwrap();
+        let raiz = std::env::temp_dir().join(format!("academia-seed-{}", std::process::id()));
+        let media = raiz.join("server").join("media");
+        std::fs::create_dir_all(&media).unwrap();
+        let datos = json!([
+            { "id": "MAT-CAP-01", "titulo": "Manual", "categoria": "Capacitación", "tipo": "documento", "resumen": "r", "contenido": "## Hola\n- uno", "etiquetas": ["inducción", "ventas"], "fijado": true },
+            { "id": "MAL-1", "titulo": "No válido", "contenido": "x" }
+        ]);
+        std::fs::write(media.join("academia-library.json"), datos.to_string()).unwrap();
+        seed_academia_library(&conn, &raiz);
+        seed_academia_library(&conn, &raiz);
+        let total: i64 = conn.query_row("SELECT COUNT(*) FROM library_items", [], |r| r.get(0)).unwrap();
+        assert_eq!(total, 2);
+        let real: i64 = conn.query_row("SELECT COUNT(*) FROM library_items WHERE is_demo = 0 AND id = 'MAT-CAP-01' AND fijado = 1", [], |r| r.get(0)).unwrap();
+        let simulada: i64 = conn.query_row("SELECT COUNT(*) FROM library_items WHERE is_demo = 1 AND id = 'MAT-CAP-01-SIM'", [], |r| r.get(0)).unwrap();
+        assert_eq!(real, 1);
+        assert_eq!(simulada, 1);
+        let etiquetas: String = conn.query_row("SELECT etiquetas FROM library_items WHERE id = 'MAT-CAP-01'", [], |r| r.get(0)).unwrap();
+        assert_eq!(etiquetas, "inducción, ventas");
+        let _ = std::fs::remove_dir_all(&raiz);
     }
 }

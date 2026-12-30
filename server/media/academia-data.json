@@ -1,0 +1,1924 @@
+{
+  "version": 1,
+  "actualizado": "2026-12-30",
+  "ruta": [
+    {
+      "id": "m1",
+      "n": 1,
+      "titulo": "ADN Fundaserinco",
+      "claim": "Quiénes somos y por qué somos distintos",
+      "icon": "handshake",
+      "min": 10,
+      "objetivo": "Explicar en 60 segundos qué es Fundaserinco, qué prometemos y cuáles son nuestras dos prioridades comerciales.",
+      "guia": "MAT-CAP-01",
+      "paginas": [
+        {
+          "titulo": "Una fundación que integra ingenierías",
+          "texto": "FUNDASERINCO es la **Fundación para el Desarrollo de Servicios Integrales en Colombia**: una entidad sin ánimo de lucro (ESAL), de derecho privado y utilidad común, constituida en **Pereira el 9 de abril de 2015** (NIT 900841066-9).\n\nSu **objeto social amplio** —TIC, hábitat, deporte, medio ambiente, emprendimiento, entre otros— le permite articular disciplinas distintas, celebrar convenios, consorcios y alianzas y entregar **proyectos integrales bajo un solo responsable**.\n\n- Esa amplitud es la que nos deja pasar del software al CCTV, la red, la energía y la obra sin que el cliente coordine cinco proveedores.\n- Siempre se explica como **argumento de integración**, nunca como una disculpa."
+        },
+        {
+          "titulo": "La promesa que vendemos",
+          "texto": "**“Ingeniería que se puede verificar. Tecnología que se puede auditar.”**\n\nEso significa tres cosas concretas en la conversación:\n\n- Cada etapa cierra con un **entregable** que el cliente revisa y aprueba.\n- Cada componente se **prueba y queda en acta**: cámara por cámara, punto por punto, medición por medición.\n- Al final recibe **dossier de calidad, manuales, garantías y pólizas**.\n\nLa oferta de entrada es el **diagnóstico sin costo**: la primera conversación no cuesta y termina en un alcance por escrito."
+        },
+        {
+          "titulo": "Las dos prioridades comerciales",
+          "texto": "No vendemos las siete líneas con el mismo peso en la conversación. Dos concentran la operación y son protagonistas:\n\n1. **Software e IA (DEV-05):** software a medida, web apps con roles, CRM/ERP, integraciones y asistentes de IA sobre los datos del negocio.\n2. **CCTV y ciberseguridad (SEC-02):** CCTV con analítica, control de acceso, alarmas y monitoreo remoto, más protección de cámaras, NVR, red y datos.\n\nAlrededor giran cinco líneas de ingeniería que integran todo: **Telecomunicaciones, Energía y RETIE, Ingeniería civil, Proyectos integrales EPC e Instalaciones deportivas**."
+        }
+      ],
+      "claves": [
+        "Somos una fundación ESAL con objeto social amplio: eso habilita integrar siete líneas bajo un solo responsable.",
+        "Prometemos evidencia: entregables, pruebas, actas, garantías y pólizas.",
+        "La oferta de entrada es el diagnóstico sin costo que termina en alcance por escrito."
+      ],
+      "checklist": [
+        "Puedo decir la promesa de marca sin leer el manual.",
+        "Explico la fundación como habilitadora de integración, no como debilidad.",
+        "Nombro las dos prioridades y las cinco líneas que las acompañan.",
+        "Cierro una conversación ofreciendo diagnóstico sin costo con fecha."
+      ],
+      "reto": {
+        "pregunta": "¿Cuál de estas frases describe mejor por qué una fundación puede vender ingeniería integrada?",
+        "opciones": [
+          "Porque somos una empresa constructora disfrazada de fundación.",
+          "Porque su objeto social amplio y sus estatutos habilitan convenios, consorcios y uniones temporales para articular varias disciplinas.",
+          "Porque las fundaciones no necesitan cumplir normas t?cnicas."
+        ],
+        "correcta": 1,
+        "explica": "La amplitud del objeto social y las cláusulas de convenios/consorcios son lo que permite integrar las siete líneas con un solo responsable. No es una disculpa: es el argumento comercial."
+      }
+    },
+    {
+      "id": "m2",
+      "n": 2,
+      "titulo": "Las siete líneas",
+      "claim": "Qué resolvemos, cómo se verifica y cuándo",
+      "icon": "grid_view",
+      "min": 14,
+      "objetivo": "Conectar la necesidad del cliente con la línea correcta: promesa, evidencia, plazo típico y blanco.",
+      "guia": "MAT-CAP-02",
+      "paginas": [
+        {
+          "titulo": "Software e IA · CCTV y ciberseguridad",
+          "texto": "**Software e IA (DEV-05, 2 a 11 semanas):** producto digital medible. Web apps con roles, sistemas de gesti?n, integraciones, pagos y asistentes de IA. Evidencia: Core Web Vitals, OWASP, pruebas E2E, RLS por fila, repositorio git y acta de UAT.\n\n**CCTV y ciberseguridad (SEC-02, 4 a 8 semanas):** cámaras IP con analítica, control de acceso biométrico, alarmas, perimetría y monitoreo remoto. La seguridad del sistema tambien se vende: VPN o nube con doble factor, segmentaci?n, usuarios por persona. Evidencia: pruebas cámara a cámara, retención real y acta de configuración.\n\n- **Frase clave:** un sistema de seguridad no se entrega instalado: se entrega probado y con acta."
+        },
+        {
+          "titulo": "Telecom, Energía y Civil",
+          "texto": "**Telecomunicaciones (TEL-03, 3 a 8 semanas):** cableado estructurado Cat 6/6A, fibra, WiFi empresarial y telefonía IP. Sin certificado por punto no hay red entregada. Evidencia: Fluke DSX, OTDR, heatmap.\n\n**Energía y RETIE (PWR-04, 4 a 12 semanas):** instalaciones, tableros, subestaciones y puesta a tierra con certificaci?n RETIE. El dictamen lo firma un organismo acreditado ONAC, no quien instaló.\n\n**Ingeniería civil (CIV-01, 3 a 16 semanas):** diseño estructural firmado, estudio de suelos obligatorio (NSR-10 T?tulo H), obra civil e interventor?a. Evidencia: compresión de cilindros y actas."
+        },
+        {
+          "titulo": "EPC, Deportivas y aliados",
+          "texto": "**Proyectos integrales EPC (EPC-06, 12 a 26 semanas):** todas las especialidades bajo un plan único: cronograma, riesgos, procura, comisionamiento y una sola acta. Evidencia: curva S, SPI/CPI, matriz de riesgos.\n\n**Instalaciones deportivas (ATH-07, 7 a 12 semanas):** canchas sint?ticas, cerramientos, alumbrado LED y dotaci?n. La superficie se mide: drenaje, planimetr?a, rebote y luxometr?a (200 lux recreativo, 500 competencia, 750+ TV).\n\n- Cuando el proyecto pide una especialidad que no es nuestra, lo decimos desde el principio y trabajamos con un **aliado t?cnico** (Dapango, Tenken o TDMek). Todos entregan al mismo Modelo HMI.\n- Empieza por el **dolor**, no por el cat?logo."
+        }
+      ],
+      "claves": [
+        "Cada línea tiene una promesa, una evidencia y un plazo típico; no des plazos distintos sin consultar.",
+        "Sin certificado por punto no hay red; el RETIE lo emite un organismo acreditado ONAC.",
+        "Si el proyecto es multidisciplinario, hablamos de EPC y de un solo responsable."
+      ],
+      "checklist": [
+        "Nombro las 7 líneas con su código y su plazo típico.",
+        "Explico la evidencia principal de al menos 5 líneas.",
+        "Distingo cuándo ofrecer EPC y cuándo una sola línea.",
+        "Menciono aliados cuando la especialidad no es nuestra."
+      ],
+      "reto": {
+        "pregunta": "Un cliente tiene una red lenta y caídas de WiFi en una sede nueva. ¿Qué línea l?lidera y qué evidencia ofrecerías?",
+        "opciones": [
+          "Ingeniería civil, con ensayo de compresión de cilindros.",
+          "Telecomunicaciones (TEL-03), con site survey, heatmap y certificación por punto.",
+          "Instalaciones deportivas, con luxometría."
+        ],
+        "correcta": 1,
+        "explica": "Es Telecomunicaciones: cableado estructurado y WiFi empresarial se verifican con site survey, heatmap y certificación por punto (Fluke DSX/OTDR)."
+      }
+    },
+    {
+      "id": "m3",
+      "n": 3,
+      "titulo": "Método, verificaciones y HMI",
+      "claim": "Cómo trabajamos y por qué se puede auditar",
+      "icon": "account_tree",
+      "min": 12,
+      "objetivo": "Recitar las 5 etapas con sus entregables, las 6 verificaciones y explicar el Modelo HMI en palabras simples.",
+      "guia": "MAT-CAP-01",
+      "paginas": [
+        {
+          "titulo": "Cinco etapas, cinco entregables",
+          "texto": "1. **Diagnosticamos** → hallazgos y alcance preliminar.\n2. **Diseñamos** → propuesta con presupuesto y cronograma.\n3. **Ejecutamos** → informes de avance y bitácora.\n4. **Verificamos** → dossier de calidad con acta.\n5. **Entregamos** → dossier + pólizas + manuales.\n\n**Nada avanza sin que la etapa anterior esté demostrada por escrito.** Tu proceso de venta sigue la misma logica: diagnosticas, presentas propuesta, haces seguimiento, acompamas pruebas y cierras con acta."
+        },
+        {
+          "titulo": "Seis verificaciones que generan confianza",
+          "texto": "- **Identidad y habilitación:** Cámara de Comercio, RUT, matrícula profesional y pólizas vigentes.\n- **Alcance y exclusiones:** qué se incluye, qué no y con qué cantidades.\n- **Pruebas y evidencia:** mediciones, actas y registro fotográfico con fecha y responsable.\n- **Garantías por escrito:** equipos, mano de obra y póliza de estabilidad separadas.\n- **Certificación independiente:** dictamen RETIE de organismo acreditado ONAC cuando aplica.\n- **Soporte post-entrega:** l?nea de atención, tiempos de respuesta y mantenimiento preventivo."
+        },
+        {
+          "titulo": "El Modelo HMI, en palabras del cliente",
+          "texto": "**HMI = interfaz humano-máquina.** Una sola consola para ver el estado real, recibir alarmas priorizadas y ejecutar mandos con permisos, interbloqueos y bitácora.\n\n- **Que es:** el panel donde una persona opera la sede (energía, acceso, CCTV, red, iluminación, riego, taquilla) y cada acción queda registrada.\n- **Que NO es:** un tablero pasivo ni la app cerrada de un fabricante. *El tablero muestra; el HMI opera.*\n- **Las 5 capas:** sensores/equipos → gateway local (opera sin nube) → normalización → panel operativo → IA que resume incidentes.\n- **Protocolos abiertos:** Modbus, OPC-UA, MQTT, BACnet, ONVIF, REST. El código y los protocolos son del cliente."
+        }
+      ],
+      "claves": [
+        "Las 5 etapas: diagnosticar, diseñar, ejecutar, verificar y entregar; cada una con entregable concreto.",
+        "Las 6 verificaciones son el argumento de confianza: identidad, alcance, pruebas, garantías, certificación independiente y soporte.",
+        "HMI: una sola consola que opera la sede, con roles, interbloqueos y bitácora; no es un tablero pasivo."
+      ],
+      "checklist": [
+        "Digo las 5 etapas en orden y su entregable.",
+        "Menciono al menos 4 de las 6 verificaciones.",
+        "Explico HMI sin siglas y doy un ejemplo de mando con rol y bitácora.",
+        "Cuento el modo offline del gateway."
+      ],
+      "reto": {
+        "pregunta": "¿Cuál es la diferencia esencial entre un tablero de indicadores y un HMI?",
+        "opciones": [
+          "El HMI muestra indicadores hermosos; el tablero no.",
+          "El tablero informa; el HMI opera con mandos, permisos, interbloqueos y bitácora.",
+          "Son lo mismo; solo cambia el color."
+        ],
+        "correcta": 1,
+        "explica": "Un tablero solo muestra. El HMI permite ejecutar mandos con rol autorizado, deja registro y verifica el resultado."
+      }
+    },
+    {
+      "id": "m4",
+      "n": 4,
+      "titulo": "El cliente y el diagnóstico",
+      "claim": "Preguntar mejor para vender mejor",
+      "icon": "record_voice_over",
+      "min": 12,
+      "objetivo": "Conducir un diagnóstico 70/30 con preguntas abiertas, calificar señales reales y cerrar con siguiente paso concreto.",
+      "guia": "MAT-CAP-05",
+      "paginas": [
+        {
+          "titulo": "Tres compradores, tres conversaci?nes",
+          "texto": "1. **Gerente de operaciones** (bodega, planta, comercio, log?stica): quiere seguridad, energ?a confiable, red estable, cumplimiento y un responsable único. Decide por **confianza, plazo y presupuesto**.\n2. **Pyme que quiere digitalizarse:** quiere vender más, ordenar pedidos, automatizar WhatsApp, tener panel. Decide por **resultado comercial y precio**.\n3. **Sector público, educativo, deportivo y cooperación:** decide por **cumplimiento, documentos, experiencia, convenios y capacidad de ejecución**.\n\nHabla el idioma de cada uno: el 1 quiere control y evidencia; la 2 quiere resultados y simpleza; el 3 quiere cumplir y ejecutar."
+        },
+        {
+          "titulo": "El método D.I.A.G.N.O.S.T.I.C.O.",
+          "texto": "- **D**olor · **I**mpacto · **A**lcance · **G**obernante del negocio.\n- **N**ecesidad urgente · **O**bservaciones (que intentaron) · **S**uceso o prueba.\n- **T**iempo · **I**nversión · **C**riterios y competencia · **O**bligaciones normativas.\n\nNo es un formulario: es tu mapa mental. Encadena con conversaci?n: “¿Desde cuándo pasa?”, “¿Qué han intentado?”, “¿Quién más participa?”, “¿Qué tendría que pasar para decidir este año?”"
+        },
+        {
+          "titulo": "Calificar, cerrar y registrar",
+          "texto": "Punt?a de 0 a 2: dolor claro, impacto cuantificado, decisor identificado, urgencia, presupuesto, alcance factible y fit con Fundaserinco. **8/14 o más = oportunidad calificada.**\n\n**Señales de alerta:** solo les interesa el precio más bajo, piden cotización sin levantamiento, no hay decisor, quieren que prestemos el RUT o prometan plazos imposibles.\n\n**Cierre:** resume con sus palabras, propone el levantamiento con fecha y env?a resumen en menos de 24 horas hábiles.\n\n**Registra en el CRM** la etapa, la siguiente acción con fecha, el valor estimado y tus notas. Un diagnóstico sin registro no existe."
+        }
+      ],
+      "claves": [
+        "El diagnóstico no es contar el portafolio: es entender el problema con las palabras del cliente.",
+        "Califica dolor, impacto, decisor, urgencia, presupuesto, alcance y fit: 8/14 para avanzar.",
+        "Cierra siempre con siguiente paso concreto y registra en el CRM en el mismo día."
+      ],
+      "checklist": [
+        "Tengo 10 preguntas de descubrimiento memorizadas.",
+        "Escucho el 70 % del tiempo y reviso el problema antes de proponer solución.",
+        "Uso la rúbrica de 7 criterios para decir sí o “lo maduramos”.",
+        "Envío resumen del diagnóstico en menos de 24 horas."
+      ],
+      "reto": {
+        "pregunta": "El cliente responde: “solo mándeme la cotización ya”. ¿Cuál es la mejor respuesta?",
+        "opciones": [
+          "Enviar un precio aproximado de una vez para no perder la oportunidad.",
+          "Explicar que la cotización necesita 2 o 3 datos del sitio, hacer 5 preguntas rápidas y proponer el levantamiento con fecha.",
+          "Decirle que sin cotización no hay nada que hacer."
+        ],
+        "correcta": 1,
+        "explica": "Sin alcance no hay cotización seria. Se piden datos mínimos, se hace el levantamiento y se entrega propuesta por escrito con cantidades."
+      }
+    },
+    {
+      "id": "m5",
+      "n": 5,
+      "titulo": "Del interés al cierre",
+      "claim": "Precio, propuesta, objeciones y seguimiento",
+      "icon": "trending_up",
+      "min": 14,
+      "objetivo": "Llevar una oportunidad por el pipeline hasta una propuesta validada y cerrar con método, sin descuentos sin control.",
+      "guia": "MAT-CAP-11",
+      "paginas": [
+        {
+          "titulo": "Pipeline dual y etapas",
+          "texto": "**Redes:** Kanban de oportunidades nuevas que llegan por canales digitales.\n**Clientes actuales:** seguimiento sobre la cartera existente.\n\n**Etapas:** sin gestión → contactado → interesado → propuesta / cotización → negociación → ganado / perdido.\n\n- No pasas a **propuesta** sin propuesta env?ada.\n- No pasas a **ganado** sin aceptación documentada y coordinaci?n de orden de inicio.\n- Cada movimiento deja **siguiente acción con fecha**, valor estimado y notas."
+        },
+        {
+          "titulo": "Precio: reglas y rangos orientativos",
+          "texto": "**Cinco reglas:** no hay precio sin alcance; el diagnóstico no es cotización; los rangos orientan y no comprometen; ningun comercial descuenta por su cuenta; todo va por escrito.\n\nEl **estimador del brochure** calcula rangos orientativos por línea con factores de escala (0,6 / 1,0 / 2,2) y add-ons. Los rangos base que documenta (COP) son: civil $1,8–2,7 M · seguridad $1,2–2,2 M · telecom $0,9–1,8 M · energía $1,4–2,4 M · software $3,9–8,9 M · integrales $4,2–7,0 M · deportivas $3,8–6,5 M. Add-ons: automatizaciones $1,45 M · IA $9,0 M · dashboard $1,85 M · integraciones y pagos $1,2 M · soporte $300 mil/mes.\n\n**No son tarifas oficiales de venta:** valida con dirección antes de mencionarlas. El precio real sale del levantamiento y la propuesta."
+        },
+        {
+          "titulo": "Propuesta, objeciones y seguimiento",
+          "texto": "Una propuesta que cierra incluye: resumen ejecutivo, problema entendido, **alcance incluido**, **exclusiones explícitas**, responsabilidades, cronograma por etapas, pruebas y evidencia, garantías y pólizas, inversión, vigencia y aceptación. **Nunca la envíes sin revisión técnica y de dirección.**\n\n**Objeciones:** escucha, valida, aclara, responde con evidencia y cierra con siguiente paso. Nunca respondas “caro” con descuento ni desconfianza con más promesas.\n\n**Seguimiento:** presenta la propuesta en llamada de 30 minutos; llama a los 2 días; luego a los 5 y 10 días con valor; cierra el ciclo como ganado, perdido o madurar con fecha."
+        }
+      ],
+      "claves": [
+        "Pipeline: sin gestión, contactado, interesado, propuesta, negociación, ganado/perdido. Cada etapa con siguiente acción.",
+        "El estimador da rangos orientativos; el precio real nace del levantamiento y se valida con dirección.",
+        "Una propuesta sin exclusiones ni revisión interna es una bomba de tiempo."
+      ],
+      "checklist": [
+        "Puedo mover una oportunidad con coherencia por todas las etapas.",
+        "Explico los rangos orientativos sin comprometer un precio.",
+        "Enumera 8 secciones mínimas de una propuesta.",
+        "Manejo 3 objeciones con la secuencia escucha-valida-aclara-evidencias-cierra."
+      ],
+      "reto": {
+        "pregunta": "¿Cuál es la forma correcta de responder a “está muy caro”?",
+        "opciones": [
+          "Ofrecer un descuento inmediato para no perder la venta.",
+          "Preguntar “¿caro comparado con qué?” y reencuadrar en el costo de no resolverlo, ofreciendo fases sin bajar calidad.",
+          "Decir que la competencia cobra más."
+        ],
+        "correcta": 1,
+        "explica": "Primero se aclara el punto de comparación; luego se reencuadra en impacto y se ofrecen alternativas de alcance o fases con aprobación, nunca un descuento improvisado."
+      }
+    },
+    {
+      "id": "m6",
+      "n": 6,
+      "titulo": "Lenguaje técnico sin miedo",
+      "claim": "Traducir siglas en beneficios",
+      "icon": "translate",
+      "min": 12,
+      "objetivo": "Explicar los términos clave de TI, IA, ciberseguridad e infraestructura sin jerga y sin prometer de más.",
+      "guia": "MAT-CAP-03",
+      "paginas": [
+        {
+          "titulo": "Diez siglas que debes traducir",
+          "texto": "- **RLS:** el filtro vive en la base de datos; cada sede ve solo sus filas aunque alguien cambie la URL.\n- **API:** el puente para que los sistemas se hablen sin copiar y pegar.\n- **OWASP:** los diez errores de seguridad más comunes, revisados antes de p?blicar.\n- **SLA:** lo que garantizamos por escrito y en cuánto tiempo respondemos.\n- **UAT:** el cliente prueba y firma el acta antes de producción.\n- **PoE:** un solo cable lleva energía y datos a la cámara.\n- **NVR:** el grabador donde quedan los días de video.\n- **RETIE:** reglamento eléctrico; el dictamen lo emite un organismo acreditado ONAC.\n- **SPT:** la puesta a tierra que hace que las protecci?nes actúen.\n- **EPC:** ingeniería, procura y construcción bajo un solo contrato."
+        },
+        {
+          "titulo": "Ciberseguridad en cuatro controles",
+          "texto": "1. **Quién entra:** cuentas por persona, roles, doble factor (MFA), contraseñas cifradas con argon2id.\n2. **Qué ve:** RLS por fila y permisos validados en el servidor; ocultar un botón no es seguridad.\n3. **Cómo viaja y se guarda:** TLS 1.2+, HSTS, volumen cifrado, llaves fuera de la base.\n4. **Qué pasa si falla:** respaldo diario cifrado con restauración probada, bitácora de accesos y plan de respuesta.\n\n**En CCTV:** nunca p?blicar el grabador directamente en Internet; acceso por VPN o nube con doble factor, segmentaci?n de red y firmware actualizado.\n\n**Nunca prometas:** “seguro al 100 %”, “imposible de hackear”, “cero riesgo”."
+        },
+        {
+          "titulo": "IA en tres piezas",
+          "texto": "1. **Cerebro:** modelo de lenguaje que entiende y redacta.\n2. **Biblioteca:** sus documentos, catálogo y datos buscados por significado (RAG). Primero busca y después responde.\n3. **Reglas:** límites, permisos, registro de cada conversación y revisión humana.\n\n- La IA **no inventa porque no la dejamos responder de memoria**; si no encuentra, deriva a una persona.\n- **No reemplaza criterio:** atiende lo repetitivo y libera tiempo.\n- No entrenamos modelos propietarios con datos del cliente ni cargues datos confidenciales en herramientas públicas no aprobadas."
+        }
+      ],
+      "claves": [
+        "Si no lo puedes explicar en una frase sin jerga, no lo uses en la reunión.",
+        "Ciberseguridad = controles verificables, no promesas de riesgo cero.",
+        "IA = cerebro + biblioteca (RAG) + reglas; primero busca en lo propio y si no sabe deriva."
+      ],
+      "checklist": [
+        "Traduzco RLS, API, OWASP, SLA, PoE y NVR sin leer.",
+        "Digo lo que nunca se promete en ciberseguridad y en IA.",
+        "Explico la diferencia entre dato personal y dato sensible.",
+        "Uso una analogía para explicarle a un cliente no técnico."
+      ],
+      "reto": {
+        "pregunta": "¿Qué significa que un asistente de IA use RAG?",
+        "opciones": [
+          "Que responde de memoria sin consultar nada.",
+          "Que primero busca en los documentos y datos del negocio y después responde con esa evidencia.",
+          "Que reemplaza por completo la base de datos de la empresa."
+        ],
+        "correcta": 1,
+        "explica": "RAG = generación aumentada por recuperación: busca evidencia en las fuentes propias (catálogo, manuales, políticas) y responde con base en ella."
+      }
+    },
+    {
+      "id": "m7",
+      "n": 7,
+      "titulo": "Ética, datos y reglas de oro",
+      "claim": "Lo que no se negocia",
+      "icon": "verified_user",
+      "min": 10,
+      "objetivo": "Actuar con integridad: verdad verificable, protección de datos, confidencialidad y manejo responsable de conflictos e IA.",
+      "guia": "MAT-CAP-16",
+      "paginas": [
+        {
+          "titulo": "Las reglas de oro del comercial",
+          "texto": "1. Escucha antes de presentar.\n2. No prometas lo que no está en el alcance por escrito.\n3. No inventes precios, plazos ni certificaci?nes.\n4. Distingue muestra de caso real: solo Bodega CCTV y CRM/ERP log?stica son casos reales.\n5. Lleva la ciberseguridad a controles verificables, no a “riesgo cero”.\n6. Con la IA: límites, registro y revisión humana.\n7. Si el proyecto no es para nosotros, dilo con honestidad."
+        },
+        {
+          "titulo": "Datos personales y videos",
+          "texto": "**Ley 1581 de 2012 y Decreto 1377 de 2013.** Cualquier dato que identifique a una persona es dato personal: nombres, correos, teléfonos, imágenes de video, grabaciones y accesos.\n\n- **Finalidad** concreta, **minimizaci?n** (solo lo necesario) y **consentimiento** previo, expreso y verificable.\n- **Datos sensibles:** salud, biometr?a (huella, rostro), origen ?tnico; protecci?n reforzada.\n- **Menores:** consentimiento verificable del acudiente y protecci?n especial.\n- **Video vigilancia:** aviso visible, acceso restringido y retención limitada segun la finalidad.\n- **Nunca** compartas datos de clientes por WhatsApp personal, correo personal o USB.\n- Si sospechas una brecha: documenta, avisa a tu l?der y al equipo t?cnico/jur?dico; no ocultes ni investigues solo."
+        },
+        {
+          "titulo": "Conflictos, regalos y confidencialidad",
+          "texto": "- **No aceptes** pagos, comisiones, regalos de valor ni favores de proveedores o clientes para favorecer decisiones. **No ofrezcas** incentivos a empleados o funcionarios.\n- **Declara** cualquier relaci?n familiar o econ?mica con proveedores, clientes o competidores.\n- **Aliados** se presentan como aliados desde el principio.\n- Toda propuesta y cobro es a nombre de **Fundaserinco**, nunca personal.\n- Contraseñas, accesos, planos y documentos del cliente son **confidenciales**: no se comparten por grupos ni canales no aprobados.\n- Si tienes duda, detente, documenta y avisa. Si no puedes cont?rselo a tu l?der con tranquilidad, no lo hagas."
+        }
+      ],
+      "claves": [
+        "La verdad es el centro: solo afirmamos lo que podemos demostrar y solo prometemos lo que está por escrito.",
+        "Datos personales: finalidad, minimización, consentimiento y protección reforzada para sensibles y menores.",
+        "Sin regalos, comisiones ni incentivos; sin conflictos sin declarar; confidencialidad siempre."
+      ],
+      "checklist": [
+        "Señalo qué es un dato personal en un proyecto de CCTV o software.",
+        "Explico qué hacer ante una sospecha de brecha de datos.",
+        "Distingo un caso real de una muestra y lo digo con naturalidad.",
+        "Tengo claro que no acepto regalos ni incentivos de valor."
+      ],
+      "reto": {
+        "pregunta": "Un proveedor te ofrece una bonificación personal para que recomiendes sus equipos. ¿Qué haces?",
+        "opciones": [
+          "Aceptarla si el equipo es bueno; nadie sale perjudicado.",
+          "Rechazarla, no recomendar por el incentivo y declarar la situación a tu líder.",
+          "Aceptarla y repartirla con el equipo."
+        ],
+        "correcta": 1,
+        "explica": "Cualquier pago o comisión personal de un proveedor es un conflicto de interés y un riesgo de corrupción. Se rechaza, no influye en la recomendación y se declara."
+      }
+    }
+  ],
+  "millonario": {
+    "niveles": [
+      {
+        "n": 1,
+        "premio": 100,
+        "seguro": false
+      },
+      {
+        "n": 2,
+        "premio": 200,
+        "seguro": false
+      },
+      {
+        "n": 3,
+        "premio": 300,
+        "seguro": false
+      },
+      {
+        "n": 4,
+        "premio": 500,
+        "seguro": false
+      },
+      {
+        "n": 5,
+        "premio": 1000,
+        "seguro": true
+      },
+      {
+        "n": 6,
+        "premio": 2000,
+        "seguro": false
+      },
+      {
+        "n": 7,
+        "premio": 4000,
+        "seguro": false
+      },
+      {
+        "n": 8,
+        "premio": 8000,
+        "seguro": false
+      },
+      {
+        "n": 9,
+        "premio": 16000,
+        "seguro": false
+      },
+      {
+        "n": 10,
+        "premio": 32000,
+        "seguro": true
+      },
+      {
+        "n": 11,
+        "premio": 64000,
+        "seguro": false
+      },
+      {
+        "n": 12,
+        "premio": 125000,
+        "seguro": false
+      },
+      {
+        "n": 13,
+        "premio": 250000,
+        "seguro": false
+      },
+      {
+        "n": 14,
+        "premio": 500000,
+        "seguro": false
+      },
+      {
+        "n": 15,
+        "premio": 1000000,
+        "seguro": false
+      }
+    ],
+    "preguntas": {
+      "facil": [
+        {
+          "q": "¿Cuál es la promesa de marca de Fundaserinco?",
+          "op": [
+            "Ingeniería que se puede verificar. Tecnología que se puede auditar.",
+            "La tecnología más barata del mercado.",
+            "Hacemos todo y lo entregamos ayer."
+          ],
+          "c": 0,
+          "exp": "La promesa es certeza y control: cada entrega con pruebas, acta y una sola consola."
+        },
+        {
+          "q": "¿En qué año se constituyó Fundaserinco?",
+          "op": [
+            "2008",
+            "2015",
+            "2020"
+          ],
+          "c": 1,
+          "exp": "Se constituyó el 9 de abril de 2015 en Pereira (Acta No. 1) y está inscrita en la Cámara de Comercio de Pereira."
+        },
+        {
+          "q": "¿Qué tipo de entidad es Fundaserinco?",
+          "op": [
+            "Una sociedad anónima",
+            "Una fundación sin ánimo de lucro (ESAL)",
+            "Una empresa industrial y comercial del Estado"
+          ],
+          "c": 1,
+          "exp": "Es una ESAL, de derecho privado y utilidad común. Su objeto social amplio es lo que habilita la integración de disciplinas."
+        },
+        {
+          "q": "¿Cuál es la oferta de entrada de Fundaserinco?",
+          "op": [
+            "Un descuento del 20 % el primer mes",
+            "El diagnóstico sin costo, que termina en un alcance por escrito",
+            "La instalación gratuita de cámaras"
+          ],
+          "c": 1,
+          "exp": "La primera conversación no tiene costo y termina en un alcance por escrito con precios, cantidades y cronograma."
+        },
+        {
+          "q": "¿Qué significa HMI?",
+          "op": [
+            "Interfaz humano-máquina",
+            "Sistema híbrido de monitoreo industrial",
+            "Herramienta manual de inspección"
+          ],
+          "c": 0,
+          "exp": "HMI = Human-Machine Interface: la consola donde una persona ve el estado, recibe alarmas y ejecuta mandos con permisos y bitácora."
+        },
+        {
+          "q": "¿Cuál de estas es una de las dos verticales comerciales prioritarias?",
+          "op": [
+            "Venta de computadores",
+            "CCTV con ciberseguridad",
+            "Mantenimiento de ascensores"
+          ],
+          "c": 1,
+          "exp": "Las prioridades son Software e IA (DEV-05) y CCTV con ciberseguridad (SEC-02)."
+        },
+        {
+          "q": "¿Cuál de estas NO es una de las siete líneas de Fundaserinco?",
+          "op": [
+            "Telecomunicaciones",
+            "Instalaciones deportivas",
+            "Fabricación de electrodomésticos"
+          ],
+          "c": 2,
+          "exp": "Las siete líneas son: Software e IA, CCTV y ciberseguridad, Telecomunicaciones, Energía y RETIE, Ingeniería civil, Proyectos EPC e Instalaciones deportivas."
+        },
+        {
+          "q": "¿Qué significa que la tecnología “se pueda auditar”?",
+          "op": [
+            "Que se puede revisar con pruebas, registros y evidencia",
+            "Que se puede modificar la factura",
+            "Que cuesta menos que la de la competencia"
+          ],
+          "c": 0,
+          "exp": "Se entrega evidencia verificable: mediciones, actas, certificados, bitácora y documentación."
+        },
+        {
+          "q": "¿Cuántas etapas tiene nuestro método de trabajo?",
+          "op": [
+            "3",
+            "5",
+            "7"
+          ],
+          "c": 1,
+          "exp": "Cinco: diagnosticar, diseñar, ejecutar, verificar y entregar. Cada etapa cierra con un entregable."
+        },
+        {
+          "q": "¿Qué entregable sigue a la etapa “Diagnosticamos”?",
+          "op": [
+            "Dossier de calidad con acta",
+            "Hallazgos y alcance preliminar",
+            "Pólizas de estabilidad"
+          ],
+          "c": 1,
+          "exp": "Al diagnosticar se levanta la información y se entregan hallazgos y alcance preliminar."
+        },
+        {
+          "q": "¿Quién emite el dictamen RETIE?",
+          "op": [
+            "Quien instaló el sistema eléctrico",
+            "Un organismo de inspección acreditado por ONAC",
+            "El gerente comercial de Fundaserinco"
+          ],
+          "c": 1,
+          "exp": "El dictamen lo firma un tercero acreditado por ONAC, distinto de quien instaló."
+        },
+        {
+          "q": "¿Qué significa que una demo sea una “muestra” y no un caso real?",
+          "op": [
+            "Que es una solución construida para mostrar capacidades y no un proyecto de cliente",
+            "Que es un proyecto de un cliente publicado sin permiso",
+            "Que no funciona de verdad"
+          ],
+          "c": 0,
+          "exp": "Las muestras demuestran capacidades. Los dos casos reales publicados son Bodega CCTV y CRM/ERP logística."
+        },
+        {
+          "q": "¿Cuáles son los dos casos reales publicados de Fundaserinco?",
+          "op": [
+            "Invernadero y Lenesens",
+            "Bodega CCTV (centro logístico) y CRM/ERP para gestión logística",
+            "MotoBot y SentinelOps"
+          ],
+          "c": 1,
+          "exp": "Solo esos dos son casos reales con enlace funcional. Todo lo demás son muestras navegables."
+        },
+        {
+          "q": "¿Cómo debe terminar un primer contacto comercial?",
+          "op": [
+            "Con “quedo atento”",
+            "Con una pregunta o una propuesta de siguiente paso con fecha",
+            "Con el enlace del brochure únicamente"
+          ],
+          "c": 1,
+          "exp": "Nunca cierres con “quedo atento”. Propón el diagnóstico o el levantamiento con día y hora."
+        },
+        {
+          "q": "¿Qué es el pipeline “Redes”?",
+          "op": [
+            "El tablero Kanban de oportunidades nuevas que llegan por canales digitales",
+            "La red de fibra óptica de los clientes",
+            "El listado de proveedores de Internet"
+          ],
+          "c": 0,
+          "exp": "Redes es el Kanban de oportunidades nuevas; Clientes actuales es el seguimiento a la cartera existente."
+        },
+        {
+          "q": "¿Cómo se llama el modelo con el que integramos las siete líneas en una sola consola?",
+          "op": [
+            "Modelo ERP",
+            "Modelo HMI",
+            "Modelo API"
+          ],
+          "c": 1,
+          "exp": "El Modelo HMI integra energía, acceso, CCTV, red y procesos en una sola consola con roles y bitácora."
+        },
+        {
+          "q": "¿Qué queda registrado en la bitácora de un HMI?",
+          "op": [
+            "Quién actuó, cuándo, en qué punto y con qué resultado",
+            "Solo los errores del sistema",
+            "Los datos personales de los visitantes sin restricción"
+          ],
+          "c": 0,
+          "exp": "Cada mando y reconocimiento queda con usuario, hora, punto y resultado: evidencia auditable."
+        },
+        {
+          "q": "¿Cuál es la afirmación correcta sobre el estimador de inversión?",
+          "op": [
+            "Es el precio final que debemos cerrar en la primera llamada",
+            "Da rangos orientativos; el precio final sale del levantamiento y la propuesta",
+            "Lo usan solo los técnicos y no se puede mostrar al cliente"
+          ],
+          "c": 1,
+          "exp": "El estimador sirve para cualificar presupuesto. El valor definitivo se fija en la propuesta tras el levantamiento."
+        },
+        {
+          "q": "Después de una llamada de diagnóstico, ¿qué debes registrar en el CRM?",
+          "op": [
+            "Solo el nombre del cliente",
+            "La gestión, la siguiente acción con fecha y la etapa del pipeline",
+            "Nada, porque todavía no hay venta"
+          ],
+          "c": 1,
+          "exp": "Si no está registrado no existe: etapa, siguiente acción con fecha, valor estimado y notas."
+        },
+        {
+          "q": "¿Cuál es el plazo típico de la línea de CCTV y ciberseguridad?",
+          "op": [
+            "4 a 8 semanas",
+            "12 a 26 semanas",
+            "24 horas"
+          ],
+          "c": 0,
+          "exp": "CCTV y ciberseguridad tiene un plazo típico de 4 a 8 semanas; el plazo definitivo sale del cronograma de la propuesta."
+        }
+      ],
+      "media": [
+        {
+          "q": "¿Qué significa RLS en un desarrollo de software?",
+          "op": [
+            "Row Level Security: filtro de filas por usuario o sede dentro de la base de datos",
+            "Una librería de estilos para la interfaz",
+            "El tiempo de respuesta de una página web"
+          ],
+          "c": 0,
+          "exp": "RLS hace que cada consulta devuelva solo las filas que el usuario puede ver, aunque el código pida la tabla completa."
+        },
+        {
+          "q": "Según las especificaciones de Telecomunicaciones, Cat 6A soporta 10GBASE-T hasta:",
+          "op": [
+            "10 metros",
+            "55 metros",
+            "100 metros"
+          ],
+          "c": 2,
+          "exp": "Cat 6A (500 MHz) hasta 100 m; Cat 6 (250 MHz) hasta 55 m en 10G."
+        },
+        {
+          "q": "¿Qué rango de retención de video se recomienda como referencia comercial?",
+          "op": [
+            "1 a 3 días",
+            "15 a 30 días según política y ley",
+            "Siempre 5 años"
+          ],
+          "c": 1,
+          "exp": "Entre 15 y 30 días para la mayoría de usos comerciales. Guardar más tiempo del necesario también es un riesgo legal."
+        },
+        {
+          "q": "¿Cuál es la práctica correcta para ver las cámaras desde el celular?",
+          "op": [
+            "Publicar el grabador directamente en Internet",
+            "VPN o nube del fabricante con usuario limitado y doble factor",
+            "Compartir la clave de administrador por WhatsApp"
+          ],
+          "c": 1,
+          "exp": "Publicar el NVR en Internet es la causa más común de incidentes. Se usa VPN o nube con usuario limitado y 2FA."
+        },
+        {
+          "q": "¿Qué significa EPC?",
+          "op": [
+            "Ingeniería, procura y construcción bajo un solo contrato",
+            "Equipo de protección contra cortos",
+            "Evaluación de procesos comerciales"
+          ],
+          "c": 0,
+          "exp": "EPC = Engineering, Procurement, Construction: todas las especialidades bajo un solo responsable y una sola acta."
+        },
+        {
+          "q": "¿Cuál es la evidencia principal de la línea de Telecomunicaciones?",
+          "op": [
+            "Fotos del rack terminado",
+            "Certificación por punto con Fluke DSX y OTDR, más planos y acta",
+            "La promesa del instalador"
+          ],
+          "c": 1,
+          "exp": "Sin certificado por punto no hay red entregada: se miden longitud, atenuación, NEXT y return loss."
+        },
+        {
+          "q": "¿Qué exige la NSR-10 (Título H) antes del diseño estructural?",
+          "op": [
+            "Un estudio de suelos y geotecnia",
+            "La aprobación del cliente por WhatsApp",
+            "Una póliza de estabilidad"
+          ],
+          "c": 0,
+          "exp": "El estudio geotécnico es obligatorio antes del diseño estructural; su alcance depende del terreno y del tipo de obra."
+        },
+        {
+          "q": "¿Qué hace el gateway local del Modelo HMI si se cae internet?",
+          "op": [
+            "Apaga todos los equipos",
+            "Conserva la lectura y los mandos locales, guarda eventos y sincroniza al reconectar",
+            "Manda los datos a un correo personal"
+          ],
+          "c": 1,
+          "exp": "El gateway sostiene la operación local; la nube es un canal de supervisión, no la única vía para operar."
+        },
+        {
+          "q": "En una propuesta, ¿qué sección evita los sobrecostos en obra?",
+          "op": [
+            "La carta de agradecimiento",
+            "El alcance y las exclusiones explícitas con cantidades",
+            "La lista de empleados de Fundaserinco"
+          ],
+          "c": 1,
+          "exp": "Decir qué se incluye y qué no, con cantidades, evita reclamos y sobrecostos."
+        },
+        {
+          "q": "¿Qué significa que un asistente de IA use RAG?",
+          "op": [
+            "Que primero busca en los documentos y datos del negocio y después responde con esa evidencia",
+            "Que responde de memoria sin consultar fuentes",
+            "Que reemplaza la base de datos del cliente"
+          ],
+          "c": 0,
+          "exp": "RAG = generación aumentada por recuperación: busca en las fuentes propias y responde con evidencia; si no encuentra, deriva."
+        },
+        {
+          "q": "Un cliente pregunta por qué una fundación vende ingeniería. ¿Cuál es la mejor respuesta?",
+          "op": [
+            "“También hacemos labor social, no se preocupe”.",
+            "“Nuestro objeto social amplio y nuestros estatutos habilitan convenios, consorcios y uniones temporales para integrar disciplinas”.",
+            "“No importa quiénes somos, solo mire el precio”."
+          ],
+          "c": 1,
+          "exp": "La fundación se explica como lo que habilita la integración de todas las ingenierías bajo un solo responsable."
+        },
+        {
+          "q": "¿Cuál es el plazo típico de Software e IA?",
+          "op": [
+            "2 a 11 semanas",
+            "12 a 26 semanas",
+            "6 meses mínimo"
+          ],
+          "c": 0,
+          "exp": "Software e IA: 2 a 11 semanas según módulos y alcance (fases: alcance 1 sem, diseño 2 sem, build 4-8 sem, QA y despliegue 2-3 sem)."
+        },
+        {
+          "q": "¿Qué miden los Core Web Vitals?",
+          "op": [
+            "La cantidad de empleados de una empresa",
+            "La experiencia real de carga y estabilidad visual (LCP, INP, CLS)",
+            "El consumo eléctrico del servidor"
+          ],
+          "c": 1,
+          "exp": "LCP ≤ 2,5 s, INP ≤ 200 ms y CLS ≤ 0,1: velocidad y estabilidad que percibe el usuario."
+        },
+        {
+          "q": "¿Qué es la UAT?",
+          "op": [
+            "Pruebas de aceptación del usuario: el cliente prueba y firma el acta antes de producción",
+            "Un tipo de cableado de fibra",
+            "El presupuesto final del proyecto"
+          ],
+          "c": 0,
+          "exp": "User Acceptance Testing: el cliente valida el sistema con casos reales y se archiva el acta de aceptación."
+        },
+        {
+          "q": "¿Qué significa PoE?",
+          "op": [
+            "Power over Ethernet: energía y datos por el mismo cable de red",
+            "Protocolo de conexión externa",
+            "Prueba de operación eléctrica"
+          ],
+          "c": 0,
+          "exp": "PoE permite alimentar cámaras y otros equipos por el cable de red: 802.3af 15,4 W, at 30 W, bt 90 W."
+        },
+        {
+          "q": "¿Qué es un NVR?",
+          "op": [
+            "El grabador de video en red donde se almacenan las grabaciones",
+            "Una cámara de alta resolución",
+            "El cable que alimenta las cámaras"
+          ],
+          "c": 0,
+          "exp": "Network Video Recorder: graba y almacena el video; la retención se mide en días reales en el grabador."
+        },
+        {
+          "q": "En un diagnóstico, ¿cuál es la primera prioridad?",
+          "op": [
+            "Presentar todo el catálogo de servicios",
+            "Entender el dolor o problema actual del cliente con sus propias palabras",
+            "Hablar del precio más bajo posible"
+          ],
+          "c": 1,
+          "exp": "Primero se escucha el problema y el impacto; el portafolio se conecta después con una necesidad real."
+        },
+        {
+          "q": "¿Cuál es el plazo típico de un proyecto integral EPC?",
+          "op": [
+            "1 a 2 semanas",
+            "12 a 26 semanas",
+            "3 a 5 años"
+          ],
+          "c": 1,
+          "exp": "EPC: 12 a 26 semanas típicas, con cronograma, curva S, SPI/CPI y comisionamiento."
+        },
+        {
+          "q": "El cliente dice que no tiene presupuesto. ¿Qué respuesta es la mejor?",
+          "op": [
+            "Bajar el precio de inmediato sin consultar",
+            "Preguntar qué rango tiene aprobado y proponer fases o ajustar alcance por escrito sin bajar calidad",
+            "Decirle que entonces no hay nada que hacer"
+          ],
+          "c": 1,
+          "exp": "Nunca se descuenta por cuenta propia: se aclara el rango aprobado y se ajusta el alcance por escrito, validando con dirección."
+        },
+        {
+          "q": "¿Qué es un “tag” en un proyecto HMI?",
+          "op": [
+            "Una etiqueta de precio",
+            "Un punto monitoreado con nombre, unidad, rango, alarma y responsable",
+            "Un tipo de cámara con IA"
+          ],
+          "c": 1,
+          "exp": "El inventario de puntos o tags es el índice técnico de la instalación: sin él no se pueden definir alarmas ni mandos."
+        }
+      ],
+      "dificil": [
+        {
+          "q": "Según el brochure, ¿cuál es el rango base de referencia de Software e IA antes de escala y add-ons?",
+          "op": [
+            "$1,2 – 2,2 M COP",
+            "$3,9 – 8,9 M COP",
+            "$12 – 20 M COP"
+          ],
+          "c": 1,
+          "exp": "El estimador usa $3,9 – 8,9 M COP como rango base orientativo de software; luego aplica factor de escala y add-ons. No es tarifa oficial de venta."
+        },
+        {
+          "q": "¿Qué implica FORCE ROW LEVEL SECURITY?",
+          "op": [
+            "Que ni el propietario de la tabla queda exento de las políticas de seguridad",
+            "Que las contraseñas se guardan en texto plano",
+            "Que se puede desactivar la seguridad en producción"
+          ],
+          "c": 0,
+          "exp": "FORCE RLS impide que incluso el dueño de la tabla se salte las políticas por descuido."
+        },
+        {
+          "q": "¿Qué norma regula el tratamiento de datos personales en Colombia?",
+          "op": [
+            "Ley 80 de 1993",
+            "Ley 1581 de 2012 y Decreto 1377 de 2013",
+            "ISO 9001:2015"
+          ],
+          "c": 1,
+          "exp": "La Ley 1581 de 2012 y el Decreto 1377 de 2013 rigen la protección de datos personales; la vigilancia la ejerce la SIC."
+        },
+        {
+          "q": "En gestión de proyectos EPC, un SPI menor que 1 indica que:",
+          "op": [
+            "El proyecto está adelantado al cronograma",
+            "El proyecto presenta atraso frente al cronograma planificado",
+            "El presupuesto está subejecutado necesariamente"
+          ],
+          "c": 1,
+          "exp": "SPI mide eficiencia del cronograma (valor ganado / valor planificado). SPI < 1 = atraso; CPI mide eficiencia del costo."
+        },
+        {
+          "q": "¿Qué es la luxometría en instalaciones deportivas?",
+          "op": [
+            "La medición de iluminación en nueve puntos para verificar niveles y uniformidad",
+            "La medición del drenaje de la cancha",
+            "El ensayo de rebote del balón"
+          ],
+          "c": 0,
+          "exp": "Se mide en nueve puntos: 200 lux recreativo, 500 lux competencia, 750+ para TV, con uniformidad U1 ≥ 0,6 y U2 ≥ 0,7."
+        },
+        {
+          "q": "¿Qué instrumento mide la resistencia del sistema de puesta a tierra (SPT)?",
+          "op": [
+            "Megóhmetro",
+            "Telurómetro",
+            "Fluke DSX-8000"
+          ],
+          "c": 1,
+          "exp": "El telurómetro mide la resistencia de puesta a tierra (referencia práctica ≤ 25 Ω). El megóhmetro mide aislamiento."
+        },
+        {
+          "q": "¿Qué es el NEXT en la certificación de cableado de red?",
+          "op": [
+            "La interferencia entre pares del mismo cable",
+            "El tiempo de respuesta del servidor",
+            "La potencia máxima de un switch PoE"
+          ],
+          "c": 0,
+          "exp": "NEXT (Near-End Crosstalk) es la diafonía entre pares; junto con longitud, atenuación y return loss se mide por punto."
+        },
+        {
+          "q": "¿Qué significa que el HMI tenga interbloqueos?",
+          "op": [
+            "Que reglas impiden ejecutar mandos peligrosos si no se cumple una condición",
+            "Que se bloquea a los usuarios sin permiso",
+            "Que apaga todos los equipos cuando falla internet"
+          ],
+          "c": 0,
+          "exp": "Los interbloqueos y el rol autorizado evitan maniobras inseguras; cada mando queda firmado en la bitácora."
+        },
+        {
+          "q": "¿Cuál es el alcance correcto de ciberseguridad en un proyecto de CCTV?",
+          "op": [
+            "Solo instalar un antivirus en el PC del vigilante",
+            "Proteger cámaras, NVR, red y datos: acceso remoto seguro, segmentación, cuentas por persona, firmware y retención",
+            "Cambiar la contraseña del WiFi de invitados"
+          ],
+          "c": 1,
+          "exp": "La ciberseguridad del CCTV cubre cámaras, NVR, red y datos: VPN/2FA, segmentación, hardening, respaldos y acta de configuración."
+        },
+        {
+          "q": "Un cliente reporta un posible incidente de seguridad informático. ¿Qué haces primero?",
+          "op": [
+            "Intentas entrar a los equipos para arreglarlo tú mismo",
+            "Escuchas, documentas los hechos, no compartes credenciales por WhatsApp y avisas al equipo técnico y legal",
+            "Le dices que no es tu responsabilidad"
+          ],
+          "c": 1,
+          "exp": "El protocolo: escuchar, registrar, contener sin comprometer más datos, escalar al equipo técnico y legal; nunca ocultar."
+        },
+        {
+          "q": "¿Cuál es el factor de escala máximo que usa el estimador del brochure?",
+          "op": [
+            "1,0",
+            "2,2",
+            "5,0"
+          ],
+          "c": 1,
+          "exp": "Los factores de escala son 0,6 / 1,0 / 2,2 para base, intermedio y avanzado/multi-sede."
+        },
+        {
+          "q": "¿Qué es el comisionamiento (Cx) en un proyecto EPC?",
+          "op": [
+            "Las pruebas interdisciplinarias que demuestran que el sistema completo opera como se diseñó",
+            "La comisión que cobra el comercial",
+            "La compra de equipos a proveedores"
+          ],
+          "c": 0,
+          "exp": "El comisionamiento verifica de punta a punta que todo el sistema funciona; cierra con lista de chequeo y acta final."
+        },
+        {
+          "q": "En una propuesta de software, ¿qué es el SBOM?",
+          "op": [
+            "El inventario de dependencias y licencias entregado con el proyecto",
+            "El botón de inicio de sesión",
+            "El presupuesto de mantenimiento mensual"
+          ],
+          "c": 0,
+          "exp": "SBOM (Software Bill of Materials) es el inventario de componentes y licencias que se entrega para dar tranquilidad legal y técnica."
+        },
+        {
+          "q": "¿Cuál es la diferencia entre dirección de obra e interventoría?",
+          "op": [
+            "Son sinónimos",
+            "La dirección ejecuta y controla en nombre del constructor; la interventoría vigila en nombre del cliente",
+            "La interventoría instala y la dirección paga"
+          ],
+          "c": 1,
+          "exp": "La dirección ejecuta la obra en nombre del constructor; la interventoría vigila técnica y administrativamente en nombre del cliente."
+        },
+        {
+          "q": "¿Qué significa que Fundaserinco sea una ESAL de utilidad común?",
+          "op": [
+            "Que es una entidad sin ánimo de lucro de derecho privado que persigue fines de utilidad común",
+            "Que es una empresa estatal que vende servicios de ingeniería",
+            "Que reparte utilidades entre sus asociados"
+          ],
+          "c": 0,
+          "exp": "Es una fundación ESAL, de derecho privado y utilidad común, con objeto social amplio y sin reparto de utilidades."
+        },
+        {
+          "q": "¿Qué recubrimiento de concreto se verifica en obra según exposición ambiental?",
+          "op": [
+            "5 a 10 mm",
+            "40 a 50 mm",
+            "200 mm"
+          ],
+          "c": 1,
+          "exp": "El recubrimiento protege el acero: 40 a 50 mm según la exposición ambiental; se verifica antes de cada vaciado."
+        },
+        {
+          "q": "¿Qué es el valor ganado (EVM) en gerencia de proyectos?",
+          "op": [
+            "El monto total del contrato",
+            "Un método que compara valor planificado, costo real y avance para calcular SPI y CPI",
+            "Una propuesta de pago por resultados comerciales"
+          ],
+          "c": 1,
+          "exp": "Earned Value Management mide desempeño de cronograma (SPI) y costo (CPI) con curva S e informes de avance."
+        },
+        {
+          "q": "¿Qué mide un OTDR en un enlace de fibra óptica?",
+          "op": [
+            "Pérdidas y reflejos a lo largo del enlace (atenuación, empalmes, distancia)",
+            "La velocidad del WiFi",
+            "El consumo de energía del switch"
+          ],
+          "c": 0,
+          "exp": "El OTDR es la reflectometría óptica: mide pérdida por empalme y distancia en fibra. Se entrega informe y diagrama topológico."
+        },
+        {
+          "q": "¿Qué significa que un modelo de IA “alucine”?",
+          "op": [
+            "Que inventa información creíble pero falsa; se controla limitándolo a fuentes verificadas y auditando",
+            "Que consume demasiada energía",
+            "Que responde más lento de lo normal"
+          ],
+          "c": 0,
+          "exp": "Una alucinación es una respuesta falsa que suena verdadera. Con RAG, guardrails, citas y revisión humana se reduce el riesgo."
+        },
+        {
+          "q": "¿Qué es el consentimiento informado en protección de datos?",
+          "op": [
+            "La autorización previa, expresa y verificable para tratar datos con una finalidad definida",
+            "Un contrato de arrendamiento",
+            "La firma del gerente en la cotización"
+          ],
+          "c": 0,
+          "exp": "Se debe informar la finalidad y obtener autorización previa, expresa y verificable; con minimización y derecho de los titulares."
+        }
+      ]
+    }
+  },
+  "negociacion": {
+    "escenarios": [
+      {
+        "id": "bodega",
+        "nombre": "Bodega / centro logístico",
+        "icono": "warehouse",
+        "color": "#FFB648",
+        "avatar": "constructor",
+        "empresa": "Distribuidora Andina",
+        "contacto": "Mauricio Restrepo",
+        "cargo": "Gerente de logística",
+        "contexto": "Centro logístico de 5.000 m² con tres muelles, 45 colaboradores y operación nocturna. Han tenido pérdidas de mercancía y no tienen evidencia de lo que pasa en los turnos.",
+        "dolor": "“Queremos cámaras urgentes y saber quién entra a bodega. Quiero ver todo desde mi celular.”",
+        "preguntas": [
+          {
+            "q": "“Necesitamos cámaras urgentes. ¿Cuánto vale instalar 30 cámaras?”",
+            "opciones": [
+              {
+                "t": "“Antes de cotizar necesito entender qué quiere grabar y qué incidentes han tenido: ¿qué detalle necesitan, reconocer una persona o leer una placa?”",
+                "p": 10,
+                "f": "Excelente: calificas antes de cotizar. El alcance y el detalle definen la cámara, la distancia y el presupuesto."
+              },
+              {
+                "t": "“Le mando un rango aproximado de 30 cámaras y luego ajustamos.”",
+                "p": 6,
+                "f": "Aceptable si aclaras que es un rango orientativo. Te falta conocer el dolor y el detalle que necesita."
+              },
+              {
+                "t": "“Le cotizo 30 cámaras 4K de una vez y listo.”",
+                "p": 0,
+                "f": "Débil: cotizas sin levantamiento. Después llegan los sobrecostos y las promesas incumplidas."
+              }
+            ]
+          },
+          {
+            "q": "“Ya hemos tenido pérdidas en el muelle. ¿Cómo sé que las cámaras van a servir?”",
+            "opciones": [
+              {
+                "t": "“Hacemos un mapa de cobertura sobre el plano real, definimos píxeles por metro según la distancia y probamos cámara a cámara con acta. Una cámara 4K lejos no sirve si no está bien instalada.”",
+                "p": 10,
+                "f": "Excelente: hablas de evidencia y verificación, no de especificaciones sueltas."
+              },
+              {
+                "t": "“Son cámaras 4K de la mejor marca; con eso se ve todo.”",
+                "p": 6,
+                "f": "Aceptable pero incompleto: resolución no es igual a cobertura ni a prueba."
+              },
+              {
+                "t": "“Pues con cámaras ya se acaba el robo.”",
+                "p": 0,
+                "f": "Débil: promesa absoluta sin evidencia. Vender miedo o certezas falsas daña la confianza."
+              }
+            ]
+          },
+          {
+            "q": "“¿Puedo ver las cámaras desde mi celular sin que cualquiera entre?”",
+            "opciones": [
+              {
+                "t": "“Sí: acceso por VPN o por la nube del fabricante con usuario limitado y doble factor. Nunca p?blicamos el grabador directamente en internet; esa es la causa más común de incidentes.”",
+                "p": 10,
+                "f": "Excelente: seguridad en CCTV y frase de autoridad técnica que el cliente entiende."
+              },
+              {
+                "t": "“Sí, le damos un usuario y contraseña para el celular; lo configuramos.”",
+                "p": 6,
+                "f": "Aceptable pero falta doble factor y la advertencia de no exponer el NVR."
+              },
+              {
+                "t": "“Claro, le abrimos los puertos del router para que entre desde cualquier lado.”",
+                "p": 0,
+                "f": "Débil y riesgoso: exponer el grabador a internet es una vulnerabilidad grave."
+              }
+            ]
+          },
+          {
+            "q": "“También queremos saber quién entra a bodega. ¿Eso es aparte?”",
+            "opciones": [
+              {
+                "t": "“Se integra: control de acceso en muelles y puertas, con roles y trazabilidad junto al video en una sola consola HMI. Un solo responsable y una sola acta.”",
+                "p": 10,
+                "f": "Excelente: venta cruzada basada en necesidad real y en integración con el Modelo HMI."
+              },
+              {
+                "t": "“Sí, también lo podemos hacer, pero es otro proyecto por separado.”",
+                "p": 6,
+                "f": "Aceptable, aunque pierdes la oportunidad de mostrar la integración bajo un solo responsable."
+              },
+              {
+                "t": "“No, eso es otro sistema que no manejamos.”",
+                "p": 0,
+                "f": "Débil: negamos una capacidad real y no conectamos con el dolor de trazabilidad."
+              }
+            ]
+          },
+          {
+            "q": "“¿Y si se cae internet? ¿Perdemos la grabación?”",
+            "opciones": [
+              {
+                "t": "“No: el NVR sigue grabando localmente; solo se pierde la visualización remota. Además recomendamos UPS y respaldo de configuración: la nube complementa, no reemplaza la grabación local.”",
+                "p": 10,
+                "f": "Excelente: tranquilidad técnica con explicación clara y la frase “complementa, no reemplaza”."
+              },
+              {
+                "t": "“Tendríamos que revisar el equipo; creo que sí sigue grabando.”",
+                "p": 6,
+                "f": "Aceptable pero inseguro: muestra duda en un punto básico de la línea."
+              },
+              {
+                "t": "“Sin internet no hay nada que hacer; todo se graba en la nube.”",
+                "p": 0,
+                "f": "Débil: técnicamente falso y deja al cliente expuesto."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "clinica",
+        "nombre": "Clínica / IPS",
+        "icono": "local_hospital",
+        "color": "#56E5A9",
+        "avatar": "estratega",
+        "empresa": "Clínica San Rafael",
+        "contacto": "Dra. Lucía Pardo",
+        "cargo": "Gerente de calidad",
+        "contexto": "Dos sedes, 80 colaboradores. Quieren cámaras para seguridad y control de acceso a farmacia y urgencias, pero les preocupa la privacidad de los pacientes y el cumplimiento legal.",
+        "dolor": "“Queremos tranquilidad, pero no podemos exponer la imagen de los pacientes ni incumplir la ley.”",
+        "preguntas": [
+          {
+            "q": "“Queremos cámaras en todos los consultorios. ¿Es viable?”",
+            "opciones": [
+              {
+                "t": "“Les recomiendo un mapa de cobertura por zonas, priorizando áreas comunes y accesos. En consultorios hay expectativa de privacidad: si algún espacio es necesario, se justifica la finalidad y se limita el acceso. Todo con aviso de privacidad y retención definida.”",
+                "p": 10,
+                "f": "Excelente: asesoras con criterio legal y de privacidad, no solo vendes cámaras."
+              },
+              {
+                "t": "“Sí, podemos poner cámaras en todos los consultorios; la ley no lo prohíbe.”",
+                "p": 6,
+                "f": "Aceptable en lo técnico, pero riesgoso: no adviertes finalidad, aviso ni retención."
+              },
+              {
+                "t": "“Claro, y con audio para escuchar mejor a los pacientes.”",
+                "p": 0,
+                "f": "Débil: el audio en zonas de pacientes aumenta exponencialmente el riesgo y puede ser dato sensible."
+              }
+            ]
+          },
+          {
+            "q": "“¿Cómo garantizan que no se filtre la imagen de pacientes?”",
+            "opciones": [
+              {
+                "t": "“Con acceso por roles (quién ve, quién exporta), retención limitada, segmentación de red, auditoría de consultas y respaldo cifrado. La seguridad es un conjunto de controles verificables, no una promesa.”",
+                "p": 10,
+                "f": "Excelente: hablas de controles verificables y respondes con el marco de ciberseguridad."
+              },
+              {
+                "t": "“Tendrá usuario y contraseña; nadie más va a poder entrar.”",
+                "p": 6,
+                "f": "Aceptable pero insuficiente: una sola clave compartida no es control por roles."
+              },
+              {
+                "t": "“Eso es imposible de garantizar al 100 %, pero confíe en nosotros.”",
+                "p": 0,
+                "f": "Débil: honesto a medias, pero no ofreces controles concretos ni evidencia."
+              }
+            ]
+          },
+          {
+            "q": "“Necesitamos control de acceso a farmacia con huella o rostro. ¿Eso es seguro?”",
+            "opciones": [
+              {
+                "t": "“La huella y el rostro son datos sensibles. Definimos la finalidad, documentamos el consentimiento y el tratamiento, asignamos roles y dejamos trazabilidad de cada acceso. Es seguro si se hace con esa disciplina legal y técnica.”",
+                "p": 10,
+                "f": "Excelente: reconoces dato sensible, consentimiento, finalidad y trazabilidad."
+              },
+              {
+                "t": "“Sí, es muy seguro; la biometría es lo más moderno.”",
+                "p": 6,
+                "f": "Aceptable pero te falta la parte legal y de privacidad."
+              },
+              {
+                "t": "“Eso da igual, nadie revisa esos datos.”",
+                "p": 0,
+                "f": "Débil y riesgoso: minimiza un requisito legal y de confianza."
+              }
+            ]
+          },
+          {
+            "q": "“Nuestra historia clínica está en Excel y se pierde información entre sedes. ¿Ustedes qué harían?”",
+            "opciones": [
+              {
+                "t": "“Primero entender el flujo actual y qué debe conservarse. Luego proponer un sistema con roles por sede, auditoría de cambios y RLS por fila: cada sede ve solo sus datos aunque alguien manipule un identificador.”",
+                "p": 10,
+                "f": "Excelente: diagnóstico primero, luego arquitectura segura y RLS explicado en beneficio."
+              },
+              {
+                "t": "“Le hacemos un sistema a medida con IA y listo.”",
+                "p": 6,
+                "f": "Aceptable en dirección, pero sin diagnóstico ni controles suena a promesa suelta."
+              },
+              {
+                "t": "“Con IA se arregla solo; ella organiza todo.”",
+                "p": 0,
+                "f": "Débil: la IA no reemplaza un diagnóstico ni arregla datos desordenados sin alcance."
+              }
+            ]
+          },
+          {
+            "q": "“¿Qué garantía tengo de confidencialidad y cumplimiento legal?”",
+            "opciones": [
+              {
+                "t": "“Firmamos acuerdo de confidencialidad y de tratamiento de datos, entregamos documentación de cumplimiento, pruebas con dos usuarios y dos sedes, y revisión legal cuando el caso lo exige. No sustituimos a su abogado: lo hacemos auditable.”",
+                "p": 10,
+                "f": "Excelente: evidencia, acuerdo de tratamiento y honestidad sobre el alcance legal."
+              },
+              {
+                "t": "“Cumplimos la Ley 1581 totalmente, puede estar tranquila.”",
+                "p": 6,
+                "f": "Aceptable como mensaje, pero arriesgado si no muestras cómo se comprueba."
+              },
+              {
+                "t": "“Eso lo ve su abogado; nosotros solo instalamos.”",
+                "p": 0,
+                "f": "Débil: la privacidad es parte del proyecto, no un anexo que se ignora."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "colegio",
+        "nombre": "Colegio / institución educativa",
+        "icono": "school",
+        "color": "#91CDFF",
+        "avatar": "trazador",
+        "empresa": "Colegio Los Andes",
+        "contacto": "Rector Andrés Mejía",
+        "cargo": "Rector",
+        "contexto": "900 estudiantes, tres porterías, WiFi intermitente y control de visitantes en papel. Urge mejorar seguridad y conectividad, con especial cuidado por los datos de menores.",
+        "dolor": "“Necesitamos saber quién entra y sale, que la salida de los niños sea segura y que el WiFi aguante; pero no queremos exponer a los menores.”",
+        "preguntas": [
+          {
+            "q": "“Queremos controlar la salida de los estudiantes y el ingreso de visitantes. ¿Qué recomienda?”",
+            "opciones": [
+              {
+                "t": "“Primero entendamos el flujo: porterías, horarios, quién autoriza recogida. Luego proponemos control de acceso con registro y cámaras en zonas comunes integradas, con un protocolo claro para el personal.”",
+                "p": 10,
+                "f": "Excelente: diagnóstico del flujo antes de proponer producto."
+              },
+              {
+                "t": "“Le ponemos torniquetes en todas las porterías.”",
+                "p": 6,
+                "f": "Aceptable como idea, pero sin analizar flujo ni protocolo puede ser incómodo e inseguro para niños pequeños."
+              },
+              {
+                "t": "“Llenamos el colegio de cámaras y listo.”",
+                "p": 0,
+                "f": "Débil: más cámaras no es más seguridad, y agrava el riesgo de datos de menores."
+              }
+            ]
+          },
+          {
+            "q": "“¿Se pueden poner cámaras en pasillos donde hay menores?”",
+            "opciones": [
+              {
+                "t": "“Sí, en zonas comunes y con criterio: minimización de datos, aviso visible de videovigilancia, retención limitada, acceso restringido y, cuando aplica, consentimiento verificable del acudiente. Evitamos baños, cambiadores y espacios íntimos.”",
+                "p": 10,
+                "f": "Excelente: aplicas minimización, aviso, retención y protección reforzada de menores."
+              },
+              {
+                "t": "“Sí, con un aviso en la entrada es suficiente.”",
+                "p": 6,
+                "f": "Aceptable pero incompleto: falta retención, acceso restringido y consentimiento."
+              },
+              {
+                "t": "“No hay problema, nadie mira esas cámaras.”",
+                "p": 0,
+                "f": "Débil: minimizas un dato sensible de menores y un riesgo legal serio."
+              }
+            ]
+          },
+          {
+            "q": "“El WiFi se cae y los profesores no pueden subir notas. ¿Será que faltan routers?”",
+            "opciones": [
+              {
+                "t": "“Hagamos un site survey: medimos cobertura, interferencia y densidad de usuarios. Probablemente el problema es de diseño de red y no de más routers. Luego certificamos por punto y separamos la red de invitados de la administrativa.”",
+                "p": 10,
+                "f": "Excelente: evitas vender equipos al azar y propones diagnóstico y certificación."
+              },
+              {
+                "t": "“Le ponemos más routers y un repetidor para que llegue mejor.”",
+                "p": 6,
+                "f": "Aceptable como parche, pero sin análisis puede empeorar la interferencia."
+              },
+              {
+                "t": "“Con WiFi 7 se arregla todo.”",
+                "p": 0,
+                "f": "Débil: tecnología de moda sin diagnóstico."
+              }
+            ]
+          },
+          {
+            "q": "“¿Esto lo puede hacer una fundación? Quiero ver respaldo.”",
+            "opciones": [
+              {
+                "t": "“Somos una fundación ESAL con objeto social amplio en educación y TIC; su naturaleza habilita convenios y alianzas. Le compartimos registro y representación legal, y si hace falta una especialidad puntual trabajamos con un aliado que lo decimos desde el principio.”",
+                "p": 10,
+                "f": "Excelente: explicas la fundación como habilitadora y ofreces evidencia verificable."
+              },
+              {
+                "t": "“Sí, somos expertos en tecnología.”",
+                "p": 6,
+                "f": "Aceptable pero no responde la preocupación de fondo."
+              },
+              {
+                "t": "“Somos una fundación sin ánimo de lucro, eso no importa.”",
+                "p": 0,
+                "f": "Débil: desperdicias la oportunidad de usar el argumento de integración."
+              }
+            ]
+          },
+          {
+            "q": "“El rector quiere ver las cámaras en su celular, pero solo el rector.”",
+            "opciones": [
+              {
+                "t": "“Configuramos roles: el rector ve lo que le corresponde y nadie más. Acceso por VPN o nube con doble factor, nunca el grabador expuesto a internet. Y cada consulta queda registrada.”",
+                "p": 10,
+                "f": "Excelente: permisos, seguridad remota y auditoría."
+              },
+              {
+                "t": "“Sí, le compartimos la clave del administrador y ya.”",
+                "p": 0,
+                "f": "Débil: la clave compartida elimina el control y la trazabilidad."
+              },
+              {
+                "t": "“Se puede crear un usuario para el rector, aunque no sé si solo vea lo suyo.”",
+                "p": 6,
+                "f": "Aceptable si lo confirmas con el equipo técnico antes de prometerlo."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "industria",
+        "nombre": "Industria / planta de producción",
+        "icono": "precision_manufacturing",
+        "color": "#FFB598",
+        "avatar": "constructor",
+        "empresa": "Plásticos del Otún",
+        "contacto": "Ing. Jorge Salazar",
+        "cargo": "Jefe de planta",
+        "contexto": "Planta que opera 24 horas, 60 colaboradores. Tuvieron un paro por un tablero recalentado, la certificación RETIE está vencida y conviven PLC y alarmas de varias marcas.",
+        "dolor": "“Quiero cero paradas, cumplir RETIE y ver toda la planta en un solo tablero; pero no quiero frenar producción.”",
+        "preguntas": [
+          {
+            "q": "“Tuvimos un paro por un tablero recalentado. ¿Qué hacemos?”",
+            "opciones": [
+              {
+                "t": "“Hagamos una revisión previa: termografía bajo carga, protecci?nes, puesta a tierra y estado de la instalación. Le entregamos hallazgos priorizados y un plan de corrección antes de intervenir.”",
+                "p": 10,
+                "f": "Excelente: diagnosticas con evidencia y no vendes una solución a ciegas."
+              },
+              {
+                "t": "“Le cambiamos el tablero completo por uno nuevo.”",
+                "p": 6,
+                "f": "Aceptable como posible solución, pero sin diagnóstico puedes cambiar lo que no falla o dejar la causa."
+              },
+              {
+                "t": "“Le vendo un UPS y se acaban los problemas.”",
+                "p": 0,
+                "f": "Débil: el UPS no resuelve sobrecalentamiento ni protecci?nes deficientes."
+              }
+            ]
+          },
+          {
+            "q": "“¿Cómo sé que mi instalación eléctrica está certificada?”",
+            "opciones": [
+              {
+                "t": "“El dictamen RETIE lo emite un organismo de inspección acreditado por ONAC, distinto de quien instaló. Nosotros revisamos, corregimos hallazgos y acompañamos la inspección; el certificado responde por lo que se midió en sitio.”",
+                "p": 10,
+                "f": "Excelente: precisión normativa y honestidad sobre quién emite."
+              },
+              {
+                "t": "“Nosotros le damos el certificado RETIE.”",
+                "p": 0,
+                "f": "Débil: es falso; no somos organismo acreditado para emitirlo."
+              },
+              {
+                "t": "“Eso es obligatorio, pero en la práctica nadie lo revisa.”",
+                "p": 0,
+                "f": "Débil: invita a incumplir y nos expone como empresa."
+              }
+            ]
+          },
+          {
+            "q": "“Tenemos PLC de varias marcas y alarmas por todos lados. ¿Se puede unificar?”",
+            "opciones": [
+              {
+                "t": "“Sí, con el Modelo HMI: inventario de puntos y tags, matriz de alarmas y roles, protocolos abiertos (Modbus, OPC-UA, MQTT, BACnet), gateway local para operar aunque falle internet. Primero un inventario, luego un piloto.”",
+                "p": 10,
+                "f": "Excelente: hablas el idioma del jefe de planta y explicas el modelo sin siglas vacías."
+              },
+              {
+                "t": "“Sí, le instalamos un SCADA y listo.”",
+                "p": 6,
+                "f": "Aceptable como referencia, pero sin modelo de integración ni etapa piloto."
+              },
+              {
+                "t": "“Hay que cambiar todos los PLC por una sola marca.”",
+                "p": 0,
+                "f": "Débil: encierra al cliente en un fabricante y aumenta el costo sin justificación."
+              }
+            ]
+          },
+          {
+            "q": "“¿Podemos empezar con algo pequeño sin frenar producción?”",
+            "opciones": [
+              {
+                "t": "“Sí: piloto en un solo sistema crítico, por etapas, con pruebas en sitio y acta. Cada etapa cierra un entregable verificable; con el piloto operando escalamos a las demás líneas.”",
+                "p": 10,
+                "f": "Excelente: hoja de ruta realista del Modelo HMI."
+              },
+              {
+                "t": "“Sí, en un mes montamos toda la planta.”",
+                "p": 6,
+                "f": "Aceptable como aspiración, pero un plazo así sin levantamiento se convierte en promesa incumplida."
+              },
+              {
+                "t": "“Primero hay que parar la planta una semana completa.”",
+                "p": 0,
+                "f": "Débil: frena la venta sin necesidad."
+              }
+            ]
+          },
+          {
+            "q": "“Si metemos IA, ¿cómo garantizan que no tome una decisión peligrosa?”",
+            "opciones": [
+              {
+                "t": "“La IA resume incidentes y propone procedimientos; no manda sobre equipos. Los mandos críticos exigen rol autorizado, interbloqueo y doble confirmación, y cada acción queda en bitácora.”",
+                "p": 10,
+                "f": "Excelente: separas asistencia de control y explicas las salvaguardas."
+              },
+              {
+                "t": "“La IA solo muestra información, no hace nada.”",
+                "p": 6,
+                "f": "Aceptable, pero subestima la capacidad del modelo HMI y de la asistencia."
+              },
+              {
+                "t": "“La IA controla todo automáticamente y aprende sola.”",
+                "p": 0,
+                "f": "Débil: genera miedo o falsas expectativas; nada más lejos de las reglas de seguridad."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "alcaldia",
+        "nombre": "Alcaldía / entidad pública",
+        "icono": "account_balance",
+        "color": "#A5B4FC",
+        "avatar": "estratega",
+        "empresa": "Alcaldía de Santa Rosa",
+        "contacto": "Diego Ospina",
+        "cargo": "Secretario de Infraestructura",
+        "contexto": "Proyecto para un parque recreativo: cancha sintética, alumbrado, cerramiento, red y cámaras. Presupuesto oficial ajustado y cronograma que debe cerrar dentro del período.",
+        "dolor": "“Necesito un solo responsable que ejecute y responda, con documentos para interventoría y sin sobrecostos.”",
+        "preguntas": [
+          {
+            "q": "“¿Qué documentos tienen para revisar la viabilidad en el proceso?”",
+            "opciones": [
+              {
+                "t": "“Le compartimos existencia y representación legal, RUT, registro en Cámara de Comercio y pólizas vigentes. Revisamos los pliegos y requisitos con nuestra área jurídica y le decimos con claridad qué cumplimos y qué no.”",
+                "p": 10,
+                "f": "Excelente: respondes con evidencia y sin prometer lo que no está confirmado."
+              },
+              {
+                "t": "“Tenemos mucha experiencia, confíe en nosotros.”",
+                "p": 6,
+                "f": "Aceptable como mensaje, pero un funcionario público necesita documentos verificables."
+              },
+              {
+                "t": "“No necesita documentos; le podemos entregar directo.”",
+                "p": 0,
+                "f": "Débil y riesgoso: ignora las reglas de contratación pública."
+              }
+            ]
+          },
+          {
+            "q": "“El proyecto necesita cancha, iluminación, cerramiento y red. ¿Quién responde si algo falla?”",
+            "opciones": [
+              {
+                "t": "“Fundaserinco, como gerente de proyecto EPC: un solo contrato, un solo cronograma y una sola acta. Las especialidades de aliados se declaran desde el principio y todos entregan al mismo Modelo HMI.”",
+                "p": 10,
+                "f": "Excelente: respondes con el valor central del modelo EPC y transparencia de aliados."
+              },
+              {
+                "t": "“Cada proveedor responde por su parte; nosotros coordinamos.”",
+                "p": 6,
+                "f": "Aceptable, pero pierdes el diferencial de un solo responsable."
+              },
+              {
+                "t": "“Que el municipio coordine a los contratistas.”",
+                "p": 0,
+                "f": "Débil: le devuelves el problema al cliente."
+              }
+            ]
+          },
+          {
+            "q": "“¿Qué evidencia nos entregan para el acta y la interventoría?”",
+            "opciones": [
+              {
+                "t": "“Un dossier con planos as-built, memorias, certificados de materiales, ensayos de laboratorio, dictamen RETIE del organismo acreditado, pruebas y actas por etapa, más pólizas y manuales. La interventoría recibe el expediente completo.”",
+                "p": 10,
+                "f": "Excelente: hablas el idioma del expediente público y de la interventoría."
+              },
+              {
+                "t": "“Le entregamos fotos y la factura.”",
+                "p": 6,
+                "f": "Aceptable como mínimo, pero no satisface una interventoría técnica."
+              },
+              {
+                "t": "“Confíe en nosotros; todo queda bien hecho.”",
+                "p": 0,
+                "f": "Débil: sin evidencia no hay acta ni tranquilidad para el funcionario."
+              }
+            ]
+          },
+          {
+            "q": "“¿Pueden ajustarse al presupuesto oficial y al cronograma?”",
+            "opciones": [
+              {
+                "t": "“Analizamos el alcance y el presupuesto con el equipo técnico: priorizamos fases, revisamos cantidades y proponemos la mejor alternativa sin sacrificar normas ni pruebas. Cualquier cambio se documenta con orden escrita.”",
+                "p": 10,
+                "f": "Excelente: negocias alcance con rigor, sin prometer descuentos ni sacrificar calidad."
+              },
+              {
+                "t": "“Le bajamos el precio un 20 % para ganar el proceso.”",
+                "p": 0,
+                "f": "Débil: descuento improvisado y riesgo de incumplir el alcance."
+              },
+              {
+                "t": "“Sí, hacemos lo que sea por ese valor.”",
+                "p": 0,
+                "f": "Débil: promesa imprudente que después se convierte en sobrecostos o en incumplimiento."
+              }
+            ]
+          },
+          {
+            "q": "“¿Cómo evitan sobrecostos y cambios eternos?”",
+            "opciones": [
+              {
+                "t": "“Alcance y exclusiones por escrito, matriz de riesgos, órdenes de cambio que declaran impacto en plazo y costo antes de ejecutar, e informes con SPI, CPI y curva S. Así usted puede defender cada decisión ante la interventoría.”",
+                "p": 10,
+                "f": "Excelente: control de cambios y valor ganado explicados en beneficio del funcionario."
+              },
+              {
+                "t": "“Todo está incluido; no habrá cambios.”",
+                "p": 6,
+                "f": "Aceptable como intención, pero sin mecanismo de control suena ingenuo en obra pública."
+              },
+              {
+                "t": "“Los cambios los vemos después.”",
+                "p": 0,
+                "f": "Débil: así nacen los sobrecostos y los pleitos."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "retail",
+        "nombre": "Retail / comercio",
+        "icono": "storefront",
+        "color": "#F48A56",
+        "avatar": "nucleo",
+        "empresa": "Almacenes El Faro",
+        "contacto": "Marta Cárdenas",
+        "cargo": "Propietaria",
+        "contexto": "Tres tiendas de ropa y accesorios, 12 empleados. Tiene hurtos, inventario desordenado y el WhatsApp de la tienda saturado de preguntas repetidas; quiere vender por internet sin contratar más gente.",
+        "dolor": "“Quiero vender más, no perder mercancía y que alguien conteste a toda hora sin volverme loca.”",
+        "preguntas": [
+          {
+            "q": "“Quiero vender por Instagram y WhatsApp, pero me escriben a toda hora y no doy abasto.”",
+            "opciones": [
+              {
+                "t": "“Cuénteme cuántos mensajes recibe al día y qué preguntan siempre. Con eso le propongo un chatbot de IA que responde con su catálogo y sus políticas, agenda y pasa a una persona lo que necesita criterio. Lo medimos con un piloto.”",
+                "p": 10,
+                "f": "Excelente: diagnosticas volumen y preguntas, propones IA con límites y métrica."
+              },
+              {
+                "t": "“Le hago una página web bonita y listo.”",
+                "p": 6,
+                "f": "Aceptable, pero no resuelve la saturación de mensajes que es el dolor principal."
+              },
+              {
+                "t": "“Con IA todo se responde solo; puede despedir a la empleada.”",
+                "p": 0,
+                "f": "Débil: promesa exagerada y poco empática; la IA asiste, no reemplaza el criterio."
+              }
+            ]
+          },
+          {
+            "q": "“¿Cuánto vale? Necesito algo económico.”",
+            "opciones": [
+              {
+                "t": "“Le doy un rango orientativo del estimador después de tres preguntas: qué quiere vender, cuántos productos y qué necesita atender primero. Luego empezamos con un piloto acotado y crecemos con resultados.”",
+                "p": 10,
+                "f": "Excelente: rango honesto con alcance y fases, sin comprometer precio final."
+              },
+              {
+                "t": "“Le sale desde $500.000 y después miramos.”",
+                "p": 0,
+                "f": "Débil: precio inventado sin alcance que después no se puede sostener."
+              },
+              {
+                "t": "“Es caro, pero vale la pena; la calidad se paga.”",
+                "p": 6,
+                "f": "Aceptable en discurso, pero no responde con un rango ni con alternativas."
+              }
+            ]
+          },
+          {
+            "q": "“¿Cómo sé que me van a comprar por la web?”",
+            "opciones": [
+              {
+                "t": "“No le voy a prometer ventas. Le entrego una página rápida y accesible, catálogo claro, pagos y WhatsApp conectados, analítica de conversión y pruebas antes de p?blicar. Medimos visitas, consultas y ventas para decidir con datos.”",
+                "p": 10,
+                "f": "Excelente: honestidad total sobre lo que se puede garantizar y foco en medir."
+              },
+              {
+                "t": "“Con la página las ventas suben solas.”",
+                "p": 0,
+                "f": "Débil: promesa que no se puede cumplir."
+              },
+              {
+                "t": "“Le garantizo que duplica sus ventas en un mes.”",
+                "p": 0,
+                "f": "Débil: garantía falsa; viola las reglas de verdad verificable."
+              }
+            ]
+          },
+          {
+            "q": "“En las tiendas se pierden cosas y no sé si es hurto o error de inventario.”",
+            "opciones": [
+              {
+                "t": "“Primero: cámaras con buena cobertura en caja y probadores autorizados, control de acceso donde aplique y un sistema de inventario que registre entradas y salidas. Lo integramos para que usted compare lo que vende, lo que tiene y lo que grabó.”",
+                "p": 10,
+                "f": "Excelente: combinas líneas (CCTV + inventario/ERP) según el dolor real."
+              },
+              {
+                "t": "“Ponga cámaras y revisa a sus empleados.”",
+                "p": 0,
+                "f": "Débil: acusa sin datos y no resuelve el inventario."
+              },
+              {
+                "t": "“Le instalamos cámaras con analítica; eso le dice exactamente qué pasa.”",
+                "p": 6,
+                "f": "Aceptable como parte de la solución, pero no indagas el inventario ni el proceso."
+              }
+            ]
+          },
+          {
+            "q": "“¿En cuánto tiempo lo tendría funcionando?”",
+            "opciones": [
+              {
+                "t": "“Depende del alcance: un chatbot básico o una página pueden estar en pocas semanas; un sistema con inventario e integraciones toma más. En la propuesta le damos cronograma por etapas y empezamos por lo que más le duele.”",
+                "p": 10,
+                "f": "Excelente: plazos por etapa y foco en el piloto."
+              },
+              {
+                "t": "“En una semana está listo.”",
+                "p": 0,
+                "f": "Débil: promesa imposible que destruye la confianza."
+              },
+              {
+                "t": "“Como en dos o tres meses, más o menos.”",
+                "p": 6,
+                "f": "Aceptable como orientación, pero suena improvisado; mejor con fases y levantamiento."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "finca",
+        "nombre": "Finca cafetera / agroindustria",
+        "icono": "agriculture",
+        "color": "#86EFAC",
+        "avatar": "constructor",
+        "empresa": "Hacienda La Esperanza",
+        "contacto": "Gabriel Marín",
+        "cargo": "Propietario",
+        "contexto": "40 hectáreas de café, beneficio y bodega. Riega y controla clima de forma manual, tiene conectividad irregular y ha sufrido robos en la bodega.",
+        "dolor": "“Quiero tecnificar sin volverme esclavo de la tecnología; y aquí el internet va y viene.”",
+        "preguntas": [
+          {
+            "q": "“Quiero medir el clima y automatizar el riego, pero no sé si eso es para mi finca.”",
+            "opciones": [
+              {
+                "t": "“Empecemos por lo que le cuesta hoy decidir a ojo: heladas, déficit de agua, horas de riego. Le muestro un gemelo digital de invernadero que construimos como muestra, y luego definimos un piloto con pocas variables y un tablero claro.”",
+                "p": 10,
+                "f": "Excelente: conectas con el dolor, aclaras que es una muestra y propones piloto."
+              },
+              {
+                "t": "“Sí, es fácil: le instalamos sensores y listo.”",
+                "p": 6,
+                "f": "Aceptable como entusiasmo, pero sin diagnóstico ni alcance."
+              },
+              {
+                "t": "“Eso es solo para grandes empresas.”",
+                "p": 0,
+                "f": "Débil: descartas al cliente sin preguntar."
+              }
+            ]
+          },
+          {
+            "q": "“¿Y si no hay internet en la finca?”",
+            "opciones": [
+              {
+                "t": "“El gateway local lee los sensores y opera el riego en sitio; guarda los eventos y sincroniza cuando vuelve la señal. La nube es un canal de supervisión, no la única forma de operar. Si la conectividad es mala, revisamos alternativas de red o radioenlace.”",
+                "p": 10,
+                "f": "Excelente: explicas el modo offline del Modelo HMI, diferencial claro."
+              },
+              {
+                "t": "“Necesitaría contratar buen internet; sin eso no se puede.”",
+                "p": 6,
+                "f": "Aceptable como preocupación real, pero no explicas la capacidad offline."
+              },
+              {
+                "t": "“Sin internet no funciona nada.”",
+                "p": 0,
+                "f": "Débil y falso para nuestro modelo: el gateway sostiene la operación local."
+              }
+            ]
+          },
+          {
+            "q": "“¿Cómo protejo la bodega de café y el beneficio?”",
+            "opciones": [
+              {
+                "t": "“Cámaras con analítica en accesos y bodega, control de acceso, UPS para equipos críticos y monitoreo remoto seguro por VPN o nube con doble factor. Si el suministro es inestable, revisamos energía y protecci?nes.”",
+                "p": 10,
+                "f": "Excelente: integras CCTV, acceso, energía y conectividad según el contexto."
+              },
+              {
+                "t": "“Le ponemos cámaras y un celular para que las vea.”",
+                "p": 6,
+                "f": "Aceptable como base, pero sin seguridad remota ni energía se queda corto."
+              },
+              {
+                "t": "“Contrate un vigilante, es más barato.”",
+                "p": 0,
+                "f": "Débil: menosprecias la solución y no exploras su necesidad."
+              }
+            ]
+          },
+          {
+            "q": "“¿Cuánto se demora y cuánto cuesta?”",
+            "opciones": [
+              {
+                "t": "“Le doy un rango orientativo con el estimador, pero el valor real sale del levantamiento en la finca: cuántas variables, cuántos puntos y cómo está la conectividad. Luego organizamos por fases para que vea resultados temprano.”",
+                "p": 10,
+                "f": "Excelente: rango transparente, levantamiento y fases."
+              },
+              {
+                "t": "“Cuesta $3 millones y se demora dos semanas.”",
+                "p": 0,
+                "f": "Débil: número al aire sin alcance."
+              },
+              {
+                "t": "“Muy poquito y muy rápido, no se preocupe.”",
+                "p": 0,
+                "f": "Débil: informalidad que resta credibilidad."
+              }
+            ]
+          },
+          {
+            "q": "“¿Y eso de la IA para qué me sirve en el campo?”",
+            "opciones": [
+              {
+                "t": "“Le ayuda a leer datos y alertas: resúmenes de lo que pasó con clima y riego, avisos cuando una variable pasa el umbral y un asistente que responde con sus protocolos de cultivo. No reemplaza su experiencia: le ahorra tiempo y le da información para decidir.”",
+                "p": 10,
+                "f": "Excelente: IA aterrizada al agro, con límites y respeto por la experiencia del caficultor."
+              },
+              {
+                "t": "“La IA le predice el futuro y le dice cuánto va a cosechar.”",
+                "p": 0,
+                "f": "Débil: promesa exagerada e imposible."
+              },
+              {
+                "t": "“Es tecnología de moda; se la instalamos y ya.”",
+                "p": 0,
+                "f": "Débil: no vendes valor, vendes moda."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "club",
+        "nombre": "Club deportivo / escenario",
+        "icono": "sports_soccer",
+        "color": "#6EE7B7",
+        "avatar": "trazador",
+        "empresa": "Club Deportivo Risaralda",
+        "contacto": "Hernán Gómez",
+        "cargo": "Gerente general",
+        "contexto": "Cancha sintética de 8 años con drenaje deficiente, iluminación insuficiente para torneos nocturnos y control de alquileres en cuaderno. Quieren aumentar ingresos con torneos.",
+        "dolor": "“La cancha se inunda, en la noche no se ve bien y no sé cuánto gano ni quién entra a alquilar.”",
+        "preguntas": [
+          {
+            "q": "“La cancha se inunda y se ve mal en la noche. Quiero cambiar el gramado.”",
+            "opciones": [
+              {
+                "t": "“Cambiar la grama sin revisar la base y el drenaje es repetir el problema. Hacemos diseño y topografía, ensayo de infiltración (≥ 60 mm/h) y proponemos base, drenaje y superficie como un solo proyecto. La luz se mide aparte con luxometría.”",
+                "p": 10,
+                "f": "Excelente: evitas vender grama por vender y aplicas el criterio técnico de la línea ATH-07."
+              },
+              {
+                "t": "“Sí, le cambiamos el gramado y queda nuevo.”",
+                "p": 6,
+                "f": "Aceptable como idea, pero si la base y el drenaje están mal, vuelve a inundarse."
+              },
+              {
+                "t": "“Solo necesita más iluminación.”",
+                "p": 0,
+                "f": "Débil: no atiende el dolor principal ni la causa."
+              }
+            ]
+          },
+          {
+            "q": "“¿Cuánta luz necesito para torneos nocturnos?”",
+            "opciones": [
+              {
+                "t": "“La referencia es 500 lux para competencia, 750 o más si hay transmisión por TV, con uniformidad U1 ≥ 0,6 y U2 ≥ 0,7. Lo verificamos con luxometría en nueve puntos, no con promesas.”",
+                "p": 10,
+                "f": "Excelente: cifras correctas, uniformidad y verificación."
+              },
+              {
+                "t": "“Le ponemos reflectores LED potentes y ya se verá.”",
+                "p": 6,
+                "f": "Aceptable, pero falta el nivel, la uniformidad y la medición."
+              },
+              {
+                "t": "“Con 100 lux alcanza para todo.”",
+                "p": 0,
+                "f": "Débil: nivel muy por debajo de competencia."
+              }
+            ]
+          },
+          {
+            "q": "“¿La cancha va a cumplir estándar FIFA?”",
+            "opciones": [
+              {
+                "t": "“Le explico con precisión: hay programas FIFA Quality y Quality Pro y ensayos EN 15330-1. La garantía del fabricante y los ensayos de la superficie van separados de la mano de obra. Lo que prometemos es cumplir especificaciones y demostrarlo con ensayos; no inventamos certificados.”",
+                "p": 10,
+                "f": "Excelente: precisión, límites honestos y foco en ensayos."
+              },
+              {
+                "t": "“Sí, le garantizo certificación FIFA.”",
+                "p": 0,
+                "f": "Débil: prometes una certificación cuya potestad no tienes."
+              },
+              {
+                "t": "“Todas las canchas sintéticas son iguales.”",
+                "p": 0,
+                "f": "Débil: demuestra desconocimiento técnico."
+              }
+            ]
+          },
+          {
+            "q": "“También quiero controlar quién entra y cobrar alquileres.”",
+            "opciones": [
+              {
+                "t": "“Lo integramos en un solo sistema: control de acceso, reservas y taquilla en la misma consola HMI, con roles para administrador y recepción y bitácora de cada movimiento. Así usted ve ocupación e ingresos en un tablero.”",
+                "p": 10,
+                "f": "Excelente: venta cruzada con EPC/HMI orientada al ingreso del club."
+              },
+              {
+                "t": "“Le hacemos una app de reservas.”",
+                "p": 6,
+                "f": "Aceptable, pero no mencionas acceso ni integración con taquilla."
+              },
+              {
+                "t": "“Contrate un vigilante y lleve el cuaderno.”",
+                "p": 0,
+                "f": "Débil: no aportas valor."
+              }
+            ]
+          },
+          {
+            "q": "“¿Quién me responde si algo falla en la obra?”",
+            "opciones": [
+              {
+                "t": "“Fundaserinco, con un solo contrato y una gerencia de proyecto EPC. Cada etapa cierra con pruebas y acta; al final recibe póliza de estabilidad, manual de mantenimiento y línea de soporte. Los aliados que participen se declaran desde el principio.”",
+                "p": 10,
+                "f": "Excelente: transmites el valor EPC con transparencia y evidencia."
+              },
+              {
+                "t": "“El fabricante de la grama; nosotros solo la instalamos.”",
+                "p": 6,
+                "f": "Aceptable como límite, pero diluyes la responsabilidad que el cliente busca."
+              },
+              {
+                "t": "“Cada uno responde por lo suyo.”",
+                "p": 0,
+                "f": "Débil: justo lo que el cliente quiere evitar."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

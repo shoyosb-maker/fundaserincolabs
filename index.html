@@ -3164,6 +3164,7 @@ body.pass-force-open .toasts { z-index: 560; }
 }
 </style>
 <link rel="stylesheet" href="assets/characters/characters.css?v=1">
+<link rel="stylesheet" href="assets/academia/academia.css?v=1">
 </head><body>
 <div class="app-bg" aria-hidden="true">
   <div class="app-bg-img" id="app-bg-img" aria-hidden="true"></div>
@@ -13693,6 +13694,12 @@ window.CITY_TOWERS_MODEL = null;
     var d = LIB.datos || {};
     var s = d.stats || {};
     var categorias = d.categorias || [];
+    var acadTab = (window.Academia && window.Academia.tabActual) ? window.Academia.tabActual() : 'biblioteca';
+    function acadTabBtn(id, ico, label) {
+      var on = acadTab === id;
+      return '<button type="button" class="acad-tab' + (on ? ' on' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') +
+        '" data-act="acad-tab" data-tab="' + id + '">' + App.icon(ico) + '<span>' + label + '</span></button>';
+    }
     return '' +
       '<div class="page-head">' +
         '<div>' +
@@ -13706,10 +13713,17 @@ window.CITY_TOWERS_MODEL = null;
         '<div class="spacer"></div>' +
         '<div class="page-actions">' +
           (d.puedeEditar
-            ? '<button class="btn btn-primary" data-act="lb-new">' + App.icon('add') + 'Nuevo material</button>'
+            ? '<button class="btn btn-primary lb-solo-biblioteca" data-act="lb-new">' + App.icon('add') + 'Nuevo material</button>'
             : '') +
         '</div>' +
       '</div>' +
+      '<div class="acad-tabs" id="acad-tabs" role="tablist" aria-label="Material de apoyo">' +
+        acadTabBtn('biblioteca', 'library_books', 'Biblioteca') +
+        acadTabBtn('ruta', 'route', 'Ruta de inducción') +
+        acadTabBtn('juegos', 'sports_esports', 'Sala de juegos') +
+        acadTabBtn('progreso', 'military_tech', 'Mi progreso') +
+      '</div>' +
+      '<div id="lb-biblioteca" class="acad-panel' + (acadTab === 'biblioteca' ? ' on' : '') + '">' +
       '<div class="grid grid-4" style="margin-bottom:16px">' +
         '<div class="card kpi"><div class="kicker">' + App.icon('library_books') + ' Material</div>' +
           '<div class="kpi-value">' + Number(s.total || 0) + '</div><div class="kpi-foot"><span>recursos disponibles</span></div></div>' +
@@ -13731,7 +13745,9 @@ window.CITY_TOWERS_MODEL = null;
           '<span class="xs muted" id="lb-count"></span>' +
         '</div>' +
         '<div class="flex-col" id="lb-list" style="gap:8px;margin-top:12px"></div>' +
-      '</div>';
+      '</div>' +
+      '</div>' +
+      '<div id="acad-panel" class="acad-panel' + (acadTab !== 'biblioteca' ? ' on' : '') + '"></div>';
   }
 
   Views.library = function () {
@@ -13757,6 +13773,13 @@ window.CITY_TOWERS_MODEL = null;
         lbPintar();
       });
     }
+    if (window.Academia && window.Academia.alListo) window.Academia.alListo();
+  };
+
+  App.openLibraryItem = function (id) {
+    var it = lbPorId(id);
+    if (it) lbDetalle(it);
+    return Boolean(it);
   };
 
   function lbDetalle(it) {
@@ -20390,6 +20413,7 @@ window.CITY_TOWERS_MODEL = null;
 </script>
 
 <script src="assets/characters/characters.js?v=1"></script>
+<script src="assets/academia/academia.js?v=1"></script>
 <script>App.boot();</script>
 
 <script>
@@ -24361,4 +24385,5 @@ window.CITY_TOWERS_MODEL = null;
 
 
 <script type="module" src="assets/characters/characters3d.js?v=1"></script>
+<script type="module" src="assets/academia/academia3d.js?v=1"></script>
 </body></html>

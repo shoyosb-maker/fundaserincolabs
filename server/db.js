@@ -686,4 +686,43 @@ CREATE TABLE IF NOT EXISTS demo_vozia_historial (
 CREATE INDEX IF NOT EXISTS idx_vozia_hist_user ON demo_vozia_historial(user_id, created_at DESC);
 `);
 
+/* ------------------------------------------------------------------ */
+/* Academia comercial: manual, guías y plantillas que se siembran en   */
+/* Material de apoyo la primera vez y nunca pisan ediciones del equipo.*/
+/* ------------------------------------------------------------------ */
+
+function seedAcademiaLibrary() {
+  try {
+    const archivo = path.join(__dirname, 'media', 'academia-library.json');
+    if (!fs.existsSync(archivo)) return;
+    const items = JSON.parse(fs.readFileSync(archivo, 'utf8'));
+    if (!Array.isArray(items) || !items.length) return;
+    const ahora = new Date().toISOString();
+    const insertar = db.prepare(`INSERT OR IGNORE INTO library_items
+      (id, titulo, categoria, tipo, resumen, contenido, enlace, etiquetas, fijado,
+       creado_por_id, creado_por, creado, actualizado, is_demo)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'Academia Fundaserinco', ?, ?, ?)`);
+    let nuevos = 0;
+    for (const it of items) {
+      const base = String((it && it.id) || '').trim();
+      if (!/^MAT-CAP-\d{2}$/.test(base) || !it.titulo || !it.contenido) continue;
+      for (const flag of [0, 1]) {
+        const id = flag ? base + '-SIM' : base;
+        const res = insertar.run(
+          id, String(it.titulo), String(it.categoria || 'Capacitación'), String(it.tipo || 'guia'),
+          String(it.resumen || ''), String(it.contenido), String(it.enlace || ''),
+          Array.isArray(it.etiquetas) ? it.etiquetas.join(', ') : String(it.etiquetas || ''),
+          it.fijado === false ? 0 : 1, ahora, ahora, flag
+        );
+        if (res && res.changes) nuevos += Number(res.changes) || 0;
+      }
+    }
+    if (nuevos) console.log(`Academia: ${nuevos} materiales de capacitación sembrados en Material de apoyo.`);
+  } catch (err) {
+    console.error('Academia: no se pudo sembrar la biblioteca: ' + err.message);
+  }
+}
+
+seedAcademiaLibrary();
+
 module.exports = { db, DB_PATH };
