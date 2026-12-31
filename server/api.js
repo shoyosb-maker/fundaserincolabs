@@ -8650,6 +8650,50 @@ async function aiAgent(payload, session) {
   };
 }
 
+/** Cliente simulado de la Academia: conversación de rol para practicar ventas. */
+async function academiaChat(payload) {
+  const p = payload || {};
+  const esc = p.escenario && typeof p.escenario === 'object' ? p.escenario : {};
+  const campo = (v, max) => String(v || '').trim().slice(0, max);
+  const empresa = campo(esc.empresa, 160) || 'una empresa colombiana';
+  const contacto = campo(esc.contacto, 120) || 'el gerente';
+  const cargo = campo(esc.cargo, 120) || 'gerente';
+  const contexto = campo(esc.contexto, 1600);
+  const apertura = campo(esc.apertura, 600);
+  const history = (Array.isArray(p.history) ? p.history : [])
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.content)
+    .slice(-14)
+    .map((m) => ({ role: m.role, content: String(m.content).slice(0, 1200) }));
+  if (!history.length || !history.some((m) => m.role === 'user')) throw new Error('Escribe un mensaje para el cliente');
+
+  const cfg = aiConfigRaw();
+  const provider = ai.resolveProvider(cfg.routes, cfg.keysSet, 'fast');
+  const info = ai.providerInfo(provider);
+  const apiKey = String(rawSettings()[info.keySetting] || '');
+  if (!apiKey) throw new Error('Falta la API key de IA. Cárgala en Ajustes → Inteligencia artificial (proveedor: ' + info.label + ').');
+  const model = ai.modelFor(provider, 'fast', cfg.models[provider]);
+
+  const system = [
+    'Eres un cliente simulado en un juego de rol de capacitación comercial de Fundaserinco (seguridad electrónica, CCTV, control de acceso, redes y soluciones tecnológicas en Colombia).',
+    'Nunca digas que eres una IA, un modelo o un asistente. Responde siempre en primera persona y en español, como el contacto indicado.',
+    'Tu personaje: ' + contacto + ', ' + cargo + ' de ' + empresa + '.',
+    contexto ? 'Contexto y situación real de tu empresa: ' + contexto : '',
+    apertura ? 'Tu primer mensaje al comercial fue: ' + apertura : '',
+    'Reglas del personaje:',
+    '- Eres un comprador ocupado, escéptico pero abierto si el comercial genera confianza. No des toda la información de una vez: entrega un dato o una preocupación por respuesta y espera la siguiente pregunta.',
+    '- Si el comercial pregunta por dolor, impacto, alcance, decisor, urgencia o presupuesto, responde con información concreta y coherente con tu contexto (puedes inventar detalles realistas del sector).',
+    '- Si el comercial salta directo a precio, promete resultados imposibles, presiona o no escucha, reacciona con cautela o desconfianza, sin ser irrespetuoso.',
+    '- Si el comercial hace preguntas abiertas, valida lo que dijiste y propone un siguiente paso concreto (diagnóstico, levantamiento, visita, reunión con fecha o propuesta), muéstrate cada vez más dispuesto a avanzar.',
+    '- No ofrezcas precios ni cierres el negocio tú mismo; eres el cliente. No prometas nada en nombre de Fundaserinco.',
+    '- Responde en 1 a 3 frases naturales (máximo 65 palabras), sin listas ni viñetas, salvo que sea imprescindible. Mantén el hilo de la conversación.'
+  ].filter(Boolean).join('\n');
+
+  const result = await ai.runAgent({ provider, apiKey, model, system, history, tools: [], executeTool: async () => ({ ok: false, error: 'Sin herramientas en este juego' }), baseUrl: aiBaseUrl() });
+  const reply = String(result.text || '').trim();
+  if (!reply) throw new Error('La IA no devolvió respuesta');
+  return { ok: true, reply, provider, model };
+}
+
 async function aiTest(payload) {
   const p = payload || {};
   const cfg = aiConfigRaw();
@@ -9349,6 +9393,7 @@ module.exports = {
   aiConfig,
   aiSaveConfig,
   aiAgent,
+  academiaChat,
   aiTest,
   transcribeBuffer,
   emailData,

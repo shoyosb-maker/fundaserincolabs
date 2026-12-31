@@ -5,7 +5,7 @@
   var App = window.App;
   if (!App) return;
 
-  var DATA_URL = '/api/media/academia-data.json?v=20261230a';
+  var DATA_URL = '/api/media/academia-data.json?v=20261231a';
   var LIB_URL = '/api/media/academia-library.json?v=20261230a';
   var STORE = 'lgcrm.academia.v1.';
 
@@ -15,7 +15,12 @@
   var LIB_P = null;
   var progCache = null;
   var progCacheKey = '';
-  var state = { tab: 'biblioteca', rutaAbierta: null, pagina: 0, juego: null, quiz: null, neg: null };
+  var state = { tab: 'biblioteca', rutaAbierta: null, pagina: 0, juego: null, quiz: null, neg: null, juegoExterno: null };
+  var ORDEN_JUEGOS = ['detective', 'match', 'objeciones', 'prometo', 'propuesta', 'crisis', 'chat-ia', 'duelo'];
+  function juegoExterno(id) {
+    var reg = window.AcademiaJuegos || {};
+    return (id && reg[id]) ? reg[id] : null;
+  }
 
   function esc(v) { return App.esc(v === undefined || v === null ? '' : String(v)); }
   function icon(n, extra) { return '<span class="ms' + (extra ? ' ' + extra : '') + '" aria-hidden="true">' + n + '</span>'; }
@@ -60,7 +65,7 @@
     var k = progKey();
     if (!progCache || progCacheKey !== k) {
       progCacheKey = k;
-      progCache = { ruta: {}, millonario: { mejor: 0, nivel: 0, partidas: 0 }, negociacion: {} };
+      progCache = { ruta: {}, millonario: { mejor: 0, nivel: 0, partidas: 0 }, negociacion: {}, juegos: {} };
       try {
         var raw = JSON.parse(localStorage.getItem(k) || 'null');
         if (raw && typeof raw === 'object') {
@@ -73,14 +78,37 @@
             };
           }
           if (raw.negociacion && typeof raw.negociacion === 'object') progCache.negociacion = raw.negociacion;
+          if (raw.juegos && typeof raw.juegos === 'object') progCache.juegos = raw.juegos;
         }
       } catch (e) { /* almacenamiento no disponible: se trabaja en memoria */ }
     }
+    if (!progCache.juegos) progCache.juegos = {};
     return progCache;
   }
   function saveProg() {
     if (!progCache) return;
     try { localStorage.setItem(progCacheKey || progKey(), JSON.stringify(progCache)); } catch (e) { /* cuota o modo privado */ }
+  }
+  function progJuego(id) {
+    var p = getProg();
+    var r = p.juegos[id];
+    return r && typeof r === 'object' ? r : { mejor: 0, intentos: 0 };
+  }
+  /** Guarda el resultado de un juego de habilidad (porcentaje 0-100) y suma metadatos numéricos. */
+  function registrarJuego(id, pct, extra) {
+    var p = getProg();
+    var r = p.juegos[id] && typeof p.juegos[id] === 'object' ? p.juegos[id] : { mejor: 0, intentos: 0 };
+    r.intentos = (Number(r.intentos) || 0) + 1;
+    r.mejor = Math.max(Number(r.mejor) || 0, Math.round(Number(pct) || 0));
+    if (extra && typeof extra === 'object') {
+      Object.keys(extra).forEach(function (k) {
+        if (typeof extra[k] === 'number') r[k] = (Number(r[k]) || 0) + extra[k];
+        else r[k] = extra[k];
+      });
+    }
+    p.juegos[id] = r;
+    saveProg();
+    return r;
   }
 
   /* ---------------- Renderizador de texto con marcado sencillo ---------------- */
@@ -387,7 +415,26 @@
     if (state.juego === 'millonario' && state.quiz) return contenedorJuego();
     if (state.juego === 'neg-sector') return vistaSectores();
     if (state.juego === 'neg' && state.neg) return contenedorJuego();
+    if (state.juegoExterno && juegoExterno(state.juegoExterno)) return contenedorJuego();
     return vistaMenuJuegos();
+  }
+  function tarjetaJuegoExterno(id, pr) {
+    var g = juegoExterno(id);
+    if (!g || !g.meta) return '';
+    var m = g.meta;
+    var r = pr.juegos && pr.juegos[id] ? pr.juegos[id] : null;
+    var resumen = (typeof g.resumen === 'function') ? g.resumen(r) : '';
+    if (!resumen) {
+      resumen = '<span class="acad-chip ' + (r && r.mejor ? 'info' : '') + '">' + icon('emoji_events') + (r && r.mejor ? 'Mejor: ' + r.mejor + '%' : 'Sin practicar') + '</span>' +
+        (r && r.intentos ? '<span class="acad-chip">' + icon('replay') + r.intentos + (r.intentos === 1 ? ' intento' : ' intentos') + '</span>' : '');
+    }
+    return '<div class="acad-game-card acad-card-sm" style="--juego-color:' + esc(m.color || '#91CDFF') + '">' +
+      '<span class="acad-game-ico">' + icon(m.icon || 'sports_esports') + '</span>' +
+      '<h4>' + esc(m.titulo) + '</h4>' +
+      '<p>' + esc(m.claim || '') + '</p>' +
+      '<div class="acad-game-stats">' + resumen + '</div>' +
+      '<button type="button" class="acad-btn sm" data-act="acad-juego-open" data-juego="' + esc(id) + '">' + icon('play_arrow') + 'Jugar</button>' +
+    '</div>';
   }
   function vistaMenuJuegos() {
     var pr = getProg();
@@ -399,7 +446,7 @@
       '<div class="acad-games-head">' +
         '<div><span class="acad-eyebrow">' + icon('sports_esports') + 'Sala de juegos</span>' +
           '<h3>Entrena antes de entrar a la reunión</h3>' +
-          '<p>Dos gimnasios para comerciales: conocimientos del portafolio y respuestas en vivo frente a preguntas de empresas reales de distintos sectores. Cada respuesta te explica el porqué.</p></div>' +
+          '<p>Diez juegos para comerciales: conocimiento del portafolio, descubrimiento, objeciones, ética, propuestas, crisis, negociación con clientes y duelo entre compañeros. Cada respuesta te explica el porqué.</p></div>' +
       '</div>' +
       '<div class="acad-games">' +
         '<div class="acad-game-card">' +
@@ -423,6 +470,14 @@
           '</div>' +
           '<button type="button" class="acad-btn lg" data-act="acad-neg-picker">' + icon('meeting_room') + 'Entrar a la sala</button>' +
         '</div>' +
+      '</div>' +
+      '<div class="acad-games-head" style="margin-top:20px">' +
+        '<div><span class="acad-eyebrow">' + icon('auto_awesome') + 'Juegos de habilidad</span>' +
+          '<h3 style="font-size:18px">Ocho retos para cada momento de la venta</h3>' +
+          '<p>Preguntas de descubrimiento, memoria del portafolio, objeciones en contrarreloj, promesas que no se deben hacer, propuestas armadas, crisis, conversación con un cliente simulado y duelo entre compañeros.</p></div>' +
+      '</div>' +
+      '<div class="acad-games acad-games-multi">' +
+        ORDEN_JUEGOS.map(function (id) { return tarjetaJuegoExterno(id, pr); }).join('') +
       '</div>' +
       '<div class="acad-mini-grid">' +
         '<div class="acad-side-card"><h5>' + icon('tips_and_updates') + 'Cómo se juega</h5>' +
@@ -641,9 +696,30 @@
     if (state.juego === 'millonario' && state.quiz) ui.innerHTML = uiQuiz();
     else if (state.juego === 'neg' && state.neg) ui.innerHTML = uiNeg();
   }
+  function juegoExternoActual() { return juegoExterno(state.juegoExterno); }
+  function detenerJuegoExterno() {
+    var g = juegoExternoActual();
+    if (g && typeof g.detener === 'function') { try { g.detener(); } catch (e) { /* sin temporizadores */ } }
+  }
+  function refrescarJuegoExterno() {
+    var g = juegoExternoActual();
+    var game = document.getElementById('acad-game');
+    var ui = document.getElementById('acad-game-ui');
+    if (!g || !game || !ui) return;
+    try {
+      if (typeof g.actualizar === 'function') g.actualizar(game, ui);
+      else if (typeof g.html === 'function') ui.innerHTML = g.html();
+    } catch (err) { console.warn('[academia] juego', err); }
+  }
+  function cerrarJuegoActual() {
+    detenerJuegoExterno();
+    parar3D();
+    state.juego = null; state.quiz = null; state.neg = null; state.juegoExterno = null;
+  }
 
   /* ---------------- Acciones del millonario ---------------- */
   App.on('acad-millonario-start', function () {
+    cerrarJuegoActual();
     state.juego = 'millonario';
     state.quiz = prepararQuiz();
     state.neg = null;
@@ -651,8 +727,18 @@
     return undefined;
   });
   App.on('acad-juegos-home', function () {
-    state.juego = null; state.quiz = null; state.neg = null;
-    parar3D();
+    cerrarJuegoActual();
+    montarPanel();
+    return undefined;
+  });
+  App.on('acad-juego-open', function (el) {
+    var id = el.getAttribute('data-juego');
+    var g = juegoExterno(id);
+    if (!g) { App.toast('Juego no disponible', 'warn'); return undefined; }
+    cerrarJuegoActual();
+    state.juegoExterno = id;
+    state.juego = id;
+    if (typeof g.abrir === 'function') g.abrir();
     montarPanel();
     return undefined;
   });
@@ -979,6 +1065,16 @@
       return '<div class="acad-prog-row"><span class="t">' + esc(s.nombre) + '</span><span class="m">' + (best ? best + '% · ' + (Number(reg.intentos) || 0) + ' intento(s)' : 'Sin practicar') + '</span>' +
         '<span class="acad-progress"><i style="width:' + best + '%"></i></span></div>';
     }).join('');
+    var juegosRows = ORDEN_JUEGOS.map(function (id) {
+      var g = juegoExterno(id);
+      if (!g || !g.meta) return '';
+      var r = pr.juegos[id] || {};
+      var best = Number(r.mejor) || 0;
+      var intentos = Number(r.intentos) || 0;
+      return '<div class="acad-prog-row"><span class="t">' + icon(g.meta.icon || 'sports_esports') + ' ' + esc(g.meta.titulo) + '</span><span class="m">' +
+        (best ? best + '% · ' + intentos + ' intento(s)' : 'Sin practicar') + '</span>' +
+        '<span class="acad-progress"><i style="width:' + best + '%"></i></span></div>';
+    }).join('');
     var certTxt = req.listo ? 'Cumpliste los tres requisitos. Puedes ver e imprimir tu certificado.' : 'Completa los requisitos para desbloquear tu certificado de inducción.';
     return '' +
       '<div class="acad-games-head">' +
@@ -1016,6 +1112,9 @@
             '<button type="button" class="acad-btn ghost danger" data-act="acad-reset">' + icon('restart_alt') + 'Reiniciar mi progreso</button>' +
           '</div>' +
         '</div>' +
+      '</div>' +
+      '<div class="acad-prog-card" style="margin-top:14px"><h4>' + icon('sports_esports') + 'Juegos de habilidad · mejor puntaje por juego</h4>' +
+        '<div class="acad-prog-2col">' + (juegosRows || '<div class="xs muted">Aún no hay juegos de habilidad cargados.</div>') + '</div>' +
       '</div>';
   }
 
@@ -1100,13 +1199,13 @@
     if (!panel || !DATA) return;
     if (state.tab === 'ruta') panel.innerHTML = vistaRuta();
     else if (state.tab === 'progreso') panel.innerHTML = vistaProgreso();
-    else if (state.tab === 'juegos' && !state.juego) panel.innerHTML = vistaJuegos();
+    else if (state.tab === 'juegos' && !state.juego && !state.juegoExterno) panel.innerHTML = vistaJuegos();
   }
   function montarPanel() {
     var panel = document.getElementById('acad-panel');
     if (!panel) return;
     var tab = state.tab;
-    if (tab === 'biblioteca') { panel.innerHTML = ''; parar3D(); return; }
+    if (tab === 'biblioteca') { panel.innerHTML = ''; detenerJuegoExterno(); parar3D(); return; }
     panel.innerHTML = '<div class="empty" style="padding:34px 10px">' + icon('progress_activity') +
       '<div class="small muted" style="margin-top:8px">Preparando la Academia…</div></div>';
     cargarDatos().then(function () {
@@ -1115,6 +1214,12 @@
       else if (tab === 'juegos') {
         panel.innerHTML = vistaJuegos();
         if (state.juego === 'millonario' || state.juego === 'neg') { pintarUiJuego(); activar3D(); }
+        else if (state.juegoExterno) {
+          var g = juegoExternoActual();
+          if (g && typeof g.iniciar === 'function') {
+            try { g.iniciar(); } catch (err) { console.warn('[academia] iniciar juego', err); }
+          }
+        }
       } else if (tab === 'progreso') { panel.innerHTML = vistaProgreso(); }
     }).catch(function (err) {
       if (state.tab !== tab) return;
@@ -1126,13 +1231,13 @@
   function alListo() {
     if (!document.getElementById('acad-panel')) return;
     aplicarTabs();
-    if (state.tab === 'biblioteca') { parar3D(); return; }
+    if (state.tab === 'biblioteca') { detenerJuegoExterno(); parar3D(); return; }
     montarPanel();
   }
   App.on('acad-tab', function (el) {
     var t = el.getAttribute('data-tab') || 'biblioteca';
     state.tab = t;
-    if (t !== 'juegos') { state.juego = null; state.quiz = null; state.neg = null; parar3D(); }
+    if (t !== 'juegos') cerrarJuegoActual();
     aplicarTabs();
     montarPanel();
     return undefined;
@@ -1151,13 +1256,35 @@
   });
 
   window.addEventListener('hashchange', function () {
-    if (!/^#\/?library(\/|$)/.test(location.hash || '')) parar3D();
+    if (!/^#\/?library(\/|$)/.test(location.hash || '')) { detenerJuegoExterno(); parar3D(); }
   });
 
   window.Academia = {
     tabActual: function () { return state.tab; },
     alListo: alListo,
     montar: montarPanel,
-    abrirGuia: leerGuia
+    abrirGuia: leerGuia,
+    _: {
+      get data() { return DATA; },
+      get state() { return state; },
+      getProg: getProg,
+      saveProg: saveProg,
+      progJuego: progJuego,
+      registrarJuego: registrarJuego,
+      mezclar: mezclar,
+      clamp: clamp,
+      esc: esc,
+      icon: icon,
+      acadTexto: acadTexto,
+      puntosFmt: puntosFmt,
+      contenedorJuego: contenedorJuego,
+      activar3D: activar3D,
+      parar3D: parar3D,
+      lanzarConfeti: lanzarConfeti,
+      refrescarJuego: refrescarJuegoExterno,
+      juegoExternoActual: juegoExternoActual,
+      cerrarJuegoActual: cerrarJuegoActual,
+      volverSala: function () { cerrarJuegoActual(); montarPanel(); }
+    }
   };
 })();

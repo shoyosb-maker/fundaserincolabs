@@ -58,6 +58,68 @@ pub async fn agent(conn: &Connection, payload: &Value, actor: Option<&PublicUser
     Ok(json!({"ok": true, "reply": reply, "adjuntos": [], "provider": provider, "providerLabel": label, "model": model, "tier": tier, "tarea": tier, "entorno": entorno, "askEnv": ask_env, "steps": [], "changed": false, "usage": {"inputTokens": (prompt.chars().count() as f64 / 4.0).round() as i64, "outputTokens": (reply.chars().count() as f64 / 4.0).round() as i64, "totalTokens": tokens}}))
 }
 
+/// Cliente simulado de la Academia: conversación de rol para practicar ventas.
+pub async fn academia_chat(conn: &Connection, payload: &Value, actor: Option<&PublicUser>) -> AppResult<Value> {
+    let esc = payload.get("escenario").cloned().unwrap_or(Value::Null);
+    let field = |key: &str, max: usize| -> String {
+        js_or_empty(esc.get(key)).trim().chars().take(max).collect::<String>()
+    };
+    let empresa = {
+        let v = field("empresa", 160);
+        if v.is_empty() { "una empresa colombiana".to_string() } else { v }
+    };
+    let contacto = {
+        let v = field("contacto", 120);
+        if v.is_empty() { "el gerente".to_string() } else { v }
+    };
+    let cargo = {
+        let v = field("cargo", 120);
+        if v.is_empty() { "gerente".to_string() } else { v }
+    };
+    let contexto = field("contexto", 1600);
+    let apertura = field("apertura", 600);
+    let history = payload.get("history").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut lines: Vec<String> = Vec::new();
+    let mut hay_usuario = false;
+    for m in history.iter().rev().take(14).rev() {
+        let role = m.get("role").and_then(Value::as_str).unwrap_or("");
+        if role != "user" && role != "assistant" && role != "client" { continue; }
+        let content = js_full_string(m.get("content"));
+        let content = content.trim();
+        if content.is_empty() { continue; }
+        let recorte: String = content.chars().take(1200).collect();
+        if role == "user" { hay_usuario = true; lines.push(format!("COMERCIAL: {recorte}")); }
+        else { lines.push(format!("CLIENTE: {recorte}")); }
+    }
+    if lines.is_empty() || !hay_usuario { return Err(AppError::bad("Escribe un mensaje para el cliente")); }
+    let transcript = lines.join("\n\n");
+    let mut system = String::from(
+        "Eres un cliente simulado en un juego de rol de capacitación comercial de Fundaserinco (seguridad electrónica, CCTV, control de acceso, redes y soluciones tecnológicas en Colombia).\n\
+         Nunca digas que eres una IA, un modelo o un asistente. Responde siempre en primera persona y en español, como el contacto indicado.\n"
+    );
+    system.push_str(&format!("Tu personaje: {contacto}, {cargo} de {empresa}.\n"));
+    if !contexto.is_empty() { system.push_str(&format!("Contexto y situación real de tu empresa: {contexto}\n")); }
+    if !apertura.is_empty() { system.push_str(&format!("Tu primer mensaje al comercial fue: {apertura}\n")); }
+    system.push_str(
+        "Reglas del personaje:\n\
+         - Eres un comprador ocupado, escéptico pero abierto si el comercial genera confianza. No des toda la información de una vez: entrega un dato o una preocupación por respuesta y espera la siguiente pregunta.\n\
+         - Si el comercial pregunta por dolor, impacto, alcance, decisor, urgencia o presupuesto, responde con información concreta y coherente con tu contexto (puedes inventar detalles realistas del sector).\n\
+         - Si el comercial salta directo a precio, promete resultados imposibles, presiona o no escucha, reacciona con cautela o desconfianza, sin ser irrespetuoso.\n\
+         - Si el comercial hace preguntas abiertas, valida lo que dijiste y propone un siguiente paso concreto (diagnóstico, levantamiento, visita, reunión con fecha o propuesta), muéstrate cada vez más dispuesto a avanzar.\n\
+         - No ofrezcas precios ni cierres el negocio tú mismo; eres el cliente. No prometas nada en nombre de Fundaserinco.\n\
+         - Responde en 1 a 3 frases naturales (máximo 65 palabras), sin listas ni viñetas, salvo que sea imprescindible. Mantén el hilo de la conversación."
+    );
+    let res = ai_core::call_text(conn, "academia", &system, &transcript, actor).await;
+    if !res.get("ok").and_then(Value::as_bool).unwrap_or(false) {
+        let msg = js_or_empty(res.get("error"));
+        return Err(AppError::bad(if msg.trim().is_empty() { "La IA no está disponible en este momento".to_string() } else { msg }));
+    }
+    let reply = js_or_empty(res.get("text")).trim().to_string();
+    if reply.is_empty() { return Err(AppError::bad("La IA no devolvió respuesta")); }
+    let model = res.get("model").cloned().unwrap_or(Value::Null);
+    Ok(json!({"ok": true, "reply": reply, "model": model}))
+}
+
 fn audio_format(mime: &str, ext: &str) -> &'static str {
     let m = mime.to_lowercase(); let e = ext.to_lowercase();
     if m.contains("webm") || e == "webm" || e == "weba" { "webm" } else if m.contains("ogg") || e == "ogg" || e == "oga" { "ogg" } else if m.contains("opus") || e == "opus" { "opus" } else if m.contains("mpeg") || m.contains("mp3") || e == "mp3" { "mp3" } else if m.contains("wav") || e == "wav" { "wav" } else if m.contains("flac") || e == "flac" { "flac" } else if m.contains("mp4") || m.contains("m4a") || m.contains("aac") || e == "m4a" { "m4a" } else if m.contains("amr") || e == "amr" { "amr" } else { "mp3" }

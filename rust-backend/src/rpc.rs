@@ -29,7 +29,7 @@ use crate::user_admin;
 use crate::users::{PublicUser, can_access_all, can_access_any, has_perm};
 use crate::webhooks;
 
-pub const IMPLEMENTED: [&str; 143] = [
+pub const IMPLEMENTED: [&str; 144] = [
     "bootstrap",
     "accountsList",
     "assignableUsers",
@@ -172,6 +172,7 @@ pub const IMPLEMENTED: [&str; 143] = [
     "waEmbeddedSignup",
     "deliverChatMessage",
     "aiAgent",
+    "academiaChat",
     "transcribeBuffer",
 ];
 
@@ -230,7 +231,7 @@ pub fn allowed(user: &PublicUser, method: &str) -> bool {
         "probarSala" => has_perm(user, "settings"),
         "projectsData" | "deleteProject" => has_perm(user, "projects"),
         "saveProject" => can_access_all(user, &["projects", "edit"]),
-        "libraryData" | "deleteLibraryItem" => has_perm(user, "library"),
+        "libraryData" | "deleteLibraryItem" | "academiaChat" => has_perm(user, "library"),
         "saveLibraryItem" => can_access_all(user, &["library", "edit"]),
         "demosData" => has_perm(user, "demos"),
         "usersData" | "loginLogData" | "activityLogData" | "createUser" | "updateUser" | "deleteUser" | "resetUserPassword" | "saveRole" | "resetRole"
@@ -309,13 +310,14 @@ pub async fn dispatch(state: &AppState, method: &str, payload: &Value, user: &Pu
             };
         }
         "probarSala" => return agenda::probar_sala(state).await,
-        "aiAgent" | "transcribeBuffer" => {
+        "aiAgent" | "academiaChat" | "transcribeBuffer" => {
             let name = method.to_string();
             return state.db.with_conn_app(|conn| {
                 tokio::task::block_in_place(|| {
                     let handle = tokio::runtime::Handle::current();
                     match name.as_str() {
                         "aiAgent" => { let root = state.config.root_dir.clone(); handle.block_on(ai_extra::agent(conn, payload, Some(user), &root)) },
+                        "academiaChat" => handle.block_on(ai_extra::academia_chat(conn, payload, Some(user))),
                         "transcribeBuffer" => handle.block_on(ai_extra::transcribe_buffer(conn, payload)),
                         _ => unreachable!(),
                     }

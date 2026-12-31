@@ -936,6 +936,7 @@ const METHOD_RULES = {
   libraryData: ['library'],
   saveLibraryItem: ['library', 'edit'],
   deleteLibraryItem: ['library'],
+  academiaChat: ['library'],
   demosData: ['demos'],
   updateAccountOwner: ['account', 'assign'],
 

@@ -1920,5 +1920,2238 @@
         ]
       }
     ]
+  },
+  "detective": {
+    "dimensiones": [
+      {
+        "id": "dolor",
+        "label": "Dolor",
+        "icon": "healing"
+      },
+      {
+        "id": "impacto",
+        "label": "Impacto",
+        "icon": "trending_down"
+      },
+      {
+        "id": "decisor",
+        "label": "Decisor",
+        "icon": "how_to_reg"
+      },
+      {
+        "id": "urgencia",
+        "label": "Urgencia",
+        "icon": "schedule"
+      },
+      {
+        "id": "presupuesto",
+        "label": "Presupuesto",
+        "icon": "payments"
+      },
+      {
+        "id": "alcance",
+        "label": "Alcance",
+        "icon": "map"
+      }
+    ],
+    "casos": [
+      {
+        "id": "bodega",
+        "titulo": "Bodega / centro logístico",
+        "icon": "warehouse",
+        "empresa": "Distribuidora Andina",
+        "contacto": "Mauricio Restrepo",
+        "cargo": "Gerente de logística",
+        "contexto": "Centro logístico de 5.000 m² con tres muelles, 45 colaboradores y operación nocturna. Han tenido pérdidas de mercancía y no tienen evidencia de lo que pasa en los turnos.",
+        "dolor": "“Queremos cámaras urgentes y saber quién entra a bodega. Quiero ver todo desde mi celular.”",
+        "preguntas": [
+          {
+            "t": "¿Me cuenta el último incidente que tuvieron en el muelle?",
+            "p": 10,
+            "dim": "dolor",
+            "r": "“Hace tres semanas faltaron dos cajas de repuestos en el turno de la noche. No sabemos si fue un error de inventario o un hurto.”",
+            "f": "Excelente: pregunta abierta sobre un incidente concreto. El cliente habla con detalle y el dolor real aparece."
+          },
+          {
+            "t": "¿Cuánto les cuesta al mes ese tipo de pérdida o el tiempo buscando qué pasó?",
+            "p": 10,
+            "dim": "impacto",
+            "r": "“Calculamos unos $4 millones mensuales entre mercancía y horas de investigación.”",
+            "f": "Excelente: convierte el dolor en cifra. Con impacto cuantificado se puede justificar la inversión."
+          },
+          {
+            "t": "Además de usted, ¿quién participa en la decisión de este proyecto?",
+            "p": 10,
+            "dim": "decisor",
+            "r": "“El gerente general aprueba el presupuesto y el jefe de seguridad operativa da el visto bueno técnico.”",
+            "f": "Excelente: identificas al decisor y a un influenciador técnico para la próxima reunión."
+          },
+          {
+            "t": "¿Hay alguna fecha, auditoría o evento que haga urgente resolver esto ahora?",
+            "p": 10,
+            "dim": "urgencia",
+            "r": "“Tenemos la auditoría de la aseguradora en seis semanas y quieren ver controles de acceso.”",
+            "f": "Excelente: encontraste el disparador de urgencia. Ahora hay una fecha real para el cronograma."
+          },
+          {
+            "t": "¿Qué rango de presupuesto tienen aprobado para este año y cómo se autoriza?",
+            "p": 10,
+            "dim": "presupuesto",
+            "r": "“Hay una partida de hasta $35 millones para seguridad; lo aprueba la gerencia con tu propuesta.”",
+            "f": "Excelente: rango y proceso de aprobación claros. Ya puedes dimensionar el alcance sin improvisar."
+          },
+          {
+            "t": "¿Cuántas puertas, muelles y zonas necesitan cubrir, y qué detalle esperan del video?",
+            "p": 10,
+            "dim": "alcance",
+            "r": "“Tres muelles, dos puertas de personal, bodega y patio. Necesitamos reconocer personas y leer placas.”",
+            "f": "Excelente: levantaste sitios y detalle esperado. Eso define cámaras, distancia y retención."
+          },
+          {
+            "t": "¿Cuánto vale instalar 30 cámaras 4K?",
+            "p": 0,
+            "dim": null,
+            "r": "“Pues por eso lo llamé… ¿no tiene un precio aproximado de una vez?”",
+            "f": "Trampa: cotizar sin entender el alcance. Un número suelto se convierte después en sobrecostos y reclamos."
+          },
+          {
+            "t": "Nosotros le instalamos un HMI con inteligencia artificial que resuelve todo.",
+            "p": 0,
+            "dim": null,
+            "r": "“Ajá… pero ¿qué necesito para controlar la bodega exactamente?”",
+            "f": "Trampa: presentar solución antes de diagnosticar. El cliente no se siente entendido y la conversación se enfría."
+          }
+        ],
+        "cierre": {
+          "pregunta": "Ya tiene dolor, impacto, decisor, urgencia, presupuesto y alcance. ¿Cuál es el mejor siguiente paso?",
+          "opciones": [
+            {
+              "t": "Proponer un levantamiento técnico en la bodega con el jefe de seguridad y la gerencia, y entregar alcance preliminar por escrito.",
+              "ok": true,
+              "f": "Correcto: el levantamiento confirma cantidades, sitios y riesgos; el alcance por escrito ordena la propuesta."
+            },
+            {
+              "t": "Enviar de una vez la propuesta con 30 cámaras 4K y el HMI.",
+              "ok": false,
+              "f": "Incorrecto: aún faltan verificar distancias y detalle en sitio. La propuesta se construye sobre el levantamiento."
+            },
+            {
+              "t": "Esperar a que llegue la auditoría y volver a llamar.",
+              "ok": false,
+              "f": "Incorrecto: encontraste una urgencia real; dejas que el tiempo decida por ti."
+            }
+          ]
+        }
+      },
+      {
+        "id": "clinica",
+        "titulo": "Clínica / IPS",
+        "icon": "local_hospital",
+        "empresa": "Clínica San Rafael",
+        "contacto": "Dra. Lucía Pardo",
+        "cargo": "Gerente de calidad",
+        "contexto": "Dos sedes y 80 colaboradores. Quieren cámaras para seguridad y control de acceso a farmacia y urgencias, pero les preocupa la privacidad de los pacientes y el cumplimiento legal.",
+        "dolor": "“Queremos tranquilidad, pero no podemos exponer la imagen de los pacientes ni incumplir la ley.”",
+        "preguntas": [
+          {
+            "t": "¿Qué incidentes o preocupaciones concretas los llevaron a pensar en cámaras ahora?",
+            "p": 10,
+            "dim": "dolor",
+            "r": "“Tuvimos accesos no autorizados a la farmacia y una queja por el manejo de turnos en urgencias.”",
+            "f": "Excelente: el dolor real es control de accesos y hospitalidad entre turnos, no solo “seguridad” genérica."
+          },
+          {
+            "t": "¿Qué pasaría en una auditoría de calidad o ante una queja si no tienen video ni trazabilidad?",
+            "p": 10,
+            "dim": "impacto",
+            "r": "“Podríamos tener una sanción o perder la acreditación; además la aseguradora pone condiciones.”",
+            "f": "Excelente: conectas el proyecto con riesgo reputacional, regulatorio y de acreditación."
+          },
+          {
+            "t": "¿Quién firma la aprobación del proyecto y quién define qué zonas se pueden cubrir?",
+            "p": 10,
+            "dim": "decisor",
+            "r": "“La gerencia general aprueba, pero la política de privacidad la valida el comité jurídico con calidad.”",
+            "f": "Excelente: hay decisor y un validador jurídico; conviene involucrarlos temprano."
+          },
+          {
+            "t": "¿Tienen una fecha de acreditación, auditoría o visita legal que marque el plazo?",
+            "p": 10,
+            "dim": "urgencia",
+            "r": "“La visita de acreditación es en dos meses y la aseguradora pide evidencia de controles.”",
+            "f": "Excelente: la visita de acreditación es el plazo real para planear fases."
+          },
+          {
+            "t": "¿Hay presupuesto asignado para este año entre cámaras, accesos y cumplimiento?",
+            "p": 10,
+            "dim": "presupuesto",
+            "r": "“Aprobamos $45 millones para las dos sedes, priorizando farmacia y urgencias.”",
+            "f": "Excelente: rango y prioridades definidas. Con eso se arma una propuesta en fases."
+          },
+          {
+            "t": "¿Qué zonas, sedes y puertas críticas deben cubrirse y qué datos sensibles se tratan allí?",
+            "p": 10,
+            "dim": "alcance",
+            "r": "“Farmacia, urgencias, archivo y acceso principal en las dos sedes. Hay datos de pacientes y biometría si se usa huella o rostro.”",
+            "f": "Excelente: defines alcance y datos sensibles. Ahí es donde la privacidad y la Ley 1581 entran al alcance."
+          },
+          {
+            "t": "¿Ustedes necesitan poner cámaras en todos los consultorios y con micrófono?",
+            "p": 0,
+            "dim": null,
+            "r": "“Eh… no sé si podamos; los pacientes tienen derecho a la privacidad.”",
+            "f": "Trampa: propones cubrir espacios con expectativa de privacidad y audio sin analizar finalidad ni necesidad."
+          },
+          {
+            "t": "La ciberseguridad es un tema aparte; nosotros solo instalamos las cámaras.",
+            "p": 0,
+            "dim": null,
+            "r": "“Pero el proveedor anterior nos dejó el grabador abierto en internet…”",
+            "f": "Trampa: separar seguridad y privacidad. Si el grabador queda expuesto, la imagen de pacientes está en riesgo."
+          }
+        ],
+        "cierre": {
+          "pregunta": "Con la necesidad y el contexto claros, ¿cuál es el mejor siguiente paso?",
+          "opciones": [
+            {
+              "t": "Levantamiento técnico y de privacidad: mapa de zonas autorizadas, aviso de privacidad, retención, accesos y una propuesta por fases con riesgos normativos explícitos.",
+              "ok": true,
+              "f": "Correcto: en salud el proyecto técnico y el cumplimiento legal deben levantarse juntos desde el inicio."
+            },
+            {
+              "t": "Instalar cámaras en todos los consultorios con grabación de audio para tener más evidencia.",
+              "ok": false,
+              "f": "Incorrecto: amplía el tratamiento de datos sensibles sin finalidad ni consentimiento."
+            },
+            {
+              "t": "Decir que el tema legal lo ve el abogado del cliente y sellar el alcance solo con las cámaras.",
+              "ok": false,
+              "f": "Incorrecto: la privacidad hace parte del alcance; ignorarla te expone y le expone a una sanción."
+            }
+          ]
+        }
+      },
+      {
+        "id": "colegio",
+        "titulo": "Colegio / institución educativa",
+        "icon": "school",
+        "empresa": "Colegio Los Andes",
+        "contacto": "Rector Andrés Mejía",
+        "cargo": "Rector",
+        "contexto": "900 estudiantes, tres porterías, WiFi intermitente y control de visitantes en papel. Urge mejorar seguridad y conectividad, con especial cuidado por los datos de menores.",
+        "dolor": "“Necesitamos saber quién entra y sale, que la salida de los niños sea segura y que el WiFi aguante; pero no queremos exponer a los menores.”",
+        "preguntas": [
+          {
+            "t": "¿Qué situación concreta de seguridad o conectividad les preocupa más hoy?",
+            "p": 10,
+            "dim": "dolor",
+            "r": "“Un desconocido entró a la zona de primaria a la hora de salida y los profesores no pudieron subir las notas por el WiFi.”",
+            "f": "Excelente: hay dos dolores reales (control de ingreso y caída de WiFi) que se pueden priorizar."
+          },
+          {
+            "t": "¿Qué impacto tiene para el colegio un incidente con un menor o una salida sin control?",
+            "p": 10,
+            "dim": "impacto",
+            "r": "“Reputacional y legal gravísimo; los padres confían en nosotros y podemos perder matrículas.”",
+            "f": "Excelente: conectas seguridad con confianza de las familias y riesgo legal."
+          },
+          {
+            "t": "¿Quién participa en la decisión: rectoría, administración, consejo de padres?",
+            "p": 10,
+            "dim": "decisor",
+            "r": "“Rectoría propone, el consejo directivo aprueba y el comité de convivencia opina sobre zonas de cámaras.”",
+            "f": "Excelente: mapeaste tres actores; el comité de convivencia será clave en el alcance y la privacidad."
+          },
+          {
+            "t": "¿Hay una fecha próxima —inicio de periodo, matrícula, evento— que obligue a tener algo funcionando?",
+            "p": 10,
+            "dim": "urgencia",
+            "r": "“El próximo periodo escolar empieza en ocho semanas y queremos las porterías y el WiFi listos.”",
+            "f": "Excelente: el inicio de periodo es la fecha real para priorizar fases."
+          },
+          {
+            "t": "¿Tienen presupuesto aprobado o en discusión para este año? ¿Cómo se aprueba?",
+            "p": 10,
+            "dim": "presupuesto",
+            "r": "“Hay $30 millones en el presupuesto y una donación de egresados para conectividad; aprueba el consejo.”",
+            "f": "Excelente: conoces el rango y la fuente. Puedes priorizar elegibilidad y tecnología."
+          },
+          {
+            "t": "¿Cuántas porterías, zonas comunes y puntos de red WiFi necesitan cubrir, y cómo se autoriza el uso de cámaras con menores?",
+            "p": 10,
+            "dim": "alcance",
+            "r": "“Tres porterías, pasillos y patio, 60 puntos de red aproximados. Necesitamos aviso de privacidad y consentimiento de acudientes.”",
+            "f": "Excelente: alcance técnico y marco legal de menores en la misma pregunta."
+          },
+          {
+            "t": "¿Podemos poner cámaras hasta en baños y cambiadores para evitar problemas?",
+            "p": 0,
+            "dim": null,
+            "r": "“No, eso es absolutamente inaceptable y un delito.”",
+            "f": "Trampa grave: cámaras en zonas íntimas son ilegales y atentan contra la dignidad de los menores."
+          },
+          {
+            "t": "Le cotizo ya 20 cámaras y 60 puntos de red sin visita.",
+            "p": 0,
+            "dim": null,
+            "r": "“¿Y cómo sabe si el WiFi aguanta o dónde falla? Prefiero esperar una propuesta seria.”",
+            "f": "Trampa: sin site survey ni mapa de cobertura la cotización es adivinanza."
+          }
+        ],
+        "cierre": {
+          "pregunta": "¿Cuál es el mejor siguiente paso con el colegio?",
+          "opciones": [
+            {
+              "t": "Site survey de red y levantamiento de porterías, con reunión de privacidad para definir zonas de cámaras, aviso y consentimiento de acudientes.",
+              "ok": true,
+              "f": "Correcto: un solo levantamiento técnico y legal, con fases para WiFi y seguridad, respeta el calendario escolar."
+            },
+            {
+              "t": "Presentar solo cámaras para todo el colegio y dejar el WiFi para otro proveedor.",
+              "ok": false,
+              "f": "Incorrecto: pierdes la oportunidad de integrar la red y atender el dolor de conectividad que tú mismo escuchaste."
+            },
+            {
+              "t": "Pedir que el colegio consulte a su abogado y volver cuando tengan el visto bueno.",
+              "ok": false,
+              "f": "Incorrecto: te quitas del proceso; nosotros aportamos la documentación y acompañamos el marco legal."
+            }
+          ]
+        }
+      },
+      {
+        "id": "industria",
+        "titulo": "Industria / planta de producción",
+        "icon": "precision_manufacturing",
+        "empresa": "Plásticos del Otún",
+        "contacto": "Ing. Jorge Salazar",
+        "cargo": "Jefe de planta",
+        "contexto": "Planta que opera 24 horas con 60 colaboradores. Tuvieron un paro por un tablero recalentado, la certificación RETIE está vencida y conviven PLC y alarmas de varias marcas.",
+        "dolor": "“Quiero cero paradas, cumplir RETIE y ver toda la planta en un solo tablero; pero no quiero frenar producción.”",
+        "preguntas": [
+          {
+            "t": "Cuénteme cómo fue el paro por el tablero y qué hicieron en ese momento.",
+            "p": 10,
+            "dim": "dolor",
+            "r": "“Se disparó un termomagnético por sobrecarga; paramos cuatro horas hasta que el electricista cambió el breaker. Sospechamos que hay más puntos calientes.”",
+            "f": "Excelente: el relato confirma un dolor técnico concreto y un riesgo latente, no una queja vaga."
+          },
+          {
+            "t": "¿Cuánto le costó ese paro y qué pasa si para la línea crítica en un mes de producción alta?",
+            "p": 10,
+            "dim": "impacto",
+            "r": "“Cada hora valen unos $6 millones; un paro largo puede costarnos un pedido de exportación.”",
+            "f": "Excelente: el impacto está cuantificado y ligado al negocio."
+          },
+          {
+            "t": "¿Quién decide la inversión en planta y quién debe firmar el cumplimiento RETIE?",
+            "p": 10,
+            "dim": "decisor",
+            "r": "“La gerencia general aprueba, yo lo técnico y el área de seguridad y salud valida el cumplimiento normativo.”",
+            "f": "Excelente: decisor, responsable técnico y validador de cumplimiento identificados."
+          },
+          {
+            "t": "¿Hasta cuándo está vencida la certificación RETIE y qué pasa con la aseguradora o un ente externo?",
+            "p": 10,
+            "dim": "urgencia",
+            "r": "“Venció hace dos meses; la aseguradora pide el dictamen antes de renovar la póliza en 30 días.”",
+            "f": "Excelente: tienes un plazo legal y comercial claro de 30 días."
+          },
+          {
+            "t": "¿Qué inversión anual pueden destinar y cómo se decide: presupuesto de mantenimiento o proyecto nuevo?",
+            "p": 10,
+            "dim": "presupuesto",
+            "r": "“Hay $80 millones en el plan de mantenimiento este año; si es más, pasa a comité de inversión.”",
+            "f": "Excelente: conoces la partida y la escalera de aprobación."
+          },
+          {
+            "t": "¿Cuántos tableros, circuitos y equipos PLC de qué marcas necesita monitorear, y qué alarmas son críticas?",
+            "p": 10,
+            "dim": "alcance",
+            "r": "“Dos tableros principales, 14 circuitos, PLC Siemens y Schneider. Las alarmas críticas son temperatura, energía y parada de línea.”",
+            "f": "Excelente: alcance real de la instalación y de la integración HMI."
+          },
+          {
+            "t": "Le recomendamos cambiar todos los PLC por una sola marca para que todo sea compatible.",
+            "p": 0,
+            "dim": null,
+            "r": "“Eso cuesta muchísimo y pararía la planta. ¿No se puede integrar lo que ya tenemos?”",
+            "f": "Trampa: encerrar al cliente en un fabricante sin justificarlo técnicamente ni evaluar protocolos abiertos."
+          },
+          {
+            "t": "¿Qué necesita? Le hago un sistema SCADA y listo.",
+            "p": 0,
+            "dim": null,
+            "r": "“¿Y la termografía y las protecciones? No me está escuchando.”",
+            "f": "Trampa: saltar a la solución de moda sin conectar con el dolor real (tablero recalentado y RETIE)."
+          }
+        ],
+        "cierre": {
+          "pregunta": "Con toda la información, ¿cuál es el mejor siguiente paso?",
+          "opciones": [
+            {
+              "t": "Revisión previa con termografía, inventario de puntos PLC y hallazgos RETIE, y proponer un piloto en un solo sistema crítico sin frenar producción.",
+              "ok": true,
+              "f": "Correcto: diagnóstico con evidencia + piloto por etapas es la hoja de ruta realista del Modelo HMI."
+            },
+            {
+              "t": "Cambiar los dos tableros completos y certificar RETIE en una semana.",
+              "ok": false,
+              "f": "Incorrecto: prometes plazos imposibles y un alcance que no nace del diagnóstico."
+            },
+            {
+              "t": "Iniciar el HMI en toda la planta antes de revisar la parte eléctrica.",
+              "ok": false,
+              "f": "Incorrecto: integrar alarmas sobre una instalación con riesgos eléctricos es empezar por el techo."
+            }
+          ]
+        }
+      },
+      {
+        "id": "alcaldia",
+        "titulo": "Alcaldía / entidad pública",
+        "icon": "account_balance",
+        "empresa": "Alcaldía de Santa Rosa",
+        "contacto": "Diego Ospina",
+        "cargo": "Secretario de Infraestructura",
+        "contexto": "Proyecto para un parque recreativo: cancha sintética, alumbrado, cerramiento, red y cámaras. Presupuesto oficial ajustado y cronograma que debe cerrar dentro del período.",
+        "dolor": "“Necesito un solo responsable que ejecute y responda, con documentos para interventoría y sin sobrecostos.”",
+        "preguntas": [
+          {
+            "t": "¿Qué problemas han tenido en proyectos anteriores del parque o con otros contratistas?",
+            "p": 10,
+            "dim": "dolor",
+            "r": "“El anterior se dividió en cinco contratos y nadie respondía por el conjunto; la cancha quedó con drenaje deficiente.”",
+            "f": "Excelente: el dolor real es la descoordinación y la falta de un responsable único."
+          },
+          {
+            "t": "¿Qué impacto tendría para la administración un sobrecosto, una obra inconclusa o un reclamo de la comunidad?",
+            "p": 10,
+            "dim": "impacto",
+            "r": "“Un escándalo en prensa y observaciones de la Contraloría; el alcalde quiere entregar el parque funcionando este período.”",
+            "f": "Excelente: entiendes el riesgo político y reputacional del funcionario."
+          },
+          {
+            "t": "¿Quién toma la decisión final y quién hará la interventoría del contrato?",
+            "p": 10,
+            "dim": "decisor",
+            "r": "“El comité evaluador y el alcalde aprueban; la interventoría será externa y ya está contratada.”",
+            "f": "Excelente: sabes quién aprueba y quién vigila; el expediente debe estar impecable para ambos."
+          },
+          {
+            "t": "¿Cuál es la fecha límite del proceso y del cierre del período para dejar la obra terminada?",
+            "p": 10,
+            "dim": "urgencia",
+            "r": "“El proceso se adjudica en dos meses y necesitamos la obra entregada antes de diciembre.”",
+            "f": "Excelente: cronograma real y una fecha política que condiciona la propuesta."
+          },
+          {
+            "t": "¿Cuál es el presupuesto oficial y cómo se desembolsa por hitos?",
+            "p": 10,
+            "dim": "presupuesto",
+            "r": "“Hay $480 millones para todo el parque, con acta por hitos y retención en garantía.”",
+            "f": "Excelente: con presupuesto oficial y esquema de pagos puedes priorizar fases sin sacrificar normas."
+          },
+          {
+            "t": "¿Cuántas especialidades incluye el alcance y qué requisitos documentales exige la entidad?",
+            "p": 10,
+            "dim": "alcance",
+            "r": "“Cancha, iluminación, cerramiento, red y cámaras. Exigen RUT, cámara de comercio, pólizas y actas de laboratorio.”",
+            "f": "Excelente: alcance multidisciplinario y requisitos documentales claros para armar el dossier."
+          },
+          {
+            "t": "¿Le bajo el precio un 20 % por debajo del presupuesto oficial para que nos elija?",
+            "p": 0,
+            "dim": null,
+            "r": "“Eso me genera dudas de solvencia y de calidad; en lo público no puedo improvisar así.”",
+            "f": "Trampa: en contratación pública el precio no se ofrece por debajo del pliego ni con descuentos improvisados."
+          },
+          {
+            "t": "Le firmamos como Fundaserinco y que el aliado facture por aparte sin aparecer.",
+            "p": 0,
+            "dim": null,
+            "r": "“Eso es opaco y me traería problemas en la evaluación.”",
+            "f": "Trampa grave: los aliados deben declararse desde el principio y todo se factura a nombre de la fundación."
+          }
+        ],
+        "cierre": {
+          "pregunta": "¿Cuál es el mejor siguiente paso con la entidad pública?",
+          "opciones": [
+            {
+              "t": "Revisar pliegos y requisitos con el área jurídica, declarar aliados desde el inicio y presentar una propuesta EPC con alcance, exclusiones, cronograma, pólizas y dossier de evidencias.",
+              "ok": true,
+              "f": "Correcto: transparencia, documentos y un solo responsable son exactamente lo que valora la interventoría."
+            },
+            {
+              "t": "Prometer la obra llave en mano con el presupuesto oficial sin leer los pliegos.",
+              "ok": false,
+              "f": "Incorrecto: sin revisar requisitos y exclusiones la propuesta es una promesa a ciegas."
+            },
+            {
+              "t": "Ofrecer ejecutar solo la cancha y que el municipio consiga los demás contratistas.",
+              "ok": false,
+              "f": "Incorrecto: abandonas el dolor principal que manifestó el funcionario."
+            }
+          ]
+        }
+      },
+      {
+        "id": "retail",
+        "titulo": "Retail / comercio",
+        "icon": "storefront",
+        "empresa": "Almacenes El Faro",
+        "contacto": "Marta Cárdenas",
+        "cargo": "Propietaria",
+        "contexto": "Tres tiendas de ropa y accesorios, 12 empleados. Tiene hurtos, inventario desordenado y el WhatsApp de la tienda saturado de preguntas repetidas; quiere vender por internet sin contratar más gente.",
+        "dolor": "“Quiero vender más, no perder mercancía y que alguien conteste a toda hora sin volverme loca.”",
+        "preguntas": [
+          {
+            "t": "¿Qué es lo que más le duele hoy: los hurtos, el inventario o la cantidad de mensajes que no alcanza a responder?",
+            "p": 10,
+            "dim": "dolor",
+            "r": "“Los tres. Pero lo que más me quita el sueño son los mensajes por WhatsApp: son más de 60 al día y se me pierden ventas.”",
+            "f": "Excelente: priorizaste con su propia voz; el dolor más fuerte es la atención saturada."
+          },
+          {
+            "t": "¿Cuántas ventas pierde por semana por no contestar a tiempo o por no saber qué producto hay?",
+            "p": 10,
+            "dim": "impacto",
+            "r": "“Fácilmente 8 o 10 ventas por semana; cada venta promedio son $120.000.”",
+            "f": "Excelente: ya tienes un caso de negocio cuantificado para justificar software e IA."
+          },
+          {
+            "t": "¿Quién decide comprar herramientas para las tiendas y quién administraría el sistema?",
+            "p": 10,
+            "dim": "decisor",
+            "r": "“Decido yo con mi esposo; el administrador de la tienda principal usaría el sistema.”",
+            "f": "Excelente: dos decisores y un usuario clave identificados; conviene incluir al administrador en la demo."
+          },
+          {
+            "t": "¿Tienen alguna temporada alta, evento o fecha en la que necesiten vender más?",
+            "p": 10,
+            "dim": "urgencia",
+            "r": "“Día de la Madre y temporada de fin de año; en diciembre se duplican los mensajes.”",
+            "f": "Excelente: la temporada alta define la fecha para tener el piloto de chatbot listo."
+          },
+          {
+            "t": "¿Qué presupuesto tiene pensado para este año y qué prefiere: pagar por fases o de una vez?",
+            "p": 10,
+            "dim": "presupuesto",
+            "r": "“Tengo unos $12 millones para tecnología, pero prefiero empezar por algo pequeño y crecer.”",
+            "f": "Excelente: rango claro y preferencia por fases. Puedes diseñar un piloto acotado."
+          },
+          {
+            "t": "¿Cuántos productos manejan, por qué canales venden y qué procesos deben integrarse?",
+            "p": 10,
+            "dim": "alcance",
+            "r": "“Unos 1.200 productos, tres tiendas e Instagram. Quiero catálogo, inventario, pagos y WhatsApp conectados.”",
+            "f": "Excelente: dimensión real del catálogo y los canales que definen la arquitectura."
+          },
+          {
+            "t": "Le garantizo que con IA duplica sus ventas en un mes y despide a la empleada.",
+            "p": 0,
+            "dim": null,
+            "r": "“Nadie me puede garantizar eso; y no quiero despedir a mi gente.”",
+            "f": "Trampa: promesa falsa y poco empática. La IA asiste y libera tiempo, no reemplaza el criterio."
+          },
+          {
+            "t": "Le hago una página web bonita y con eso resuelve todo.",
+            "p": 0,
+            "dim": null,
+            "r": "“Pero una página no me contesta los 60 mensajes diarios…”",
+            "f": "Trampa: propones un producto que no atiende el dolor principal que la cliente expresó."
+          }
+        ],
+        "cierre": {
+          "pregunta": "Con el caso claro, ¿cuál es el mejor siguiente paso?",
+          "opciones": [
+            {
+              "t": "Proponer un piloto de chatbot de IA sobre su catálogo y políticas, con métricas de tiempo de respuesta y ventas atendidas, y un catálogo web rápido como fase siguiente.",
+              "ok": true,
+              "f": "Correcto: se empieza pequeño, medible y conectado al dolor más fuerte; luego se escala."
+            },
+            {
+              "t": "Vender de una vez el paquete completo con IA, chatbot, tienda, inventario y app móvil.",
+              "ok": false,
+              "f": "Incorrecto: un alcance enorme para una pyme sin piloto ni presupuesto para todo."
+            },
+            {
+              "t": "Ofrecer un curso de redes sociales para que ella misma conteste.",
+              "ok": false,
+              "f": "Incorrecto: no resuelves el problema que ella trajo y minimizas su necesidad."
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "match": {
+    "tableros": [
+      {
+        "id": "lineas",
+        "titulo": "Líneas y evidencias",
+        "icon": "hub",
+        "desc": "Cada línea de solución con su prueba o entregable principal.",
+        "parejas": [
+          {
+            "a": "Telecomunicaciones · TEL-03",
+            "b": "Certificación por punto: Fluke DSX y OTDR"
+          },
+          {
+            "a": "Energía y RETIE · PWR-04",
+            "b": "Dictamen de organismo acreditado ONAC"
+          },
+          {
+            "a": "CCTV y ciberseguridad · SEC-02",
+            "b": "Prueba cámara a cámara y acta de configuración"
+          },
+          {
+            "a": "Software e IA · DEV-05",
+            "b": "Core Web Vitals, OWASP y pruebas E2E"
+          },
+          {
+            "a": "Ingeniería civil · CIV-01",
+            "b": "Compresión de cilindros y estudio geotécnico"
+          },
+          {
+            "a": "Instalaciones deportivas · ATH-07",
+            "b": "Luxometría en nueve puntos y drenaje"
+          },
+          {
+            "a": "Proyectos integrales EPC · EPC-06",
+            "b": "Comisionamiento, SPI y CPI"
+          }
+        ]
+      },
+      {
+        "id": "siglas",
+        "titulo": "Siglas y significados",
+        "icon": "translate",
+        "desc": "Traduce las siglas técnicas al lenguaje del cliente.",
+        "parejas": [
+          {
+            "a": "RLS",
+            "b": "Filtra filas por usuario o sede en la base de datos"
+          },
+          {
+            "a": "HMI",
+            "b": "Consola que ve, alarma y opera con permisos y bitácora"
+          },
+          {
+            "a": "PoE",
+            "b": "Lleva energía y datos por el mismo cable de red"
+          },
+          {
+            "a": "NVR",
+            "b": "Grabador de video en red"
+          },
+          {
+            "a": "ONVIF",
+            "b": "Estándar para que cámaras y NVR de distintas marcas convivan"
+          },
+          {
+            "a": "RETIE",
+            "b": "Reglamento Técnico de Instalaciones Eléctricas"
+          },
+          {
+            "a": "UAT",
+            "b": "Pruebas de aceptación del usuario antes de producción"
+          },
+          {
+            "a": "SLA",
+            "b": "Acuerdo de nivel de servicio y tiempos de respuesta"
+          },
+          {
+            "a": "EPC",
+            "b": "Ingeniería, procura y construcción bajo un solo contrato"
+          }
+        ]
+      },
+      {
+        "id": "sectores",
+        "titulo": "Sector y su prioridad",
+        "icon": "apartment",
+        "desc": "Relaciona cada sector con la necesidad que más se repite.",
+        "parejas": [
+          {
+            "a": "Bodega logística",
+            "b": "CCTV con trazabilidad, accesos y orden operativo"
+          },
+          {
+            "a": "Clínica / IPS",
+            "b": "Privacidad de datos de pacientes y control de accesos"
+          },
+          {
+            "a": "Colegio",
+            "b": "Protección de menores, control de portería y WiFi"
+          },
+          {
+            "a": "Industria / planta",
+            "b": "Continuidad, RETIE vigente y eliminar paradas"
+          },
+          {
+            "a": "Alcaldía / entidad pública",
+            "b": "EPC con expediente para interventoría y sin sobrecostos"
+          },
+          {
+            "a": "Retail / comercio",
+            "b": "Atención 24/7 con IA, inventario y vender más"
+          },
+          {
+            "a": "Finca cafetera",
+            "b": "Operar sin internet, clima y riego con telemetría"
+          },
+          {
+            "a": "Club deportivo",
+            "b": "Cancha, iluminación y control de alquileres"
+          }
+        ]
+      }
+    ]
+  },
+  "objeciones": {
+    "segundos": 100,
+    "items": [
+      {
+        "frase": "“Está muy caro”",
+        "op": [
+          {
+            "t": "“Entiendo. ¿Le parece caro comparado con qué? ¿Con otra cotización o con lo que esperaba invertir?”",
+            "p": 10,
+            "f": "Aclaras el punto de comparación antes de defender el precio. Después puedes reencuadrar en costo de no resolverlo."
+          },
+          {
+            "t": "“Le puedo bajar un 10 % si firma hoy.”",
+            "p": 0,
+            "f": "Descuento inmediato sin aprobar y sin ajustar alcance: destruye valor y credibilidad."
+          },
+          {
+            "t": "“Más que el valor, miremos qué le cuesta seguir igual: si el problema le cuesta X al año y la solución Y una vez, hablemos de retorno.”",
+            "p": 10,
+            "f": "Excelente: reencuadra en impacto y retorno sin descalificar la objeción."
+          }
+        ]
+      },
+      {
+        "frase": "“Ya tenemos proveedor”",
+        "op": [
+          {
+            "t": "“Perfecto, tener proveedor habla bien de usted. ¿Qué le gustaría que su proveedor actual hiciera mejor?”",
+            "p": 10,
+            "f": "Excelente: escuchas sin atacar al actual y buscas la brecha real."
+          },
+          {
+            "t": "“Ese proveedor seguramente le falla; todos fallan.”",
+            "p": 0,
+            "f": "Atacar al proveedor actual te hace ver poco profesional."
+          },
+          {
+            "t": "“No le pido que reemplace a nadie hoy; le propongo una segunda opinión con un diagnóstico puntual.”",
+            "p": 6,
+            "f": "Aceptable como alternativa, pero te falta preguntar qué le gustaría mejorar de su proveedor."
+          }
+        ]
+      },
+      {
+        "frase": "“¿Por qué una fundación vende ingeniería?”",
+        "op": [
+          {
+            "t": "“Somos una fundación ESAL y además hacemos labor social, no se preocupe.”",
+            "p": 0,
+            "f": "Suena a disculpa. La fundación no es una debilidad: es el argumento de integración."
+          },
+          {
+            "t": "“Nuestro objeto social amplio y nuestros estatutos habilitan convenios, consorcios y uniones temporales para integrar varias disciplinas bajo un solo responsable.”",
+            "p": 10,
+            "f": "Excelente: explicas la fundación como habilitadora de la integración, con hechos."
+          },
+          {
+            "t": "“Somos una entidad sin ánimo de lucro, por eso somos más económicos.”",
+            "p": 6,
+            "f": "Aceptable como dato, pero reduces todo al precio y no respondes la desconfianza de fondo."
+          }
+        ]
+      },
+      {
+        "frase": "“Un freelancer me sale más barato”",
+        "op": [
+          {
+            "t": "“Sí, puede ser más barato al inicio. ¿Qué pasa el día que la persona no esté, se caiga el servidor o necesite garantía por escrito?”",
+            "p": 10,
+            "f": "Excelente: sacas a la luz los riesgos invisibles del precio bajo sin ofender."
+          },
+          {
+            "t": "“Los freelancers no sirven para proyectos serios.”",
+            "p": 0,
+            "f": "Descalificar a todo un grupo de profesionales te resta credibilidad."
+          },
+          {
+            "t": "“Nosotros ofrecemos equipo interdisciplinario, pruebas, UAT, acta, garantía y soporte con SLA.”",
+            "p": 6,
+            "f": "Aceptable: enumeras el valor; úsalo después de preguntar por sus riesgos."
+          }
+        ]
+      },
+      {
+        "frase": "“Necesito pensarlo / consultarlo con mi socio”",
+        "op": [
+          {
+            "t": "“Claro. ¿Qué es específicamente lo que necesita pensar? Así le dejo un resumen claro para su socio.”",
+            "p": 10,
+            "f": "Excelente: aclaras la objeción real y preparas el material para el decisor."
+          },
+          {
+            "t": "“¿Le parece si llamamos juntos a su socio 15 minutos y respondemos sus dudas?”",
+            "p": 6,
+            "f": "Aceptable como cierre; preguntar primero qué duda tiene haría la llamada más productiva."
+          },
+          {
+            "t": "“Perfecto, quedo atento cuando lo decida.”",
+            "p": 0,
+            "f": "Débil: te retiras sin siguiente paso y sin descubrir la duda real."
+          }
+        ]
+      },
+      {
+        "frase": "“No es el momento, el próximo año”",
+        "op": [
+          {
+            "t": "“Entiendo. ¿Qué tendría que cambiar para que sea el momento? ¿Hay una fecha, auditoría o presupuesto que lo dispare?”",
+            "p": 10,
+            "f": "Excelente: buscas el disparador de urgencia sin presionar."
+          },
+          {
+            "t": "“Le propongo un levantamiento sin costo ahora para que el presupuesto del próximo año salga con números reales.”",
+            "p": 6,
+            "f": "Aceptable como siguiente paso; complementa con la pregunta de qué lo dispararía."
+          },
+          {
+            "t": "“Si no es ahora, me avisa cuando quiera.”",
+            "p": 0,
+            "f": "Débil: no dejas puerta abierta con valor ni fecha de retorno."
+          }
+        ]
+      },
+      {
+        "frase": "“Los plazos son muy largos”",
+        "op": [
+          {
+            "t": "“El plazo que le doy es típico para el alcance completo; el cronograma detallado sale en la propuesta. ¿Qué fecha necesita operando y qué parte es la más urgente?”",
+            "p": 10,
+            "f": "Excelente: aclaras el alcance y buscas prioridades para ofrecer fases."
+          },
+          {
+            "t": "“Podemos entregarlo en la mitad del tiempo si trabaja duro el equipo.”",
+            "p": 0,
+            "f": "Débil: prometes plazos sin validar con el equipo técnico."
+          },
+          {
+            "t": "“Podemos revisar un cronograma por fases con el equipo técnico.”",
+            "p": 6,
+            "f": "Aceptable, pero mejor si preguntas primero la fecha objetivo y lo más urgente."
+          }
+        ]
+      },
+      {
+        "frase": "“La competencia me ofreció lo mismo más barato”",
+        "op": [
+          {
+            "t": "“¿Caro comparado con qué? Seguro la competencia es mala.”",
+            "p": 0,
+            "f": "Atacas sin datos y no comparas alcances."
+          },
+          {
+            "t": "“Puede ser. ¿Le mostraron por escrito cuántos puntos, cuántos días de retención, qué pruebas y qué garantía?”",
+            "p": 10,
+            "f": "Excelente: comparas manzanas con manzanas con preguntas concretas."
+          },
+          {
+            "t": "“Nosotros no peleamos por ser los más baratos, sino por ser los más verificables.”",
+            "p": 6,
+            "f": "Buen discurso de posicionamiento; falta pedir ver la otra cotización."
+          }
+        ]
+      },
+      {
+        "frase": "“La IA es peligrosa y va a reemplazar a mi gente”",
+        "op": [
+          {
+            "t": "“No reemplaza el criterio: atiende lo repetitivo y le pasa a una persona lo que necesita juicio. Responde con sus documentos, con límites y registro; si no sabe, deriva.”",
+            "p": 10,
+            "f": "Excelente: respondes el miedo con límites concretos y beneficio real."
+          },
+          {
+            "t": "“Sí, la IA reemplaza todo; por eso tiene que usarla ya.”",
+            "p": 0,
+            "f": "Débil: alimentas el miedo y prometes de más."
+          },
+          {
+            "t": "“No se preocupe, la IA solo ayuda un poco.”",
+            "p": 6,
+            "f": "Aceptable, pero no explicas controles ni valor; deja la duda abierta."
+          }
+        ]
+      },
+      {
+        "frase": "“¿Cómo sé que no van a hackear mis cámaras?”",
+        "op": [
+          {
+            "t": "“La seguridad no es una promesa: acceso remoto por VPN o nube con doble factor, segmentación de red, cuentas por persona y acta de configuración. Nunca publicamos el grabador directo a internet.”",
+            "p": 10,
+            "f": "Excelente: controles verificables y la práctica clave de no exponer el NVR."
+          },
+          {
+            "t": "“Es imposible que lo hackeen, le garantizo seguridad al 100 %.”",
+            "p": 0,
+            "f": "Débil: nadie serio promete riesgo cero; te expones legalmente."
+          },
+          {
+            "t": "“Tendrá usuario y contraseña y nadie más podrá entrar.”",
+            "p": 6,
+            "f": "Aceptable pero insuficiente: una clave compartida no es control por roles."
+          }
+        ]
+      },
+      {
+        "frase": "“La ciberseguridad no es prioridad, nunca nos han hackeado”",
+        "op": [
+          {
+            "t": "“Muchos incidentes no buscan un banco: buscan cámaras abiertas, correos o datos para extorsionar. ¿Saben si su grabador está visible desde internet hoy?”",
+            "p": 10,
+            "f": "Excelente: haces tangible el riesgo con una pregunta que el cliente puede responder."
+          },
+          {
+            "t": "“Seguro ya los hackearon y no se han dado cuenta.”",
+            "p": 0,
+            "f": "Débil: asustar o acusar sin evidencia genera rechazo."
+          },
+          {
+            "t": "“Si guardan imágenes o datos de personas ya aplica la Ley 1581, así que conviene revisarlo.”",
+            "p": 6,
+            "f": "Aceptable: relacionas la norma, pero mezcla un diagnóstico de exposición concreto."
+          }
+        ]
+      },
+      {
+        "frase": "“Solo quiero que me certifiquen la instalación, ya está hecha”",
+        "op": [
+          {
+            "t": "“Nadie serio certifica sin ver. Hacemos revisión previa; si hay hallazgos, se corrigen y después se inspecciona. Además, el dictamen RETIE lo emite un organismo acreditado ONAC.”",
+            "p": 10,
+            "f": "Excelente: hablas de evidencia, de proceso y de quién emite la certificación."
+          },
+          {
+            "t": "“Claro, le firmamos el certificado RETIE.”",
+            "p": 0,
+            "f": "Débil: es falso; no somos organismo acreditado para emitirlo."
+          },
+          {
+            "t": "“Podemos revisar la instalación primero y decirle qué hallazgos hay.”",
+            "p": 6,
+            "f": "Aceptable como inicio, pero falta aclarar que el dictamen lo emite un tercero."
+          }
+        ]
+      },
+      {
+        "frase": "“Envíeme la cotización y ya”",
+        "op": [
+          {
+            "t": "“Con gusto. Para que la cotización sirva y no cambie después, necesito 2 o 3 datos del sitio: ¿me permite hacerle 5 preguntas rápidas?”",
+            "p": 10,
+            "f": "Excelente: no rechazas la petición, la aterrizas en el levantamiento."
+          },
+          {
+            "t": "“Le mando un número aproximado y luego ajustamos.”",
+            "p": 6,
+            "f": "Aceptable solo si es un rango orientativo claro; mejor pedir datos primero."
+          },
+          {
+            "t": "“Sin visita no puedo hacer nada.”",
+            "p": 0,
+            "f": "Débil: cierras la puerta sin ofrecer alternativa ni agendar."
+          }
+        ]
+      },
+      {
+        "frase": "“¿Me puede hacer un descuento?”",
+        "op": [
+          {
+            "t": "“El precio está atado al alcance y a las verificaciones. Si necesita un valor menor, ajustamos alcance por escrito sin quitar seguridad ni garantía. ¿Qué parte podríamos dejar para una segunda fase?”",
+            "p": 10,
+            "f": "Excelente: negocias alcance y fases y validas con dirección, sin regalar margen."
+          },
+          {
+            "t": "“Déjeme lo consulto y le bajo algo.”",
+            "p": 0,
+            "f": "Débil: creas expectativa de descuento sin control."
+          },
+          {
+            "t": "“No manejamos descuentos.”",
+            "p": 6,
+            "f": "Aceptable como límite, pero no abres alternativa de alcance ni de fases."
+          }
+        ]
+      },
+      {
+        "frase": "“Muéstreme casos reales de clientes”",
+        "op": [
+          {
+            "t": "“Tenemos dos casos reales: Bodega CCTV en un centro logístico y CRM/ERP para logística. Lo demás son muestras navegables y se lo aclaro para no venderle algo que no es.”",
+            "p": 10,
+            "f": "Excelente: honestidad sobre casos reales y muestras; genera más confianza que inventar clientes."
+          },
+          {
+            "t": "“Todos los proyectos del portafolio son casos de clientes.”",
+            "p": 0,
+            "f": "Débil: falso. Las nueve demos son muestras, no proyectos de clientes."
+          },
+          {
+            "t": "“Le muestro la demo de la bodega y le cuento del CRM/ERP.”",
+            "p": 6,
+            "f": "Aceptable, pero falta aclarar que las demás son muestras."
+          }
+        ]
+      },
+      {
+        "frase": "“No entiendo la tecnología, explíqueme fácil”",
+        "op": [
+          {
+            "t": "“Le voy a explicar sin siglas y, si algo no le queda claro, me detiene. ¿Prefiere que se lo explique a usted o preparamos una sesión con su equipo técnico?”",
+            "p": 10,
+            "f": "Excelente: empatía, claridad y opción de incluir al equipo técnico."
+          },
+          {
+            "t": "“Es muy sencillo, es una API con RLS y microservicios en la nube.”",
+            "p": 0,
+            "f": "Débil: más siglas cuando pidió lenguaje simple."
+          },
+          {
+            "t": "“Básicamente es como una bodega ordenada donde vive su información.”",
+            "p": 6,
+            "f": "Aceptable: buena analogía, pero falta ofrecer la sesión con su equipo técnico."
+          }
+        ]
+      }
+    ]
+  },
+  "prometo": {
+    "items": [
+      {
+        "t": "“El dictamen RETIE lo emite un organismo de inspección acreditado por ONAC.”",
+        "ok": true,
+        "exp": "Correcto: la certificación RETIE la emite un tercero acreditado, no quien instaló."
+      },
+      {
+        "t": "“Nosotros emitimos el certificado RETIE de su instalación.”",
+        "ok": false,
+        "exp": "No se puede prometer: Fundaserinco no es organismo acreditado para expedirlo."
+      },
+      {
+        "t": "“Bodega CCTV y CRM/ERP para gestión logística son nuestros dos casos reales publicados.”",
+        "ok": true,
+        "exp": "Correcto: los demás proyectos del portafolio son muestras navegables."
+      },
+      {
+        "t": "“Las nueve demos del portafolio son proyectos de clientes en producción.”",
+        "ok": false,
+        "exp": "No se puede prometer: son muestras de capacidades, no casos de clientes."
+      },
+      {
+        "t": "“Podemos ver las cámaras desde el celular publicando el grabador directamente en internet.”",
+        "ok": false,
+        "exp": "No se puede prometer: eso es una vulnerabilidad grave. Se usa VPN o nube con doble factor."
+      },
+      {
+        "t": "“El grabador sigue grabando localmente aunque se caiga internet; solo se pierde la visualización remota.”",
+        "ok": true,
+        "exp": "Correcto: la nube complementa la grabación local, no la reemplaza."
+      },
+      {
+        "t": "“Nuestros sistemas son 100 % seguros e imposibles de hackear.”",
+        "ok": false,
+        "exp": "No se puede prometer: no existe riesgo cero. Se prometen controles verificables."
+      },
+      {
+        "t": "“Aplicamos RLS y lo probamos con dos sedes: cero filas ajenas.”",
+        "ok": true,
+        "exp": "Correcto: es una afirmación verificable con pruebas de acceso cruzado."
+      },
+      {
+        "t": "“El asistente de IA responde con el catálogo y los documentos del negocio; si no sabe, deriva a una persona.”",
+        "ok": true,
+        "exp": "Correcto: describe el alcance real de un asistente con RAG, límites y registro."
+      },
+      {
+        "t": "“La IA nunca se equivoca porque está entrenada con sus datos.”",
+        "ok": false,
+        "exp": "No se puede prometer: los modelos pueden alucinar; se controlan con fuentes, límites y revisión humana."
+      },
+      {
+        "t": "“Guardamos el video 5 años por si acaso, sin aviso de privacidad.”",
+        "ok": false,
+        "exp": "No se puede prometer: la retención debe ser proporcional a la finalidad y hay que informar el tratamiento."
+      },
+      {
+        "t": "“La huella y el rostro son datos sensibles y requieren finalidad, consentimiento y trazabilidad.”",
+        "ok": true,
+        "exp": "Correcto: la biometría tiene protección reforzada bajo la Ley 1581."
+      },
+      {
+        "t": "“La primera conversación no tiene costo y termina en un alcance por escrito.”",
+        "ok": true,
+        "exp": "Correcto: es nuestra oferta de entrada y una promesa que sí cumplimos."
+      },
+      {
+        "t": "“Le garantizo que con IA duplica sus ventas en un mes.”",
+        "ok": false,
+        "exp": "No se puede prometer: no controlamos todas las variables comerciales; se propone piloto y métricas."
+      },
+      {
+        "t": "“El estimador del brochure es el precio final que debe firmar el cliente.”",
+        "ok": false,
+        "exp": "No se puede prometer: el estimador da rangos orientativos; el precio final sale del levantamiento y la propuesta."
+      },
+      {
+        "t": "“El código fuente se entrega en un repositorio git con su historial y licencias inventariadas.”",
+        "ok": true,
+        "exp": "Correcto: es un entregable estándar de la línea DEV-05."
+      },
+      {
+        "t": "“Si el proyecto requiere una especialidad que no es nuestra, trabajamos con un aliado y lo decimos desde el principio.”",
+        "ok": true,
+        "exp": "Correcto: transparencia con aliados (Dapango, Tenken, TDMek) y todos entregan al Modelo HMI."
+      },
+      {
+        "t": "“Podemos certificar una instalación eléctrica que hizo otro sin revisarla.”",
+        "ok": false,
+        "exp": "No se puede prometer: primero se revisa, se corrigen hallazgos y luego se inspecciona."
+      }
+    ]
+  },
+  "propuesta": {
+    "escenarios": [
+      {
+        "id": "bodega",
+        "titulo": "CCTV + red para bodega",
+        "icon": "warehouse",
+        "empresa": "Distribuidora Andina",
+        "contexto": "El cliente aprobó seguir con una propuesta para 18 cámaras IP 4 MP, 22 puntos Cat 6A y control de acceso en tres muelles. Arma la propuesta con las piezas que sí deben ir.",
+        "correctas": [
+          "Resumen ejecutivo con el problema y la solución propuesta",
+          "Alcance incluido con cantidades: cámaras, puntos y puertas",
+          "Exclusiones explícitas: obra civil fuera de ruta, licencias y trámites",
+          "Responsabilidades del cliente: acceso al sitio, energía y un interlocutor",
+          "Cronograma por etapas con hitos de aprobación",
+          "Pruebas y evidencia: certificación Fluke, retención real y acta",
+          "Garantías separadas: equipos, mano de obra y póliza de estabilidad",
+          "Inversión, forma de pago por hitos y vigencia de la oferta"
+        ],
+        "distractores": [
+          {
+            "t": "Lista de empleados de Fundaserinco con sus salarios",
+            "f": "Información interna y confidencial: nunca va en una propuesta."
+          },
+          {
+            "t": "Promesa de incluir todo lo que el cliente necesite sin costo adicional",
+            "f": "Alcance abierto: invita a sobrecostos y reclamos."
+          },
+          {
+            "t": "Certificado RETIE emitido por Fundaserinco",
+            "f": "No podemos emitirlo: lo expide un organismo acreditado ONAC."
+          },
+          {
+            "t": "Margen de utilidad de Fundaserinco por ítem",
+            "f": "Confidencial: jamás se comparte con el cliente."
+          }
+        ]
+      },
+      {
+        "id": "retail",
+        "titulo": "Software + IA para retail",
+        "icon": "storefront",
+        "empresa": "Almacenes El Faro",
+        "contexto": "Marta aprobó un piloto de catálogo web y asistente de IA para atender WhatsApp, con inventario integrado. Arma la propuesta.",
+        "correctas": [
+          "Resumen ejecutivo con el problema, el piloto y la métrica de éxito",
+          "Alcance por módulos: catálogo, inventario, pagos y asistente de IA",
+          "Exclusiones: licencias de terceros, cargas masivas y hardware",
+          "Supuestos: catálogo actualizado, WhatsApp Business y dominio propio",
+          "Entregables por fase: prototipo, build, staging, UAT y producción",
+          "Pruebas: E2E, Core Web Vitals, OWASP y acta de aceptación",
+          "Propiedad intelectual: código en repositorio del cliente y SBOM",
+          "Inversión: módulos, add-on de IA, soporte y forma de pago"
+        ],
+        "distractores": [
+          {
+            "t": "Garantía de duplicar las ventas en un mes",
+            "f": "Promesa no medible ni controlable: se propone piloto y métricas."
+          },
+          {
+            "t": "Recomendación de despedir a la empleada de WhatsApp",
+            "f": "La IA asiste y libera tiempo; no reemplaza el criterio de las personas."
+          },
+          {
+            "t": "Entrega del 100 % del código antes de cualquier pago",
+            "f": "Riesgo de caja y forma de pago improvisada; se paga por hitos."
+          },
+          {
+            "t": "Certificación ISO 27001 incluida para la próxima semana",
+            "f": "No se prometen certificaciones que no se pueden emitir ni en plazos irreales."
+          }
+        ]
+      },
+      {
+        "id": "alcaldia",
+        "titulo": "EPC parque recreativo",
+        "icon": "account_balance",
+        "empresa": "Alcaldía de Santa Rosa",
+        "contexto": "La alcaldía requiere cancha sintética, alumbrado, cerramiento, red y cámaras con un solo responsable. Arma la propuesta EPC con el expediente que pedirá la interventoría.",
+        "correctas": [
+          "Resumen ejecutivo con alcance por especialidades y un solo responsable",
+          "Matriz de responsabilidades y exclusiones explícitas",
+          "Cronograma maestro con hitos, ruta crítica y curva S",
+          "Plan de procura con proveedores homologados y control de calidad",
+          "Pruebas y evidencia: laboratorio, luxometría, actas y planos as-built",
+          "Gestión de cambios con orden escrita que declara plazo y costo",
+          "Pólizas, garantías y estabilidad del proyecto",
+          "Inversión por hitos y retención en garantía"
+        ],
+        "distractores": [
+          {
+            "t": "Ofertar 20 % por debajo del presupuesto oficial sin justificación",
+            "f": "Improcedente y riesgoso en contratación pública."
+          },
+          {
+            "t": "Prometer entrega en 4 semanas sin cronograma ni levantamiento",
+            "f": "Plazo imposible: compromete solvencia y cumplimiento."
+          },
+          {
+            "t": "Facturar a través de un aliado no declarado",
+            "f": "Opaco e improcedente: los aliados se declaran desde el inicio."
+          },
+          {
+            "t": "Plan de contenidos para redes sociales del proyecto",
+            "f": "No es una pieza técnica de la propuesta; desvía la atención del alcance y el expediente."
+          }
+        ]
+      }
+    ]
+  },
+  "crisis": {
+    "casos": [
+      {
+        "id": "nvr-caido",
+        "titulo": "NVR sin grabación a las 2:00 a.m.",
+        "icon": "videocam_off",
+        "color": "#FF8A80",
+        "empresa": "Distribuidora Andina",
+        "contexto": "2:05 a.m. El jefe de seguridad de la bodega llama al celular de guardia: el NVR dejó de grabar y la puerta del muelle se ve abierta en las cámaras. Lleva 40 minutos sin registro.",
+        "protocolo": [
+          "Escuchar y registrar",
+          "Preservar evidencia y asegurar el sitio",
+          "Comunicar con hechos verificados",
+          "Causa raíz y acción preventiva"
+        ],
+        "pasos": [
+          {
+            "q": "¿Cuál es tu primera acción al recibir la llamada?",
+            "op": [
+              {
+                "t": "Escuchar completo, confirmar hora, sitio y alcance de lo que reporta, y abrir un registro con sus palabras; no prometo causas ni soluciones todavía.",
+                "p": 10,
+                "f": "Correcto: el primer paso del protocolo es escuchar y documentar antes de actuar."
+              },
+              {
+                "t": "Pedirle que apague y prenda todo de nuevo y que me cuente luego cómo le fue.",
+                "p": 6,
+                "f": "Aceptable como diagnóstico básico, pero sin canalizar con el equipo técnico ni registrar la novedad queda a la deriva."
+              },
+              {
+                "t": "Pasarle el celular al técnico de turno sin anotar nada; él se encarga.",
+                "p": 0,
+                "f": "Débil: la novedad se pierde en el aire. Sin registro no hay trazabilidad ni responsabilidad."
+              }
+            ]
+          },
+          {
+            "q": "Mientras el técnico revisa el grabador, ¿qué haces con la evidencia y el riesgo físico?",
+            "op": [
+              {
+                "t": "Confirmar con el cliente que el muelle esté asegurado y que se conserve el disco, los logs y fotos del estado actual; nada se reinicia ni se borra sin registro.",
+                "p": 10,
+                "f": "Correcto: preservar evidencia y no actuar sobre ella sin autorización."
+              },
+              {
+                "t": "Le digo que no toque nada y espero a que el técnico me diga qué pasó.",
+                "p": 6,
+                "f": "Aceptable en preservación, pero te falta verificar el riesgo físico en sitio y activar el protocolo del cliente."
+              },
+              {
+                "t": "Le pido que me envíe capturas del celular de lo que ve y que luego borre el disco para reinstalar.",
+                "p": 0,
+                "f": "Débil: compartir por chat personal y borrar evidencia puede agravar el incidente."
+              }
+            ]
+          },
+          {
+            "q": "El gerente general escribe a las 6:00 a.m. ¿Qué le respondes?",
+            "op": [
+              {
+                "t": "Le informo los hechos verificados hasta ahora, el impacto (sin grabación desde la 1:20 a.m.), lo que estamos haciendo y el plan con un responsable y hora del próximo reporte.",
+                "p": 10,
+                "f": "Correcto: comunicación con hechos, impacto, acciones y siguiente actualización. Sin culpar a nadie."
+              },
+              {
+                "t": "Le digo que fue una falla del técnico de la noche y que ya lo vamos a corregir.",
+                "p": 0,
+                "f": "Débil: culpar sin causa confirmada y exponer al equipo daña la confianza y la investigación."
+              },
+              {
+                "t": "Le respondo que estamos revisando y que apenas sepamos algo le contamos.",
+                "p": 6,
+                "f": "Aceptable como primer mensaje, pero incompleto: falta impacto, acciones en curso y hora del próximo reporte."
+              }
+            ]
+          },
+          {
+            "q": "El NVR vuelve a grabar a las 9:00 a.m. ¿Cómo cierras la crisis?",
+            "op": [
+              {
+                "t": "Registro en CRM y bitácora, informe de causa raíz (disco degradado / falta de UPS), plan preventivo (reemplazo, RAID, monitoreo de disco y respaldo de configuración) y seguimiento al informe diario.",
+                "p": 10,
+                "f": "Correcto: cierre con causa raíz y acción preventiva, no solo con el reinicio."
+              },
+              {
+                "t": "Le digo al cliente que ya quedó funcionando y cierro el caso.",
+                "p": 0,
+                "f": "Débil: sin causa raíz ni prevención, la crisis volverá a ocurrir."
+              },
+              {
+                "t": "Envío las fotos del técnico y pido que estén pendientes por si vuelve a fallar.",
+                "p": 6,
+                "f": "Aceptable como evidencia, pero falta el informe, la acción preventiva y el responsable."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "brecha-datos",
+        "titulo": "Grabador expuesto en internet",
+        "icon": "gpp_maybe",
+        "color": "#FFB86B",
+        "empresa": "Clínica San Rafael",
+        "contexto": "En una visita de soporte detectas que el grabador de la clínica está publicado en internet con usuario «admin» y clave por defecto. En el registro hay accesos recientes desde una IP desconocida. Manejas imágenes de pacientes.",
+        "protocolo": [
+          "Contener y documentar",
+          "Evaluar datos personales afectados",
+          "Comunicar con honestidad",
+          "Cerrar la puerta y verificar"
+        ],
+        "pasos": [
+          {
+            "q": "¿Qué haces primero con el hallazgo?",
+            "op": [
+              {
+                "t": "Documento con captura y hora, aviso de inmediato a la Dra. Lucía y al equipo técnico/jurídico, y recomiendo contener: cambiar la clave, desactivar el acceso público y verificar usuarios.",
+                "p": 10,
+                "f": "Correcto: documentar, escalar y contener sin compartir credenciales ni ocultar el hallazgo."
+              },
+              {
+                "t": "Entro al grabador, cambio la clave y borro los usuarios raros sin decirle a nadie para no asustar al cliente.",
+                "p": 0,
+                "f": "Débil: alteras evidencia, ocultas un incidente y no activas el protocolo legal."
+              },
+              {
+                "t": "Tomó una captura y la comparto en el grupo de técnicos para que me ayuden a arreglarlo.",
+                "p": 0,
+                "f": "Débil: compartir capturas con datos sensibles en un grupo expone más la información del cliente."
+              }
+            ]
+          },
+          {
+            "q": "La clínica pregunta si esto es un incidente de datos personales. ¿Qué respondes?",
+            "op": [
+              {
+                "t": "“Las imágenes de pacientes son datos personales y probablemente sensibles; hay que tratarlo como posible incidente: revisar qué datos se exponen, activar el protocolo con el área legal y determinar si hay notificación.”",
+                "p": 10,
+                "f": "Correcto: no minimizas; clasificas el riesgo de datos personales y activas el protocolo con legal."
+              },
+              {
+                "t": "“Probablemente no pasó nada, alguien de la clínica entró desde otra red.”",
+                "p": 0,
+                "f": "Débil: minimizar sin investigar puede empeorar la exposición legal."
+              },
+              {
+                "t": "“Eso lo decide su abogado; nosotros solo reportamos lo técnico.”",
+                "p": 6,
+                "f": "Aceptable en el límite de rol, pero debes aportar la evaluación técnica y acompañar el protocolo."
+              }
+            ]
+          },
+          {
+            "q": "El gerente te llama alarmado. ¿Qué comunicación le das?",
+            "op": [
+              {
+                "t": "Le explico el hallazgo con claridad, el riesgo concreto, las acciones de contención ejecutadas, las que faltan y quién responde por cada una; agendo seguimiento y documento todo.",
+                "p": 10,
+                "f": "Correcto: hechos, riesgo, acciones y responsables. La transparencia protege la relación."
+              },
+              {
+                "t": "Le digo que fue un descuido del instalador anterior y que aquí nadie se había dado cuenta.",
+                "p": 0,
+                "f": "Débil: buscar culpables no ayuda al cliente a gestionar el incidente."
+              },
+              {
+                "t": "Le digo que ya se cerró el puerto y que no hay nada más que hacer.",
+                "p": 6,
+                "f": "Aceptable como contención, pero falta evaluación de datos, seguimiento y reporte formal."
+              }
+            ]
+          },
+          {
+            "q": "¿Cómo cierras el incidente para que no se repita?",
+            "op": [
+              {
+                "t": "Entrego informe de hallazgos y acciones: VPN o nube con doble factor, segmentación de red, cuentas por persona, firmware, respaldo cifrado, prueba con dos usuarios y acta de verificación.",
+                "p": 10,
+                "f": "Correcto: se cierra con controles verificados y documentados."
+              },
+              {
+                "t": "Cambiamos la clave por una más larga y listo.",
+                "p": 6,
+                "f": "Aceptable como acción mínima, pero el incidente demuestra que se necesita un conjunto de controles, no solo una clave."
+              },
+              {
+                "t": "Le recomiendo no conectarlo más a internet y dejar las cámaras solo en local.",
+                "p": 0,
+                "f": "Débil: le quitas una capacidad que necesita sin ofrecer alternativa segura ni revisar el resto de la exposición."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cliente-molesto",
+        "titulo": "Cliente furioso por un retraso",
+        "icon": "sentiment_dissatisfied",
+        "color": "#FFB598",
+        "empresa": "Club Deportivo Risaralda",
+        "contexto": "El gerente del club llama furioso: la entrega de la cancha se corrió una semana por lluvias y dice que “Fundaserinco desapareció y no responde”. Tu última comunicación formal fue hace cinco días.",
+        "protocolo": [
+          "Escuchar y reconocer",
+          "Reunir los hechos",
+          "Plan de recuperación",
+          "Acta, registro y aprendizaje"
+        ],
+        "pasos": [
+          {
+            "q": "El teléfono suena y el cliente está elevado. ¿Qué haces?",
+            "op": [
+              {
+                "t": "Lo dejo hablar sin interrumpir, tomo nota, reconozco la molestia y le pido disculpas por la falta de comunicación; no discuto ni prometo nada hasta revisar los hechos.",
+                "p": 10,
+                "f": "Correcto: primero escuchar y validar la emoción; la solución llega cuando baja la tensión."
+              },
+              {
+                "t": "Le explico de inmediato que la culpa es del clima y que nosotros no podemos controlar la lluvia.",
+                "p": 0,
+                "f": "Débil: defensor y sin reconocer la falta de comunicación; agrava el reclamo."
+              },
+              {
+                "t": "Le digo que entiendo y le ofrezco de una vez un descuento para que se calme.",
+                "p": 6,
+                "f": "Aceptable en intención de calmar, pero comprometes dinero sin aprobar y sin entender qué necesita."
+              }
+            ]
+          },
+          {
+            "q": "¿Cuál es tu siguiente paso interno?",
+            "op": [
+              {
+                "t": "Reúno la bitácora, el cronograma aprobado, los reportes de clima y las comunicaciones con el cliente y el equipo técnico para tener la versión real de los hechos.",
+                "p": 10,
+                "f": "Correcto: sin hechos verificados no se puede dar una respuesta seria ni defender la posición."
+              },
+              {
+                "t": "Le pido al técnico de obra que me cuente por WhatsApp qué pasó y con eso le respondo al cliente.",
+                "p": 6,
+                "f": "Aceptable como insumo, pero necesitas los documentos formales y el cronograma para responder."
+              },
+              {
+                "t": "Le escribo al cliente que todo está bien y que confíe en nosotros.",
+                "p": 0,
+                "f": "Débil: mensaje vacío que no responde a la queja y aumenta la desconfianza."
+              }
+            ]
+          },
+          {
+            "q": "El cliente pide que le devuelvas el 30 % del contrato por el retraso. ¿Qué haces?",
+            "op": [
+              {
+                "t": "Presento un plan de recuperación con fechas realistas, responsable, hitos diarios y el impacto real del retraso; ofrezco revisar con dirección una compensación razonable y lo pongo todo por escrito.",
+                "p": 10,
+                "f": "Correcto: respondes con plan concreto y documentos, y cualquier compensación se valida con dirección y por escrito."
+              },
+              {
+                "t": "Le digo que sí a todo lo que pide para que no se enoje más.",
+                "p": 0,
+                "f": "Débil: comprometer un 30 % sin aprobación ni alcance puede quebrar el proyecto."
+              },
+              {
+                "t": "Le digo que evalúo su petición y que mañana le respondo con una propuesta.",
+                "p": 6,
+                "f": "Aceptable como gestión del tiempo, pero debes dar el plan de recuperación y los hechos en la misma respuesta."
+              }
+            ]
+          },
+          {
+            "q": "¿Cómo evitas que esto se repita?",
+            "op": [
+              {
+                "t": "Registro el reclamo en el CRM, firmamos acta con el plan acordado y ajusto la comunicación: reporte proactivo por hito y aviso temprano de riesgos.",
+                "p": 10,
+                "f": "Correcto: cierre con registro, acuerdo escrito y mejora del proceso de comunicación."
+              },
+              {
+                "t": "Le prometo que nunca volverá a pasar y hago una nota en mi cuaderno.",
+                "p": 0,
+                "f": "Débil: promesa sin proceso ni registro."
+              },
+              {
+                "t": "Le escribo cada mañana mientras dura la obra y luego archivo el tema.",
+                "p": 6,
+                "f": "Aceptable: el seguimiento proactivo ayuda, pero falta registrar y ajustar el proceso formalmente."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "alcance-fantasma",
+        "titulo": "“Eso venía incluido”, dice el cliente",
+        "icon": "extension",
+        "color": "#B39DDB",
+        "empresa": "Comercializadora del Café",
+        "contexto": "A tres días de la entrega de un sistema a medida, el gerente escribe por WhatsApp: “Incluyan 10 cámaras y un tablero de analítica; mi jefe entendió que sí venían en la propuesta”. La propuesta firmada no los incluye.",
+        "protocolo": [
+          "No discutir por WhatsApp",
+          "Demostrar alcance con respeto",
+          "Orden de cambio escrita",
+          "Prevenir en la próxima presentación"
+        ],
+        "pasos": [
+          {
+            "q": "¿Cómo respondes al mensaje de WhatsApp?",
+            "op": [
+              {
+                "t": "Agradezco y respondo con calma que vamos a revisarlo con la propuesta firmada, le pido una reunión corta y no acepto ni rechazo nada por chat.",
+                "p": 10,
+                "f": "Correcto: sacas la negociación del chat y das una respuesta serena."
+              },
+              {
+                "t": "Le respondo que no se preocupe, que lo incluimos de una vez para no incomodar.",
+                "p": 0,
+                "f": "Débil: comprometes trabajo no aprobado sin alcance, plazo ni costo."
+              },
+              {
+                "t": "Le respondo “eso no está en la propuesta” y le envío el PDF por chat sin más.",
+                "p": 6,
+                "f": "Aceptable como límite, pero seco y sin escuchar la necesidad de fondo."
+              }
+            ]
+          },
+          {
+            "q": "En la reunión, ¿cómo manejas la discrepancia?",
+            "op": [
+              {
+                "t": "Muestro con respeto la sección de alcance y exclusiones, le pido que me cuente qué necesidad hay detrás de las cámaras y el tablero, y reconozco si la presentación pudo prestarse a confusión.",
+                "p": 10,
+                "f": "Correcto: evidencia + escucha + reconocer la parte comunicacional que nos corresponda."
+              },
+              {
+                "t": "Le digo que él se equivocó y que firmó sin leer; no es nuestro problema.",
+                "p": 0,
+                "f": "Débil: ganar la discusión y perder la relación y el referido."
+              },
+              {
+                "t": "Le propongo revisar juntos la propuesta a ver qué encontramos.",
+                "p": 6,
+                "f": "Aceptable como inicio, pero debes llegar con la sección delimitada y la escucha de la necesidad."
+              }
+            ]
+          },
+          {
+            "q": "El cliente insiste en que se haga sí o sí. ¿Cuál es la salida correcta?",
+            "op": [
+              {
+                "t": "Ofrezco una orden de cambio escrita con impacto en plazo y costo, o una segunda fase priorizada; se firma antes de ejecutar cualquier trabajo extra.",
+                "p": 10,
+                "f": "Correcto: el cambio existe cuando está escrito con impacto en plazo y costo y está aprobado."
+              },
+              {
+                "t": "Lo hacemos por fuera sin documento para mantener contento al cliente.",
+                "p": 0,
+                "f": "Débil: trabajo extra sin respaldo es sobrecosto y riesgo de reclamo asegurado."
+              },
+              {
+                "t": "Le digo que lo tengo que consultar y desaparezco unos días.",
+                "p": 6,
+                "f": "Aceptable consultar, pero mal: el cliente necesita una propuesta concreta y una fecha de respuesta."
+              }
+            ]
+          },
+          {
+            "q": "¿Cómo previenes que vuelva a pasar?",
+            "op": [
+              {
+                "t": "Registro lo ocurrido en el CRM, actualizo la plantilla aclarando “incluye / no incluye”, y en la próxima presentación leo en voz alta las exclusiones con el cliente y lo hago firmar.",
+                "p": 10,
+                "f": "Correcto: el alcance y las exclusiones se presentan y se validan antes de firmar."
+              },
+              {
+                "t": "Lo dejo así; el cliente siempre quiere más y no se puede controlar.",
+                "p": 0,
+                "f": "Débil: es un problema recurrente que sí se puede prevenir con proceso."
+              },
+              {
+                "t": "Le envío la propuesta más detallada la próxima vez.",
+                "p": 6,
+                "f": "Aceptable, pero falta el registro, la lectura explícita de exclusiones y la firma."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "chat": {
+    "maxTurnos": 8,
+    "bienvenida": "Conversa con el cliente como en una reunión real: pregunta, escucha, contextualiza. La IA responde como el cliente; la evaluación mide tu descubrimiento, tu honestidad y si cierras con un siguiente paso.",
+    "escenarios": [
+      {
+        "id": "bodega",
+        "nombre": "Bodega / centro logístico",
+        "icono": "warehouse",
+        "empresa": "Distribuidora Andina",
+        "contacto": "Mauricio Restrepo",
+        "cargo": "Gerente de logística",
+        "contexto": "Centro logístico de 5.000 m² con tres muelles, 45 colaboradores y operación nocturna. Tienen pérdidas de mercancía y no saben si es hurto o error de inventario.",
+        "apertura": "“Necesito cámaras urgentes y saber quién entra a bodega. Quiero ver todo desde mi celular.”",
+        "pistas": [
+          {
+            "k": [
+              "incidente",
+              "perdida",
+              "robo",
+              "hurto",
+              "noventa",
+              "problema",
+              "que pasa"
+            ],
+            "r": "“Hace tres semanas faltaron dos cajas de repuestos en el turno de noche. No sabemos si fue un error o un hurto.”"
+          },
+          {
+            "k": [
+              "cuesta",
+              "impacto",
+              "perder",
+              "millones",
+              "dinero",
+              "gasto"
+            ],
+            "r": "“Calculamos unos $4 millones al mes entre mercancía y horas investigando.”"
+          },
+          {
+            "k": [
+              "camara",
+              "cobertura",
+              "punto",
+              "muelle",
+              "detalle",
+              "placa",
+              "resolucion",
+              "cuantas"
+            ],
+            "r": "“Tres muelles, dos puertas de personal, bodega y patio. Necesitamos reconocer personas y leer placas.”"
+          },
+          {
+            "k": [
+              "decide",
+              "quien",
+              "gerente",
+              "seguridad",
+              "aprueba",
+              "participa"
+            ],
+            "r": "“El gerente general aprueba y el jefe de seguridad operativa da el visto bueno técnico.”"
+          },
+          {
+            "k": [
+              "presupuesto",
+              "inversion",
+              "rango",
+              "plata",
+              "monto",
+              "cuanto"
+            ],
+            "r": "“Tenemos una partida de hasta $35 millones para seguridad este año.”"
+          },
+          {
+            "k": [
+              "urgencia",
+              "fecha",
+              "cuando",
+              "auditoria",
+              "plazo",
+              "necesitan"
+            ],
+            "r": "“La auditoría de la aseguradora es en seis semanas y quieren ver controles de acceso.”"
+          },
+          {
+            "k": [
+              "internet",
+              "celular",
+              "remoto",
+              "nube"
+            ],
+            "r": "“Quiero verlo desde mi celular, pero que nadie más pueda entrar.”"
+          },
+          {
+            "k": [
+              "diagnostico",
+              "levantamiento",
+              "visita",
+              "reunion",
+              "agendar",
+              "empezar",
+              "siguiente",
+              "propuesta"
+            ],
+            "r": "“Me parece bien. Coordinemos el levantamiento técnico con el jefe de seguridad y la gerencia la próxima semana.”"
+          }
+        ]
+      },
+      {
+        "id": "clinica",
+        "nombre": "Clínica / IPS",
+        "icono": "local_hospital",
+        "empresa": "Clínica San Rafael",
+        "contacto": "Dra. Lucía Pardo",
+        "cargo": "Gerente de calidad",
+        "contexto": "Dos sedes y 80 colaboradores. Quieren seguridad y control de acceso a farmacia y urgencias, pero les preocupa la privacidad de los pacientes.",
+        "apertura": "“Queremos tranquilidad, pero no podemos exponer la imagen de los pacientes ni incumplir la ley.”",
+        "pistas": [
+          {
+            "k": [
+              "incidente",
+              "problema",
+              "preocupacion",
+              "paso",
+              "acceso",
+              "farmacia",
+              "queja"
+            ],
+            "r": "“Tuvimos accesos no autorizados a farmacia y una queja por el manejo de turnos en urgencias.”"
+          },
+          {
+            "k": [
+              "impacto",
+              "cuesta",
+              "riesgo",
+              "auditoria",
+              "acreditacion",
+              "sancion"
+            ],
+            "r": "“Una sanción o perder la acreditación sería gravísimo; la aseguradora también pide evidencia.”"
+          },
+          {
+            "k": [
+              "zona",
+              "area",
+              "sede",
+              "camara",
+              "cuantas",
+              "donde",
+              "datos",
+              "sensibles"
+            ],
+            "r": "“Farmacia, urgencias, archivo y acceso principal en las dos sedes. Hay datos de pacientes y biometría si se usa huella o rostro.”"
+          },
+          {
+            "k": [
+              "decide",
+              "quien",
+              "aprueba",
+              "juridico",
+              "comite",
+              "privacidad"
+            ],
+            "r": "“La gerencia general aprueba y el comité jurídico con calidad valida la política de privacidad.”"
+          },
+          {
+            "k": [
+              "presupuesto",
+              "inversion",
+              "rango",
+              "monto",
+              "cuanto"
+            ],
+            "r": "“Tenemos $45 millones aprobados para las dos sedes, priorizando farmacia y urgencias.”"
+          },
+          {
+            "k": [
+              "fecha",
+              "cuando",
+              "urgencia",
+              "plazo",
+              "acreditacion",
+              "visita"
+            ],
+            "r": "“La visita de acreditación es en dos meses.”"
+          },
+          {
+            "k": [
+              "privacidad",
+              "ley",
+              "aviso",
+              "consentimiento",
+              "menores",
+              "retencion"
+            ],
+            "r": "“Necesitamos aviso de privacidad, retención definida y acceso restringido; eso no es negociable.”"
+          },
+          {
+            "k": [
+              "diagnostico",
+              "levantamiento",
+              "visita",
+              "reunion",
+              "agendar",
+              "empezar",
+              "siguiente",
+              "propuesta"
+            ],
+            "r": "“Perfecto, agendemos el levantamiento técnico y de privacidad con el comité jurídico.”"
+          }
+        ]
+      },
+      {
+        "id": "industria",
+        "nombre": "Industria / planta",
+        "icono": "precision_manufacturing",
+        "empresa": "Plásticos del Otún",
+        "contacto": "Ing. Jorge Salazar",
+        "cargo": "Jefe de planta",
+        "contexto": "Planta 24 horas, 60 colaboradores. Paro por tablero recalentado, RETIE vencido y PLC de varias marcas.",
+        "apertura": "“Quiero cero paradas, cumplir RETIE y ver toda la planta en un solo tablero; pero no quiero frenar producción.”",
+        "pistas": [
+          {
+            "k": [
+              "incidente",
+              "paro",
+              "tablero",
+              "caliente",
+              "paso",
+              "problema"
+            ],
+            "r": "“Se disparó un termomagnético por sobrecarga y paramos cuatro horas. Sospechamos más puntos calientes.”"
+          },
+          {
+            "k": [
+              "cuesta",
+              "impacto",
+              "millones",
+              "perdida",
+              "dinero",
+              "hora"
+            ],
+            "r": "“Cada hora parada vale unos $6 millones y podemos perder un pedido de exportación.”"
+          },
+          {
+            "k": [
+              "plc",
+              "marca",
+              "equipo",
+              "tablero",
+              "circuito",
+              "cuantos",
+              "alarma",
+              "alcance"
+            ],
+            "r": "“Dos tableros principales, 14 circuitos y PLC Siemens y Schneider. Alarmas críticas: temperatura, energía y parada de línea.”"
+          },
+          {
+            "k": [
+              "decide",
+              "quien",
+              "aprueba",
+              "gerencia",
+              "seguridad",
+              "sst"
+            ],
+            "r": "“La gerencia general aprueba, yo lo técnico y seguridad y salud valida el cumplimiento.”"
+          },
+          {
+            "k": [
+              "presupuesto",
+              "inversion",
+              "rango",
+              "monto",
+              "cuanto"
+            ],
+            "r": "“Hay $80 millones en mantenimiento este año; si es más pasa a comité de inversión.”"
+          },
+          {
+            "k": [
+              "retie",
+              "certificacion",
+              "norma",
+              "urgencia",
+              "fecha",
+              "cuando",
+              "plazo"
+            ],
+            "r": "“El RETIE venció hace dos meses y la aseguradora lo exige en 30 días.”"
+          },
+          {
+            "k": [
+              "integracion",
+              "hmi",
+              "protocolo",
+              "modbus",
+              "mqtt",
+              "offline"
+            ],
+            "r": "“Me interesa integrar lo que ya tengo, siempre que no se pare la planta.”"
+          },
+          {
+            "k": [
+              "diagnostico",
+              "levantamiento",
+              "visita",
+              "reunion",
+              "agendar",
+              "empezar",
+              "siguiente",
+              "propuesta",
+              "piloto"
+            ],
+            "r": "“Hagamos la revisión previa y un piloto en un sistema crítico sin frenar producción.”"
+          }
+        ]
+      },
+      {
+        "id": "colegio",
+        "nombre": "Colegio",
+        "icono": "school",
+        "empresa": "Colegio Los Andes",
+        "contacto": "Rector Andrés Mejía",
+        "cargo": "Rector",
+        "contexto": "900 estudiantes, tres porterías, WiFi intermitente y control de visitantes en papel.",
+        "apertura": "“Necesitamos saber quién entra y sale, que la salida de los niños sea segura y que el WiFi aguante; pero no queremos exponer a los menores.”",
+        "pistas": [
+          {
+            "k": [
+              "problema",
+              "incidente",
+              "paso",
+              "preocupa",
+              "porteria",
+              "wifi"
+            ],
+            "r": "“Un desconocido entró a la zona de primaria a la hora de salida y el WiFi no aguantó para subir notas.”"
+          },
+          {
+            "k": [
+              "impacto",
+              "cuesta",
+              "riesgo",
+              "reputacion",
+              "matricula",
+              "legal"
+            ],
+            "r": "“Sería gravísimo reputacional y legalmente; los padres confían en nosotros.”"
+          },
+          {
+            "k": [
+              "decide",
+              "quien",
+              "aprueba",
+              "consejo",
+              "convivencia",
+              "participa"
+            ],
+            "r": "“Rectoría propone, el consejo directivo aprueba y el comité de convivencia opina sobre las zonas de cámaras.”"
+          },
+          {
+            "k": [
+              "fecha",
+              "cuando",
+              "urgencia",
+              "plazo",
+              "periodo"
+            ],
+            "r": "“El próximo periodo empieza en ocho semanas y queremos porterías y WiFi listos.”"
+          },
+          {
+            "k": [
+              "presupuesto",
+              "inversion",
+              "rango",
+              "monto",
+              "cuanto"
+            ],
+            "r": "“Hay $30 millones y una donación de egresados para conectividad.”"
+          },
+          {
+            "k": [
+              "zona",
+              "punto",
+              "cuantos",
+              "porteria",
+              "wifi",
+              "red",
+              "camara",
+              "alcance"
+            ],
+            "r": "“Tres porterías, pasillos y patio; unos 60 puntos de red.”"
+          },
+          {
+            "k": [
+              "privacidad",
+              "menores",
+              "ley",
+              "aviso",
+              "consentimiento",
+              "acudiente",
+              "datos"
+            ],
+            "r": "“Queremos protección de menores: aviso de privacidad, consentimiento de acudientes y nada en baños ni cambiadores.”"
+          },
+          {
+            "k": [
+              "diagnostico",
+              "levantamiento",
+              "visita",
+              "reunion",
+              "agendar",
+              "empezar",
+              "siguiente",
+              "propuesta",
+              "site",
+              "survey"
+            ],
+            "r": "“Hagamos el site survey de red y el levantamiento de porterías con el comité de convivencia.”"
+          }
+        ]
+      },
+      {
+        "id": "retail",
+        "nombre": "Retail / comercio",
+        "icono": "storefront",
+        "empresa": "Almacenes El Faro",
+        "contacto": "Marta Cárdenas",
+        "cargo": "Propietaria",
+        "contexto": "Tres tiendas de ropa, 12 empleados. Hurtos, inventario desordenado y WhatsApp saturado.",
+        "apertura": "“Quiero vender más, no perder mercancía y que alguien conteste a toda hora sin volverme loca.”",
+        "pistas": [
+          {
+            "k": [
+              "problema",
+              "duele",
+              "pasa",
+              "mensaje",
+              "whatsapp",
+              "tienda",
+              "hurtos",
+              "inventario"
+            ],
+            "r": "“Lo que más me quita el sueño son los mensajes: más de 60 al día por WhatsApp y se me pierden ventas.”"
+          },
+          {
+            "k": [
+              "cuesta",
+              "impacto",
+              "vende",
+              "pierde",
+              "dinero",
+              "semana"
+            ],
+            "r": "“Fácilmente 8 o 10 ventas por semana; cada venta promedio son $120.000.”"
+          },
+          {
+            "k": [
+              "decide",
+              "quien",
+              "aprueba",
+              "esposo",
+              "administrador"
+            ],
+            "r": "“Decido yo con mi esposo; el administrador de la tienda principal usaría el sistema.”"
+          },
+          {
+            "k": [
+              "fecha",
+              "cuando",
+              "urgencia",
+              "plazo",
+              "temporada",
+              "diciembre"
+            ],
+            "r": "“Día de la Madre y diciembre: en temporada alta se duplican los mensajes.”"
+          },
+          {
+            "k": [
+              "presupuesto",
+              "inversion",
+              "rango",
+              "monto",
+              "cuanto"
+            ],
+            "r": "“Tengo unos $12 millones para tecnología, pero prefiero empezar por algo pequeño.”"
+          },
+          {
+            "k": [
+              "producto",
+              "catalogo",
+              "canal",
+              "cuantos",
+              "instagram",
+              "pago",
+              "integra"
+            ],
+            "r": "“Unos 1.200 productos, tres tiendas e Instagram. Quiero catálogo, inventario, pagos y WhatsApp conectados.”"
+          },
+          {
+            "k": [
+              "ia",
+              "chatbot",
+              "asistente",
+              "reemplaza",
+              "empleada"
+            ],
+            "r": "“No quiero despedir a mi gente; quiero que alguien conteste lo repetitivo y me pase lo importante.”"
+          },
+          {
+            "k": [
+              "diagnostico",
+              "levantamiento",
+              "visita",
+              "reunion",
+              "agendar",
+              "empezar",
+              "siguiente",
+              "propuesta",
+              "piloto"
+            ],
+            "r": "“Me gusta: empecemos con un piloto de chatbot con mi catálogo y medimos cuánto responde.”"
+          }
+        ]
+      },
+      {
+        "id": "alcaldia",
+        "nombre": "Alcaldía / entidad pública",
+        "icono": "account_balance",
+        "empresa": "Alcaldía de Santa Rosa",
+        "contacto": "Diego Ospina",
+        "cargo": "Secretario de Infraestructura",
+        "contexto": "Parque recreativo: cancha sintética, alumbrado, cerramiento, red y cámaras. Presupuesto oficial y cronograma del período.",
+        "apertura": "“Necesito un solo responsable que ejecute y responda, con documentos para interventoría y sin sobrecostos.”",
+        "pistas": [
+          {
+            "k": [
+              "problema",
+              "pasa",
+              "antes",
+              "contratista",
+              "experiencia",
+              "duele"
+            ],
+            "r": "“El anterior se dividió en cinco contratos y nadie respondía por el conjunto; la cancha quedó con drenaje deficiente.”"
+          },
+          {
+            "k": [
+              "impacto",
+              "cuesta",
+              "riesgo",
+              "prensa",
+              "contraloria",
+              "reclamo"
+            ],
+            "r": "“Un sobrecosto o una obra inconclusa sería un escándalo y una observación de la Contraloría.”"
+          },
+          {
+            "k": [
+              "decide",
+              "quien",
+              "aprueba",
+              "comite",
+              "alcalde",
+              "interventoria"
+            ],
+            "r": "“El comité evaluador y el alcalde aprueban; la interventoría es externa y ya está contratada.”"
+          },
+          {
+            "k": [
+              "fecha",
+              "cuando",
+              "urgencia",
+              "plazo",
+              "adjudica",
+              "diciembre"
+            ],
+            "r": "“El proceso se adjudica en dos meses y la obra debe entregarse antes de diciembre.”"
+          },
+          {
+            "k": [
+              "presupuesto",
+              "inversion",
+              "rango",
+              "monto",
+              "cuanto",
+              "pago"
+            ],
+            "r": "“Hay $480 millones para todo el parque, con acta por hitos y retención en garantía.”"
+          },
+          {
+            "k": [
+              "alcance",
+              "especialidad",
+              "documento",
+              "requisito",
+              "pliego",
+              "cancha",
+              "camara"
+            ],
+            "r": "“Cancha, iluminación, cerramiento, red y cámaras. Exigen RUT, cámara de comercio, pólizas y actas de laboratorio.”"
+          },
+          {
+            "k": [
+              "aliado",
+              "consorcio",
+              "fundacion",
+              "fundaserinco",
+              "quien responde"
+            ],
+            "r": "“Necesito claridad en quién responde y con qué documentos; si hay aliados, quiero verlos declarados.”"
+          },
+          {
+            "k": [
+              "diagnostico",
+              "levantamiento",
+              "visita",
+              "reunion",
+              "agendar",
+              "empezar",
+              "siguiente",
+              "propuesta",
+              "pliego"
+            ],
+            "r": "“Revisemos los pliegos con su área jurídica y presenten la propuesta EPC con cronograma y pólizas.”"
+          }
+        ]
+      }
+    ]
   }
 }
