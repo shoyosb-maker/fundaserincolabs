@@ -8,16 +8,24 @@
 
 ## 1. Baseline ideal (ruta planeada)
 
-**Estado:** `[Por definir con dirección]` / `[Pendiente / No verificado]`.
+**Estado:** `[Propuesta de baseline / Pendiente de ratificación de Dirección]`.
 
-En el repositorio no existe un documento de alcance inicial firmado que describa el producto ideal completo. La visión funcional se reconstruye desde el README y los módulos implementados, pero debe validarse con Dirección antes de fijar un baseline contractual.
+En el repositorio no existe un documento de alcance inicial firmado que describa el producto ideal completo. El 2026-12-31 se redacta la siguiente **propuesta de baseline**, reconstruida desde el README, los módulos implementados y las prioridades manifestadas, para que Dirección la ratifique o ajuste. No tiene carácter contractual mientras no esté aprobada.
 
-Hipótesis de trabajo para validar con Dirección (no vinculante):
+| # | Capacidad del baseline propuesto | Evidencia actual en el repo | Estado |
+|---|---|---|---|
+| B1 | CRM web con autenticación, roles/permisos granulares, alcance de cartera y auditoría de accesos/actividad. | `server/auth.js`, `server/users.js`, `rust-backend/src/users.rs`, `rpc.rs`, tablas de auditoría. | Implementado |
+| B2 | Núcleo comercial: Centro de mando, Pipeline dual, Clientes/cartera, Cuentas 360°, Cotizaciones, Informes, Importar y Proyectos. | `index.html` vistas, `server/api.js`, módulos Rust `accounts`, `pipeline`, `quotes`, `reports`, `analytics`, `content`. | Implementado |
+| B3 | Comunicaciones e IA: Bandeja IA, Conversaciones, Automatizaciones, estudio de mercado con IA y agente. | `server/ai.js`, `ai_core.rs`, `ai_extra.rs`, `ai_tools.rs`, `meta_optim*.rs`, `email.rs`, `chats.rs`. | Implementado; activación real de canales `[Pendiente / No verificado]` |
+| B4 | Agenda y sala de reuniones propia con invitados y asistencia. | `agenda.rs`, `meetings`, `meeting_attendance`, LiveKit en README/código. | Implementado; credenciales activas `[Pendiente / No verificado]` |
+| B5 | Marketing, Jurídico, Demos/VozIA y Material de apoyo/Academia. | Vistas `marketing`, `legal`, `demos`, `library`; módulos Rust y assets Academia. | Implementado (Academia 36 materiales, 10 juegos) |
+| B6 | Motor principal Rust con reversa inmediata a Node y paridad verificada. | `server/server.js`, `rust-backend/`, 144 RPC en Rust, arnés de paridad. | Implementado; ejecución de paridad en CI `[Pendiente / No verificado]` |
+| B7 | Operación confiable: HTTPS, backups, staging y despliegue reproducible. | Nginx/Let's Encrypt, runbook, staging histórico, `deploy.sh`. | Parcial: backup automático y build Rust reproducible `[Pendiente / No verificado]` |
+| B8 | Documentación viva y trazabilidad de decisiones. | `kit-documentacion/`, `docs/01..06`, `docs/postas/`, exportación HTML/PDF. | Implementado (documentación + exportación) |
+| B9 | Capacitación comercial y de Marketing dentro del CRM con mejora continua. | Academia + `tools/academia/auditoria.js` + workflow. | Implementado |
+| B10 | Experiencia de marca: identidad, 3D, mapas, accesibilidad. | `assets/brand`, `assets/characters`, GLB, mapa de Colombia. | Parcial: auditoría de accesibilidad `[Pendiente / No verificado]` |
 
-- CRM comercial integral para Fundaserinco con pipeline, clientes, cotizaciones, proyectos, agenda, marketing, jurídico, IA, demos y capacitación.
-- Operación multi-rol con permisos granulares y alcance de cartera.
-- Backend con rendimiento suficiente y operación estable en producción.
-- Documentación viva, trazable y con activos de capacitación comercial.
+**Criterio de ratificación:** Dirección revisa esta tabla y marca cada capacidad como *Aprobada*, *Ajustada* o *Descartada*. Hasta entonces el baseline sigue siendo `[Propuesta / Pendiente de ratificación]`.
 
 ---
 
@@ -52,11 +60,11 @@ Hipótesis de trabajo para validar con Dirección (no vinculante):
 ## 4. Estado actual del sistema (2026-12-31)
 
 - **Motor activo en producción:** Rust (`rust-bin/fundaserinco-rust`), lanzado por `server/server.js`; Node original disponible para reversa.
-- **Commit de producción:** `aadc2ea` (`Amplia Academia con materiales para Comercial y Marketing y modo de mejora continua`).
+- **Commit de producción:** código funcional `aadc2ea`; documentación base `4005d4b` y posta de cierre de brechas de esta fecha.
 - **Métodos RPC en Rust:** 144 (`IMPLEMENTED` en `rust-backend/src/rpc.rs`), incluido `academiaChat`.
-- **Tablas SQLite en esquema Node:** 31 (`server/db.js`), con migraciones y datos reales/simulación.
-- **Academia:** 36 materiales reales + 36 de simulación sembrados en `library_items`; 2 rutas (7 + 5 cartillas); 10 juegos; auditoría global 92/100 (reporte `server/media/academia-auditoria.json`).
-- **Documentación canónica:** en construcción en este kit; las postas registran la línea base y los hitos de Rust y Academia.
+- **Tablas SQLite en producción:** 32 verificadas en `sqlite_master` el 2026-12-31; el esquema declarativo de `server/db.js` es la base.
+- **Academia:** 36 materiales reales + 36 de simulación sembrados en `library_items` (87 filas totales en biblioteca al corte); 2 rutas (7 + 5 cartillas); 10 juegos; auditoría global 92/100 (reporte `server/media/academia-auditoria.json`).
+- **Documentación canónica:** `docs/01` a `06`, postas y exportación `docs/export/documentacion-interactiva.html` + PDF; Anexos 02/03 reconstruidos como documentos de trabajo.
 
 ---
 
@@ -66,11 +74,13 @@ La prioridad inmediata confirmada con Dirección es **documentar primero el CRM 
 
 | Prioridad | Iniciativa | Criterio de cierre | Estado |
 |---|---|---|---|
-| Alta | Completar documentación canónica `/docs/01..06` y postas base. | Documentos revisados y versionados; sin `[Pendiente / No verificado]` crítico. | En curso |
-| Alta | Recibir e incorporar Anexos 02 y 03 del kit. | `/kit-documentacion/anexos/` completo y docs 04/05 contrastados. | Pendiente de recibir |
+| Alta | Completar documentación canónica `/docs/01..06` y postas base. | Documentos revisados y versionados; sin `[Pendiente / No verificado]` crítico. | **Completado:** docs 01–06, postas y artefacto HTML/PDF. |
+| Alta | Recibir e incorporar Anexos 02 y 03 del kit. | `/kit-documentacion/anexos/` completo y docs 04/05 contrastados. | **Parcial:** reconstruidos como documentos de trabajo (no oficiales); falta recibir originales y contrastar. |
 | Alta | Revisión jurídica de privacidad, datos personales y términos. | Concepto jurídico documentado; avisos y autorizaciones verificadas. | `[Revisión jurídica pendiente]` |
+| Alta | Respaldos automáticos de SQLite/filesystem y prueba de restauración. | Timers activos + restauración verificada. | **Parcial:** script corregido y respaldo local ejecutado; timers pendientes de instalar con root y restauración pendiente. |
 | Media | Reducir deuda del monolito `index.html` y acoplamientos laterales. | Plan de extracción por Torres o justificación de mantenerlo. | `[Pendiente / No verificado]` |
-| Media | Automatizar compilación/despliegue del binario Rust y pruebas de paridad en CI. | Pipeline/checklist repetible con evidencia. | `[Pendiente / No verificado]` |
+| Media | Automatizar compilación/despliegue del binario Rust y pruebas de paridad en CI. | Pipeline/checklist repetible con evidencia. | **Parcial:** `deploy/build-rust-musl.sh`; CI/despliegue automático y paridad en CI pendientes. |
 | Media | Completar los pendientes del README: fondos animados del CRM, moneda COP en todos los importes, revisión de textos y manual de usuario. | Criterios funcionales validados por Dirección. | `[Pendiente / No verificado]` |
-| Baja | Generar `docs/export/documentacion-interactiva.html` y PDF. | Comando `genera documentación` ejecutado con `/docs/` y posta existentes. | Pendiente de solicitud |
+| Baja | Generar `docs/export/documentacion-interactiva.html` y PDF. | Comando `genera documentación` ejecutado con `/docs/` y posta existentes. | **Completado:** generado y verificado el 2026-12-31. |
 | Baja | Revisar licencias de dependencias y activos de terceros. | Inventario de licencias aprobado. | `[Pendiente / No verificado]` |
+| Baja | Verificación documental en CI. | Workflow y scripts en verde. | **Completado:** `.github/workflows/docs-check.yml` + `tools/docs/verificar-enlaces.js`. |

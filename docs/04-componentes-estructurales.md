@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-31  
 **Fuente:** inspección de `package.json`, `server/*.js`, `rust-backend/Cargo.toml`, `rust-backend/src/*.rs`, README, `docs/PLAN-CIERRE-MIGRACION-RUST.md`, `docs/RUNBOOK-CORTE-RUST.md` y configuración de despliegue.  
-**Nota:** el Anexo 03 original del kit no llegó en el paquete compartido; ver `kit-documentacion/anexos/anexo-03-ficha-tecnica-conectividad.md`. Lo que no se pudo verificar se marca `[Pendiente / No verificado]`.
+**Nota:** el Anexo 03 original del kit no llegó en el paquete compartido; `kit-documentacion/anexos/anexo-03-ficha-tecnica-conectividad.md` contiene una **reconstrucción de trabajo** basada en el código y en la consulta a producción. Lo que no se pudo verificar se marca `[Pendiente / No verificado]`.
 
 ---
 
@@ -14,7 +14,7 @@
 | **Lanzador** | Node.js | `>=22` en `package.json`; `server/server.js` usa `fs`, `path`, `child_process`. | Elige Rust si existe `rust-bin/fundaserinco-rust`; si no, ejecuta `server/server-node.js`. |
 | **Backend principal (producción)** | Rust 2024 + Axum 0.8 + Tokio + Serde + Reqwest + Rusqlite (bundled) + Scrypt + AES-GCM + HMAC/SHA2 + Tower HTTP (compresión gzip). | `rust-backend/Cargo.toml`; binario `x86_64-unknown-linux-musl` compilado con `cargo-zigbuild`; 144 métodos RPC en `rpc.rs`. | Motor activo verificado en producción (`fundaserinco-rust`). |
 | **Backend de respaldo** | Node.js con `node:sqlite` (DatabaseSync), módulos propios, sin dependencias npm externas declaradas. | `server/server-node.js`, `server/api.js`, `server/db.js`, etc. | Reversa inmediata quitando/renombrando el binario Rust y reiniciando el servicio. |
-| **Base de datos** | SQLite 3 con WAL, `foreign_keys=ON`, `busy_timeout=5000`. | `DB_PATH` (`/var/lib/fundaserinco/crm.db` en producción), `FILES_DIR` (`/var/lib/fundaserinco/files`). | Esquema Node declara 31 tablas; Rust usa las mismas tablas. |
+| **Base de datos** | SQLite 3 con WAL, `foreign_keys=ON`, `busy_timeout=5000`. | `DB_PATH` (`/var/lib/fundaserinco/crm.db` en producción), `FILES_DIR` (`/var/lib/fundaserinco/files`). | Producción verificada el 2026-12-31: **32 tablas**; Rust usa las mismas tablas. |
 | **Archivos y medios** | Sistema de archivos del VPS; rutas `/api/files/*`, `/api/media/*`, `/api/avatars/*`. | `server/media` (JSON de Academia, GLB, videos, imágenes), `server/data`, `FILES_DIR`. | Adjuntos legales y generales en `attachments`; autorización por permiso en rutas legales según README. |
 | **Servidor web / proxy** | Nginx + HTTPS Let's Encrypt; app escucha `127.0.0.1:8787`. | `deploy/nginx-fundaserinco.conf`, `deploy/enable-tls.sh`. | Nginx publica `/api/` y estáticos. |
 | **Servicio / despliegue** | systemd `fundaserinco.service`; timer `fundaserinco-deploy.timer`; workflow GitHub Actions opcional. | `deploy/fundaserinco.service`, `deploy/fundaserinco-deploy.*`, `.github/workflows/deploy.yml`. | `deploy.sh` hace `git reset --hard origin/main` y reinicia si cambió commit. El binario Rust se sube por separado. |
@@ -29,7 +29,7 @@
 - **Ruta de producción:** `/var/lib/fundaserinco/crm.db` (configurable por `DB_PATH`).
 - **Modo:** WAL, claves foráneas activas, `busy_timeout` 5 s; acceso Node con `node:sqlite` y Rust con `rusqlite` protegido por `Mutex<Connection>`.
 - **Respaldo:** procedimiento documentado en `docs/RUNBOOK-CORTE-RUST.md` (checkpoint WAL, `.backup`, `integrity_check`, SHA-256); se han creado respaldos con prefijo `/var/lib/fundaserinco/crm-antes-*.db` en operaciones puntuales verificadas.
-- **Tablas del esquema Node (`server/db.js`, 31):**
+- **Tablas verificadas en producción el 2026-12-31 (32, consulta directa a `sqlite_master`):**
 
 | Grupo | Tablas |
 |---|---|
@@ -38,11 +38,12 @@
 | **Cotizaciones** | `quotes`, `quote_items` |
 | **Agenda y sala** | `meetings`, `meeting_attendance` |
 | **Contenido y proyectos** | `projects`, `library_items` |
-| **Comunicaciones** | `emails`, `email_templates`, `email_events`, `chats`, `webhook_events`, `meta_leads`, `wa_templates`, `wa_outbox` |
+| **Comunicaciones** | `emails`, `email_templates`, `email_events`, `webhook_events`, `meta_leads`, `wa_templates`, `wa_outbox` |
 | **IA y demos** | `ai_audit`, `demo_vozia_historial` |
 | **Adjuntos y estado** | `attachments`, `app_state` |
 
-> El listado anterior proviene del esquema declarado en `server/db.js`; pueden existir tablas auxiliares creadas por migraciones o por módulos Rust no presentes en Node. Su inventario completo en producción requiere consultar `sqlite_master`: `[Pendiente / No verificado]`.
+- **Conteos de referencia en producción (2026-12-31):** `users` 13 · `accounts` 13.463 · `library_items` 87 · `ai_audit` 14 · `login_log` 27 · `activity_log` 231 · `audit_log` 117 · `quotes`, `quote_items`, `meetings`, `projects`, `attachments` y `client_pipeline` en 0. Son datos de ese corte y cambian con la operación.
+- **Nota de esquema:** `server/db.js` no declara la tabla `chats`; las conversaciones se persisten en otros almacenes/estado según el módulo. El inventario anterior es el de producción, no solo el del esquema declarativo.
 
 ### Almacenes complementarios
 
@@ -105,7 +106,7 @@
 
 ## 5. Vacíos de este documento
 
-- Anexo 03 original: **no recibido**; las secciones de ficha técnica de conectividad/IoT se basan en evidencia del código, no en el anexo oficial.
-- Inventario exacto de tablas en producción (incluidas las creadas por migraciones): pendiente de consulta directa a `sqlite_master`.
+- Anexo 03 original: **no recibido**; `kit-documentacion/anexos/anexo-03-ficha-tecnica-conectividad.md` es una reconstrucción de trabajo basada en evidencia del código y de producción.
+- Inventario de tablas en producción: **verificado el 2026-12-31 (32 tablas)**; las migraciones formales/versionadas siguen `[Pendiente / No verificado]`.
 - Licencias de todas las dependencias y activos de terceros: `[Pendiente / No verificado]`.
 - Estado real de credenciales/integraciones activas: no se consultaron secretos por política de seguridad; validar con dirección/operaciones.

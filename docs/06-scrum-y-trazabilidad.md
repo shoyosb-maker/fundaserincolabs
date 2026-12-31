@@ -71,10 +71,10 @@
 ### Épica 07 — Línea base documental con el kit (2026-12-31)
 
 - **Objetivo:** aplicar el kit de documentación de software existente y crear la documentación canónica.
-- **Estado:** En curso (este documento).
-- **Evidencia:** `/kit-documentacion/`, `/docs/01` a `06`, postas base.
-- **Entregables:** documentación canónica, placeholders de Anexos 02/03, primera posta de línea base.
-- **Posta asociada:** [`POSTA-2026-12-31-linea-base.md`](./postas/POSTA-2026-12-31-linea-base.md).
+- **Estado:** Completada; ampliada con cierre de brechas el mismo 2026-12-31.
+- **Evidencia:** `/kit-documentacion/`, `/docs/01` a `06`, postas base, `tools/docs/construir-artefacto.js`, `docs/export/*`.
+- **Entregables:** documentación canónica; Anexos 02/03 reconstruidos como documento de trabajo; artefacto interactivo HTML y PDF; inventario real de 32 tablas en producción; scripts de backup corregidos/agregados; posta de cierre de brechas.
+- **Postas asociadas:** [`POSTA-2026-12-31-linea-base.md`](./postas/POSTA-2026-12-31-linea-base.md) y [`POSTA-2026-12-31-cierre-brechas-documentales.md`](./postas/POSTA-2026-12-31-cierre-brechas-documentales.md).
 
 ---
 
@@ -91,6 +91,9 @@
 | **DEC-007** | 2026-12-31 | Ruta de Marketing separada (`rutaMarketing`) con 5 módulos independientes del certificado comercial. | Mezclar módulos de Marketing en la ruta comercial de 7 cartillas. | Claridad por audiencia y no romper requisitos del certificado; trade-off: más contenido y vistas que mantener. | Vigente |
 | **DEC-008** | 2026-12-31 | Modo de mejora continua con `tools/academia/auditoria.js`, `--watch`, reporte JSON e historial + workflow semanal/push. | Revisión manual sin métricas. | Convierte calidad en un proceso repetible; trade-off: la heurística de puntaje requiere calibración y revisión humana. | Vigente |
 | **DEC-009** | 2026-12-31 | Agregar categoría `Marketing` a la biblioteca (Node, Rust, UI). | Reutilizar `Portafolio y marca` u `Otro`. | Separación visible del material de Marketing; trade-off: cambio en tres implementaciones del catálogo. | Vigente |
+| **DEC-010** | 2026-12-31 | Reconstruir Anexos 02 y 03 como documentos de trabajo con evidencia del código y de producción, etiquetados como no oficiales. | Dejarlos como placeholders vacíos o inventar un checklist oficial. | Permite avanzar con lo disponible sin declarar cumplimiento; trade-off: deben reemplazarse/contrastarse cuando lleguen los originales. | Vigente (provisional) |
+| **DEC-011** | 2026-12-31 | Generar el artefacto interactivo con un script reproducible `tools/docs/construir-artefacto.js` que embebe `ARCHIVOS` y `ESTRUCTURA` reales. | Mantener el HTML a mano o compilar con framework externo. | Un solo HTML autocontenido, sin dependencias; trade-off: se regenera manualmente y hay que volver a ejecutarlo tras cambios. | Vigente |
+| **DEC-012** | 2026-12-31 | Corregir el script de respaldo SQLite local existente y usar `/var/lib/fundaserinco/backups` como destino por defecto; agregar unidades systemd de referencia. | Crear un script paralelo en `deploy/` o dejar el respaldo manual. | El script previo validaba tablas de logística ya eliminadas y no existía en el servidor; se corrige y se ejecuta un respaldo real. La programación automática requiere instalar los timers con root (pendiente). | Vigente |
 
 ---
 
@@ -98,17 +101,18 @@
 
 | Prioridad | ID | Tipo | Descripción | Impacto / Riesgo si no se atiende | Criterio de cierre |
 |---|---|---|---|---|---|
-| Alta | BCK-01 | Documentación | Recibir e incorporar Anexos 02 (Colombia/ISO) y 03 (DB/IoT) del kit. | Docs 04/05 incompletos en cumplimiento y ficha técnica. | Anexos en `kit-documentacion/anexos/` y docs contrastados. |
-| Alta | BCK-02 | Legal | Revisión jurídica de privacidad, Ley 1581, consentimientos y retención (incluye VozIA/grabaciones). | Exposición legal y reputacional. | Concepto jurídico y avisos autorizados. |
-| Alta | BCK-03 | Operación | Automatizar respaldo externo de SQLite/filesystem y prueba de restauración. | Pérdida de datos ante fallo del VPS. | Backup programado + restauración verificada. |
+| Alta | BCK-01 | Documentación | Recibir e incorporar Anexos 02 (Colombia/ISO) y 03 (DB/IoT) del kit. | Docs 04/05 incompletos en cumplimiento y ficha técnica. | **Parcial:** reconstruidos como documentos de trabajo (no oficiales); falta recibir originales y contrastar. |
+| Alta | BCK-02 | Legal | Revisión jurídica de privacidad, Ley 1581, consentimientos y retención (incluye VozIA/grabaciones). | Exposición legal y reputacional. | Concepto jurídico y avisos autorizados. `[Revisión jurídica pendiente]` |
+| Alta | BCK-03 | Operación | Automatizar respaldo externo de SQLite/filesystem y prueba de restauración. | Pérdida de datos ante fallo del VPS. | **Parcial:** script de respaldo local corregido y ejecutado (ver posta); timers locales/offsite pendientes de instalar con root; restauración verificada pendiente. |
 | Media | BCK-04 | Deuda técnica | Reducir monolito `index.html` y acoplamientos laterales. | Costos de mantenimiento y regresiones. | Plan de extracción por Torres o decisión documentada de mantenerlo. |
 | Media | BCK-05 | Calidad | Ejecutar y automatizar paridad Node/Rust y pruebas antes de cada cambio RPC. | Divergencia entre motores. | Arnés en CI o checklist de release con evidencia. |
-| Media | BCK-06 | Despliegue | Hacer reproducible la compilación/despliegue del binario Rust. | Error humano al subir binario. | Script/CI documentado que compile, verifique hash y despliegue. |
+| Media | BCK-06 | Despliegue | Hacer reproducible la compilación/despliegue del binario Rust. | Error humano al subir binario. | **Parcial:** `deploy/build-rust-musl.sh` agregado; integración en CI/despliegue automático pendiente. |
 | Media | BCK-07 | Producto | Completar pendientes del README: fondos animados del CRM, moneda COP en todos los importes y revisión de textos. | Inconsistencias de experiencia. | Criterios validados por Dirección. |
 | Media | BCK-08 | Academia | Cerrar recomendaciones de auditoría (30 recomendaciones, 0 altas; puntaje 92/100). | Contenido menos completo en algunos materiales. | Recomendaciones priorizadas resueltas y auditoría reevaluada. |
-| Baja | BCK-09 | Documentación | Generar `docs/export/documentacion-interactiva.html` y PDF con `genera documentación`. | Falta entregable visual/formal. | Comando ejecutado tras revisión de `/docs` y postas. |
+| Baja | BCK-09 | Documentación | Generar `docs/export/documentacion-interactiva.html` y PDF con `genera documentación`. | Falta entregable visual/formal. | **Cerrado:** HTML y PDF generados y verificados con Chromium/Playwright. |
 | Baja | BCK-10 | Licencias | Inventario de licencias de dependencias y activos. | Riesgo de cumplimiento. | Inventario aprobado. |
 | Baja | BCK-11 | Persistencia Academia | Evaluar guardar progreso de Academia en SQLite en vez de `localStorage`. | Avance no viaja entre dispositivos. | Decisión y, si aplica, migración. |
+| Media | BCK-12 | CI documental | Verificar enlaces y regeneración del artefacto en CI. | Documentación desactualizada o enlaces rotos. | Workflow `docs-check.yml` y `tools/docs/verificar-enlaces.js` ejecutados en verde. |
 
 ---
 
@@ -119,6 +123,7 @@
 | 2026-12-18 | [`POSTA-2026-12-18-corte-motor-rust.md`](./postas/POSTA-2026-12-18-corte-motor-rust.md) | Hito de plataforma: motor Rust en producción | Corte controlado Node → Rust con lanzador reversible, staging, backup y runbook. |
 | 2026-12-30 | [`POSTA-2026-12-30-academia-comercial-marketing.md`](./postas/POSTA-2026-12-30-academia-comercial-marketing.md) | Hito de capacitación: Academia Comercial y Marketing | 36 materiales, dos rutas, 10 juegos, chat IA, 3D, auditoría y despliegue. |
 | 2026-12-31 | [`POSTA-2026-12-31-linea-base.md`](./postas/POSTA-2026-12-31-linea-base.md) | Línea base documental del CRM existente | Aplicación del kit, docs 01–06, inventario de arquitectura, seguridad y backlog. |
+| 2026-12-31 | [`POSTA-2026-12-31-cierre-brechas-documentales.md`](./postas/POSTA-2026-12-31-cierre-brechas-documentales.md) | Cierre de brechas documentales y operativas | Anexos 02/03 reconstruidos, HTML/PDF exportados, inventario real de tablas, respaldo local corregido y ejecutado, CI documental. |
 
 > Las postas son inmutables. Si se reconstruye un hito pasado con evidencia documental, se indica en la propia posta que es una reconstrucción y no se inventan fechas distintas a las registradas en Git o en la documentación del corte.
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Copia los respaldos locales del CRM a un destino externo con rclone.
-# Configuración en /etc/fundaserinco-crm/offsite.env:
+# Configuración en /etc/fundaserinco/offsite.env:
 #   RCLONE_REMOTE=b2:fundaserinco-crm-backups
 #   RCLONE_FLAGS=--bwlimit 8M
 set -euo pipefail
 
-CONF=/etc/fundaserinco/offsite.env
-LOCAL_DIR=/var/backups/fundaserinco
+CONF="${OFFSITE_CONF:-/etc/fundaserinco/offsite.env}"
+LOCAL_DIR="${BACKUP_DIR:-/var/lib/fundaserinco/backups}"
 KEEP_DAYS=30
 
 if [ -f "$CONF" ]; then

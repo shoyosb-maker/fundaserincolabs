@@ -16,10 +16,26 @@ Esta carpeta contiene la documentación viva del sistema según el kit de docume
 - [POSTA 2026-12-18 — Corte motor Rust](./postas/POSTA-2026-12-18-corte-motor-rust.md)
 - [POSTA 2026-12-30 — Academia Comercial y Marketing](./postas/POSTA-2026-12-30-academia-comercial-marketing.md)
 - [POSTA 2026-12-31 — Línea base documental](./postas/POSTA-2026-12-31-linea-base.md)
+- [POSTA 2026-12-31 — Cierre de brechas documentales](./postas/POSTA-2026-12-31-cierre-brechas-documentales.md)
 
 ## Exportación
 
-El artefacto `docs/export/documentacion-interactiva.html` y el PDF se generan cuando el usuario solicita **`genera documentación`**, siguiendo `kit-documentacion/anexos/anexo-05-prompt-artefacto-html.md`. Mientras no se solicite, esta carpeta permanece como fuente de verdad en Markdown.
+El artefacto interactivo y el PDF están generados en `docs/export/`:
+
+- `docs/export/documentacion-interactiva.html` — HTML5 + CSS3 + Vanilla JS, un solo archivo, sin dependencias; navegación lateral sticky de 270 px, vistas conmutadas, fichas por Torre, `ARCHIVOS` y `ESTRUCTURA` reales, figuras con fallback y modal ampliable, bloque de cobertura y vacíos.
+- `docs/export/documentacion-sistema-2026-12-31.pdf` — informe formal imprimible generado desde el HTML.
+
+Regeneración:
+
+```bash
+node tools/docs/construir-artefacto.js          # reconstruye el HTML
+node tools/docs/construir-artefacto.js --check  # valida fuentes sin escribir
+node tools/docs/verificar-enlaces.js            # valida enlaces y artefactos
+```
+
+El PDF se imprime desde el HTML con Chromium/Playwright (`page.pdf`). En CI, `.github/workflows/docs-check.yml` valida enlaces, regeneración y auditoría de Academia.
+
+> Nota: el comando **`genera documentación`** sigue siendo la instrucción para regenerar/actualizar el HTML y el PDF cuando se solicite tras nuevos cambios.
 
 ## Reglas de mantenimiento
 
@@ -28,6 +44,7 @@ El artefacto `docs/export/documentacion-interactiva.html` y el PDF se generan cu
 3. Cerrar cada respuesta con `Docs actualizados: [lista de .md modificados]`.
 4. Al cerrar un hito o sprint, crear una nueva posta en `docs/postas/` sin borrar ni sobrescribir las anteriores.
 5. No inventar rutas, endpoints, tablas, métricas ni certificaciones: usar `[Pendiente / No verificado]` o `[Revisión jurídica pendiente]`.
+6. Los Anexos 02 y 03 del kit son **reconstrucciones de trabajo** mientras no lleguen los originales; no declarar cumplimiento oficial con base en ellos.
 
 ## Nota sobre archivos históricos
 

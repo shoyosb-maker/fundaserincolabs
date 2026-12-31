@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-31  
 **Fuentes:** `server/auth.js`, `server/users.js`, `server/server-node.js`, `rust-backend/src/auth.rs`, `rust-backend/src/users.rs`, `rust-backend/src/main.rs`, `rust-backend/src/rpc.rs`, `docs/RUNBOOK-CORTE-RUST.md`, README y configuración de despliegue.  
-**Nota:** el Anexo 02 original (checklist Colombia / ISO / MinTIC / DNP) no llegó en el paquete compartido; ver `kit-documentacion/anexos/anexo-02-checklist-colombia-iso.md`. Todo lo que dependa de ese anexo o de concepto jurídico queda como `[Pendiente / No verificado]` o `[Revisión jurídica pendiente]`.
+**Nota:** el Anexo 02 original (checklist Colombia / ISO / MinTIC / DNP) no llegó en el paquete compartido. `kit-documentacion/anexos/anexo-02-checklist-colombia-iso.md` contiene una **reconstrucción de trabajo** (no oficial) de la lista de verificación; todo lo que dependa de cumplimiento legal o de auditoría formal queda como `[Pendiente / No verificado]` o `[Revisión jurídica pendiente]`.
 
 ---
 
@@ -56,7 +56,7 @@ El CRM almacena datos de clientes, contactos, direcciones, interacciones comerci
 
 ## 3. Checklist Colombia / ISO / MinTIC / DNP
 
-> **Anexo 02 no recibido.** No se afirma cumplimiento de normas ISO, MinTIC, DNP ni estándares específicos sin el checklist oficial y sin evidencia de auditoría. Los ítems siguientes son un registro de trabajo basado en lo observado en el repositorio; deben contrastarse con el Anexo 02 y con revisión humana.
+> **Anexo 02 original no recibido; checklist de trabajo reconstruido.** No se afirma cumplimiento de normas ISO, MinTIC, DNP ni estándares específicos sin el checklist oficial y sin evidencia de auditoría. El detalle de referencia está en `kit-documentacion/anexos/anexo-02-checklist-colombia-iso.md` (**reconstrucción de trabajo**, no texto oficial) y los ítems siguientes son un registro resumido basado en lo observado en el repositorio; deben contrastarse con el anexo oficial cuando llegue y con revisión jurídica o auditoría.
 
 | Ítem a verificar | Evidencia actual | Estado |
 |---|---|---|
@@ -96,4 +96,4 @@ El CRM almacena datos de clientes, contactos, direcciones, interacciones comerci
 | **Mantenibilidad** | Media | Backend Rust modular por dominio; frontend monolítico y doble motor incrementan costo de cambio. |
 | **Trazabilidad** | Medio-alta | Git, postas, audit logs y auditoría de Academia; falta integración formal con tablero de deuda. |
 | **Capacitación** | Alta | Academia con 36 materiales, rutas comercial/Marketing, juegos y auditoría. |
-| **Cumplimiento normativo** | `[Revisión jurídica pendiente]` | Anexo 02 faltante; sin concepto legal ni auditoría formal. |
+| **Cumplimiento normativo** | `[Revisión jurídica pendiente]` | Checklist de trabajo reconstruido; falta anexo oficial, concepto legal y auditoría formal. |

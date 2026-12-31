@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "actualizado": "2026-12-31T05:19:59.382Z",
+  "actualizado": "2026-12-31T19:10:38.389Z",
   "estado": "saludable",
   "puntajeGlobal": 92,
   "resumen": {
@@ -2081,6 +2081,25 @@
     },
     {
       "fecha": "2026-12-31T05:19:59.382Z",
+      "puntajeGlobal": 92,
+      "estado": "saludable",
+      "materiales": 36,
+      "rutas": [
+        {
+          "nombre": "Ruta Comercial",
+          "modulos": 7,
+          "puntaje": 100
+        },
+        {
+          "nombre": "Ruta de Marketing",
+          "modulos": 5,
+          "puntaje": 100
+        }
+      ],
+      "cobertura": 100
+    },
+    {
+      "fecha": "2026-12-31T19:10:38.389Z",
       "puntajeGlobal": 92,
       "estado": "saludable",
       "materiales": 36,

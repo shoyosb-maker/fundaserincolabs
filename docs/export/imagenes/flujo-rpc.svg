@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1428"/>
+      <stop offset="1" stop-color="#060a16"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 z" fill="#7DD3FC"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="620" fill="url(#bg2)"/>
+  <text x="40" y="52" fill="#FAF8FF" font-size="27" font-weight="700">Flujo de una llamada RPC</text>
+  <text x="40" y="80" fill="#A9B6D6" font-size="14">Ejemplo: App.api('academiaChat', payload) o cualquier método de /api/rpc/{método}. Contrato verificado en código Node y Rust.</text>
+
+  <rect x="60" y="112" width="330" height="80" rx="14" fill="#14264a" stroke="#38bdf8" stroke-width="1.4"/>
+  <text x="80" y="142" fill="#7DD3FC" font-size="12" font-weight="700" letter-spacing="1">1 · NAVEGADOR</text>
+  <text x="80" y="162" fill="#FAF8FF" font-size="14">Usuario ejecuta una acción</text>
+  <text x="80" y="180" fill="#A9B6D6" font-size="12">App.api(nombre, payload) → fetch('/api/rpc/' + name)</text>
+  <line x1="225" y1="192" x2="225" y2="238" stroke="#7DD3FC" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="60" y="242" width="330" height="78" rx="14" fill="#10203a" stroke="#f48a56" stroke-width="1.4"/>
+  <text x="80" y="270" fill="#FFB598" font-size="12" font-weight="700" letter-spacing="1">2 · NGINX + HTTPS</text>
+  <text x="80" y="290" fill="#FAF8FF" font-size="13">Proxy /api/ → 127.0.0.1:8787</text>
+  <text x="80" y="306" fill="#A9B6D6" font-size="12">TLS Let's Encrypt · estáticos y /api/media</text>
+  <line x1="225" y1="320" x2="225" y2="366" stroke="#7DD3FC" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="60" y="370" width="330" height="84" rx="14" fill="#10203a" stroke="#f48a56" stroke-width="1.4"/>
+  <text x="80" y="398" fill="#FFB598" font-size="12" font-weight="700" letter-spacing="1">3 · PORTERÍA · SESIÓN Y PERMISOS</text>
+  <text x="80" y="418" fill="#FAF8FF" font-size="13">Cookie lg_session → usuario activo</text>
+  <text x="80" y="436" fill="#A9B6D6" font-size="12">Node: METHOD_RULES · Rust: allowed(user, método)</text>
+  <line x1="225" y1="454" x2="225" y2="498" stroke="#7DD3FC" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="60" y="502" width="330" height="78" rx="14" fill="#0f2a22" stroke="#56e5a9" stroke-width="1.4"/>
+  <text x="80" y="530" fill="#7DF3C4" font-size="12" font-weight="700" letter-spacing="1">4 · SÓTANO (RUST O NODE)</text>
+  <text x="80" y="550" fill="#FAF8FF" font-size="13">Despacha al módulo del dominio</text>
+  <text x="80" y="566" fill="#A9B6D6" font-size="12">Valida, consulta/escribe SQLite y responde JSON</text>
+
+  <rect x="490" y="112" width="660" height="250" rx="18" fill="#0f1b36" stroke="#3b82f6" stroke-width="1.3"/>
+  <text x="514" y="142" fill="#7DD3FC" font-size="13" font-weight="700" letter-spacing="1">CONTRATO RPC VERIFICADO</text>
+  <text x="514" y="168" fill="#FAF8FF" font-size="13">· POST /api/rpc/{método} con cuerpo JSON { ...payload }.</text>
+  <text x="514" y="190" fill="#FAF8FF" font-size="13">· Node envuelve el resultado en { result: ... }; el cliente lo desempaqueta.</text>
+  <text x="514" y="212" fill="#FAF8FF" font-size="13">· Rust expone 144 métodos en IMPLEMENTED (rpc.rs) con permisos por rol.</text>
+  <text x="514" y="234" fill="#FAF8FF" font-size="13">· Errores: HTTP 400/401/403/404/500 con { error: "..." }.</text>
+  <text x="514" y="256" fill="#FAF8FF" font-size="13">· Autorización: super usuario, admin, gerente, ventas, marketing, legal,</text>
+  <text x="514" y="276" fill="#FAF8FF" font-size="13">  operaciones, lectura e invitado; permisos editables por rol.</text>
+  <text x="514" y="300" fill="#A9B6D6" font-size="12">Ejemplos de métodos: bootstrap · accountsList · clientsRepo · pipelineData ·</text>
+  <text x="514" y="318" fill="#A9B6D6" font-size="12">quotesData · agendaData · libraryData · aiAgent · academiaChat · transcribeBuffer.</text>
+  <text x="514" y="344" fill="#FDE68A" font-size="12">OpenAPI/esquema formal: [Pendiente / No verificado]. Arnés de paridad: tools/parity_node_rust.py.</text>
+
+  <rect x="490" y="390" width="660" height="190" rx="18" fill="#101a30" stroke="#facc15" stroke-width="1.2"/>
+  <text x="514" y="420" fill="#FDE68A" font-size="13" font-weight="700" letter-spacing="1">DÓNDE VIVE CADA COSA</text>
+  <text x="514" y="446" fill="#FAF8FF" font-size="13">1. App.api / fetch  →  index.html (shim google.script.run y serverCall).</text>
+  <text x="514" y="468" fill="#FAF8FF" font-size="13">2. Rutas HTTP      →  rust-backend/src/main.rs · server/server-node.js.</text>
+  <text x="514" y="490" fill="#FAF8FF" font-size="13">3. Permisos        →  rust-backend/src/rpc.rs (allowed) · server/users.js (METHOD_RULES).</text>
+  <text x="514" y="512" fill="#FAF8FF" font-size="13">4. Lógica y datos  →  módulos Rust por dominio · server/api.js · SQLite crm.db.</text>
+  <text x="514" y="538" fill="#A9B6D6" font-size="12">No hay llamadas directas entre Torres del frontend: todas pasan por el contrato RPC.</text>
+  <text x="514" y="558" fill="#A9B6D6" font-size="12">[Deuda técnica: acoplamiento lateral] index.html y academia.js comparten el runtime global App.</text>
+
+  <text x="40" y="604" fill="#64748b" font-size="11">Generado para docs/export/documentacion-interactiva.html · Fuente: docs/03, docs/04 y código del repositorio.</text>
+</svg>

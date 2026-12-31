@@ -1,0 +1,11 @@
+[Unit]
+Description=Respaldo local diario de la base del CRM Fundaserinco
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=fundaserinco
+Group=fundaserinco
+ExecStart=/opt/fundaserinco/server/ops/fundaserinco-crm-backup.sh
+Nice=10
+IOSchedulingClass=idle

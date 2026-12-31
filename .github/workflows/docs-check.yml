@@ -1,0 +1,36 @@
+name: Documentación viva
+
+on:
+  push:
+    paths:
+      - 'docs/**'
+      - 'kit-documentacion/**'
+      - 'tools/docs/**'
+      - '.github/workflows/docs-check.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'kit-documentacion/**'
+      - 'tools/docs/**'
+  workflow_dispatch:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verificar enlaces y artefactos
+        run: node tools/docs/verificar-enlaces.js
+
+      - name: Comprobar que el artefacto interactivo se puede regenerar
+        run: node tools/docs/construir-artefacto.js --check
+
+      - name: Auditar Academia
+        run: node tools/academia/auditoria.js --check 80

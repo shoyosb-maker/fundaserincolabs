@@ -191,3 +191,17 @@ La sección **Material de apoyo** ahora tiene cuatro pestañas: **Biblioteca** (
 - **Chat con cliente simulado (`academiaChat`):** método RPC nuevo con permiso `library` (no exige permiso `ia`). En Node está en `server/api.js` y en Rust en `rust-backend/src/ai_extra.rs`; usa el proveedor de IA configurado en Ajustes y devuelve `{ok, reply}`. Si no hay API key o el proveedor falla, el juego lo detecta y continúa con el guion local de cada sector sin bloquear la práctica.
 - **Modo de mejora continua:** `tools/academia/auditoria.js` evalúa los 36 materiales, la cobertura por audiencia (Comercial/Marketing), las dos rutas y los juegos; guarda puntaje, recomendaciones e historial en `server/media/academia-auditoria.json`. Comandos: `npm run academia:build`, `npm run academia:auditar` y `npm run academia:watch` (modo persistente que vuelve a auditar al cambiar un archivo). El workflow `.github/workflows/academia-audit.yml` ejecuta la auditoría en cada push de Academia y semanalmente con umbral mínimo de 80/100.
 - **Escenas 3D propias (Blender 5.3):** `tools/blender/academia/build_escenas.py` genera por código `server/media/academia-estudio.glb` (estudio del concurso con las 7 líneas) y `server/media/academia-sala.glb` (sala de negociación). La app las carga con Three.js y usa los ingenieros GLB existentes como presentador y cliente. Si WebGL no está disponible, la interfaz funciona igual con fondo CSS.
+
+## Documentación viva del sistema
+
+- **Kit de referencia:** `kit-documentacion/` contiene el handoff de software existente (`a02_HANDOFF_DOC_SOFTWARE_EXISTENTE.md`), guía de ubicación, anexos 01/04/05 y plantilla 06. Los anexos 02 (checklist Colombia/ISO/MinTIC/DNP) y 03 (ficha de DB/interoperabilidad/IoT) son **reconstrucciones de trabajo** porque los originales no se recibieron; están marcados como no oficiales.
+- **Documentación canónica:** `docs/01-radiografia-sistema.md`, `02-roadmap-dual.md`, `03-arquitectura-torres.md`, `04-componentes-estructurales.md`, `05-atributos-transversales.md`, `06-scrum-y-trazabilidad.md` y `docs/postas/` (historial inmutable por hito). Ver `docs/README.md`.
+- **Artefacto interactivo:** `docs/export/documentacion-interactiva.html` (HTML5 + CSS3 + Vanilla JS, autocontenido, 11 vistas, fichas por Torre, `ARCHIVOS`/`ESTRUCTURA` reales, figuras SVG con fallback y modal) y `docs/export/documentacion-sistema-2026-12-31.pdf`. Se regenera con:
+  ```powershell
+  node tools/docs/construir-artefacto.js
+  node tools/docs/construir-artefacto.js --check
+  node tools/docs/verificar-enlaces.js
+  ```
+  El workflow `.github/workflows/docs-check.yml` valida enlaces, regeneración y auditoría de Academia en cada cambio de documentación.
+- **Regla anti-humo:** lo no verificado se marca `[Pendiente / No verificado]`; lo legal, `[Revisión jurídica pendiente]`. Cada cambio relevante de código actualiza los documentos afectados; cada cierre de hito crea una posta nueva sin sobrescribir las anteriores.
+- **Respaldos:** `server/ops/fundaserinco-crm-backup.sh` (corregido: `integrity_check`, tablas actuales `accounts`/`users`/`quotes`, gzip, SHA-256, retención 14 días, destino `/var/lib/fundaserinco/backups`) y `fundaserinco-crm-backup-offsite.sh` (rclone). Unidades systemd de referencia en `server/ops/`; la instalación de timers requiere root. Compilación Rust reproducible: `deploy/build-rust-musl.sh`.

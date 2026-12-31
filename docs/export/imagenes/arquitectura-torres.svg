@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1428"/>
+      <stop offset="1" stop-color="#060a16"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="760" fill="url(#bg)"/>
+  <text x="40" y="54" fill="#FAF8FF" font-size="28" font-weight="700">Arquitectura de Torres · Fundaserinco CRM</text>
+  <text x="40" y="82" fill="#A9B6D6" font-size="14">Mapa lógico basado en el código real (2026-12-31). Navegador → Nginx → lanzador reversible → motor Rust/Node → SQLite.</text>
+
+  <rect x="40" y="112" width="700" height="250" rx="18" fill="#0f1b36" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="62" y="142" fill="#7DD3FC" font-size="13" font-weight="700" letter-spacing="1">NAVEGADOR · SPA index.html + assets</text>
+  <rect x="62" y="158" width="310" height="78" rx="12" fill="#14264a" stroke="#38bdf8" stroke-width="1"/>
+  <text x="78" y="182" fill="#FAF8FF" font-size="15" font-weight="700">Planta Baja · App + Router + Vistas</text>
+  <text x="78" y="202" fill="#A9B6D6" font-size="12">index.html (≈1,57 MB) · 22 vistas CRM</text>
+  <text x="78" y="220" fill="#A9B6D6" font-size="12">App.api() / fetch /api/rpc/&lt;método&gt;</text>
+  <rect x="390" y="158" width="330" height="78" rx="12" fill="#1b1636" stroke="#a78bfa" stroke-width="1"/>
+  <text x="406" y="182" fill="#FAF8FF" font-size="15" font-weight="700">Torre Academia · assets/academia</text>
+  <text x="406" y="202" fill="#A9B6D6" font-size="12">academia.js · academia-juegos.js</text>
+  <text x="406" y="220" fill="#A9B6D6" font-size="12">academia3d.js · CSS · localStorage</text>
+  <rect x="62" y="250" width="310" height="92" rx="12" fill="#14264a" stroke="#38bdf8" stroke-width="1"/>
+  <text x="78" y="274" fill="#FAF8FF" font-size="15" font-weight="700">Torre Ingenieros 3D</text>
+  <text x="78" y="294" fill="#A9B6D6" font-size="12">assets/characters · GLB · localStorage</text>
+  <text x="78" y="314" fill="#A9B6D6" font-size="12">Selección y personalización del personaje</text>
+  <rect x="390" y="250" width="330" height="92" rx="12" fill="#14264a" stroke="#38bdf8" stroke-width="1"/>
+  <text x="406" y="274" fill="#FAF8FF" font-size="15" font-weight="700">Caché / Bitácora de UI</text>
+  <text x="406" y="294" fill="#A9B6D6" font-size="12">localStorage por usuario: Academia, tema,</text>
+  <text x="406" y="314" fill="#A9B6D6" font-size="12">fondo, pestaña de pipeline, personaje</text>
+
+  <rect x="792" y="112" width="368" height="90" rx="16" fill="#10203a" stroke="#f48a56" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="814" y="140" fill="#FFB598" font-size="13" font-weight="700" letter-spacing="1">PORTERÍA DE RED · NGINX + HTTPS</text>
+  <text x="814" y="162" fill="#FAF8FF" font-size="14">www.fundaserincolabs.com · Let's Encrypt</text>
+  <text x="814" y="182" fill="#A9B6D6" font-size="12">Proxy /api/ y estáticos → 127.0.0.1:8787</text>
+  <line x1="740" y1="208" x2="792" y2="170" stroke="#7DD3FC" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="742" y="200" fill="#7DD3FC" font-size="11">HTTPS</text>
+
+  <rect x="792" y="232" width="368" height="112" rx="16" fill="#10203a" stroke="#f48a56" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="814" y="260" fill="#FFB598" font-size="13" font-weight="700" letter-spacing="1">ARRANQUE REVERSIBLE · server/server.js</text>
+  <text x="814" y="282" fill="#FAF8FF" font-size="13">Si existe rust-bin/fundaserinco-rust → motor Rust</text>
+  <text x="814" y="302" fill="#FAF8FF" font-size="13">Si falta o FUNDASERINCO_ENGINE=node → Node</text>
+  <text x="814" y="322" fill="#A9B6D6" font-size="12">systemd fundaserinco.service · SIGTERM reenviado</text>
+  <line x1="976" y1="202" x2="976" y2="232" stroke="#FFB598" stroke-width="2"/>
+
+  <rect x="792" y="372" width="368" height="150" rx="16" fill="#0f2a22" stroke="#56e5a9" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="814" y="400" fill="#7DF3C4" font-size="13" font-weight="700" letter-spacing="1">SÓTANO PRINCIPAL · RUST (AXUM)</text>
+  <text x="814" y="424" fill="#FAF8FF" font-size="13">144 métodos RPC · rpc.rs IMPLEMENTED</text>
+  <text x="814" y="446" fill="#A9B6D6" font-size="12">Módulos: accounts, portfolio, pipeline, quotes,</text>
+  <text x="814" y="464" fill="#A9B6D6" font-size="12">agenda, content, ai_*, chats, demos, email, meta_*,</text>
+  <text x="814" y="482" fill="#A9B6D6" font-size="12">webhooks, legal, users, reports, analytics…</text>
+  <text x="814" y="504" fill="#A9B6D6" font-size="12">SQLite con Mutex&lt;Connection&gt;</text>
+
+  <rect x="406" y="372" width="346" height="150" rx="16" fill="#1b1a2e" stroke="#a78bfa" stroke-width="1.3" filter="url(#shadow)"/>
+  <text x="428" y="400" fill="#C4B5FD" font-size="13" font-weight="700" letter-spacing="1">SÓTANO DE RESPALDO · NODE.JS</text>
+  <text x="428" y="424" fill="#FAF8FF" font-size="13">server/server-node.js + server/api.js</text>
+  <text x="428" y="446" fill="#A9B6D6" font-size="12">Motor original preservado para reversa inmediata.</text>
+  <text x="428" y="466" fill="#A9B6D6" font-size="12">server/db.js: esquema y seeds SQLite.</text>
+  <text x="428" y="486" fill="#A9B6D6" font-size="12">server/users.js: METHOD_RULES y permisos.</text>
+  <text x="428" y="506" fill="#A9B6D6" font-size="12">node:sqlite (Node ≥ 22)</text>
+  <line x1="792" y1="470" x2="752" y2="470" stroke="#A78BFA" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <text x="672" y="460" fill="#A78BFA" font-size="11">reversa</text>
+
+  <rect x="40" y="566" width="360" height="142" rx="16" fill="#101a30" stroke="#facc15" stroke-width="1.3"/>
+  <text x="62" y="594" fill="#FDE68A" font-size="13" font-weight="700" letter-spacing="1">PERSISTENCIA · SQLITE + ARCHIVOS</text>
+  <text x="62" y="618" fill="#FAF8FF" font-size="13">/var/lib/fundaserinco/crm.db · WAL</text>
+  <text x="62" y="638" fill="#A9B6D6" font-size="12">32 tablas verificadas en producción (2026-12-31)</text>
+  <text x="62" y="658" fill="#A9B6D6" font-size="12">FILES_DIR /var/lib/fundaserinco/files</text>
+  <text x="62" y="678" fill="#A9B6D6" font-size="12">server/media · JSON Academia · GLB · video</text>
+
+  <rect x="430" y="566" width="360" height="142" rx="16" fill="#1b1330" stroke="#f472b6" stroke-width="1.3"/>
+  <text x="452" y="594" fill="#F9A8D4" font-size="13" font-weight="700" letter-spacing="1">SERVICIOS EXTERNOS CONFIGURABLES</text>
+  <text x="452" y="618" fill="#FAF8FF" font-size="12">IA: DeepSeek · OpenAI · Anthropic · Kimi · Qwen</text>
+  <text x="452" y="638" fill="#A9B6D6" font-size="12">Meta / WhatsApp · SMTP · LiveKit (sala)</text>
+  <text x="452" y="658" fill="#A9B6D6" font-size="12">VozIA: ElevenLabs Agents · Twilio · DeepSeek</text>
+  <text x="452" y="678" fill="#A9B6D6" font-size="12">Activación real de credenciales: [Pendiente / No verificado]</text>
+
+  <rect x="820" y="566" width="340" height="142" rx="16" fill="#101a30" stroke="#38bdf8" stroke-width="1.3"/>
+  <text x="842" y="594" fill="#7DD3FC" font-size="13" font-weight="700" letter-spacing="1">SEGURIDAD Y TRAZABILIDAD</text>
+  <text x="842" y="618" fill="#FAF8FF" font-size="12">Cookie firmada lg_session · scrypt · rate limit</text>
+  <text x="842" y="638" fill="#A9B6D6" font-size="12">Permisos por rol/método (rpc.rs allowed)</text>
+  <text x="842" y="658" fill="#A9B6D6" font-size="12">Auditoría: login_log · activity_log · audit_log</text>
+  <text x="842" y="678" fill="#A9B6D6" font-size="12">Revisión jurídica: [Pendiente / Revisión jurídica]</text>
+
+  <text x="40" y="742" fill="#64748b" font-size="11">Generado para docs/export/documentacion-interactiva.html · Fuente: docs/03-arquitectura-torres.md y código del repositorio.</text>
+</svg>
