@@ -111,3 +111,9 @@ Cuando detectes algo, **no asustes ni diagnostiques como experto**: documéntalo
 - **Cierra con evidencia:** informe de hallazgos, plan, acta de configuración, prueba de restauración.
 
 **Frase de posicionamiento:** “La seguridad no es un gasto de TI: es lo que evita que una cámara expuesta o un correo robado le cueste clientes, confianza o una sanción. Le mostramos qué está expuesto y cómo cerrarlo con evidencia.”
+
+## Materiales relacionados
+
+- **MAT-CAP-22 ? Normativa, datos y compras públicas por sector**
+- **MAT-CAP-19 ? Catálogo técnico vendible: las 7 líneas sin jerga**
+- **MAT-CAP-16 ? Ética comercial, protección de datos y reglas de oro**

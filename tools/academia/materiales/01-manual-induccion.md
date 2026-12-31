@@ -182,3 +182,9 @@ Frase para la venta: **“No le vendemos cinco aplicaciones que no se hablan; le
 - Día 7: presenta tu pitch de 30 segundos y recibe retroalimentación.
 
 Bienvenido al equipo. **Aquí se vende con evidencia.**
+
+## Materiales relacionados
+
+- **MAT-CAP-02 ? Guía rápida: las 7 líneas de solución**
+- **MAT-CAP-16 ? Ética comercial, protección de datos y reglas de oro**
+- **MAT-CAP-17 ? Playbook de reunión comercial y levantamiento**

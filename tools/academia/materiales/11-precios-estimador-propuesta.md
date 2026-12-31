@@ -105,3 +105,9 @@ No des un número a ciegas. Usa la secuencia:
 - Decir un precio de una línea cuando el proyecto toca varias (ejemplo: software con IA y soporte).
 - Compartir márgenes, costos internos o rentabilidad con el cliente.
 - Emitir valores por fuera del CRM o a nombre personal: toda propuesta se registra y sale con la identidad de Fundaserinco.
+
+## Materiales relacionados
+
+- **MAT-CAP-20 ? Manual de propuestas, cotización y cierre**
+- **MAT-CAP-24 ? Financiero para vender: costo de inacción, ROI y presupuesto**
+- **MAT-CAP-12 ? Plantilla: propuesta técnico-económica**

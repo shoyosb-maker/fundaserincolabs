@@ -93,3 +93,9 @@ La vista 360° reúne en un solo lugar lo que necesitas saber de la cuenta: dato
 - No escribas datos personales de clientes en notas que no correspondan; usa los campos establecidos.
 - No cambies la etapa de un cliente de otro comercial sin coordinarlo con el gerente.
 - Si tienes un problema técnico, reporta con captura y hora; no compartas tu contraseña para que “lo revisen”.
+
+## Materiales relacionados
+
+- **MAT-CAP-21 ? Handover ventas → operaciones y control de alcance**
+- **MAT-CAP-23 ? Guion de prospección y seguimiento comercial**
+- **MAT-CAP-15 ? Plan de certificación comercial: ruta de 4 semanas**

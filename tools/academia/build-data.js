@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ruta = require('./ruta-content.js');
+const rutaMarketing = require('./ruta-marketing-content.js');
 const quiz = require('./quiz-content.js');
 const negociacion = require('./negociacion-content.js');
 const { detective, match } = require('./detective-match-content.js');
@@ -23,6 +24,18 @@ ruta.forEach((m, i) => {
   if (!m.checklist || m.checklist.length < 3) errores.push(`${m.id}: falta checklist`);
   if (!m.reto || !Array.isArray(m.reto.opciones) || m.reto.correcta < 0 || m.reto.correcta >= m.reto.opciones.length) {
     errores.push(`${m.id}: reto inválido`);
+  }
+});
+
+/* Ruta de Marketing */
+if (!Array.isArray(rutaMarketing) || rutaMarketing.length < 5) errores.push(`La ruta de Marketing debe tener al menos 5 módulos (hoy ${Array.isArray(rutaMarketing) ? rutaMarketing.length : 0}).`);
+(rutaMarketing || []).forEach((m, i) => {
+  if (m.n !== i + 1) errores.push(`${m.id}: n no coincide con el orden en ruta de Marketing`);
+  if (!m.paginas || m.paginas.length < 3) errores.push(`${m.id}: faltan páginas en ruta de Marketing`);
+  if (!m.claves || m.claves.length < 3) errores.push(`${m.id}: faltan claves en ruta de Marketing`);
+  if (!m.checklist || m.checklist.length < 3) errores.push(`${m.id}: falta checklist en ruta de Marketing`);
+  if (!m.reto || !Array.isArray(m.reto.opciones) || m.reto.correcta < 0 || m.reto.correcta >= m.reto.opciones.length) {
+    errores.push(`${m.id}: reto inválido en ruta de Marketing`);
   }
 });
 
@@ -158,6 +171,7 @@ const data = {
   version: 1,
   actualizado: new Date().toISOString().slice(0, 10),
   ruta,
+  rutaMarketing,
   millonario,
   negociacion: { escenarios },
   detective,
@@ -170,4 +184,4 @@ const data = {
 };
 fs.writeFileSync(OUT, JSON.stringify(data, null, 2) + '\n', 'utf8');
 const totalQuiz = ['facil', 'media', 'dificil'].reduce((n, t) => n + quiz[t].length, 0);
-console.log(`academia-data.json: ${ruta.length} cartillas · ${totalQuiz} preguntas (${quiz.facil.length}/${quiz.media.length}/${quiz.dificil.length}) · ${escenarios.length} sectores · ${escenarios.reduce((n, s) => n + s.preguntas.length, 0)} preguntas de negociación · ${detective.casos.length} casos de detective · ${match.tableros.length} tableros de match · ${objeciones.items.length} objeciones · ${prometo.items.length} afirmaciones · ${propuesta.escenarios.length} propuestas · ${crisis.casos.length} crisis · ${chat.escenarios.length} chats.`);
+console.log(`academia-data.json: ${ruta.length} cartillas comerciales · ${rutaMarketing.length} cartillas de Marketing · ${totalQuiz} preguntas (${quiz.facil.length}/${quiz.media.length}/${quiz.dificil.length}) · ${escenarios.length} sectores · ${escenarios.reduce((n, s) => n + s.preguntas.length, 0)} preguntas de negociación · ${detective.casos.length} casos de detective · ${match.tableros.length} tableros de match · ${objeciones.items.length} objeciones · ${prometo.items.length} afirmaciones · ${propuesta.escenarios.length} propuestas · ${crisis.casos.length} crisis · ${chat.escenarios.length} chats.`);

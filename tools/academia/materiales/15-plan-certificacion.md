@@ -109,3 +109,9 @@ Cada cartilla tiene páginas, ideas clave, checklist de dominio y un reto. Márc
 - **Actualización de la biblioteca:** si dirección cambia precios, alcances o casos, se actualiza primero el material y luego la conversación.
 
 **Frase para el comercial:** “No necesitas saberlo todo de memoria; necesitas saber dónde está la respuesta, hacer la pregunta correcta y cumplir lo que prometes.”
+
+## Materiales relacionados
+
+- **MAT-CAP-17 ? Playbook de reunión comercial y levantamiento**
+- **MAT-CAP-18 ? Fichas sectoriales de bolsillo (8 sectores)**
+- **MAT-CAP-34 ? Píldoras de microaprendizaje y FAQ técnico**

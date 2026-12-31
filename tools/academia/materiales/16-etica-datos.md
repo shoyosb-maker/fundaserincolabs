@@ -94,3 +94,9 @@ La confianza es nuestro principal activo. Un contrato ganado con una promesa fal
 - ¿Actualicé mis contraseñas y no compartí mi usuario?
 
 **Regla final:** si no puedes contárselo a tu líder o a tu cliente con tranquilidad, no lo hagas. La reputación de Fundaserinco se construye con cada conversación y se pierde con una sola promesa rota.
+
+## Materiales relacionados
+
+- **MAT-CAP-22 ? Normativa, datos y compras públicas por sector**
+- **MAT-CAP-25 ? Manual de marca y tono de voz para Marketing**
+- **MAT-CAP-08 ? Guía de ciberseguridad para comerciales**

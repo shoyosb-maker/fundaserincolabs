@@ -6,7 +6,10 @@
   "scripts": {
     "start": "set SERVE_STATIC=1&& node server/server.js",
     "start:linux": "SERVE_STATIC=1 node server/server.js",
-    "start:prod": "node server/server.js"
+    "start:prod": "node server/server.js",
+    "academia:build": "node tools/academia/build-library.js && node tools/academia/build-data.js",
+    "academia:auditar": "node tools/academia/auditoria.js",
+    "academia:watch": "node tools/academia/auditoria.js --watch"
   },
   "engines": {
     "node": ">=22"

@@ -1,0 +1,34 @@
+name: Auditoría Academia
+
+on:
+  push:
+    paths:
+      - 'tools/academia/**'
+      - 'server/media/academia-library.json'
+      - 'server/media/academia-data.json'
+      - 'assets/academia/**'
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+
+jobs:
+  auditar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Auditar materiales, rutas y juegos
+        run: node tools/academia/auditoria.js --check 80
+
+      - name: Publicar reporte de auditoría
+        uses: actions/upload-artifact@v4
+        with:
+          name: academia-auditoria
+          path: server/media/academia-auditoria.json
+          if-no-files-found: error

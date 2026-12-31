@@ -94,3 +94,9 @@ Frase de encuadre: **“Somos una fundación que integra siete líneas de ingeni
 5. **Cierra siempre con el siguiente paso:** diagnóstico sin costo, visita técnica o levantamiento.
 
 **Mapa de bolsillo:** Software e IA · CCTV y ciberseguridad · Telecomunicaciones · Energía y RETIE · Ingeniería civil · Proyectos integrales EPC · Instalaciones deportivas.
+
+## Materiales relacionados
+
+- **MAT-CAP-01 ? Manual de inducción comercial Fundaserinco**
+- **MAT-CAP-19 ? Catálogo técnico vendible: las 7 líneas sin jerga**
+- **MAT-CAP-26 ? Manual de productos y servicios para Marketing**

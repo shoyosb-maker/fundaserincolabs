@@ -2305,7 +2305,7 @@ async function probarSala() {
 
 const LIBRARY_CATEGORIAS = [
   'Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
-  'Procesos internos', 'Plantillas', 'Capacitación',
+  'Procesos internos', 'Plantillas', 'Capacitación', 'Marketing',
   'Demos interactivas', 'Portafolio y marca', 'Propuestas', 'Otro'
 ];
 const LIBRARY_TIPOS = new Set(['guia', 'documento', 'video', 'enlace', 'plantilla']);

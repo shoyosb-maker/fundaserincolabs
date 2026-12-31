@@ -142,3 +142,9 @@ Una objeción no es un ataque: es **información sobre lo que falta para decidir
 - “Después” → “¿Qué tendría que pasar para que sea ahora?”
 - “IA peligrosa” → “¿Qué tarea repetitiva probamos primero, con límites?”
 - “Seguridad” → “¿Revisamos juntos cómo está expuesta su red hoy?”
+
+## Materiales relacionados
+
+- **MAT-CAP-17 ? Playbook de reunión comercial y levantamiento**
+- **MAT-CAP-20 ? Manual de propuestas, cotización y cierre**
+- **MAT-CAP-23 ? Guion de prospección y seguimiento comercial**

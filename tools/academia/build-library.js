@@ -24,7 +24,7 @@ const DIR = path.join(__dirname, 'materiales');
 const OUT = path.join(__dirname, '..', '..', 'server', 'media', 'academia-library.json');
 
 const CATEGORIAS = ['Guía de ventas', 'Producto', 'Precios y cotizaciones', 'Objeciones',
-  'Procesos internos', 'Plantillas', 'Capacitación', 'Demos interactivas',
+  'Procesos internos', 'Plantillas', 'Capacitación', 'Marketing', 'Demos interactivas',
   'Portafolio y marca', 'Propuestas', 'Otro'];
 const TIPOS = ['guia', 'documento', 'video', 'enlace', 'plantilla'];
 

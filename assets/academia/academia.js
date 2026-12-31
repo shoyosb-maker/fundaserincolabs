@@ -5,7 +5,7 @@
   var App = window.App;
   if (!App) return;
 
-  var DATA_URL = '/api/media/academia-data.json?v=20261231a';
+  var DATA_URL = '/api/media/academia-data.json?v=20261231b';
   var LIB_URL = '/api/media/academia-library.json?v=20261230a';
   var STORE = 'lgcrm.academia.v1.';
 
@@ -15,7 +15,7 @@
   var LIB_P = null;
   var progCache = null;
   var progCacheKey = '';
-  var state = { tab: 'biblioteca', rutaAbierta: null, pagina: 0, juego: null, quiz: null, neg: null, juegoExterno: null };
+  var state = { tab: 'biblioteca', rutaAbierta: null, rutaTipo: 'comercial', pagina: 0, juego: null, quiz: null, neg: null, juegoExterno: null };
   var ORDEN_JUEGOS = ['detective', 'match', 'objeciones', 'prometo', 'propuesta', 'crisis', 'chat-ia', 'duelo'];
   function juegoExterno(id) {
     var reg = window.AcademiaJuegos || {};
@@ -143,9 +143,28 @@
   /* ---------------- Ruta de inducción: datos y progreso por módulo ---------------- */
   function modPorId(id) {
     if (!DATA) return null;
-    var list = DATA.ruta || [];
-    for (var i = 0; i < list.length; i += 1) if (list[i].id === id) return list[i];
+    var listas = [DATA.ruta || [], DATA.rutaMarketing || []];
+    for (var j = 0; j < listas.length; j += 1) {
+      for (var i = 0; i < listas[j].length; i += 1) if (listas[j][i].id === id) return listas[j][i];
+    }
     return null;
+  }
+  function rutaLista(tipo) {
+    if (!DATA) return [];
+    var t = tipo || state.rutaTipo;
+    return t === 'marketing' ? (DATA.rutaMarketing || []) : (DATA.ruta || []);
+  }
+  function rutaDeModulo(m) {
+    if (!DATA || !m) return [];
+    var listas = [DATA.ruta || [], DATA.rutaMarketing || []];
+    for (var j = 0; j < listas.length; j += 1) {
+      for (var i = 0; i < listas[j].length; i += 1) if (listas[j][i].id === m.id) return listas[j];
+    }
+    return [];
+  }
+  function esRutaMarketing(m) {
+    if (!DATA || !m) return false;
+    return (DATA.rutaMarketing || []).some(function (x) { return x.id === m.id; });
   }
   function rutaReg(id) {
     var p = getProg();
@@ -164,7 +183,7 @@
     var total = m.paginas.length + m.checklist.length + 1;
     return Math.round((vistas + checks + (r.retoOk ? 1 : 0)) / total * 100);
   }
-  function rutaHechos() { return (DATA && DATA.ruta ? DATA.ruta.filter(rutaCompletada).length : 0); }
+  function rutaHechos(lista) { return (lista || (DATA && DATA.ruta) || []).filter(rutaCompletada).length; }
   function mejorNeg() {
     var p = getProg(); var max = 0;
     Object.keys(p.negociacion || {}).forEach(function (k) { var v = p.negociacion[k]; if (v && Number(v.mejor) > max) max = Number(v.mejor); });
@@ -176,8 +195,9 @@
   }
   function reqCertificado() {
     var pr = getProg();
-    var comp = rutaHechos();
-    var total = DATA && DATA.ruta ? DATA.ruta.length : 7;
+    var rutaCert = DATA && DATA.ruta ? DATA.ruta : [];
+    var comp = rutaHechos(rutaCert);
+    var total = rutaCert.length || 7;
     var rutaOk = comp === total;
     var millOk = (pr.millonario.nivel || 0) >= 12;
     var negOk = mejorNeg() >= 80;
@@ -186,16 +206,33 @@
 
   /* ---------------- Vista: Ruta de inducción ---------------- */
   function vistaRuta() {
-    var mods = DATA.ruta;
+    var esMk = state.rutaTipo === 'marketing';
+    var mods = rutaLista();
+    if (!mods.length) { state.rutaTipo = 'comercial'; esMk = false; mods = rutaLista('comercial'); }
     if (state.rutaAbierta) {
       var m = modPorId(state.rutaAbierta);
       if (m) return vistaCartilla(m);
       state.rutaAbierta = null;
     }
-    var hechos = rutaHechos();
-    var pct = Math.round(hechos / mods.length * 100);
+    var hechos = rutaHechos(mods);
+    var pct = Math.round(hechos / Math.max(1, mods.length) * 100);
     var r = 56; var c = 2 * Math.PI * r; var off = c * (1 - pct / 100);
     var siguiente = mods.filter(function (x) { return !rutaCompletada(x); })[0] || mods[0];
+    var hCom = rutaHechos(DATA.ruta || []);
+    var tCom = (DATA.ruta || []).length || 7;
+    var hMk = rutaHechos(DATA.rutaMarketing || []);
+    var tMk = (DATA.rutaMarketing || []).length || 5;
+    var selector = '<div class="acad-route-switch" role="tablist" aria-label="Rutas de inducción">' +
+      '<button type="button" role="tab" aria-selected="' + (!esMk ? 'true' : 'false') + '" class="acad-route-btn' + (!esMk ? ' on' : '') + '" data-act="acad-ruta-tipo" data-tipo="comercial">' + icon('storefront') + '<span>Ruta Comercial</span><small>' + hCom + '/' + tCom + '</small></button>' +
+      '<button type="button" role="tab" aria-selected="' + (esMk ? 'true' : 'false') + '" class="acad-route-btn' + (esMk ? ' on' : '') + '" data-act="acad-ruta-tipo" data-tipo="marketing">' + icon('campaign') + '<span>Ruta de Marketing</span><small>' + hMk + '/' + tMk + '</small></button>' +
+    '</div>';
+    var heroEyebrow = esMk ? 'Ruta de inducción de Marketing' : 'Ruta de inducción comercial';
+    var heroTitle = esMk ? 'Cinco cartillas para comunicar con criterio' : 'Siete cartillas para vender con criterio';
+    var heroCopy = esMk
+      ? 'De la promesa de marca al contenido que genera confianza y leads. Cada módulo tiene páginas breves, ideas clave, checklist de dominio y reto final; aplícalo en tus piezas y campañas.'
+      : 'De los conceptos de la casa a una conversación de negociación completa. Cada módulo tiene páginas breves, ideas clave, un checklist de dominio y un reto final. Avanza a tu ritmo y entrena en la Sala de juegos.';
+    var nextLabel = hechos >= mods.length ? 'Repasar: Módulo ' + siguiente.n : (hechos ? 'Continuar: Módulo ' + siguiente.n : 'Empezar el Módulo ' + siguiente.n);
+    var nextIcon = hechos >= mods.length ? 'replay' : (hechos ? 'play_arrow' : 'rocket_launch');
     var cards = mods.map(function (m) {
       var hecho = rutaCompletada(m);
       var p = rutaPct(m);
@@ -213,14 +250,14 @@
         '<span class="acad-progress"><i style="width:' + p + '%"></i></span>' +
       '</button>';
     }).join('');
-    return '' +
+    return selector +
       '<div class="acad-hero">' +
         '<div>' +
-          '<span class="acad-eyebrow">' + icon('school') + 'Ruta de inducción comercial</span>' +
-          '<h3>Siete cartillas para vender con criterio</h3>' +
-          '<p>De los conceptos de la casa a una conversación de negociación completa. Cada módulo tiene páginas breves, ideas clave, un checklist de dominio y un reto final. Avanza a tu ritmo y entrena en la Sala de juegos.</p>' +
+          '<span class="acad-eyebrow">' + icon(esMk ? 'campaign' : 'school') + heroEyebrow + '</span>' +
+          '<h3>' + heroTitle + '</h3>' +
+          '<p>' + heroCopy + '</p>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
-            '<button type="button" class="acad-btn lg" data-act="acad-abrir-mod" data-mod="' + esc(siguiente.id) + '">' + icon(hechos ? 'play_arrow' : 'rocket_launch') + (hechos ? 'Continuar: Módulo ' + siguiente.n : 'Empezar el Módulo 1') + '</button>' +
+            '<button type="button" class="acad-btn lg" data-act="acad-abrir-mod" data-mod="' + esc(siguiente.id) + '">' + icon(nextIcon) + nextLabel + '</button>' +
             '<button type="button" class="acad-btn ghost lg" data-act="acad-tab" data-tab="juegos">' + icon('sports_esports') + 'Ir a la Sala de juegos</button>' +
           '</div>' +
         '</div>' +
@@ -247,6 +284,9 @@
 
   function vistaCartilla(m) {
     var reg = rutaReg(m.id);
+    var esMk = esRutaMarketing(m);
+    var listaRuta = rutaDeModulo(m);
+    var totalRuta = listaRuta.length || (DATA.ruta ? DATA.ruta.length : 7);
     var idxPag = clamp(state.pagina || 0, 0, m.paginas.length - 1);
     var page = m.paginas[idxPag] || { titulo: '', texto: '' };
     var done = Boolean(reg.retoOk);
@@ -267,7 +307,7 @@
     if (done) exp = '<div class="acad-reto-exp ok">' + icon('check_circle') + ' <strong>¡Reto superado!</strong> ' + esc(reto.explica) + '</div>';
     else if (reg.retoElegido !== null && reg.retoElegido !== undefined) exp = '<div class="acad-reto-exp warn">' + icon('lightbulb') + ' ' + esc(reto.explica) + ' <strong>Inténtalo de nuevo.</strong></div>';
     var nextMod = null;
-    for (var i = 0; i < DATA.ruta.length; i += 1) { if (DATA.ruta[i].n === m.n + 1) { nextMod = DATA.ruta[i]; break; } }
+    for (var i = 0; i < listaRuta.length; i += 1) { if (listaRuta[i].n === m.n + 1) { nextMod = listaRuta[i]; break; } }
     return '' +
       '<div class="acad-reader">' +
         '<div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center">' +
@@ -278,7 +318,7 @@
         '</div>' +
         '<div class="acad-reader-head">' +
           '<span class="acad-reader-ico">' + icon(m.icon || 'menu_book') + '</span>' +
-          '<div class="grow"><span class="acad-eyebrow">' + icon('school') + 'Cartilla ' + m.n + ' de ' + DATA.ruta.length + ' · ' + m.min + ' min</span>' +
+          '<div class="grow"><span class="acad-eyebrow">' + icon('school') + 'Cartilla ' + m.n + ' de ' + totalRuta + ' · ' + m.min + ' min</span>' +
             '<h3>' + esc(m.titulo) + '</h3><p>' + esc(m.objetivo || '') + '</p></div>' +
         '</div>' +
         '<div class="acad-reader-body">' +
@@ -302,8 +342,8 @@
         '</div>' +
         (done
           ? '<div class="acad-side-card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">' +
-              '<div><b style="font-family:var(--font-display)">' + (nextMod ? 'Sigue con el Módulo ' + nextMod.n + ': ' + esc(nextMod.titulo) : '¡Terminaste las 7 cartillas!') + '</b>' +
-              '<div class="xs muted" style="margin-top:3px">' + (nextMod ? 'Continúa tu ruta de inducción.' : 'Ahora demuestra lo aprendido en la Sala de juegos y revisa tu certificado.') + '</div></div>' +
+              '<div><b style="font-family:var(--font-display)">' + (nextMod ? 'Sigue con el Módulo ' + nextMod.n + ': ' + esc(nextMod.titulo) : (esMk ? '¡Terminaste la ruta de Marketing!' : '¡Terminaste las 7 cartillas!')) + '</b>' +
+                            '<div class="xs muted" style="margin-top:3px">' + (nextMod ? 'Continúa tu ruta de inducción.' : (esMk ? 'Ahora aplica lo aprendido en tus piezas, campañas y contenidos.' : 'Ahora demuestra lo aprendido en la Sala de juegos y revisa tu certificado.')) + '</div></div>' +
               '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
                 (nextMod
                   ? '<button type="button" class="acad-btn" data-act="acad-abrir-mod" data-mod="' + esc(nextMod.id) + '">' + icon('arrow_forward') + 'Siguiente módulo</button>'
@@ -343,6 +383,13 @@
     state.pagina = 0;
     var reg = rutaReg(id);
     if (reg.vistas.indexOf(0) < 0) { reg.vistas.push(0); saveProg(); }
+    repintarPanel();
+    return undefined;
+  });
+  App.on('acad-ruta-tipo', function (el) {
+    state.rutaTipo = el.getAttribute('data-tipo') === 'marketing' ? 'marketing' : 'comercial';
+    state.rutaAbierta = null;
+    state.pagina = 0;
     repintarPanel();
     return undefined;
   });
@@ -387,8 +434,9 @@
       saveProg();
       App.toast('¡Módulo completado! ' + m.titulo, 'ok');
       repintarPanel();
-      if (rutaHechos() === DATA.ruta.length) {
-        App.toast('¡Completaste las 7 cartillas de la ruta!', 'ok', 6000);
+      var listaRuta = rutaDeModulo(m);
+      if (listaRuta.length && rutaHechos(listaRuta) === listaRuta.length) {
+        App.toast(esRutaMarketing(m) ? '¡Completaste la ruta de Marketing!' : '¡Completaste las 7 cartillas de la ruta!', 'ok', 6000);
         lanzarConfeti();
       }
     } else {
@@ -1059,6 +1107,13 @@
       return '<div class="acad-prog-row"><span class="t">' + m.n + '. ' + esc(m.titulo) + '</span><span class="m">' + (hecho ? 'Completado' : pct + '%') + '</span>' +
         '<span class="acad-progress"><i style="width:' + pct + '%"></i></span></div>';
     }).join('');
+    var modsMk = DATA.rutaMarketing || [];
+    var rowsMk = modsMk.map(function (m) {
+      var hecho = rutaCompletada(m);
+      var pct = rutaPct(m);
+      return '<div class="acad-prog-row"><span class="t">' + m.n + '. ' + esc(m.titulo) + '</span><span class="m">' + (hecho ? 'Completado' : pct + '%') + '</span>' +
+        '<span class="acad-progress"><i style="width:' + pct + '%"></i></span></div>';
+    }).join('') || '<div class="xs muted">La ruta de Marketing aún no está cargada.</div>';
     var negRows = DATA.negociacion.escenarios.map(function (s) {
       var reg = pr.negociacion[s.id];
       var best = reg && reg.mejor ? Number(reg.mejor) : 0;
@@ -1112,6 +1167,10 @@
             '<button type="button" class="acad-btn ghost danger" data-act="acad-reset">' + icon('restart_alt') + 'Reiniciar mi progreso</button>' +
           '</div>' +
         '</div>' +
+      '</div>' +
+      '<div class="acad-prog-card" style="margin-top:14px"><h4>' + icon('campaign') + 'Ruta de inducción de Marketing · ' + rutaHechos(modsMk) + '/' + modsMk.length + ' módulos</h4>' +
+        '<div class="acad-prog-2col">' + rowsMk + '</div>' +
+        '<p class="xs muted" style="margin:10px 0 0;line-height:1.6">Ruta independiente para el equipo de Marketing: se guarda en este navegador y no bloquea el certificado de inducción comercial.</p>' +
       '</div>' +
       '<div class="acad-prog-card" style="margin-top:14px"><h4>' + icon('sports_esports') + 'Juegos de habilidad · mejor puntaje por juego</h4>' +
         '<div class="acad-prog-2col">' + (juegosRows || '<div class="xs muted">Aún no hay juegos de habilidad cargados.</div>') + '</div>' +

@@ -108,3 +108,9 @@ Pide siempre una persona concreta, no “a ver a quién me recomienda”. Y agra
 - No registrar el intento y repetir el mismo mensaje.
 - Prometer “le mando algo hoy” y no hacerlo. Si no sabes, di cuándo lo tendrás.
 - Hablar mal de la competencia o del proveedor actual.
+
+## Materiales relacionados
+
+- **MAT-CAP-23 ? Guion de prospección y seguimiento comercial**
+- **MAT-CAP-13 ? Plantillas de mensajes y seguimiento (WhatsApp y correo)**
+- **MAT-CAP-17 ? Playbook de reunión comercial y levantamiento**

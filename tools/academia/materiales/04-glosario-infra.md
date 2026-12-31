@@ -129,3 +129,9 @@ Dominar estos términos no te convierte en ingeniero: te permite **hacer mejores
 - **Convenio:** acuerdo formal con otra entidad para cooperar o ejecutar un proyecto.
 - **RUT / Cámara de Comercio / matrícula:** documentos de existencia y representación legal que se entregan en procesos de contratación.
 - **Póliza de cumplimiento:** garantía que respalda el cumplimiento de un contrato; se coordina con el área jurídica.
+
+## Materiales relacionados
+
+- **MAT-CAP-03 ? Glosario técnico: software, IA y ciberseguridad**
+- **MAT-CAP-22 ? Normativa, datos y compras públicas por sector**
+- **MAT-CAP-34 ? Píldoras de microaprendizaje y FAQ técnico**

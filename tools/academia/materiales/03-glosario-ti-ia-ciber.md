@@ -106,3 +106,9 @@ Regla de oro: **si no puedes explicar un término en una frase sin jerga, no lo 
 - **HMI** → “una sola consola para ver, decidir y operar”.
 - **OWASP** → “los diez errores de seguridad más comunes, revisados antes de publicar”.
 - **SLA** → “lo que garantizamos por escrito y en cuánto tiempo respondemos”.
+
+## Materiales relacionados
+
+- **MAT-CAP-04 ? Glosario técnico: infraestructura, energía, obra y normativa**
+- **MAT-CAP-34 ? Píldoras de microaprendizaje y FAQ técnico**
+- **MAT-CAP-09 ? Guía de IA aplicada para comerciales**

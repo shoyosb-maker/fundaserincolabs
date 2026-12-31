@@ -14,9 +14,9 @@ use crate::settings::now_iso;
 use crate::users::{PublicUser, can_access_all};
 use crate::util::{base36, num_value, p_has, p_str, text};
 
-const LIBRARY_CATEGORIAS: [&str; 11] = [
+const LIBRARY_CATEGORIAS: [&str; 12] = [
     "Guía de ventas", "Producto", "Precios y cotizaciones", "Objeciones",
-    "Procesos internos", "Plantillas", "Capacitación",
+    "Procesos internos", "Plantillas", "Capacitación", "Marketing",
     "Demos interactivas", "Portafolio y marca", "Propuestas", "Otro",
 ];
 const LIBRARY_TIPOS: [&str; 5] = ["guia", "documento", "video", "enlace", "plantilla"];

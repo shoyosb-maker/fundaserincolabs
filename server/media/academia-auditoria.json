@@ -1,0 +1,2102 @@
+{
+  "version": 1,
+  "actualizado": "2026-12-31T05:19:59.382Z",
+  "estado": "saludable",
+  "puntajeGlobal": 92,
+  "resumen": {
+    "materiales": 36,
+    "caracteres": 265726,
+    "promedioMateriales": 85,
+    "cobertura": 100,
+    "rutas": [
+      {
+        "nombre": "Ruta Comercial",
+        "modulos": 7,
+        "puntaje": 100
+      },
+      {
+        "nombre": "Ruta de Marketing",
+        "modulos": 5,
+        "puntaje": 100
+      }
+    ],
+    "juegos": 100,
+    "recomendaciones": 30,
+    "altas": 0
+  },
+  "porAudiencia": {
+    "comercial": {
+      "materiales": 27,
+      "puntaje": 86
+    },
+    "marketing": {
+      "materiales": 9,
+      "puntaje": 83
+    }
+  },
+  "cobertura": {
+    "comercial": {
+      "Inducción y ADN": {
+        "esperados": [
+          "MAT-CAP-01",
+          "MAT-CAP-15"
+        ],
+        "presentes": [
+          "MAT-CAP-01",
+          "MAT-CAP-15"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Portafolio y HMI": {
+        "esperados": [
+          "MAT-CAP-02",
+          "MAT-CAP-19",
+          "MAT-CAP-34"
+        ],
+        "presentes": [
+          "MAT-CAP-02",
+          "MAT-CAP-19",
+          "MAT-CAP-34"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Descubrimiento y reunión": {
+        "esperados": [
+          "MAT-CAP-05",
+          "MAT-CAP-17",
+          "MAT-CAP-18"
+        ],
+        "presentes": [
+          "MAT-CAP-05",
+          "MAT-CAP-17",
+          "MAT-CAP-18"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Objeciones": {
+        "esperados": [
+          "MAT-CAP-06"
+        ],
+        "presentes": [
+          "MAT-CAP-06"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Propuesta, precio y cierre": {
+        "esperados": [
+          "MAT-CAP-11",
+          "MAT-CAP-12",
+          "MAT-CAP-20",
+          "MAT-CAP-24"
+        ],
+        "presentes": [
+          "MAT-CAP-11",
+          "MAT-CAP-12",
+          "MAT-CAP-20",
+          "MAT-CAP-24"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Prospección y seguimiento": {
+        "esperados": [
+          "MAT-CAP-07",
+          "MAT-CAP-23"
+        ],
+        "presentes": [
+          "MAT-CAP-07",
+          "MAT-CAP-23"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "CRM y procesos": {
+        "esperados": [
+          "MAT-CAP-14",
+          "MAT-CAP-21",
+          "MAT-CAP-33"
+        ],
+        "presentes": [
+          "MAT-CAP-14",
+          "MAT-CAP-21",
+          "MAT-CAP-33"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Ética, datos y normativa": {
+        "esperados": [
+          "MAT-CAP-16",
+          "MAT-CAP-22"
+        ],
+        "presentes": [
+          "MAT-CAP-16",
+          "MAT-CAP-22"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Fichas sectoriales": {
+        "esperados": [
+          "MAT-CAP-18",
+          "MAT-CAP-27"
+        ],
+        "presentes": [
+          "MAT-CAP-18",
+          "MAT-CAP-27"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      }
+    },
+    "marketing": {
+      "Marca y tono": {
+        "esperados": [
+          "MAT-CAP-25"
+        ],
+        "presentes": [
+          "MAT-CAP-25"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Producto para comunicar": {
+        "esperados": [
+          "MAT-CAP-26"
+        ],
+        "presentes": [
+          "MAT-CAP-26"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Buyer personas y recorrido": {
+        "esperados": [
+          "MAT-CAP-27"
+        ],
+        "presentes": [
+          "MAT-CAP-27"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Contenidos y redes": {
+        "esperados": [
+          "MAT-CAP-28",
+          "MAT-CAP-35"
+        ],
+        "presentes": [
+          "MAT-CAP-28",
+          "MAT-CAP-35"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Activos y plantillas": {
+        "esperados": [
+          "MAT-CAP-29",
+          "MAT-CAP-33"
+        ],
+        "presentes": [
+          "MAT-CAP-29",
+          "MAT-CAP-33"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Campañas y leads": {
+        "esperados": [
+          "MAT-CAP-30"
+        ],
+        "presentes": [
+          "MAT-CAP-30"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Casos y prueba social": {
+        "esperados": [
+          "MAT-CAP-31"
+        ],
+        "presentes": [
+          "MAT-CAP-31"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      },
+      "Métricas y reporte": {
+        "esperados": [
+          "MAT-CAP-32"
+        ],
+        "presentes": [
+          "MAT-CAP-32"
+        ],
+        "faltan": [],
+        "porcentaje": 100
+      }
+    }
+  },
+  "rutas": {
+    "comercial": {
+      "nombre": "Ruta Comercial",
+      "modulos": 7,
+      "puntaje": 100,
+      "errores": [],
+      "avisos": [],
+      "detalle": [
+        {
+          "id": "m1",
+          "titulo": "ADN Fundaserinco",
+          "paginas": 3,
+          "guia": "MAT-CAP-01",
+          "ok": true
+        },
+        {
+          "id": "m2",
+          "titulo": "Las siete líneas",
+          "paginas": 3,
+          "guia": "MAT-CAP-02",
+          "ok": true
+        },
+        {
+          "id": "m3",
+          "titulo": "Método, verificaciones y HMI",
+          "paginas": 3,
+          "guia": "MAT-CAP-01",
+          "ok": true
+        },
+        {
+          "id": "m4",
+          "titulo": "El cliente y el diagnóstico",
+          "paginas": 3,
+          "guia": "MAT-CAP-05",
+          "ok": true
+        },
+        {
+          "id": "m5",
+          "titulo": "Del interés al cierre",
+          "paginas": 3,
+          "guia": "MAT-CAP-11",
+          "ok": true
+        },
+        {
+          "id": "m6",
+          "titulo": "Lenguaje técnico sin miedo",
+          "paginas": 3,
+          "guia": "MAT-CAP-03",
+          "ok": true
+        },
+        {
+          "id": "m7",
+          "titulo": "Ética, datos y reglas de oro",
+          "paginas": 3,
+          "guia": "MAT-CAP-16",
+          "ok": true
+        }
+      ]
+    },
+    "marketing": {
+      "nombre": "Ruta de Marketing",
+      "modulos": 5,
+      "puntaje": 100,
+      "errores": [],
+      "avisos": [],
+      "detalle": [
+        {
+          "id": "mk1",
+          "titulo": "Marca Fundaserinco: qué decimos y qué no",
+          "paginas": 3,
+          "guia": "MAT-CAP-25",
+          "ok": true
+        },
+        {
+          "id": "mk2",
+          "titulo": "Portafolio para contar sin jerga",
+          "paginas": 3,
+          "guia": "MAT-CAP-26",
+          "ok": true
+        },
+        {
+          "id": "mk3",
+          "titulo": "Cliente ideal y recorrido de compra",
+          "paginas": 3,
+          "guia": "MAT-CAP-27",
+          "ok": true
+        },
+        {
+          "id": "mk4",
+          "titulo": "Contenido que genera confianza",
+          "paginas": 3,
+          "guia": "MAT-CAP-28",
+          "ok": true
+        },
+        {
+          "id": "mk5",
+          "titulo": "Leads, campañas y medición",
+          "paginas": 3,
+          "guia": "MAT-CAP-30",
+          "ok": true
+        }
+      ]
+    }
+  },
+  "juegos": {
+    "puntaje": 100,
+    "errores": [],
+    "juegos": [
+      "detective",
+      "match",
+      "objeciones",
+      "prometo",
+      "propuesta",
+      "crisis",
+      "chat"
+    ]
+  },
+  "materiales": [
+    {
+      "id": "MAT-CAP-01",
+      "archivo": "01-manual-induccion.md",
+      "titulo": "Manual de inducción comercial Fundaserinco",
+      "categoria": "Capacitación",
+      "tipo": "documento",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "inducción",
+        "manual",
+        "ventas",
+        "portafolio",
+        "hmi",
+        "proceso comercial",
+        "reglas"
+      ],
+      "caracteres": 16084,
+      "lineas": 128,
+      "puntaje": 96,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 16,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": []
+    },
+    {
+      "id": "MAT-CAP-02",
+      "archivo": "02-siete-lineas.md",
+      "titulo": "Guía rápida: las 7 líneas de solución",
+      "categoria": "Producto",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "portafolio",
+        "software",
+        "ia",
+        "cctv",
+        "ciberseguridad",
+        "redes",
+        "retie",
+        "civil",
+        "epc",
+        "deportivas"
+      ],
+      "caracteres": 12074,
+      "lineas": 78,
+      "puntaje": 85,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 8,
+        "limites": 12,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-03",
+      "archivo": "03-glosario-ti-ia-ciber.md",
+      "titulo": "Glosario técnico: software, IA y ciberseguridad",
+      "categoria": "Capacitación",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "glosario",
+        "software",
+        "ia",
+        "ciberseguridad",
+        "owasp",
+        "rls",
+        "llm",
+        "api"
+      ],
+      "caracteres": 14238,
+      "lineas": 91,
+      "puntaje": 98,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 13,
+        "profundidad": 15,
+        "aplicabilidad": 20,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": []
+    },
+    {
+      "id": "MAT-CAP-04",
+      "archivo": "04-glosario-infra.md",
+      "titulo": "Glosario técnico: infraestructura, energía, obra y normativa",
+      "categoria": "Capacitación",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "glosario",
+        "cctv",
+        "retie",
+        "redes",
+        "nsr-10",
+        "epc",
+        "norma",
+        "infraestructura"
+      ],
+      "caracteres": 13190,
+      "lineas": 110,
+      "puntaje": 87,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 10,
+        "limites": 12,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-05",
+      "archivo": "05-descubrimiento-calificacion.md",
+      "titulo": "Guía de descubrimiento y calificación del cliente",
+      "categoria": "Guía de ventas",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "descubrimiento",
+        "preguntas",
+        "calificación",
+        "diagnóstico",
+        "sectores",
+        "bant"
+      ],
+      "caracteres": 10859,
+      "lineas": 135,
+      "puntaje": 92,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 18,
+        "limites": 9,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-06",
+      "archivo": "06-objeciones.md",
+      "titulo": "Guía de manejo de objeciones",
+      "categoria": "Objeciones",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "objeciones",
+        "precio",
+        "competencia",
+        "fundación",
+        "ia",
+        "ciberseguridad",
+        "cierre"
+      ],
+      "caracteres": 10561,
+      "lineas": 117,
+      "puntaje": 90,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 10,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-07",
+      "archivo": "07-primer-contacto.md",
+      "titulo": "Guion de primer contacto: llamada, WhatsApp y correo",
+      "categoria": "Guía de ventas",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "guion",
+        "llamada",
+        "whatsapp",
+        "correo",
+        "primer contacto",
+        "pitch",
+        "seguimiento"
+      ],
+      "caracteres": 6848,
+      "lineas": 72,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 14,
+        "limites": 9,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-08",
+      "archivo": "08-ciberseguridad-comerciales.md",
+      "titulo": "Guía de ciberseguridad para comerciales",
+      "categoria": "Producto",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "ciberseguridad",
+        "owasp",
+        "rls",
+        "cctv",
+        "nvr",
+        "ley 1581",
+        "datos",
+        "respaldo"
+      ],
+      "caracteres": 8581,
+      "lineas": 86,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 8,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-09",
+      "archivo": "09-ia-comerciales.md",
+      "titulo": "Guía de IA aplicada para comerciales",
+      "categoria": "Producto",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "ia",
+        "asistente",
+        "rag",
+        "chatbot",
+        "voz",
+        "automatización",
+        "datos",
+        "demos"
+      ],
+      "caracteres": 8180,
+      "lineas": 73,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 8,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-10",
+      "archivo": "10-demos-casos-muestras.md",
+      "titulo": "Guía de demos, casos reales y muestras",
+      "categoria": "Demos interactivas",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "demos",
+        "portafolio",
+        "casos",
+        "bodega",
+        "crm",
+        "invernadero",
+        "chatbot",
+        "3d"
+      ],
+      "caracteres": 9431,
+      "lineas": 91,
+      "puntaje": 79,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 8,
+        "limites": 6,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-11",
+      "archivo": "11-precios-estimador-propuesta.md",
+      "titulo": "Guía de precios, estimador y propuesta",
+      "categoria": "Precios y cotizaciones",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "precio",
+        "estimador",
+        "cotización",
+        "propuesta",
+        "rangos",
+        "inversión",
+        "cierre"
+      ],
+      "caracteres": 7960,
+      "lineas": 78,
+      "puntaje": 86,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 12,
+        "limites": 9,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-12",
+      "archivo": "12-plantilla-propuesta.md",
+      "titulo": "Plantilla: propuesta técnico-económica",
+      "categoria": "Plantillas",
+      "tipo": "plantilla",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "plantilla",
+        "propuesta",
+        "cotización",
+        "correo",
+        "seguimiento",
+        "cierre"
+      ],
+      "caracteres": 6928,
+      "lineas": 95,
+      "puntaje": 77,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 12,
+        "limites": 0,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Añadir límites explícitos y qué no se debe prometer",
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-13",
+      "archivo": "13-plantillas-mensajes.md",
+      "titulo": "Plantillas de mensajes y seguimiento (WhatsApp y correo)",
+      "categoria": "Plantillas",
+      "tipo": "plantilla",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "plantilla",
+        "whatsapp",
+        "correo",
+        "seguimiento",
+        "reactivación",
+        "referidos",
+        "cierre"
+      ],
+      "caracteres": 5267,
+      "lineas": 56,
+      "puntaje": 74,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 11,
+        "profundidad": 12,
+        "aplicabilidad": 10,
+        "limites": 6,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-14",
+      "archivo": "14-como-usar-crm.md",
+      "titulo": "Cómo trabajar en el CRM: pipeline, cartera, agenda y cotizaciones",
+      "categoria": "Procesos internos",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "crm",
+        "pipeline",
+        "clientes",
+        "cartera",
+        "cuentas 360",
+        "agenda",
+        "cotizaciones",
+        "procesos"
+      ],
+      "caracteres": 7835,
+      "lineas": 65,
+      "puntaje": 91,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 14,
+        "limites": 12,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": []
+    },
+    {
+      "id": "MAT-CAP-15",
+      "archivo": "15-plan-certificacion.md",
+      "titulo": "Plan de certificación comercial: ruta de 4 semanas",
+      "categoria": "Capacitación",
+      "tipo": "documento",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "certificación",
+        "inducción",
+        "evaluación",
+        "ruta",
+        "entrenamiento",
+        "competencias"
+      ],
+      "caracteres": 6812,
+      "lineas": 81,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 14,
+        "limites": 9,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-16",
+      "archivo": "16-etica-datos.md",
+      "titulo": "Ética comercial, protección de datos y reglas de oro",
+      "categoria": "Procesos internos",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "ética",
+        "ley 1581",
+        "datos personales",
+        "confidencialidad",
+        "cumplimiento",
+        "reglas"
+      ],
+      "caracteres": 8143,
+      "lineas": 69,
+      "puntaje": 86,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 6,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Agregar checklist, ejemplo, guion o plantilla práctica",
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-17",
+      "archivo": "17-playbook-reunion-levantamiento.md",
+      "titulo": "Playbook de reunión comercial y levantamiento",
+      "categoria": "Guía de ventas",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "reunión",
+        "levantamiento",
+        "descubrimiento",
+        "preguntas",
+        "acta",
+        "calificación",
+        "ventas"
+      ],
+      "caracteres": 7044,
+      "lineas": 88,
+      "puntaje": 93,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 16,
+        "limites": 12,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": []
+    },
+    {
+      "id": "MAT-CAP-18",
+      "archivo": "18-fichas-sectoriales.md",
+      "titulo": "Fichas sectoriales de bolsillo (8 sectores)",
+      "categoria": "Guía de ventas",
+      "tipo": "documento",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "sectores",
+        "bodega",
+        "clínica",
+        "colegio",
+        "industria",
+        "alcaldía",
+        "retail",
+        "finca",
+        "club deportivo",
+        "ventas"
+      ],
+      "caracteres": 9144,
+      "lineas": 75,
+      "puntaje": 90,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 10,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-19",
+      "archivo": "19-catalogo-tecnico-vendible.md",
+      "titulo": "Catálogo técnico vendible: las 7 líneas sin jerga",
+      "categoria": "Producto",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "portafolio",
+        "cctv",
+        "redes",
+        "energía",
+        "civil",
+        "software",
+        "ia",
+        "epc",
+        "deportes",
+        "hmi"
+      ],
+      "caracteres": 6891,
+      "lineas": 51,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 8,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-20",
+      "archivo": "20-propuestas-cotizacion-cierre.md",
+      "titulo": "Manual de propuestas, cotización y cierre",
+      "categoria": "Propuestas",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "propuesta",
+        "cotización",
+        "precio",
+        "cierre",
+        "alcance",
+        "exclusiones",
+        "orden de cambio"
+      ],
+      "caracteres": 4542,
+      "lineas": 59,
+      "puntaje": 83,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 12,
+        "limites": 9,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-21",
+      "archivo": "21-handover-ventas-operaciones.md",
+      "titulo": "Handover ventas → operaciones y control de alcance",
+      "categoria": "Procesos internos",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "handover",
+        "operaciones",
+        "alcance",
+        "acta",
+        "orden de cambio",
+        "riesgos",
+        "proyecto"
+      ],
+      "caracteres": 4266,
+      "lineas": 56,
+      "puntaje": 76,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 13,
+        "profundidad": 12,
+        "aplicabilidad": 10,
+        "limites": 6,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-22",
+      "archivo": "22-normativa-compras-publicas.md",
+      "titulo": "Normativa, datos y compras públicas por sector",
+      "categoria": "Capacitación",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "normativa",
+        "ley 1581",
+        "retie",
+        "onac",
+        "contratación pública",
+        "secop",
+        "compras",
+        "compliance"
+      ],
+      "caracteres": 6106,
+      "lineas": 60,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 8,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-23",
+      "archivo": "23-prospeccion-seguimiento.md",
+      "titulo": "Guion de prospección y seguimiento comercial",
+      "categoria": "Guía de ventas",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "prospección",
+        "llamada",
+        "WhatsApp",
+        "correo",
+        "seguimiento",
+        "cadencia",
+        "CRM",
+        "referidos"
+      ],
+      "caracteres": 4816,
+      "lineas": 62,
+      "puntaje": 85,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 14,
+        "limites": 9,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-24",
+      "archivo": "24-financiero-para-vender.md",
+      "titulo": "Financiero para vender: costo de inacción, ROI y presupuesto",
+      "categoria": "Precios y cotizaciones",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "finanzas",
+        "roi",
+        "tco",
+        "costo de inacción",
+        "presupuesto",
+        "precio",
+        "valor",
+        "ventas"
+      ],
+      "caracteres": 4465,
+      "lineas": 61,
+      "puntaje": 80,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 13,
+        "profundidad": 12,
+        "aplicabilidad": 8,
+        "limites": 12,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-25",
+      "archivo": "25-manual-marca-tono.md",
+      "titulo": "Manual de marca y tono de voz para Marketing",
+      "categoria": "Marketing",
+      "tipo": "documento",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "marca",
+        "tono de voz",
+        "identidad",
+        "copy",
+        "promesa",
+        "redes"
+      ],
+      "caracteres": 5360,
+      "lineas": 58,
+      "puntaje": 89,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 12,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-26",
+      "archivo": "26-productos-para-marketing.md",
+      "titulo": "Manual de productos y servicios para Marketing",
+      "categoria": "Marketing",
+      "tipo": "guia",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "producto",
+        "portafolio",
+        "cctv",
+        "redes",
+        "energía",
+        "software",
+        "ia",
+        "epc",
+        "deportes"
+      ],
+      "caracteres": 6469,
+      "lineas": 80,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 8,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-27",
+      "archivo": "27-buyer-personas-customer-journey.md",
+      "titulo": "Buyer personas y customer journey por sector",
+      "categoria": "Marketing",
+      "tipo": "guia",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "buyer personas",
+        "customer journey",
+        "sectores",
+        "segmentación",
+        "contenido"
+      ],
+      "caracteres": 7253,
+      "lineas": 85,
+      "puntaje": 85,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 15,
+        "aplicabilidad": 14,
+        "limites": 6,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-28",
+      "archivo": "28-playbook-contenidos-redes.md",
+      "titulo": "Playbook de contenidos y redes sociales",
+      "categoria": "Marketing",
+      "tipo": "guia",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "contenidos",
+        "redes sociales",
+        "linkedin",
+        "instagram",
+        "calendario",
+        "copy",
+        "redes"
+      ],
+      "caracteres": 5344,
+      "lineas": 97,
+      "puntaje": 85,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 20,
+        "limites": 3,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Añadir límites explícitos y qué no se debe prometer",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-29",
+      "archivo": "29-activos-visuales-plantillas.md",
+      "titulo": "Biblioteca de activos visuales y plantillas de Marketing",
+      "categoria": "Marketing",
+      "tipo": "guia",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "activos",
+        "plantillas",
+        "diseño",
+        "fotos",
+        "videos",
+        "derechos",
+        "identidad"
+      ],
+      "caracteres": 4774,
+      "lineas": 95,
+      "puntaje": 85,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 14,
+        "limites": 9,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-30",
+      "archivo": "30-campanas-generacion-leads.md",
+      "titulo": "Guía de campañas y generación de leads",
+      "categoria": "Marketing",
+      "tipo": "guia",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "campañas",
+        "leads",
+        "landing",
+        "whatsapp",
+        "email",
+        "pauta",
+        "utm",
+        "conversión"
+      ],
+      "caracteres": 5497,
+      "lineas": 91,
+      "puntaje": 79,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 14,
+        "limites": 3,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Añadir límites explícitos y qué no se debe prometer",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-31",
+      "archivo": "31-casos-exito-pruebas-sociales.md",
+      "titulo": "Cómo documentar casos de éxito y pruebas sociales",
+      "categoria": "Marketing",
+      "tipo": "plantilla",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "casos de éxito",
+        "testimonio",
+        "prueba social",
+        "fotos",
+        "video",
+        "autorización"
+      ],
+      "caracteres": 4706,
+      "lineas": 79,
+      "puntaje": 76,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 14,
+        "limites": 0,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Añadir límites explícitos y qué no se debe prometer",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-32",
+      "archivo": "32-metricas-marketing.md",
+      "titulo": "Tablero de métricas de Marketing",
+      "categoria": "Marketing",
+      "tipo": "guia",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "métricas",
+        "kpi",
+        "embudo",
+        "leads",
+        "reporte",
+        "analítica",
+        "roi"
+      ],
+      "caracteres": 4466,
+      "lineas": 82,
+      "puntaje": 74,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 6,
+        "limites": 6,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Agregar checklist, ejemplo, guion o plantilla práctica",
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-33",
+      "archivo": "33-plantillas-descargables.md",
+      "titulo": "Biblioteca de plantillas descargables para el equipo",
+      "categoria": "Plantillas",
+      "tipo": "plantilla",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "plantillas",
+        "acta",
+        "levantamiento",
+        "propuesta",
+        "orden de cambio",
+        "riesgos",
+        "correo",
+        "whatsapp",
+        "reporte"
+      ],
+      "caracteres": 5470,
+      "lineas": 101,
+      "puntaje": 72,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 10,
+        "limites": 0,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Añadir límites explícitos y qué no se debe prometer",
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+        "Reforzar los límites, reglas de honestidad y qué no se debe prometer"
+      ]
+    },
+    {
+      "id": "MAT-CAP-34",
+      "archivo": "34-microaprendizaje-faq.md",
+      "titulo": "Píldoras de microaprendizaje y FAQ técnico",
+      "categoria": "Capacitación",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "microaprendizaje",
+        "flashcards",
+        "faq",
+        "siglas",
+        "capacitación",
+        "refuerzo",
+        "dudas"
+      ],
+      "caracteres": 6419,
+      "lineas": 81,
+      "puntaje": 90,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 13,
+        "profundidad": 15,
+        "aplicabilidad": 12,
+        "limites": 15,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": [
+        "Sumar más checklist, guiones, plantillas o ejercicios aplicables"
+      ]
+    },
+    {
+      "id": "MAT-CAP-35",
+      "archivo": "35-contenido-para-clientes.md",
+      "titulo": "Contenido listo para el cliente: one-pagers y guía de compra",
+      "categoria": "Marketing",
+      "tipo": "plantilla",
+      "audiencia": "marketing",
+      "etiquetas": [
+        "marketing",
+        "clientes",
+        "one-pagers",
+        "guia de compra",
+        "faq",
+        "contenido",
+        "ventas"
+      ],
+      "caracteres": 4825,
+      "lineas": 69,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 14,
+        "limites": 12,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": []
+    },
+    {
+      "id": "MAT-CAP-36",
+      "archivo": "36-guia-mejora-continua.md",
+      "titulo": "Modo de mejora continua: revisar, evaluar y actualizar la Academia",
+      "categoria": "Procesos internos",
+      "tipo": "guia",
+      "audiencia": "comercial",
+      "etiquetas": [
+        "mejora continua",
+        "auditoría",
+        "calidad",
+        "contenido",
+        "evaluación",
+        "academia",
+        "procesos"
+      ],
+      "caracteres": 4878,
+      "lineas": 60,
+      "puntaje": 88,
+      "dimensiones": {
+        "metadatos": 10,
+        "estructura": 15,
+        "profundidad": 12,
+        "aplicabilidad": 14,
+        "limites": 12,
+        "coherencia": 15,
+        "claridad": 10
+      },
+      "fortalezas": [
+        "Metadatos completos y consistentes",
+        "Buena estructura de secciones",
+        "Incluye elementos aplicables (checklist, guion o plantilla)",
+        "Declara límites y reglas de honestidad",
+        "Referencias a otros materiales válidas"
+      ],
+      "oportunidades": []
+    }
+  ],
+  "recomendaciones": [
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-10 · Guía de demos, casos reales y muestras: puntaje 79/100. Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-10"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-12 · Plantilla: propuesta técnico-económica: puntaje 77/100. Añadir límites explícitos y qué no se debe prometer",
+      "ref": "MAT-CAP-12"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-13 · Plantillas de mensajes y seguimiento (WhatsApp y correo): puntaje 74/100. Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-13"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-20 · Manual de propuestas, cotización y cierre: puntaje 83/100. Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-20"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-21 · Handover ventas → operaciones y control de alcance: puntaje 76/100. Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-21"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-24 · Financiero para vender: costo de inacción, ROI y presupuesto: puntaje 80/100. Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-24"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-30 · Guía de campañas y generación de leads: puntaje 79/100. Añadir límites explícitos y qué no se debe prometer",
+      "ref": "MAT-CAP-30"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-31 · Cómo documentar casos de éxito y pruebas sociales: puntaje 76/100. Añadir límites explícitos y qué no se debe prometer",
+      "ref": "MAT-CAP-31"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-32 · Tablero de métricas de Marketing: puntaje 74/100. Agregar checklist, ejemplo, guion o plantilla práctica",
+      "ref": "MAT-CAP-32"
+    },
+    {
+      "prioridad": "media",
+      "area": "material",
+      "texto": "MAT-CAP-33 · Biblioteca de plantillas descargables para el equipo: puntaje 72/100. Añadir límites explícitos y qué no se debe prometer",
+      "ref": "MAT-CAP-33"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-02: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-02"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-04: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-04"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-05: Reforzar los límites, reglas de honestidad y qué no se debe prometer",
+      "ref": "MAT-CAP-05"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-06: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-06"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-07: Reforzar los límites, reglas de honestidad y qué no se debe prometer",
+      "ref": "MAT-CAP-07"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-08: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-08"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-09: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-09"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-11: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-11"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-15: Reforzar los límites, reglas de honestidad y qué no se debe prometer",
+      "ref": "MAT-CAP-15"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-16: Agregar checklist, ejemplo, guion o plantilla práctica",
+      "ref": "MAT-CAP-16"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-18: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-18"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-19: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-19"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-22: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-22"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-23: Reforzar los límites, reglas de honestidad y qué no se debe prometer",
+      "ref": "MAT-CAP-23"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-25: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-25"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-26: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-26"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-27: Reforzar los límites, reglas de honestidad y qué no se debe prometer",
+      "ref": "MAT-CAP-27"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-28: Añadir límites explícitos y qué no se debe prometer",
+      "ref": "MAT-CAP-28"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-29: Reforzar los límites, reglas de honestidad y qué no se debe prometer",
+      "ref": "MAT-CAP-29"
+    },
+    {
+      "prioridad": "baja",
+      "area": "material",
+      "texto": "MAT-CAP-34: Sumar más checklist, guiones, plantillas o ejercicios aplicables",
+      "ref": "MAT-CAP-34"
+    }
+  ],
+  "historial": [
+    {
+      "fecha": "2026-12-31T05:06:04.861Z",
+      "puntajeGlobal": 100,
+      "estado": "saludable",
+      "materiales": 36,
+      "rutas": [
+        {
+          "nombre": "Ruta Comercial",
+          "modulos": 7,
+          "puntaje": 100
+        },
+        {
+          "nombre": "Ruta de Marketing",
+          "modulos": 5,
+          "puntaje": 100
+        }
+      ],
+      "cobertura": 100
+    },
+    {
+      "fecha": "2026-12-31T05:11:06.624Z",
+      "puntajeGlobal": 100,
+      "estado": "saludable",
+      "materiales": 36,
+      "rutas": [
+        {
+          "nombre": "Ruta Comercial",
+          "modulos": 7,
+          "puntaje": 100
+        },
+        {
+          "nombre": "Ruta de Marketing",
+          "modulos": 5,
+          "puntaje": 100
+        }
+      ],
+      "cobertura": 100
+    },
+    {
+      "fecha": "2026-12-31T05:11:55.242Z",
+      "puntajeGlobal": 100,
+      "estado": "saludable",
+      "materiales": 36,
+      "rutas": [
+        {
+          "nombre": "Ruta Comercial",
+          "modulos": 7,
+          "puntaje": 100
+        },
+        {
+          "nombre": "Ruta de Marketing",
+          "modulos": 5,
+          "puntaje": 100
+        }
+      ],
+      "cobertura": 100
+    },
+    {
+      "fecha": "2026-12-31T05:12:21.939Z",
+      "puntajeGlobal": 79,
+      "estado": "atencion",
+      "materiales": 36,
+      "rutas": [
+        {
+          "nombre": "Ruta Comercial",
+          "modulos": 7,
+          "puntaje": 100
+        },
+        {
+          "nombre": "Ruta de Marketing",
+          "modulos": 5,
+          "puntaje": 100
+        }
+      ],
+      "cobertura": 100
+    },
+    {
+      "fecha": "2026-12-31T05:13:15.088Z",
+      "puntajeGlobal": 92,
+      "estado": "saludable",
+      "materiales": 36,
+      "rutas": [
+        {
+          "nombre": "Ruta Comercial",
+          "modulos": 7,
+          "puntaje": 100
+        },
+        {
+          "nombre": "Ruta de Marketing",
+          "modulos": 5,
+          "puntaje": 100
+        }
+      ],
+      "cobertura": 100
+    },
+    {
+      "fecha": "2026-12-31T05:14:48.889Z",
+      "puntajeGlobal": 92,
+      "estado": "saludable",
+      "materiales": 36,
+      "rutas": [
+        {
+          "nombre": "Ruta Comercial",
+          "modulos": 7,
+          "puntaje": 100
+        },
+        {
+          "nombre": "Ruta de Marketing",
+          "modulos": 5,
+          "puntaje": 100
+        }
+      ],
+      "cobertura": 100
+    },
+    {
+      "fecha": "2026-12-31T05:19:59.382Z",
+      "puntajeGlobal": 92,
+      "estado": "saludable",
+      "materiales": 36,
+      "rutas": [
+        {
+          "nombre": "Ruta Comercial",
+          "modulos": 7,
+          "puntaje": 100
+        },
+        {
+          "nombre": "Ruta de Marketing",
+          "modulos": 5,
+          "puntaje": 100
+        }
+      ],
+      "cobertura": 100
+    }
+  ]
+}

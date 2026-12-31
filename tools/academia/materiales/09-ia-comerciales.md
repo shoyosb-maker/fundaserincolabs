@@ -99,3 +99,9 @@ No vendemos “ChatGPT”. Vendemos **asistentes que trabajan con la informació
 - **VozIA:** demo integrada en la sección Demos del CRM.
 
 Recuerda: **son muestras de capacidades, no casos de clientes**, salvo los dos casos reales publicados (Bodega CCTV y CRM/ERP logística). Dilo con transparencia; la honestidad vende más que un “caso de éxito” inventado.
+
+## Materiales relacionados
+
+- **MAT-CAP-26 ? Manual de productos y servicios para Marketing**
+- **MAT-CAP-19 ? Catálogo técnico vendible: las 7 líneas sin jerga**
+- **MAT-CAP-16 ? Ética comercial, protección de datos y reglas de oro**

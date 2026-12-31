@@ -145,3 +145,9 @@ No quiero insistir más de la cuenta. Entiendo que la decisión toma tiempo. ¿T
 
 Un abrazo,
 [Tu nombre]”
+
+## Materiales relacionados
+
+- **MAT-CAP-20 ? Manual de propuestas, cotización y cierre**
+- **MAT-CAP-33 ? Biblioteca de plantillas descargables para el equipo**
+- **MAT-CAP-11 ? Guía de precios, estimador y propuesta**

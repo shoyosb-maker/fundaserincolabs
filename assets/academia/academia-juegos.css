@@ -270,6 +270,30 @@
 .acad-prog-2col .acad-prog-row .t { display: flex; align-items: center; gap: 5px; }
 .acad-prog-2col .acad-prog-row .t .ms { font-size: 16px; color: var(--primary); }
 
+/* ---------- Selector de ruta (Comercial / Marketing) ---------- */
+.acad-route-switch {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; margin: 0 0 14px;
+  width: fit-content; max-width: 100%; border-radius: 14px;
+  border: 1px solid var(--outline-variant, rgba(255, 255, 255, .12));
+  background: rgba(9, 14, 28, .68); backdrop-filter: blur(10px);
+}
+.acad-route-btn {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px;
+  border-radius: 10px; border: 1px solid transparent; background: transparent;
+  color: var(--on-variant); font: inherit; font-size: 12.3px; font-weight: 700;
+  cursor: pointer; white-space: nowrap; transition: background .16s, color .16s, border-color .16s;
+}
+.acad-route-btn .ms { font-size: 18px; }
+.acad-route-btn small {
+  font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, .08); color: inherit;
+}
+.acad-route-btn:hover { color: var(--on-surface); background: rgba(255, 255, 255, .05); }
+.acad-route-btn.on {
+  color: var(--primary); border-color: rgba(var(--primary-rgb), .4);
+  background: linear-gradient(180deg, rgba(var(--primary-rgb), .18), rgba(var(--primary-rgb), .07));
+}
+
 /* ---------- Responsive ---------- */
 /* El asistente 3D del CRM flota abajo a la derecha; en escritorio le dejamos
    libre la zona del compositor del chat para que no tape Enviar ni Cerrar. */

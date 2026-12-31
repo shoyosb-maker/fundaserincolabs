@@ -87,3 +87,9 @@ fijado: false
 - Personaliza: usa su nombre, su empresa y algo que haya dicho.
 - Si el cliente pide “solo información”, pregunta por su necesidad antes de mandar el catálogo.
 - Todo mensaje enviado queda registrado en el CRM como gestión, con fecha de la siguiente acción.
+
+## Materiales relacionados
+
+- **MAT-CAP-23 ? Guion de prospección y seguimiento comercial**
+- **MAT-CAP-33 ? Biblioteca de plantillas descargables para el equipo**
+- **MAT-CAP-07 ? Guion de primer contacto: llamada, WhatsApp y correo**

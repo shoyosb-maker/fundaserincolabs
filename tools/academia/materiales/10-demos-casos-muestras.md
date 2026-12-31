@@ -117,3 +117,9 @@ Una demo bien presentada vale más que veinte diapositivas. Pero hay una regla d
 6. **Seguimiento:** envía el enlace de la demo por WhatsApp o correo en la misma conversación y regístralo en el CRM.
 
 **Enlaces de las demos del brochure (cuando el cliente quiera explorar solo):** Software e IA (servicios/tecnologia-software.html) · CCTV y ciberseguridad (servicios/seguridad-electronica.html) · Telecom (servicios/telecomunicaciones.html) · Energía (servicios/energia-retie.html) · Civil (servicios/ingenieria-civil.html) · EPC (servicios/proyectos-integrales.html) · Deportivas (servicios/instalaciones-deportivas.html). Todos viven bajo https://shoyosb-maker.github.io/fundaserinco-porfolio/.
+
+## Materiales relacionados
+
+- **MAT-CAP-31 ? Cómo documentar casos de éxito y pruebas sociales**
+- **MAT-CAP-17 ? Playbook de reunión comercial y levantamiento**
+- **MAT-CAP-35 ? Contenido listo para el cliente: one-pagers y guía de compra**

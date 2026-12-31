@@ -171,3 +171,9 @@ Envía en menos de 24 horas hábiles un mensaje o correo con:
 **Frase de cierre:** “Con esto armamos el alcance preliminar. Si al revisarlo ve que no es el momento o el presupuesto no alcanza, se lo digo de frente. Si sí, avanzamos con el levantamiento y la propuesta por escrito.”
 
 **Regístralo en el CRM:** etapa del pipeline, siguiente acción con fecha, valor estimado y notas. Un diagnóstico sin registro no existe para el equipo.
+
+## Materiales relacionados
+
+- **MAT-CAP-17 ? Playbook de reunión comercial y levantamiento**
+- **MAT-CAP-18 ? Fichas sectoriales de bolsillo (8 sectores)**
+- **MAT-CAP-23 ? Guion de prospección y seguimiento comercial**
