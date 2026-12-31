@@ -121,7 +121,8 @@ server/             API Node + SQLite, sin dependencias externas
   db.js             Esquema SQLite y seeds
   media/            Modelos 3D y librerías que usa la interfaz
 tools/              Importador de la base maestra (importar-base-maestra.js + leer-xlsx.py) y utilidades de Blender
-docs/               Documentación histórica del proyecto original (referencia)
+docs/               Documentación canónica (01–06 + postas) e histórica de referencia
+kit-documentacion/  Kit de referencia para documentación viva de software existente
 src/                Backend histórico de Google Apps Script (no se usa)
 ```
 
