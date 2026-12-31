@@ -54,4 +54,8 @@
 - `docs/02-roadmap-dual.md`, `docs/04-componentes-estructurales.md`, `docs/05-atributos-transversales.md`, `docs/06-scrum-y-trazabilidad.md`, `docs/README.md`, `README.md`
 
 ## Resultado del respaldo local ejecutado
-- Pendiente de registrar tras ejecutar `bash /opt/fundaserinco/server/ops/fundaserinco-crm-backup.sh` en producción (se actualizará con archivo, tamaño y SHA-256 verificados).
+- **Ejecutado en producción:** `bash /opt/fundaserinco/server/ops/fundaserinco-crm-backup.sh` el **2026-12-31 19:11 UTC**.
+- **Archivo local:** `/var/lib/fundaserinco/backups/crm-20261231-1911.db.gz` (2.687.511 bytes comprimidos).
+- **SHA-256 del respaldo sin comprimir:** `946d85fb9851af4a969ba67f6aec59b61e481bf60c71a71e4fe86f1eb76dcfc9` (coincide con `crm-20261231-1911.db.sha256` y con `sha256sum` tras descomprimir).
+- **Verificación:** `gzip -t` OK; `PRAGMA integrity_check` = `ok`; 32 tablas; 13.463 cuentas; 13 usuarios.
+- **Pendiente:** instalar `fundaserinco-crm-backup.timer` y `fundaserinco-crm-backup-offsite.timer` con root, configurar rclone y ensayar restauración (BCK-03 sigue parcial).
